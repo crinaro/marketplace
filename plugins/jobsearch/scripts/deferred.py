@@ -127,8 +127,8 @@ off the watch list, when a check has been recorded since, or after `RECHECK_DAYS
 ⭐ A DEGRADED SWEEP IS QUARANTINED, NEVER CAPTURED AS A CLEAN SET (dev #722 / public #156;
 jobsearch 0.69.0). A reached `QUERY` now says what the page did NOT do (`dropped=`, `added=`,
 `total=<m>+` for a lower bound) and every `ROLE url=` line says which queries showed it (`q=`). A
-role every one of whose queries reported a degradation -- a named dropped or added filter,
-`unapplied`, a truncated read -- is QUARANTINED: its `capture-role` item is queued with a
+role every one of whose queries reported a degradation its card cannot answer (0.94.0: card_evidence.py)
+(a dropped worktype, location or date filter, `unapplied`) -- is QUARANTINED: its `capture-role` item is queued with a
 `quarantine` field and `--claimable` / `--claim` do not serve it. ONLY a positively reported
 degradation quarantines (owner decision R3): `dropped=?`, `added=?` and a reached `total=?` page
 file the query gap and are counted, and never hold a role. A later CLEAN sighting releases the

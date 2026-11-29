@@ -16,7 +16,7 @@ prohibited side than reading text. It is NOT claimed to be permitted. It runs at
   entries       one per distinct id: its digits and the first 160 characters of that card's own text. The id comes from `[componentkey^="job-card-component-ref-"]` (N13), and ONLY
                 when the page has none of those, from `[data-occludable-job-id]` / `[data-job-id]`, and only when it has none of those, from a `/jobs/view/<digits>` link.
 
-READ-ONLY. It reaches only `location.pathname|search`, `document.readyState`, `document.querySelectorAll`, `getAttribute`, `closest`, `innerText` (and `Array`, `RegExp`, `Object`);
+READ-ONLY. It reaches only `location.pathname|search`, `document.readyState`, `document.querySelectorAll`, `getAttribute`, `closest`, `innerText` (and `Array`, `RegExp`, `Object`, `String.fromCharCode`);
 `tests/browser_fallback/test_link_read.py` runs the SHIPPED constant under node against a Proxy that throws on anything else. PARTIAL: an instruction, a stub and a text scan; nothing at runtime
 stops another script (the same standing limit as clicks in hidden mode), and the layout is measured on one page of one account.
 
@@ -52,11 +52,13 @@ READ_KEYS = ("path", "search", "state", "cards", "entries")
 VIEW_URL = "https://www.linkedin.com/jobs/view/%s/"
 
 # The only identifiers LINKS_JS may reference: documentation the test's own failure points back to. The test derives what the constant really contains and holds it to this list.
-ALLOWED_CALLS = ("location.pathname", "location.search", "document.readyState", "document.querySelectorAll", "getAttribute", "closest", "innerText", "Array", "Object", "RegExp")
+ALLOWED_CALLS = ("location.pathname", "location.search", "document.readyState", "document.querySelectorAll", "getAttribute", "closest", "innerText", "Array", "Object", "RegExp",
+                 "String.fromCharCode")
 
 LINKS_JS = r"""(() => {
-  const KEY = "[componentkey^=\"job-card-component-ref-\"]", OLD = "[data-occludable-job-id], [data-job-id]", LINK = "a[href*=\"/jobs/view/\"]", DISMISS = "button[aria-label^=\"Dismiss\"]", MAX = 160;
-  const text = e => (e.innerText || '').replace(/\s+/g, ' ').trim();
+  const KEY = '[componentkey^="job-card-component-ref-"]', OLD = "[data-occludable-job-id], [data-job-id]", LINK = 'a[href*="/jobs/view/"]', DISMISS = 'button[aria-label^="Dismiss"]', MAX = 160;
+  const WS = new RegExp('[' + String.fromCharCode(9, 10, 11, 12, 13, 32, 160, 5760, 8192, 8193, 8194, 8195, 8196, 8197, 8198, 8199, 8200, 8201, 8202, 8232, 8233, 8239, 8287, 12288, 65279) + ']+', 'g');
+  const text = e => (e.innerText || '').replace(WS, ' ').trim();
   const best = Object.create(null), order = [];
   const take = (id, e) => {
     if (!id) return;
@@ -65,18 +67,18 @@ LINKS_JS = r"""(() => {
     if (t.length > best[id].length) best[id] = t;
   };
   for (const e of Array.from(document.querySelectorAll(KEY))) {
-    const m = /^job-card-component-ref-(\d+)$/.exec(e.getAttribute('componentkey') || '');
+    const m = /^job-card-component-ref-([0-9]+)$/.exec(e.getAttribute('componentkey') || '');
     take(m ? m[1] : '', e);
   }
   if (order.length === 0) {
     for (const e of Array.from(document.querySelectorAll(OLD))) {
-      const m = /^(\d+)$/.exec(e.getAttribute('data-occludable-job-id') || e.getAttribute('data-job-id') || '');
+      const m = /^([0-9]+)$/.exec(e.getAttribute('data-occludable-job-id') || e.getAttribute('data-job-id') || '');
       take(m ? m[1] : '', e);
     }
   }
   if (order.length === 0) {
     for (const a of Array.from(document.querySelectorAll(LINK))) {
-      const m = /\/jobs\/view\/(\d+)/.exec(a.getAttribute('href') || '');
+      const m = new RegExp('/jobs/view/([0-9]+)').exec(a.getAttribute('href') || '');
       take(m ? m[1] : '', a.closest('li') || a);
     }
   }
@@ -200,16 +202,26 @@ def _params(query):
     return out
 
 
+def _settings(value):
+    """The work-type codes of one `f_WT` value (`2`, `1%2C3`, `1,3`), as a set."""
+    return {v.strip() for v in urllib.parse.unquote_plus(str(value or "")).split(",") if v.strip()}
+
+
 def address_drift(sent, settled):
     """`(dropped, added, unapplied)` comparing the query string the pass SENT with the one the page SETTLED on (N14; TESTED 2026-11-25: LinkedIn's redirect dropped the location and the remote
     filter and added a pay filter nobody sent). `dropped` and `added` are filter words of `deferred.QUERY_FILTERS`, in that vocabulary's order, never `date`; `unapplied` is True when the
     window (`f_TPR`) was sent and is missing: the ROLES grammar says that with `unapplied`, not `dropped=date`. A sent filter counts as dropped when NONE of its parameters is in the settled
-    address; a parameter that merely changed value is not read as dropped (LinkedIn may normalise)."""
+    address; a parameter that merely changed value is not read as dropped (LinkedIn may normalise), EXCEPT the work type (jobsearch 0.95.3, dev 1094, review F1): a settled `f_WT`
+    that is empty or names a setting the pass did not send (`2` sent, `1` or `2,3` settled) no longer filters what was asked, so `worktype` is dropped; a narrower one (`1,3` to `1`) is kept."""
     sent_p, settled_p = _params(sent), _params(settled)
 
     def tokens(params):
         return {PARAM_FILTERS[k] for k in params if k in PARAM_FILTERS}
     kept, asked = tokens(settled_p), tokens(sent_p)
+    if "f_WT" in sent_p and "f_WT" in settled_p:
+        got, want = _settings(settled_p["f_WT"]), _settings(sent_p["f_WT"])
+        if not got or got - want:
+            kept.discard("worktype")
     order = ("worktype", "location", "pay", "seniority", "jobtype")
     return [t for t in order if t in asked - kept], [t for t in order if t in kept - asked], "date" in asked and "date" not in kept
 

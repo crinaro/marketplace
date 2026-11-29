@@ -1,4 +1,4 @@
-"""page_warning: is this LinkedIn page an ORDINARY one, and if not, which warning is it? (jobsearch 0.94.0, dev 1065; docs/design-role-first.md 19.6, WN1, WN2; review items 5, 6, 12; 0.95.2: dev 1090, 1084, 1082).
+"""page_warning: is this LinkedIn page an ORDINARY one, and if not, which warning is it? (jobsearch 0.94.0, dev 1065; docs/design-role-first.md 19.6, WN1, WN2; review items 5, 6, 12; 0.95.2: dev 1090, 1084, 1082; 0.95.3: dev 1094).
 
 THE OWNER'S CONDITION (19.6). A warning, a sign-in or identity challenge, a CAPTCHA, an unusual-activity page or a commercial-use-limit page, on ANY LinkedIn page the run opens (a search, a
 posting, a reply surface), ends that pass at once: no retry, no further LinkedIn page that run, the scheduled search off until the owner turns it on. **A page that cannot reliably be told from
@@ -77,6 +77,14 @@ retyped result, never against someone who computes `fp` on purpose (the number i
 string literal (adversarial review F5, accepted: white space is removed before hashing so a reflow passes). A PAGE can defeat it too (one that replaces `Function.prototype.toString`), so
 the agents may run the script once more and, refused again, open no other LinkedIn page that run (F1).
 
+THE TEXT SURVIVES THE TRANSPORT (jobsearch 0.95.3, dev 1094). The desktop app's Browser pane `javascript_tool` decodes `\\uXXXX` escapes in the code it is given into the literal
+characters before the page runs it (the owner's measurement, 2026-11-29), so `toString()` there is the DECODED text. 0.95.2 wrote its apostrophe fold and its phrases with escapes
+(`json.dumps`), and every page on the pane was `REFUSED reason=not-the-script`. So the script's text holds NO backslash and nothing outside printable ASCII: every constant is written by
+`js_literal` (a character outside printable ASCII, a backslash or a clashing quote is built at run time by `String.fromCharCode`), the fold and JavaScript's white space (`FOLD`,
+`JS_SPACE`) are `RegExp`s built from such strings, and no regex literal carries an escape. Any escape a transport rewrites (`\\u`, `\\x`, `\\"`, `\\s`) would refuse
+every page, so none is left, not only the measured one. `tests/test_sent_scripts_transport.py` runs every script through the pane's decode (`pane_decode`, which the node harness now
+applies to every run) and holds every OTHER script jobsearch sends (`READY_JS`, `PROBE_JS`, `LINKS_JS`) to no `\\u` or `\\x` escape and ASCII only.
+
 WHAT IT COSTS, PLAINLY (UNMEASURED: no real LinkedIn page was read; every figure below is a consequence of a rule, not a count). One warning of any kind, on any of the three kinds of page, turns
 the scheduled search off until the owner turns it on (WN3), so a false one costs the next scheduled search. Each rule turns off every ordinary page that shows what it looks for:
   * `notice`: any shown element that speaks, with text. An ordinary page with a shown `aria-live` region that carries text (a result count announced to a screen reader, a badge) reads as
@@ -101,7 +109,7 @@ nothing can be said about LinkedIn and no warning is recorded. An answer of any 
 
 READ-ONLY. The scripts click, scroll, type, request and navigate nothing, and reach only `location.protocol|hostname|pathname`, `document.readyState`, `document.querySelectorAll`,
 `document.body`, `getAttribute`, `closest`, `parentElement`, `children`, `childNodes`, `nodeType`, `textContent`, `innerText`, `checkVisibility`, `matches`, `classList`, `setTimeout` and `Promise`,
-and, for the fingerprint, their own `toString`, `charCodeAt`, `padStart` and `Math.imul` (`ALLOWED_CALLS`; `tests/browser_fallback/test_page_warning.py` runs every SHIPPED constant under node
+and, for the fingerprint, their own `toString`, `charCodeAt`, `padStart` and `Math.imul`, and `String.fromCharCode` for the characters the text may not carry (`ALLOWED_CALLS`; `tests/browser_fallback/test_page_warning.py` runs every SHIPPED constant under node
 against a Proxy that throws on anything else).
 
 Pure. Python 3.9+, standard library only."""
@@ -182,21 +190,22 @@ REFUSED_REASON = "not-the-script"   # `REFUSED reason=...`: the result did not c
 # `toString`, `charCodeAt`, `padStart`, `imul` and `Set` are the fingerprint's and the region walk's; `childNodes` and `nodeType` read the own text of an element that holds a region.
 ALLOWED_CALLS = ("location.protocol", "location.hostname", "location.pathname", "document.readyState", "document.querySelectorAll", "document.body",
                  "getAttribute", "closest", "parentElement", "children", "childNodes", "nodeType", "textContent", "innerText", "querySelectorAll", "setTimeout", "Promise",
-                 "checkVisibility", "matches", "classList", "toString", "charCodeAt", "padStart", "imul", "Set")
+                 "checkVisibility", "matches", "classList", "toString", "charCodeAt", "padStart", "imul", "Set", "String.fromCharCode")
 
-# The one template: a NAMED async function expression, so that `pageWarning.toString()` is its own source. `@@CONSTS@@` is the tables above, JSON-quoted (one source: the test checks each is in
-# the constant); `@@FOLD@@` the apostrophes it folds; `@@EXTRA@@` the facts a kind adds to a read. The shipped script is `(` + this + `)()`. Nothing else is a hole.
+# The one template: a NAMED async function expression, so that `pageWarning.toString()` is its own source. `@@CONSTS@@` is the tables above, written by `js_literal` (one source: the test checks each is in
+# the constant); `@@EXTRA@@` the facts a kind adds to a read. The shipped script is `(` + this + `)()`. Nothing else is a hole.
 FUNCTION = r"""async function pageWarning() {
   const @@CONSTS@@;
   const lower = s => (s || '').toLowerCase();
-  const norm = s => lower(s).replace(/[@@FOLD@@]/g, "'").replace(/\s+/g, ' ').trim();
+  const WS = new RegExp('[' + SPACE + ']+', 'g'), FOLDS = new RegExp('[' + FOLD + ']', 'g');
+  const norm = s => lower(s).replace(FOLDS, "'").replace(WS, ' ').trim();
   const text = e => (e.innerText || '').trim();
   const shown = e => (typeof e.checkVisibility === 'function') ? e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
   const token = new RegExp(TOKEN);
   const sleep = () => new Promise(r => setTimeout(r, GAP));
   const fp = (() => {
     let h = 0x811c9dc5;
-    const s = pageWarning.toString().replace(/\s+/g, '');
+    const s = pageWarning.toString().replace(WS, '');
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
     return h.toString(16).padStart(8, '0');
   })();
@@ -281,8 +290,11 @@ FUNCTION = r"""async function pageWarning() {
   return {first: first, second: read()};
 }"""
 
-# The typographic apostrophes the script folds to a straight one (U+2018, U+2019, U+02BC), written as JS escapes so the constant stays ASCII.
-FOLD = "\\" + "u2018" + "\\" + "u2019" + "\\" + "u02bc"
+# The typographic apostrophes the script folds to a straight one (U+2018, U+2019, U+02BC). The script builds them at run time (`js_literal`): never an escape in its text (dev 1094).
+FOLD = "\u2018\u2019\u02bc"
+# JavaScript's `\s` (ECMAScript WhiteSpace and LineTerminator), written out: the script removes it before it hashes its own source and folds it in page text, with a `RegExp` built from this
+# set at run time, so its text carries no `\s` (dev 1094). `tests/test_sent_scripts_transport.py` holds it equal to node's `\s`.
+JS_SPACE = "\x09\x0a\x0b\x0c\x0d \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 _EXTRA = {
     "results": "cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length",
@@ -292,11 +304,58 @@ _EXTRA = {
 
 
 def _consts():
-    """The script's `const` list: every table of this module, JSON-quoted, under the name the script uses."""
-    pairs = (("GAP", GAP_MS), ("WAIT", WAIT_POLLS), ("PHRASES", PHRASES), ("ORDINARY", ORDINARY_PHRASES), ("REMOVED", REMOVED_PHRASES), ("POST", POST_CLASS), ("IDS", CARD_IDS), ("DISMISS", DISMISS), ("CHALLENGE", CHALLENGE),
+    """The script's `const` list: every table of this module, written by `js_literal` (no escape, pure ASCII), under the name the script uses."""
+    pairs = (("SPACE", JS_SPACE), ("FOLD", FOLD), ("GAP", GAP_MS), ("WAIT", WAIT_POLLS), ("PHRASES", PHRASES), ("ORDINARY", ORDINARY_PHRASES), ("REMOVED", REMOVED_PHRASES), ("POST", POST_CLASS), ("IDS", CARD_IDS), ("DISMISS", DISMISS), ("CHALLENGE", CHALLENGE),
              ("MODAL", MODAL), ("PASSWORD", PASSWORD), ("NOTICE", NOTICE), ("ROLEISH", ROLEISH), ("TOKEN", TOKEN), ("LIVE", LIVE), ("MAIN", MAIN), ("CHROME", LAYOUT.replace(MAIN + ", ", "")),
              ("LAYOUT", LAYOUT), ("BLOCKS", BLOCKS), ("NOISE", NOISE), ("PROSE", PROSE_WORDS))
-    return ", ".join("%s = %s" % (name, json.dumps(value)) for name, value in pairs)
+    return ", ".join("%s = %s" % (name, js_literal(value)) for name, value in pairs)
+
+
+def _units(ch):
+    """The UTF-16 code units of one character, as `String.fromCharCode` takes them."""
+    o = ord(ch)
+    if o < 0x10000:
+        return [o]
+    o -= 0x10000
+    return [0xD800 + (o >> 10), 0xDC00 + (o & 0x3FF)]
+
+
+def _js_string(s):
+    """A JavaScript expression for the string `s` with no backslash and nothing outside printable ASCII (dev 1094): plain runs quoted (double quotes, or single when the text holds a double
+    quote and no single one), every other character built at run time by `String.fromCharCode(...)`, the pieces joined with `+`."""
+    q = '"' if '"' not in s else ("'" if "'" not in s else '"')
+    pieces, run, units = [], [], []
+    for ch in s:
+        if " " <= ch <= "~" and ch not in (q, "\\"):
+            if units:
+                pieces.append("String.fromCharCode(%s)" % ", ".join(str(u) for u in units))
+                units = []
+            run.append(ch)
+        else:
+            if run:
+                pieces.append(q + "".join(run) + q)
+                run = []
+            units.extend(_units(ch))
+    if run:
+        pieces.append(q + "".join(run) + q)
+    if units:
+        pieces.append("String.fromCharCode(%s)" % ", ".join(str(u) for u in units))
+    return " + ".join(pieces) or q + q
+
+
+def js_literal(value):
+    """`value` (an int, a string, a list or a dict of them) as a JavaScript expression that holds no backslash and no character outside printable ASCII (dev 1094): what the script's
+    constants are written in. `json.dumps` wrote `\\u` escapes (its `ensure_ascii`), and the desktop app's pane decodes those before it runs the code, so the script's `toString()` was
+    never the text Python hashed. `TypeError` on anything else (a bool, a float, None): a constant of another type is a mistake here, never rendered."""
+    if isinstance(value, bool) or not isinstance(value, (int, str, list, tuple, dict)):
+        raise TypeError("no JavaScript literal for %r" % (value,))
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, str):
+        return _js_string(value)
+    if isinstance(value, dict):
+        return "{" + ", ".join("%s: %s" % (_js_string(k), js_literal(v)) for k, v in value.items()) + "}"
+    return "[" + ", ".join(js_literal(v) for v in value) + "]"
 
 
 def function_source(kind):
@@ -304,7 +363,7 @@ def function_source(kind):
     a typo is loud, never rendered."""
     if kind not in KINDS:
         raise ValueError("unknown page kind %r; the kinds are %s" % (kind, ", ".join(KINDS)))
-    return FUNCTION.replace("@@CONSTS@@", _consts()).replace("@@FOLD@@", FOLD).replace("@@EXTRA@@", _EXTRA[kind])
+    return FUNCTION.replace("@@CONSTS@@", _consts()).replace("@@EXTRA@@", _EXTRA[kind])
 
 
 def render(kind):
@@ -312,12 +371,11 @@ def render(kind):
     return "(" + function_source(kind) + ")()"
 
 
-_JS_SPACE = re.compile("[\t\n\u000b\u000c\r    -     　﻿]+")        # JavaScript's `\s`, not Python's
 
 
 def fingerprint_of(source):
     """The fingerprint the script computes of its own source: all white space removed, FNV-1a 32 bit over the UTF-16 code units, eight lower-case hex digits."""
-    squashed = _JS_SPACE.sub("", source).encode("utf-16-le")
+    squashed = re.sub("[" + re.escape(JS_SPACE) + "]+", "", source).encode("utf-16-le")        # JavaScript's `\\s`, not Python's
     h = 0x811C9DC5
     for i in range(0, len(squashed), 2):
         h = ((h ^ (squashed[i] | squashed[i + 1] << 8)) * 0x01000193) & 0xFFFFFFFF
