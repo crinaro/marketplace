@@ -6,8 +6,9 @@ docs/design-role-first.md 0, 4.1, 5.3, 8.1, 19.5, 19.6):
   `matching`                 the optional block of a `drain planned` row: the lane's own figures.
   `roles` optional fields    `pairs`, `q_planned`, `q_not_attempted`, `bounded`, `links`, `pane`, `mode` (surface `linkedin-jobsearch`).
   `linkedin-search-skip`     `{event, at, until, by}`, no run id, `until` at most 30 days on.
-  `linkedin-warning`         `{event, at, run_id, kind, attended, n}` plus optional `at_utc`, `reason`, `page`: a warning ended a search pass (or, `page` posting or reply, a posting
-                             or reply page). Never page text. `reason` is the judge's word for an `unclear` page (`no-cards`, `tool-error` ...).
+  `linkedin-warning`         `{event, at, run_id, kind, attended, n}` plus optional `at_utc`, `reason`, `page`, `phrases`: a warning ended a search pass (or, `page` posting or reply, a posting
+                             or reply page). Never page text. `reason` is the judge's word for an `unclear` page (`no-cards`, `tool-error` ...). `phrases` (jobsearch 0.95.2, dev 1090) is the
+                             list phrases that decided it and the in-region ones, `{kind, phrase, in_region}` each: words of the judge's list, never page text.
   `linkedin-search-on`       `{event, at, warning, attended}` plus optional `at_utc`: the owner turned scheduled searching back on, naming the warning's date.
   `linkedin-search-page`     `{event, at, at_utc, run_id, n, step, count}`: one results page of a search judged ordinary (`step: page`, `count` its cards) or its links taken
                              (`step: links`, `count` the ids printed): what the per-page gate counts (20 searches a pass, one page a search, 25 links a search, 500 a pass).
@@ -31,6 +32,9 @@ from journaling.tables import (
 
 WARNING_KINDS = ("sign-in", "challenge", "unusual-activity", "usage-limit", "restricted", "unclear")
 WARNING_PAGES = ("results", "posting", "reply")             # which LinkedIn page a `linkedin-warning` was judged on (absent: a results page)
+PHRASE_KINDS = tuple(k for k in WARNING_KINDS if k != "unclear")      # the kinds a list phrase belongs to (`page_warning.PHRASES`)
+PHRASE_KEYS = ("kind", "phrase", "in_region")
+PHRASES_MAX = 200                                           # more than twice the list: every phrase, matched in and out of a region
 SEARCH_PAGE_STEPS = ("page", "links")
 SKIP_MAX_DAYS = 30
 PLAN_KEYS = ("n", "geo", "title", "do", "last")
@@ -46,6 +50,7 @@ _AT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NAME_RE = re.compile(r"^\S+$")
 _REASON_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
+_PHRASE_RE = re.compile(r"^\S(?:[^\x00-\x1f]{0,58}\S)?$")
 
 
 def _int(v, lo=0, hi=None):
@@ -278,12 +283,32 @@ def check_skip_row(rec):
         raise JournalError("linkedin-search-skip by=%r is not a non-empty name without whitespace" % (rec["by"],))
 
 
+def _check_phrases(phrases):
+    """`phrases` of a `linkedin-warning` (dev 1090, jobsearch 0.95.2): a list of at most `PHRASES_MAX` entries, each exactly `{kind, phrase, in_region}`: `kind` a phrase kind (`WARNING_KINDS` but
+    `unclear`), `phrase` a short lower-case word-or-two with no control character (the list's own vocabulary, never page text: the WRITER holds it to the list, this reader holds only its shape so a
+    later list never makes an old warning unreadable), `in_region` a real boolean."""
+    if not isinstance(phrases, list) or len(phrases) > PHRASES_MAX:
+        raise JournalError("linkedin-warning phrases is not a list of at most %d entries -- got %r" % (PHRASES_MAX, type(phrases).__name__))
+    for p in phrases:
+        if not isinstance(p, dict) or set(p) != set(PHRASE_KEYS):
+            raise JournalError("linkedin-warning phrases entry %r is not exactly %s" % (p, ", ".join(PHRASE_KEYS)))
+        if p["kind"] not in PHRASE_KINDS or not isinstance(p["kind"], str):
+            raise JournalError("linkedin-warning phrases kind=%r is not one of %s" % (p["kind"], ", ".join(PHRASE_KINDS)))
+        if not (isinstance(p["phrase"], str) and _PHRASE_RE.match(p["phrase"]) and p["phrase"] == p["phrase"].lower()):
+            raise JournalError("linkedin-warning phrases phrase=%r is not a short lower-case phrase (a word of the list, never page text)" % (p["phrase"],))
+        if not isinstance(p["in_region"], bool):
+            raise JournalError("linkedin-warning phrases in_region=%r is not a boolean" % (p["in_region"],))
+
+
 def check_warning_row(rec):
-    """`linkedin-warning`: exactly `{event, at, run_id, kind, attended, n}` and optionally `at_utc`, `reason` (a word) and `page` (`WARNING_PAGES`). `kind` is one of `WARNING_KINDS` (a word, never page text),
-    `attended` a boolean, `n` the 1-based number of the plan entry whose page it was."""
-    _exact("linkedin-warning", rec, ("event", "at", "run_id", "kind", "attended", "n"), ("at_utc", "reason", "page"))
+    """`linkedin-warning`: exactly `{event, at, run_id, kind, attended, n}` and optionally `at_utc`, `reason` (a word), `page` (`WARNING_PAGES`) and `phrases` (dev 1090: the list phrases that decided a
+    warning, with the in-region ones, `_check_phrases`; an older row without it stays valid). `kind` is one of `WARNING_KINDS` (a word, never page text), `attended` a boolean, `n` the 1-based number
+    of the plan entry whose page it was."""
+    _exact("linkedin-warning", rec, ("event", "at", "run_id", "kind", "attended", "n"), ("at_utc", "reason", "page", "phrases"))
     _iso_at("linkedin-warning", rec["at"])
     _utc_stamp("linkedin-warning", rec)
+    if "phrases" in rec:
+        _check_phrases(rec["phrases"])
     if "reason" in rec and not (isinstance(rec["reason"], str) and _REASON_RE.match(rec["reason"])):
         raise JournalError("linkedin-warning reason=%r is not a lower-case word (a word, never page text)" % (rec["reason"],))
     if "page" in rec and rec["page"] not in WARNING_PAGES:

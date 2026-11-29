@@ -1,4 +1,4 @@
-"""page_warning: is this LinkedIn page an ORDINARY one, and if not, which warning is it? (jobsearch 0.94.0, dev 1065; docs/design-role-first.md 19.6, WN1, WN2; review items 5, 6, 12).
+"""page_warning: is this LinkedIn page an ORDINARY one, and if not, which warning is it? (jobsearch 0.94.0, dev 1065; docs/design-role-first.md 19.6, WN1, WN2; review items 5, 6, 12; 0.95.2: dev 1090, 1084, 1082).
 
 THE OWNER'S CONDITION (19.6). A warning, a sign-in or identity challenge, a CAPTCHA, an unusual-activity page or a commercial-use-limit page, on ANY LinkedIn page the run opens (a search, a
 posting, a reply surface), ends that pass at once: no retry, no further LinkedIn page that run, the scheduled search off until the owner turns it on. **A page that cannot reliably be told from
@@ -12,27 +12,32 @@ requests `/messaging/`, invitations and connections `/mynetwork/`, `/notificatio
                        `{first: <read>, second: <read>}`; a `<read>` is the facts below and never page text. Rendered from ONE template (`SCRIPT`), so the three differ only in the facts they add. Each is
                        fenced byte-equal in `agents/linkedin-runner.md` (`<!-- page-warning:begin -->`, `<!-- page-warning-posting:begin -->`, `<!-- page-warning-reply:begin -->`).
   `WARN_JS`            is `WARN_JS_FOR["results"]`, unchanged in name for every caller.
-  `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply), `WARNING <kind>[ reason=<word>]` or `NO-PAGE`.
-                       `<kind>` is one of `search_rows.WARNING_KINDS`; a `reason=` word follows `unclear` always (`REASONS`) and no other kind.
+  `fingerprint(kind)`  the `fp` a read of the shipped script of `kind` carries (below).
+  `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply), `REMOVED` (posting only), `WARNING <kind>[ reason=<word>]`,
+                       `REFUSED reason=not-the-script` or `NO-PAGE`. `<kind>` is one of `search_rows.WARNING_KINDS`; a `reason=` word follows `unclear` always (`REASONS`) and no other kind.
+  `phrases_for(raw, kind)`  the phrases that decided a warning, with the in-region ones beside them: what the journal row records.
 
 THE FACTS OF A READ (the only keys; an answer with another set of keys, or a value of another type, is `WARNING unclear reason=shape`):
 
   every kind   proto, host, path (`location`: a redirect to a sign-in or checkpoint address is seen) · ready (`readyState` complete) · password (password inputs) · challenge (challenge frames and
                forms that are RENDERED) · modal (open dialogs and modals that are RENDERED and hold text) · notice (RENDERED elements that SPEAK: `role` alert or status, `aria-live` other
-               than off, a toast, global-alert, authwall or captcha class TOKEN, with text) · banner (blocks of prose, 5 words or more, outside every recognized region) · lang (the document's `lang`) · kinds (the warning kinds whose phrase is on the page)
+               than off, a toast, global-alert, authwall or captcha class TOKEN, with text) · banner (blocks of prose, 5 words or more, outside every recognized region) · lang (the document's `lang`) ·
+               kinds (the warning kinds with a phrase OUTSIDE the content regions) · phrases (every phrase of the list matched anywhere: `{kind, phrase, in_region}`, words of the list, never page text) ·
+               fp (the script's own fingerprint)
   results      cards, text, dismiss: the job cards (counted by id: two elements of one card are one card, `ready_content`'s rule), how many have text, how many have their own dismiss control
-  posting      about: the characters of the "About the job" block (its heading's parent, or a pure wrapper above it; `ready_content`'s rule), 0 when there is none
+  posting      about: the characters of the "About the job" block (its heading's parent, or a pure wrapper above it; `ready_content`'s rule), 0 when there is none · removed: the sentences of
+               `REMOVED_PHRASES` that sit outside the content regions
   reply        region: the characters of the page's `main` landmark
 
 ORDINARY NEEDS ALL OF: a LinkedIn host; the kind's path; the page loaded; the two reads EQUAL; no password input; no challenge frame or form; no open modal with text; no speaking element with
-text (`notice`); a document language that is English or not stated; no block of prose outside the recognized regions (`banner`); no phrase of the list ANYWHERE on the page; and the kind's own
-evidence: results, 1 or more cards EACH with text AND its own dismiss control; posting, an "About the job" block of `ABOUT_MIN` (400) characters or more; reply, a `main` landmark holding
+text (`notice`); a document language that is English or not stated; no block of prose outside the recognized regions (`banner`); no phrase of the list OUTSIDE the content regions (below); and the
+kind's own evidence: results, 1 or more cards EACH with text AND its own dismiss control; posting, an "About the job" block of `ABOUT_MIN` (400) characters or more; reply, a `main` landmark holding
 `REPLY_MIN` characters or more. ANYTHING ELSE THAT LOADED IS A WARNING, of the most severe kind the evidence names (`SEVERITY`: challenge, unusual-activity, usage-limit, restricted, sign-in), or
 `unclear` when it names none, and then ALWAYS with a `reason=` word that says which rule fired: the person is told it may be a layout change, never a silent off.
 
 THE RECOGNIZED REGIONS (what the `banner` rule does not read): a job card; an "About the job" block that holds no card and no navigation (a wrapper that holds either is the page, not a block);
 `main` and `[role=main]`; `nav`, `header`, `footer`, `aside` and their roles. Prose elsewhere is a block with no block-level descendant and 5 words or more, whose text the page really shows
-(hidden and script text is not read).
+(hidden and script text is not read). THE CONTENT REGIONS (what the phrase scan does not read) are a different, narrower set, below.
 
 RENDERED MEANS SHOWN (jobsearch 0.95.1; public 305 and 306, dev 1085 and 1087). `challenge`, `modal` and `notice` count an element only when `checkVisibility({checkOpacity, checkVisibilityCSS})`
 says it is shown; a browser without that method counts every element, as before, so detection is never weakened. `innerText` of an element that is not rendered is its `textContent`, so
@@ -41,9 +46,36 @@ and a quiet inbox read `challenge` 1 (LinkedIn's invisible background reCAPTCHA 
 inbox's `<body>` (a feature-flag class containing "global-alert"), its header's layout class `global-alert-offset-top` and the empty toast container (`artdeco-toasts`, "0 notifications
 total") read `notice` 6 before. A real pop-up, toast, alert banner, sign-in wall or a challenge frame that is drawn still counts.
 
-WHAT A PHRASE NOW MEANS (review item 6, D8). The phrase list is matched in ALL the page's text, the cards and the "About the job" block included: before, a card's text and that block were
-removed first, so a warning rendered inside either was never read. **The accepted cost: a job whose own text uses a phrase now reads as a warning**: a posting for a fraud analyst that says
-"unusual activity", a card titled "Unusual Activity Analyst", a role that names "third-party software". Doubtful = warning, said so.
+WHAT A PHRASE MEANS (jobsearch 0.95.2; public 308, dev 1090; D1 and D2 of docs/groups/jobsearch-page-warning.md). **The phrase scan reads LinkedIn's words, never the employer's.** 0.94.0
+matched the list in ALL the page's text and accepted the cost ("a job whose own text uses a phrase reads as a warning"); public 308 is the first measurement of it: an ordinary results page whose
+job description said "third-party software" and "automated activity" turned the whole scheduled search off. So on every kind of page the scan reads only text OUTSIDE the content regions: a job
+card; the "About the job" block itself (the heading's block, never climbed to its pane: adversarial review F2, a climb took a LinkedIn notice written as prose beside the job detail into the
+region); a feed post (`feed-shared-update-v2`, the
+class read on a live feed 2026-11-27). It WALKS THE TREE: the text of every subtree that holds no region, the OWN text (its text nodes) of an element that holds one, and the WHOLE text of every
+shown dialog and every speaking notice wherever it sits (a warning LinkedIn draws as a pop-up or a toast is read even inside a card). Region text is never subtracted from a page string: a phrase
+that appears both inside and outside a region defeats that. `main`, `header` and the other layout landmarks are NOT content regions here (a restriction drawn in `main` still warns); they
+only excuse prose from the `banner` rule. Text that is not drawn (`checkVisibility` false) is not read.
+TWO STRENGTHS (D2 as ruled after review F3: the regions alone left "About the company", a message preview, a notification and a pane under another heading able to stop the search).
+A STRONG phrase, LinkedIn's sentence about the reader's account or session ("account has been restricted", "too many requests", "sign in to view"), is evidence anywhere outside the regions.
+An ORDINARY-VOCABULARY phrase (`ORDINARY_PHRASES`: "third-party software", "automated activity", "rate limit", "welcome back", "weekly limit", "security check" ...), English anyone writes, is
+evidence only in LOUD text (a shown dialog, a speaking notice, a banner element) or on an INTERSTITIAL (no content region and no `main`); anywhere else it is recorded with `in_region: true`, which
+means NOT EVIDENCE (in a content region, or ordinary vocabulary in plain page text). That LinkedIn's restriction notice uses this vocabulary is UNVERIFIED (no maintainer has seen one); the notice
+is still caught by its strong phrase, or by being a dialog or notice. What is not caught, stated: a LinkedIn warning drawn as plain short text (under the banner's 5 words, in `main`) that uses
+only ordinary vocabulary. THE GUARD IS THE RECORD: a warning decided by a phrase writes the decisive phrases and the
+in-region ones on its journal row (`phrases_for`), so the next false stop names its phrase and where it sat.
+
+REMOVED (dev 1084, public 301, D3). A posting page that is loaded, on LinkedIn, at a posting path, English, with no password, challenge frame, shown dialog, speaking notice, banner or phrase outside
+the regions, NO "About the job" block (`about` is 0) and one of LinkedIn's own removed-posting sentences (`REMOVED_PHRASES`) is `REMOVED`: not a warning, nothing recorded by the warning step, and the
+reader records the role `read-failed --outcome dead-link`. **INFERRED, never seen by a maintainer:** the two sentences are the reporter's wording (public 301; "Unable to load the page" alone is any failed load, so it is not one: review F4). Any other evidence on the page wins
+(the same page with a password input, a shown dialog, a phrase or an About block is not REMOVED), and doubt is still a warning. The results and reply kinds never return it.
+
+ONLY THE PRINTED SCRIPT IS JUDGED (dev 1082, public 303, D4). Each script is one named async function expression, `pageWarning`, and each read carries `fp`: a fingerprint of the script's OWN source
+(`pageWarning.toString()`, all white space removed, FNV-1a 32 bit over UTF-16 code units, lower-case hex). `fingerprint(kind)` computes the same over the shipped script and the judge requires
+equality: a result whose `fp` differs or is absent (a trimmed copy, an edited copy, a hand-assembled JSON of the right shape) is `REFUSED reason=not-the-script`, judged BEFORE the shape. It says
+nothing about the page, so the journal writes nothing and the scheduled search stays on. A white-space reflow of the shipped script still passes. It guards against an agent's copy, edit or
+retyped result, never against someone who computes `fp` on purpose (the number is not a secret), and NOT against an edit that only changes white space inside a
+string literal (adversarial review F5, accepted: white space is removed before hashing so a reflow passes). A PAGE can defeat it too (one that replaces `Function.prototype.toString`), so
+the agents may run the script once more and, refused again, open no other LinkedIn page that run (F1).
 
 WHAT IT COSTS, PLAINLY (UNMEASURED: no real LinkedIn page was read; every figure below is a consequence of a rule, not a count). One warning of any kind, on any of the three kinds of page, turns
 the scheduled search off until the owner turns it on (WN3), so a false one costs the next scheduled search. Each rule turns off every ordinary page that shows what it looks for:
@@ -54,24 +86,28 @@ the scheduled search off until the owner turns it on (WN3), so a false one costs
   * `banner`: a block of 5 or more words that sits in none of the recognized regions (a layout that puts the results outside `main`, a promotion or a footer note outside `aside` and `footer`).
   * `no-cards`: a search with no results has no card, so it is a warning until the wording of an empty page is seen and pinned. `cards-without-text` and `no-dismiss` are a layout change or a
     page in another language (its dismiss controls are not labelled "Dismiss"). `no-about`: a posting whose block is under 400 characters. `no-main`: a reply page with no `main` landmark.
-  * a phrase anywhere: see above.
+  * a phrase that counts: a strong phrase outside the content regions, or an ordinary one in a dialog, a notice or a banner, that happens to match (a shown notice that says "session expired"
+    is one). An ordinary phrase anyone writes in a description, a card, a post, "About the company" or a message costs nothing now.
 How many ordinary pages these turn off is UNKNOWN until one real page of each kind has been read; the first scheduled run is that probe, and the `reason=` word names the rule that fired.
 
 WHAT IS STILL A HOLE (stated, not fixed): a warning that uses none of the phrases, no speaking element, no stated non-English language, and sits INSIDE a recognized region (a banner in `main`,
-`header` or `aside`, text inside the "About the job" block, a card); a warning drawn only as an image; a page with no `lang` whose banner is in a layout region; a reply page's evidence is weak
+`header` or `aside`, text inside the "About the job" block, a card); a warning LinkedIn draws INSIDE a card, the job-detail block or a post is not read as a phrase either (no such page has been seen:
+it is recorded in `phrases` with `in_region` true, and is never evidence); a warning drawn only as an image; a page with no `lang` whose banner is in a layout region; a reply page's evidence is weak
 (the path and 20 characters of `main`): it is not the name check the runner makes on the feed, which a script without parameters cannot make; the phrase list is INFERRED and was never seen
-on a real warning page.
+on a real warning page; and `fp` is no defence against a result computed on purpose.
 
 `NO-PAGE` is only a tool error (the caller passes it as `tool_error=True`, never as text) or a page of the browser itself (`about:`, `chrome-error:` ...): no LinkedIn page was shown, so
 nothing can be said about LinkedIn and no warning is recorded. An answer of any OTHER shape, including text that is not JSON, is `WARNING unclear reason=shape`: junk is never `NO-PAGE`.
 
 READ-ONLY. The scripts click, scroll, type, request and navigate nothing, and reach only `location.protocol|hostname|pathname`, `document.readyState`, `document.querySelectorAll`,
-`document.body`, `getAttribute`, `closest`, `parentElement`, `children`, `textContent`, `innerText`, `checkVisibility`, `matches`, `classList`, `setTimeout` and `Promise` (`ALLOWED_CALLS`; `tests/browser_fallback/test_page_warning.py` runs
-every SHIPPED constant under node against a Proxy that throws on anything else).
+`document.body`, `getAttribute`, `closest`, `parentElement`, `children`, `childNodes`, `nodeType`, `textContent`, `innerText`, `checkVisibility`, `matches`, `classList`, `setTimeout` and `Promise`,
+and, for the fingerprint, their own `toString`, `charCodeAt`, `padStart` and `Math.imul` (`ALLOWED_CALLS`; `tests/browser_fallback/test_page_warning.py` runs every SHIPPED constant under node
+against a Proxy that throws on anything else).
 
 Pure. Python 3.9+, standard library only."""
 
 import json
+import re
 
 from browser_fallback.ready_content import ABOUT_MIN
 
@@ -80,9 +116,11 @@ WAIT_POLLS = 2                      # at most this many extra waits for `readySt
 KINDS = ("results", "posting", "reply")
 REPLY_MIN = 20                      # characters of the `main` landmark a reply page must hold
 PROSE_WORDS = 5                     # words of a block of prose the `banner` rule reads
+FN_NAME = "pageWarning"             # the name of the script's one async function expression (`fp` is a fingerprint of its own source)
+POST_CLASS = "feed-shared-update-v2"  # the class token of a feed post, a content region (read on a live feed, 2026-11-27)
 
 # INFERRED, never seen on a real warning page: lower-case phrases of the warning pages LinkedIn is reported to show, with straight apostrophes (the script folds curly ones and runs of
-# white space before it matches). They are matched in ALL the page's text. The rule does not rest on them: they are the second net.
+# white space before it matches). They are matched only OUTSIDE the content regions (a card, the job-detail block, a feed post). The rule does not rest on them: they are the second net.
 PHRASES = {
     "challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick",
                   "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human",
@@ -96,6 +134,18 @@ PHRASES = {
     "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired",
                 "you've been signed out", "you have been signed out", "log in to continue", "please sign in"],
 }
+# THE TWO STRENGTHS (jobsearch 0.95.2, dev 1090; the coordinator's ruling on review finding F3). A STRONG phrase is a sentence of LinkedIn's own about the reader's account or session
+# ("account has been restricted", "too many requests", "sign in to view"): it is evidence anywhere outside the content regions. An ORDINARY-VOCABULARY phrase is English an employer, a recruiter
+# or a poster also writes ("third-party software", "automated activity", "rate limit", "welcome back", "security check"): it is evidence only in LOUD text (a shown dialog, a speaking
+# notice, a banner element) or on an INTERSTITIAL (a page with no content region and no `main`). Anywhere else it is recorded in `phrases` with `in_region: true`, which means NOT EVIDENCE.
+ORDINARY_PHRASES = ["security check", "security verification", "captcha", "verify your identity", "confirm your identity",
+                    "unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in",
+                    "ungewoehnliche aktivitaet", "ungewöhnliche aktivität", "actividad inusual", "activité inhabituelle", "atividade incomum",
+                    "reached the limit", "search limit", "weekly limit", "monthly limit", "rate limit", "hit your limit",
+                    "prohibited software", "third-party software", "automated activity", "temporarily limited", "limit your access",
+                    "welcome back", "session expired"]
+# INFERRED from public 301 (dev 1084), never seen by a maintainer: the sentences LinkedIn is reported to show in place of a removed posting. Lower-case, straight apostrophes, as `PHRASES`.
+REMOVED_PHRASES = ["may not be valid or the posting has been removed", "this job is no longer available"]
 SEVERITY = ("challenge", "unusual-activity", "usage-limit", "restricted", "sign-in")      # the most severe kind the evidence names is the verdict's
 PATH_KINDS = (("/checkpoint", "challenge"), ("/authwall", "sign-in"), ("/uas/", "sign-in"), ("/login", "sign-in"), ("/signup", "sign-in"))
 KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/")}
@@ -118,22 +168,25 @@ LAYOUT = MAIN + ', nav, header, footer, aside, [role="navigation"], [role="banne
 BLOCKS = 'div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog'
 NOISE = 'script, style, noscript, template, code, svg'
 BROWSER_PROTOS = ("", "about:", "chrome-error:", "chrome:", "edge:", "data:", "blob:")
-COMMON_KEYS = ("proto", "host", "path", "ready", "password", "challenge", "modal", "notice", "banner", "lang", "kinds")
-KIND_KEYS = {"results": ("cards", "text", "dismiss"), "posting": ("about",), "reply": ("region",)}
-STR_KEYS = ("proto", "host", "path", "lang")
+COMMON_KEYS = ("proto", "host", "path", "ready", "password", "challenge", "modal", "notice", "banner", "lang", "kinds", "phrases", "fp")
+KIND_KEYS = {"results": ("cards", "text", "dismiss"), "posting": ("about", "removed"), "reply": ("region",)}
+STR_KEYS = ("proto", "host", "path", "lang", "fp")
 INT_KEYS = ("password", "challenge", "modal", "notice", "banner", "cards", "text", "dismiss", "about", "region")
+PHRASE_KEYS = ("kind", "phrase", "in_region")
 READ_KEYS = {kind: COMMON_KEYS + KIND_KEYS[kind] for kind in KINDS}
 # Every `reason=` word that can follow `WARNING unclear`.
 REASONS = ("shape", "changing", "not-linkedin", "loading", "wrong-path", "language", "modal", "notice", "banner", "no-cards", "cards-without-text", "no-dismiss", "no-about", "no-main")
+REFUSED_REASON = "not-the-script"   # `REFUSED reason=...`: the result did not come from the shipped script (its `fp` differs or is absent)
 
 # The only identifiers the scripts may reference: documentation the test's own failure points back to. The test derives what each constant really contains and holds it to this list.
+# `toString`, `charCodeAt`, `padStart`, `imul` and `Set` are the fingerprint's and the region walk's; `childNodes` and `nodeType` read the own text of an element that holds a region.
 ALLOWED_CALLS = ("location.protocol", "location.hostname", "location.pathname", "document.readyState", "document.querySelectorAll", "document.body",
-                 "getAttribute", "closest", "parentElement", "children", "textContent", "innerText", "querySelectorAll", "setTimeout", "Promise",
-                 "checkVisibility", "matches", "classList")
+                 "getAttribute", "closest", "parentElement", "children", "childNodes", "nodeType", "textContent", "innerText", "querySelectorAll", "setTimeout", "Promise",
+                 "checkVisibility", "matches", "classList", "toString", "charCodeAt", "padStart", "imul", "Set")
 
-# The one template. `@@CONSTS@@` is the tables above, JSON-quoted (one source: the test checks each is in the constant); `@@FOLD@@` the apostrophes it folds; `@@EXTRA@@` the facts a kind
-# adds to a read. Nothing else is a hole.
-SCRIPT = r"""(async () => {
+# The one template: a NAMED async function expression, so that `pageWarning.toString()` is its own source. `@@CONSTS@@` is the tables above, JSON-quoted (one source: the test checks each is in
+# the constant); `@@FOLD@@` the apostrophes it folds; `@@EXTRA@@` the facts a kind adds to a read. The shipped script is `(` + this + `)()`. Nothing else is a hole.
+FUNCTION = r"""async function pageWarning() {
   const @@CONSTS@@;
   const lower = s => (s || '').toLowerCase();
   const norm = s => lower(s).replace(/[@@FOLD@@]/g, "'").replace(/\s+/g, ' ').trim();
@@ -141,10 +194,16 @@ SCRIPT = r"""(async () => {
   const shown = e => (typeof e.checkVisibility === 'function') ? e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
   const token = new RegExp(TOKEN);
   const sleep = () => new Promise(r => setTimeout(r, GAP));
+  const fp = (() => {
+    let h = 0x811c9dc5;
+    const s = pageWarning.toString().replace(/\s+/g, '');
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  })();
   const read = () => {
     const keyOf = e => e.getAttribute('componentkey') || e.getAttribute('data-occludable-job-id') || e.getAttribute('data-job-id');
     const dismissed = e => e.querySelectorAll(DISMISS).length > 0 || (!!e.closest('li') && e.closest('li').querySelectorAll(DISMISS).length > 0);
-    const at = Object.create(null), cards = [], regions = [];
+    const at = Object.create(null), cards = [], regions = [], content = [];
     for (const e of Array.from(document.querySelectorAll(IDS))) {
       const id = keyOf(e);
       if (!id) continue;
@@ -153,13 +212,14 @@ SCRIPT = r"""(async () => {
       if (text(e).length > c.t.length) c.t = text(e);
       c.d = c.d || dismissed(e);
       regions.push(e);
-      if (e.closest('li')) regions.push(e.closest('li'));
+      content.push(e);
+      if (e.closest('li')) { regions.push(e.closest('li')); content.push(e.closest('li')); }
     }
     if (cards.length === 0) {
       const seen = [];
       for (const b of Array.from(document.querySelectorAll(DISMISS))) {
         const c = b.closest('li') || b.parentElement;
-        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); }
+        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); content.push(c); }
       }
     }
     const page = norm(document.body ? text(document.body) : '');
@@ -171,54 +231,101 @@ SCRIPT = r"""(async () => {
       if (!b || b === document.body) continue;
       about = Math.max(about, text(b).length - text(h).length);
       if (b.querySelectorAll(IDS + ', ' + CHROME).length === 0) regions.push(b);
+      if (!b.matches(LAYOUT) && b.querySelectorAll(IDS + ', ' + LAYOUT).length === 0) content.push(b);
+    }
+    for (const e of Array.from(document.querySelectorAll('[class*="' + POST + '"]'))) {
+      if (Array.from(e.classList).includes(POST)) content.push(e);
     }
     const html = document.querySelectorAll('html')[0];
     const real = e => e !== document.body && e !== html && (e.matches(ROLEISH) || Array.from(e.classList).some(t => token.test(t)));
     const speaking = Array.from(document.querySelectorAll(NOTICE)).filter(real).concat(Array.from(document.querySelectorAll(LIVE)).filter(e => e.getAttribute('aria-live') !== 'off'));
+    const dialogs = Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0);
+    const spoken = speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i);
     const inRegion = e => { for (let p = e; p; p = p.parentElement) { if (regions.includes(p)) return true; } return !!e.closest(LAYOUT); };
     let banner = 0;
+    const loud = [];
     for (const e of Array.from(document.querySelectorAll('*'))) {
       if (e.querySelectorAll(BLOCKS).length !== 0 || e.closest(NOISE)) continue;
       const t = norm(e.innerText);
-      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) banner++;
+      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) { banner++; loud.push(t); }
+    }
+    const outside = [];
+    for (const e of dialogs.concat(spoken)) { outside.push(norm(text(e))); loud.push(norm(text(e))); }
+    const bare = content.length === 0 && document.querySelectorAll(MAIN).length === 0;
+    const owned = new Set(content), holders = new Set();
+    for (const r of content) { for (let p = r.parentElement; p; p = p.parentElement) holders.add(p); }
+    const walk = e => {
+      if (owned.has(e) || !shown(e)) return;
+      if (!holders.has(e)) { outside.push(norm(text(e))); return; }
+      for (const n of Array.from(e.childNodes)) { if (n.nodeType === 3) outside.push(norm(n.textContent)); }
+      for (const c of Array.from(e.children)) walk(c);
+    };
+    if (document.body) walk(document.body);
+    const inside = content.filter(shown).map(r => norm(text(r)));
+    const phrases = [];
+    for (const k of Object.keys(PHRASES)) {
+      for (const p of PHRASES[k]) {
+        const hit = (ORDINARY.includes(p) && !bare ? loud : outside).some(t => t.includes(p));
+        if (hit) phrases.push({kind: k, phrase: p, in_region: false});
+        if (inside.some(t => t.includes(p)) || (!hit && outside.some(t => t.includes(p)))) phrases.push({kind: k, phrase: p, in_region: true});
+      }
     }
     return {proto: location.protocol, host: location.hostname, path: location.pathname, ready: document.readyState === 'complete',
             password: document.querySelectorAll(PASSWORD).length, challenge: Array.from(document.querySelectorAll(CHALLENGE)).filter(shown).length,
-            modal: Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0).length,
-            notice: speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i).length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
-            kinds: Object.keys(PHRASES).filter(k => PHRASES[k].some(p => page.includes(p))), @@EXTRA@@};
+            modal: dialogs.length, notice: spoken.length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
+            kinds: Object.keys(PHRASES).filter(k => phrases.some(x => x.kind === k && !x.in_region)), phrases: phrases, fp: fp, @@EXTRA@@};
   };
   for (let i = 0; i < WAIT && document.readyState !== 'complete'; i++) await sleep();
   const first = read();
   await sleep();
   return {first: first, second: read()};
-})()"""
+}"""
 
 # The typographic apostrophes the script folds to a straight one (U+2018, U+2019, U+02BC), written as JS escapes so the constant stays ASCII.
 FOLD = "\\" + "u2018" + "\\" + "u2019" + "\\" + "u02bc"
 
 _EXTRA = {
     "results": "cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length",
-    "posting": "about: about",
+    "posting": "about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p)))",
     "reply": "region: Array.from(document.querySelectorAll(MAIN)).reduce((m, e) => Math.max(m, text(e).length), 0)",
 }
 
 
 def _consts():
     """The script's `const` list: every table of this module, JSON-quoted, under the name the script uses."""
-    pairs = (("GAP", GAP_MS), ("WAIT", WAIT_POLLS), ("PHRASES", PHRASES), ("IDS", CARD_IDS), ("DISMISS", DISMISS), ("CHALLENGE", CHALLENGE), ("MODAL", MODAL), ("PASSWORD", PASSWORD),
-             ("NOTICE", NOTICE), ("ROLEISH", ROLEISH), ("TOKEN", TOKEN), ("LIVE", LIVE), ("MAIN", MAIN), ("CHROME", LAYOUT.replace(MAIN + ", ", "")), ("LAYOUT", LAYOUT), ("BLOCKS", BLOCKS), ("NOISE", NOISE), ("PROSE", PROSE_WORDS))
+    pairs = (("GAP", GAP_MS), ("WAIT", WAIT_POLLS), ("PHRASES", PHRASES), ("ORDINARY", ORDINARY_PHRASES), ("REMOVED", REMOVED_PHRASES), ("POST", POST_CLASS), ("IDS", CARD_IDS), ("DISMISS", DISMISS), ("CHALLENGE", CHALLENGE),
+             ("MODAL", MODAL), ("PASSWORD", PASSWORD), ("NOTICE", NOTICE), ("ROLEISH", ROLEISH), ("TOKEN", TOKEN), ("LIVE", LIVE), ("MAIN", MAIN), ("CHROME", LAYOUT.replace(MAIN + ", ", "")),
+             ("LAYOUT", LAYOUT), ("BLOCKS", BLOCKS), ("NOISE", NOISE), ("PROSE", PROSE_WORDS))
     return ", ".join("%s = %s" % (name, json.dumps(value)) for name, value in pairs)
 
 
-def render(kind):
-    """The script of page kind `kind`. `ValueError` on a kind that is not one of `KINDS`: a typo is loud, never rendered."""
+def function_source(kind):
+    """The async function expression of page kind `kind`, from `async` to its closing brace: exactly what `pageWarning.toString()` returns in the browser. `ValueError` on a kind that is not one of `KINDS`:
+    a typo is loud, never rendered."""
     if kind not in KINDS:
         raise ValueError("unknown page kind %r; the kinds are %s" % (kind, ", ".join(KINDS)))
-    return SCRIPT.replace("@@CONSTS@@", _consts()).replace("@@FOLD@@", FOLD).replace("@@EXTRA@@", _EXTRA[kind])
+    return FUNCTION.replace("@@CONSTS@@", _consts()).replace("@@FOLD@@", FOLD).replace("@@EXTRA@@", _EXTRA[kind])
+
+
+def render(kind):
+    """The script of page kind `kind`: its function expression, called. `ValueError` on a kind that is not one of `KINDS`."""
+    return "(" + function_source(kind) + ")()"
+
+
+_JS_SPACE = re.compile("[\t\n\u000b\u000c\r    -     　﻿]+")        # JavaScript's `\s`, not Python's
+
+
+def fingerprint_of(source):
+    """The fingerprint the script computes of its own source: all white space removed, FNV-1a 32 bit over the UTF-16 code units, eight lower-case hex digits."""
+    squashed = _JS_SPACE.sub("", source).encode("utf-16-le")
+    h = 0x811C9DC5
+    for i in range(0, len(squashed), 2):
+        h = ((h ^ (squashed[i] | squashed[i + 1] << 8)) * 0x01000193) & 0xFFFFFFFF
+    return "%08x" % h
 
 
 _RENDERED = {}
+_FINGERPRINTS = {}
 
 
 def script(kind):
@@ -226,6 +333,13 @@ def script(kind):
     if kind not in _RENDERED:
         _RENDERED[kind] = render(kind)
     return _RENDERED[kind]
+
+
+def fingerprint(kind):
+    """The `fp` a read of the shipped script of `kind` carries. `ValueError` on an unknown kind."""
+    if kind not in _FINGERPRINTS:
+        _FINGERPRINTS[kind] = fingerprint_of(function_source(kind))
+    return _FINGERPRINTS[kind]
 
 
 def __getattr__(name):
@@ -241,8 +355,15 @@ def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
+def _phrase_ok(p):
+    """One entry of `phrases`: exactly `{kind, phrase, in_region}`, a word of `PHRASES[kind]` and a real boolean."""
+    return (isinstance(p, dict) and set(p) == set(PHRASE_KEYS) and isinstance(p["kind"], str) and p["kind"] in PHRASES and isinstance(p["phrase"], str)
+            and p["phrase"] in PHRASES[p["kind"]] and isinstance(p["in_region"], bool))
+
+
 def _well_formed(read, kind):
-    """True when `read` is exactly the shape the script of `kind` returns: its keys, the right types, `text` and `dismiss` no more than `cards`, `kinds` a list of known kinds."""
+    """True when `read` is exactly the shape the script of `kind` returns: its keys, the right types, `text` and `dismiss` no more than `cards`, `kinds` a list of known kinds, `phrases` a list of
+    vocabulary words with a boolean `in_region`, `removed` a list of `REMOVED_PHRASES`."""
     if not isinstance(read, dict) or set(read) != set(READ_KEYS[kind]):
         return False
     if not all(isinstance(read[k], str) for k in STR_KEYS) or not isinstance(read["ready"], bool):
@@ -251,7 +372,11 @@ def _well_formed(read, kind):
         return False
     if kind == "results" and (read["text"] > read["cards"] or read["dismiss"] > read["cards"]):
         return False
-    return isinstance(read["kinds"], list) and all(k in PHRASES for k in read["kinds"])
+    if kind == "posting" and not (isinstance(read["removed"], list) and all(isinstance(w, str) and w in REMOVED_PHRASES for w in read["removed"])):
+        return False
+    if not (isinstance(read["phrases"], list) and all(_phrase_ok(p) for p in read["phrases"])):
+        return False
+    return isinstance(read["kinds"], list) and all(isinstance(k, str) and k in PHRASES for k in read["kinds"])
 
 
 def _on_linkedin(host):
@@ -264,7 +389,7 @@ def _english(lang):
 
 
 def _evidence(read):
-    """The warning kinds one read names: from the address, a challenge frame or form, a password input and the phrases on the page."""
+    """The warning kinds one read names: from the address, a challenge frame or form, a password input and the phrases outside the content regions."""
     kinds = set(read["kinds"])
     path = read["path"]
     kinds.update(kind for prefix, kind in PATH_KINDS if path.startswith(prefix))
@@ -276,7 +401,8 @@ def _evidence(read):
 
 
 def _unclear_reason(read, kind):
-    """The word of the first rule an equal, LinkedIn, kind-less-of-evidence read breaks, or None when the page is recognized as an ordinary page of `kind` with nothing unexplained on it."""
+    """The word of the first rule an equal, LinkedIn, kind-less-of-evidence read breaks, or None when the page is recognized as an ordinary page of `kind` with nothing unexplained on it. For a posting
+    whose block is absent and which holds one of LinkedIn's removed-posting sentences it is `"removed"`, which is not a reason word and not a warning."""
     if not read["ready"]:
         return "loading"
     if not read["path"].startswith(KIND_PATHS[kind]):
@@ -293,53 +419,85 @@ def _unclear_reason(read, kind):
             return "cards-without-text"
         return "no-dismiss" if read["dismiss"] != read["cards"] else None
     if kind == "posting":
-        return "no-about" if read["about"] < ABOUT_MIN else None
+        if read["about"] >= ABOUT_MIN:
+            return None
+        return "removed" if read["about"] == 0 and read["removed"] else "no-about"
     return "no-main" if read["region"] < REPLY_MIN else None
 
 
-def judge_reason(raw, tool_error=False, kind="results"):
-    """`(word, warning kind, cards, reason)`: `("ordinary", None, cards or None, None)`, `("warning", kind, None, reason or None)` or `("no-page", None, None, None)` for what the script of `kind`
-    returned (`raw`: its result as text, or an already-parsed value). `tool_error=True` says the tool call itself failed (an error, a timeout) and is the only way to a `no-page` that is not the
-    browser's own page: text that is not JSON is `warning unclear`. `reason` is set for `unclear` and for no other kind. `ValueError` on a `kind` that is not one of `KINDS`."""
+def _decisive(read, warn):
+    """The phrases a warning of kind `warn` was decided by (outside the content regions, of that kind) followed by the in-region ones, or `[]` when no phrase decided it."""
+    decisive = [dict(p) for p in read["phrases"] if not p["in_region"] and p["kind"] == warn]
+    return decisive + [dict(p) for p in read["phrases"] if p["in_region"]] if decisive else []
+
+
+def _judge(raw, tool_error, kind):
+    """`(word, warning kind, cards, reason, phrases)`: the five-part answer behind `judge_reason` and `phrases_for` (see `judge_reason`; `word` is also `removed` or `refused`)."""
     if kind not in KINDS:
         raise ValueError("unknown page kind %r; the kinds are %s" % (kind, ", ".join(KINDS)))
     if tool_error:
-        return "no-page", None, None, None
+        return "no-page", None, None, None, []
     value = raw
     if isinstance(raw, (str, bytes, bytearray)):
         try:
             value = json.loads(raw)
         except (TypeError, ValueError):
-            return "warning", "unclear", None, "shape"
-    if not isinstance(value, dict) or set(value) != {"first", "second"} or not (_well_formed(value["first"], kind) and _well_formed(value["second"], kind)):
-        return "warning", "unclear", None, "shape"
+            return "warning", "unclear", None, "shape", []
+    if not isinstance(value, dict) or set(value) != {"first", "second"} or not (isinstance(value["first"], dict) and isinstance(value["second"], dict)):
+        return "warning", "unclear", None, "shape", []
     first, second = value["first"], value["second"]
+    want = fingerprint(kind)
+    if first.get("fp") != want or second.get("fp") != want:
+        return "refused", None, None, REFUSED_REASON, []      # not the shipped script's own answer: nothing is said about the page
+    if not (_well_formed(first, kind) and _well_formed(second, kind)):
+        return "warning", "unclear", None, "shape", []
     if first != second:
-        return "warning", "unclear", None, "changing"        # the page was still changing between the two reads
+        return "warning", "unclear", None, "changing", []     # the page was still changing between the two reads
     if first["proto"] in BROWSER_PROTOS:
-        return "no-page", None, None, None                   # a page of the browser itself: no LinkedIn page was shown
+        return "no-page", None, None, None, []                # a page of the browser itself: no LinkedIn page was shown
     if not _on_linkedin(first["host"]):
-        return "warning", "unclear", None, "not-linkedin"
+        return "warning", "unclear", None, "not-linkedin", []
     kinds = _evidence(first)
     if kinds:
-        return "warning", next(k for k in SEVERITY if k in kinds), None, None
+        warn = next(k for k in SEVERITY if k in kinds)
+        return "warning", warn, None, None, _decisive(first, warn)
     reason = _unclear_reason(first, kind)
+    if reason == "removed":
+        return "removed", None, None, None, []
     if reason:
-        return "warning", "unclear", None, reason
-    return "ordinary", None, (first["cards"] if kind == "results" else None), None
+        return "warning", "unclear", None, reason, []
+    return "ordinary", None, (first["cards"] if kind == "results" else None), None, []
+
+
+def judge_reason(raw, tool_error=False, kind="results"):
+    """`(word, warning kind, cards, reason)`: `("ordinary", None, cards or None, None)`, `("warning", kind, None, reason or None)`, `("no-page", None, None, None)`, and two words only the script's own
+    answer can reach: `("removed", None, None, None)` (a posting LinkedIn shows as removed) and `("refused", None, None, "not-the-script")` (the answer did not come from the shipped script) for what the
+    script of `kind` returned (`raw`: its result as text, or an already-parsed value). `tool_error=True` says the tool call itself failed (an error, a timeout) and is the only way to a `no-page` that is
+    not the browser's own page: text that is not JSON is `warning unclear`. `reason` is set for `unclear` and for no other kind. `ValueError` on a `kind` that is not one of `KINDS`."""
+    return _judge(raw, tool_error, kind)[:4]
 
 
 def judge(raw, tool_error=False, kind="results"):
-    """`judge_reason` without the reason: `("ordinary", None, cards)`, `("warning", kind, None)` or `("no-page", None, None)`. The shape the journal's `search-warning` step reads."""
+    """`judge_reason` without the reason: `("ordinary", None, cards)`, `("warning", kind, None)` or `("no-page", None, None)` (and `removed`, `refused`). The shape the journal's `search-warning` step reads."""
     word, warn, cards, _ = judge_reason(raw, tool_error, kind)
     return word, warn, cards
 
 
+def phrases_for(raw, kind="results", tool_error=False):
+    """The `phrases` a warning's journal row records: `[{kind, phrase, in_region}]`, the phrases that decided it (outside the content regions, of the verdict's kind) and the in-region ones, or `[]` when
+    no phrase decided the verdict (a verdict of another word, or a warning from a rule that names none). Words of `PHRASES` only, never page text."""
+    return _judge(raw, tool_error, kind)[4]
+
+
 def verdict(raw, kind="results", tool_error=False):
-    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply), `WARNING <kind>[ reason=<word>]` or `NO-PAGE`: the one line the steps act on (see `judge_reason`)."""
+    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply), `REMOVED` (posting), `WARNING <kind>[ reason=<word>]`, `REFUSED reason=not-the-script` or `NO-PAGE`: the one line the steps act on (see `judge_reason`)."""
     word, warn, cards, reason = judge_reason(raw, tool_error, kind)
     if word == "ordinary":
         return "ORDINARY cards=%d" % cards if kind == "results" else "ORDINARY"
+    if word == "removed":
+        return "REMOVED"
+    if word == "refused":
+        return "REFUSED reason=%s" % reason
     if word == "warning":
         return "WARNING %s%s" % (warn, " reason=%s" % reason if reason else "")
     return "NO-PAGE"

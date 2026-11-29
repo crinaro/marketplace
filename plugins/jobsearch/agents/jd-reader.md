@@ -183,12 +183,21 @@ ordinary posting ends this run's LinkedIn work at once. **For every role whose a
 is never judged), once its page has loaded, is sized and its wait has answered (whatever it answered), and **before `get_page_text`, `read_page`, `find` or any record call**:
 
 1. **Get the script once per dispatch:** `~/.claude/jobsearch/run search_page.py print warning-posting`. It is read-only (it clicks, scrolls, types, requests and navigates nothing). Run it exactly as printed.
+   **Only the printed script is judged (jobsearch 0.95.2, dev 1082): never copy, trim, edit, shorten or re-type it, and never write, re-type or assemble a result.** The script reports a fingerprint of its own
+   source, and a result that is not its own is refused (step 4).
 2. **Run it** with that browser's `javascript_tool` (`mcp__Claude_Browser__javascript_tool` or `mcp__claude-in-chrome__javascript_tool`, always with your own `tabId`), once for the page.
 3. **Hand its whole result to** `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <run id> --kind posting --result '<that result>'` (`--tool-error` instead of `--result` when the call itself failed).
    **A tool error, a timeout, an empty or unreadable result and a judge that fails are warnings** (`STOP LINKEDIN WARNING kind=unclear reason=tool-error|empty-result|unparsable-verdict|judge-error`): never a reason to
    run the script again or to read the page yourself. Only the browser's own page is `PAGE NO-PAGE`.
 4. **Obey its first words, never your own reading of the page:**
    - `PAGE ORDINARY` (exit 0): go on, and read the page as the sections around this one say.
+   - **`PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)` (exit 0): not a warning.** LinkedIn's own page says the posting is gone, and nothing was written by the check. Record the role
+     `~/.claude/jobsearch/run record.py read-failed <opp_id> --run <run id> --url <the address you tried> --via render --outcome dead-link --evidence "PAGE REMOVED (the page check)" --page-result "chars=0"`
+     (the table below: a not-found or removed page; the check read the page, you did not, so the evidence is its line and the count is 0), and go on to the next role. A dead link settles the role
+     `gone` until a later read reopens it. Do not read the page for a description.
+   - **`PAGE REFUSED reason=not-the-script. ...` (exit 2): the result was not the printed script's own** (a copy, an edit, a re-typed or assembled result). Nothing was recorded and the scheduled search is
+     not affected. Take nothing from the page and **record nothing for this role** (no `read-jd`, no `read-failed`, no `not-attempted` call); you may run the printed script once more on the same page,
+     exactly as printed, and hand over its whole result. **If that is refused too, stop the LinkedIn work of this dispatch:** close your tab, open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), record nothing more for it, hand back what you already recorded (every role or search you did not reach is held for the next run) and return. Never retry more than once.
    - `PAGE NO-PAGE: no LinkedIn page was shown (nothing recorded)` (exit 0): the browser showed a page of its own. Nothing was written. Go on as the wait and the gate say for a page that did not come.
    - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted|unclear>[ reason=<word>]. ...` (exit 3): STOP.** Take nothing from the page, and do not retry it, reopen it, wait on it,
      sign in, answer it or click on it. Clear the size and close your tab. **Record NOTHING for this role** (no `read-jd`, no `read-failed`, no `not-attempted`: it is not a failed read, and `login-wall` and `challenge`

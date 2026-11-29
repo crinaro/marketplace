@@ -489,7 +489,13 @@ the first click this gate is not asked again:** a stall then is §"A CONFIRMED R
 ### The page scripts (four fenced constants; dev 1064, 1065, jobsearch 0.94.0)
 
 Four constants, each byte-equal to its shipped source (`search_page.py print warning|warning-posting|warning-reply|links`; a test asserts the equality of every fence). They are READ-ONLY: they click, scroll,
-type, request and navigate nothing, and each runs on an already loaded page, on the pass's own executor. A page script judges a page; **you never read its result yourself, a script does**:
+type, request and navigate nothing, and each runs on an already loaded page, on the pass's own executor. A page script judges a page; **you never read its result yourself, a script does**.
+
+**Only the printed script is judged (jobsearch 0.95.2, dev 1082).** Each script reports a fingerprint of its own source, and the judge refuses any result whose fingerprint is not the shipped script's.
+So **never copy, trim, edit, shorten, re-type or paraphrase a script, and never write, re-type, assemble or "fix up" a result: run the fenced text exactly as it stands, once, and hand over the whole result
+exactly as the tool returned it.** A result you assembled, or one from a copy you changed, is `PAGE REFUSED reason=not-the-script` (exit 2; nothing is recorded, the scheduled search stays on, and the
+page is not read). **On that line take nothing from the page** (no `QUERY`, `ROLE`, `VIEW` or name from it): you may run the fenced script once more on the same page, exactly as it stands, and if that
+is refused too, take nothing from the page and open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), hand back what you already hold (every role or search you did not reach is held for the next run) and return. Never retry more than once.
 
 - **`WARN_JS`** (`page-warning`) judges a `/jobs/` results page; its result goes to `linkedin_sweep.py search-warning`. The search pass's.
 - **The reply script** (`page-warning-reply`) judges a page of the reply pass (a list surface, a thread, the notifications); its result goes to `linkedin_sweep.py page-warning --kind reply`. The reply pass's.
@@ -499,18 +505,24 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
 
 <!-- page-warning:begin -->
 ```js
-(async () => {
-  const GAP = 2500, WAIT = 2, PHRASES = {"challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick", "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human", "bestaetigen sie ihre identitaet", "best\u00e4tigen sie ihre identit\u00e4t", "verifica tu identidad", "v\u00e9rifiez votre identit\u00e9"], "unusual-activity": ["unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum"], "usage-limit": ["commercial use limit", "reached the limit", "search limit", "weekly limit", "monthly limit", "upgrade to see more", "too many requests", "rate limit", "hit your limit", "too many searches"], "restricted": ["account has been restricted", "account is restricted", "temporarily restricted", "restricted your account", "prohibited software", "third-party software", "automated activity", "limited your access", "temporarily limited", "access has been limited", "limit your access", "zugriff eingeschraenkt"], "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired", "you've been signed out", "you have been signed out", "log in to continue", "please sign in"]}, IDS = "[componentkey^=\"job-card-component-ref-\"], [data-occludable-job-id], [data-job-id]", DISMISS = "button[aria-label^=\"Dismiss\"]", CHALLENGE = "iframe[src*=\"captcha\"], iframe[src*=\"challenge\"], iframe[src*=\"arkose\"], iframe[src*=\"recaptcha\"], form[action*=\"checkpoint\"], form[action*=\"challenge\"]", MODAL = "[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"], dialog[open]", PASSWORD = "input[type=\"password\"]", NOTICE = "[role=\"alert\"], [role=\"status\"], [class*=\"toast\"], [class*=\"authwall\"], [class*=\"captcha\"], [class*=\"global-alert\"]", ROLEISH = "[role=\"alert\"], [role=\"status\"]", TOKEN = "authwall|captcha|(^|[-_])(toast|global-alert)($|--|__|-item)", LIVE = "[aria-live]", MAIN = "main, [role=\"main\"]", CHROME = "nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", LAYOUT = "main, [role=\"main\"], nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", BLOCKS = "div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog", NOISE = "script, style, noscript, template, code, svg", PROSE = 5;
+(async function pageWarning() {
+  const GAP = 2500, WAIT = 2, PHRASES = {"challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick", "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human", "bestaetigen sie ihre identitaet", "best\u00e4tigen sie ihre identit\u00e4t", "verifica tu identidad", "v\u00e9rifiez votre identit\u00e9"], "unusual-activity": ["unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum"], "usage-limit": ["commercial use limit", "reached the limit", "search limit", "weekly limit", "monthly limit", "upgrade to see more", "too many requests", "rate limit", "hit your limit", "too many searches"], "restricted": ["account has been restricted", "account is restricted", "temporarily restricted", "restricted your account", "prohibited software", "third-party software", "automated activity", "limited your access", "temporarily limited", "access has been limited", "limit your access", "zugriff eingeschraenkt"], "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired", "you've been signed out", "you have been signed out", "log in to continue", "please sign in"]}, ORDINARY = ["security check", "security verification", "captcha", "verify your identity", "confirm your identity", "unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum", "reached the limit", "search limit", "weekly limit", "monthly limit", "rate limit", "hit your limit", "prohibited software", "third-party software", "automated activity", "temporarily limited", "limit your access", "welcome back", "session expired"], REMOVED = ["may not be valid or the posting has been removed", "this job is no longer available"], POST = "feed-shared-update-v2", IDS = "[componentkey^=\"job-card-component-ref-\"], [data-occludable-job-id], [data-job-id]", DISMISS = "button[aria-label^=\"Dismiss\"]", CHALLENGE = "iframe[src*=\"captcha\"], iframe[src*=\"challenge\"], iframe[src*=\"arkose\"], iframe[src*=\"recaptcha\"], form[action*=\"checkpoint\"], form[action*=\"challenge\"]", MODAL = "[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"], dialog[open]", PASSWORD = "input[type=\"password\"]", NOTICE = "[role=\"alert\"], [role=\"status\"], [class*=\"toast\"], [class*=\"authwall\"], [class*=\"captcha\"], [class*=\"global-alert\"]", ROLEISH = "[role=\"alert\"], [role=\"status\"]", TOKEN = "authwall|captcha|(^|[-_])(toast|global-alert)($|--|__|-item)", LIVE = "[aria-live]", MAIN = "main, [role=\"main\"]", CHROME = "nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", LAYOUT = "main, [role=\"main\"], nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", BLOCKS = "div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog", NOISE = "script, style, noscript, template, code, svg", PROSE = 5;
   const lower = s => (s || '').toLowerCase();
   const norm = s => lower(s).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ').trim();
   const text = e => (e.innerText || '').trim();
   const shown = e => (typeof e.checkVisibility === 'function') ? e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
   const token = new RegExp(TOKEN);
   const sleep = () => new Promise(r => setTimeout(r, GAP));
+  const fp = (() => {
+    let h = 0x811c9dc5;
+    const s = pageWarning.toString().replace(/\s+/g, '');
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  })();
   const read = () => {
     const keyOf = e => e.getAttribute('componentkey') || e.getAttribute('data-occludable-job-id') || e.getAttribute('data-job-id');
     const dismissed = e => e.querySelectorAll(DISMISS).length > 0 || (!!e.closest('li') && e.closest('li').querySelectorAll(DISMISS).length > 0);
-    const at = Object.create(null), cards = [], regions = [];
+    const at = Object.create(null), cards = [], regions = [], content = [];
     for (const e of Array.from(document.querySelectorAll(IDS))) {
       const id = keyOf(e);
       if (!id) continue;
@@ -519,13 +531,14 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
       if (text(e).length > c.t.length) c.t = text(e);
       c.d = c.d || dismissed(e);
       regions.push(e);
-      if (e.closest('li')) regions.push(e.closest('li'));
+      content.push(e);
+      if (e.closest('li')) { regions.push(e.closest('li')); content.push(e.closest('li')); }
     }
     if (cards.length === 0) {
       const seen = [];
       for (const b of Array.from(document.querySelectorAll(DISMISS))) {
         const c = b.closest('li') || b.parentElement;
-        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); }
+        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); content.push(c); }
       }
     }
     const page = norm(document.body ? text(document.body) : '');
@@ -537,22 +550,49 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
       if (!b || b === document.body) continue;
       about = Math.max(about, text(b).length - text(h).length);
       if (b.querySelectorAll(IDS + ', ' + CHROME).length === 0) regions.push(b);
+      if (!b.matches(LAYOUT) && b.querySelectorAll(IDS + ', ' + LAYOUT).length === 0) content.push(b);
+    }
+    for (const e of Array.from(document.querySelectorAll('[class*="' + POST + '"]'))) {
+      if (Array.from(e.classList).includes(POST)) content.push(e);
     }
     const html = document.querySelectorAll('html')[0];
     const real = e => e !== document.body && e !== html && (e.matches(ROLEISH) || Array.from(e.classList).some(t => token.test(t)));
     const speaking = Array.from(document.querySelectorAll(NOTICE)).filter(real).concat(Array.from(document.querySelectorAll(LIVE)).filter(e => e.getAttribute('aria-live') !== 'off'));
+    const dialogs = Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0);
+    const spoken = speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i);
     const inRegion = e => { for (let p = e; p; p = p.parentElement) { if (regions.includes(p)) return true; } return !!e.closest(LAYOUT); };
     let banner = 0;
+    const loud = [];
     for (const e of Array.from(document.querySelectorAll('*'))) {
       if (e.querySelectorAll(BLOCKS).length !== 0 || e.closest(NOISE)) continue;
       const t = norm(e.innerText);
-      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) banner++;
+      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) { banner++; loud.push(t); }
+    }
+    const outside = [];
+    for (const e of dialogs.concat(spoken)) { outside.push(norm(text(e))); loud.push(norm(text(e))); }
+    const bare = content.length === 0 && document.querySelectorAll(MAIN).length === 0;
+    const owned = new Set(content), holders = new Set();
+    for (const r of content) { for (let p = r.parentElement; p; p = p.parentElement) holders.add(p); }
+    const walk = e => {
+      if (owned.has(e) || !shown(e)) return;
+      if (!holders.has(e)) { outside.push(norm(text(e))); return; }
+      for (const n of Array.from(e.childNodes)) { if (n.nodeType === 3) outside.push(norm(n.textContent)); }
+      for (const c of Array.from(e.children)) walk(c);
+    };
+    if (document.body) walk(document.body);
+    const inside = content.filter(shown).map(r => norm(text(r)));
+    const phrases = [];
+    for (const k of Object.keys(PHRASES)) {
+      for (const p of PHRASES[k]) {
+        const hit = (ORDINARY.includes(p) && !bare ? loud : outside).some(t => t.includes(p));
+        if (hit) phrases.push({kind: k, phrase: p, in_region: false});
+        if (inside.some(t => t.includes(p)) || (!hit && outside.some(t => t.includes(p)))) phrases.push({kind: k, phrase: p, in_region: true});
+      }
     }
     return {proto: location.protocol, host: location.hostname, path: location.pathname, ready: document.readyState === 'complete',
             password: document.querySelectorAll(PASSWORD).length, challenge: Array.from(document.querySelectorAll(CHALLENGE)).filter(shown).length,
-            modal: Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0).length,
-            notice: speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i).length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
-            kinds: Object.keys(PHRASES).filter(k => PHRASES[k].some(p => page.includes(p))), cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length};
+            modal: dialogs.length, notice: spoken.length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
+            kinds: Object.keys(PHRASES).filter(k => phrases.some(x => x.kind === k && !x.in_region)), phrases: phrases, fp: fp, cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length};
   };
   for (let i = 0; i < WAIT && document.readyState !== 'complete'; i++) await sleep();
   const first = read();
@@ -564,18 +604,24 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
 
 <!-- page-warning-posting:begin -->
 ```js
-(async () => {
-  const GAP = 2500, WAIT = 2, PHRASES = {"challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick", "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human", "bestaetigen sie ihre identitaet", "best\u00e4tigen sie ihre identit\u00e4t", "verifica tu identidad", "v\u00e9rifiez votre identit\u00e9"], "unusual-activity": ["unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum"], "usage-limit": ["commercial use limit", "reached the limit", "search limit", "weekly limit", "monthly limit", "upgrade to see more", "too many requests", "rate limit", "hit your limit", "too many searches"], "restricted": ["account has been restricted", "account is restricted", "temporarily restricted", "restricted your account", "prohibited software", "third-party software", "automated activity", "limited your access", "temporarily limited", "access has been limited", "limit your access", "zugriff eingeschraenkt"], "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired", "you've been signed out", "you have been signed out", "log in to continue", "please sign in"]}, IDS = "[componentkey^=\"job-card-component-ref-\"], [data-occludable-job-id], [data-job-id]", DISMISS = "button[aria-label^=\"Dismiss\"]", CHALLENGE = "iframe[src*=\"captcha\"], iframe[src*=\"challenge\"], iframe[src*=\"arkose\"], iframe[src*=\"recaptcha\"], form[action*=\"checkpoint\"], form[action*=\"challenge\"]", MODAL = "[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"], dialog[open]", PASSWORD = "input[type=\"password\"]", NOTICE = "[role=\"alert\"], [role=\"status\"], [class*=\"toast\"], [class*=\"authwall\"], [class*=\"captcha\"], [class*=\"global-alert\"]", ROLEISH = "[role=\"alert\"], [role=\"status\"]", TOKEN = "authwall|captcha|(^|[-_])(toast|global-alert)($|--|__|-item)", LIVE = "[aria-live]", MAIN = "main, [role=\"main\"]", CHROME = "nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", LAYOUT = "main, [role=\"main\"], nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", BLOCKS = "div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog", NOISE = "script, style, noscript, template, code, svg", PROSE = 5;
+(async function pageWarning() {
+  const GAP = 2500, WAIT = 2, PHRASES = {"challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick", "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human", "bestaetigen sie ihre identitaet", "best\u00e4tigen sie ihre identit\u00e4t", "verifica tu identidad", "v\u00e9rifiez votre identit\u00e9"], "unusual-activity": ["unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum"], "usage-limit": ["commercial use limit", "reached the limit", "search limit", "weekly limit", "monthly limit", "upgrade to see more", "too many requests", "rate limit", "hit your limit", "too many searches"], "restricted": ["account has been restricted", "account is restricted", "temporarily restricted", "restricted your account", "prohibited software", "third-party software", "automated activity", "limited your access", "temporarily limited", "access has been limited", "limit your access", "zugriff eingeschraenkt"], "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired", "you've been signed out", "you have been signed out", "log in to continue", "please sign in"]}, ORDINARY = ["security check", "security verification", "captcha", "verify your identity", "confirm your identity", "unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum", "reached the limit", "search limit", "weekly limit", "monthly limit", "rate limit", "hit your limit", "prohibited software", "third-party software", "automated activity", "temporarily limited", "limit your access", "welcome back", "session expired"], REMOVED = ["may not be valid or the posting has been removed", "this job is no longer available"], POST = "feed-shared-update-v2", IDS = "[componentkey^=\"job-card-component-ref-\"], [data-occludable-job-id], [data-job-id]", DISMISS = "button[aria-label^=\"Dismiss\"]", CHALLENGE = "iframe[src*=\"captcha\"], iframe[src*=\"challenge\"], iframe[src*=\"arkose\"], iframe[src*=\"recaptcha\"], form[action*=\"checkpoint\"], form[action*=\"challenge\"]", MODAL = "[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"], dialog[open]", PASSWORD = "input[type=\"password\"]", NOTICE = "[role=\"alert\"], [role=\"status\"], [class*=\"toast\"], [class*=\"authwall\"], [class*=\"captcha\"], [class*=\"global-alert\"]", ROLEISH = "[role=\"alert\"], [role=\"status\"]", TOKEN = "authwall|captcha|(^|[-_])(toast|global-alert)($|--|__|-item)", LIVE = "[aria-live]", MAIN = "main, [role=\"main\"]", CHROME = "nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", LAYOUT = "main, [role=\"main\"], nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", BLOCKS = "div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog", NOISE = "script, style, noscript, template, code, svg", PROSE = 5;
   const lower = s => (s || '').toLowerCase();
   const norm = s => lower(s).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ').trim();
   const text = e => (e.innerText || '').trim();
   const shown = e => (typeof e.checkVisibility === 'function') ? e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
   const token = new RegExp(TOKEN);
   const sleep = () => new Promise(r => setTimeout(r, GAP));
+  const fp = (() => {
+    let h = 0x811c9dc5;
+    const s = pageWarning.toString().replace(/\s+/g, '');
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  })();
   const read = () => {
     const keyOf = e => e.getAttribute('componentkey') || e.getAttribute('data-occludable-job-id') || e.getAttribute('data-job-id');
     const dismissed = e => e.querySelectorAll(DISMISS).length > 0 || (!!e.closest('li') && e.closest('li').querySelectorAll(DISMISS).length > 0);
-    const at = Object.create(null), cards = [], regions = [];
+    const at = Object.create(null), cards = [], regions = [], content = [];
     for (const e of Array.from(document.querySelectorAll(IDS))) {
       const id = keyOf(e);
       if (!id) continue;
@@ -584,13 +630,14 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
       if (text(e).length > c.t.length) c.t = text(e);
       c.d = c.d || dismissed(e);
       regions.push(e);
-      if (e.closest('li')) regions.push(e.closest('li'));
+      content.push(e);
+      if (e.closest('li')) { regions.push(e.closest('li')); content.push(e.closest('li')); }
     }
     if (cards.length === 0) {
       const seen = [];
       for (const b of Array.from(document.querySelectorAll(DISMISS))) {
         const c = b.closest('li') || b.parentElement;
-        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); }
+        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); content.push(c); }
       }
     }
     const page = norm(document.body ? text(document.body) : '');
@@ -602,22 +649,49 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
       if (!b || b === document.body) continue;
       about = Math.max(about, text(b).length - text(h).length);
       if (b.querySelectorAll(IDS + ', ' + CHROME).length === 0) regions.push(b);
+      if (!b.matches(LAYOUT) && b.querySelectorAll(IDS + ', ' + LAYOUT).length === 0) content.push(b);
+    }
+    for (const e of Array.from(document.querySelectorAll('[class*="' + POST + '"]'))) {
+      if (Array.from(e.classList).includes(POST)) content.push(e);
     }
     const html = document.querySelectorAll('html')[0];
     const real = e => e !== document.body && e !== html && (e.matches(ROLEISH) || Array.from(e.classList).some(t => token.test(t)));
     const speaking = Array.from(document.querySelectorAll(NOTICE)).filter(real).concat(Array.from(document.querySelectorAll(LIVE)).filter(e => e.getAttribute('aria-live') !== 'off'));
+    const dialogs = Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0);
+    const spoken = speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i);
     const inRegion = e => { for (let p = e; p; p = p.parentElement) { if (regions.includes(p)) return true; } return !!e.closest(LAYOUT); };
     let banner = 0;
+    const loud = [];
     for (const e of Array.from(document.querySelectorAll('*'))) {
       if (e.querySelectorAll(BLOCKS).length !== 0 || e.closest(NOISE)) continue;
       const t = norm(e.innerText);
-      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) banner++;
+      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) { banner++; loud.push(t); }
+    }
+    const outside = [];
+    for (const e of dialogs.concat(spoken)) { outside.push(norm(text(e))); loud.push(norm(text(e))); }
+    const bare = content.length === 0 && document.querySelectorAll(MAIN).length === 0;
+    const owned = new Set(content), holders = new Set();
+    for (const r of content) { for (let p = r.parentElement; p; p = p.parentElement) holders.add(p); }
+    const walk = e => {
+      if (owned.has(e) || !shown(e)) return;
+      if (!holders.has(e)) { outside.push(norm(text(e))); return; }
+      for (const n of Array.from(e.childNodes)) { if (n.nodeType === 3) outside.push(norm(n.textContent)); }
+      for (const c of Array.from(e.children)) walk(c);
+    };
+    if (document.body) walk(document.body);
+    const inside = content.filter(shown).map(r => norm(text(r)));
+    const phrases = [];
+    for (const k of Object.keys(PHRASES)) {
+      for (const p of PHRASES[k]) {
+        const hit = (ORDINARY.includes(p) && !bare ? loud : outside).some(t => t.includes(p));
+        if (hit) phrases.push({kind: k, phrase: p, in_region: false});
+        if (inside.some(t => t.includes(p)) || (!hit && outside.some(t => t.includes(p)))) phrases.push({kind: k, phrase: p, in_region: true});
+      }
     }
     return {proto: location.protocol, host: location.hostname, path: location.pathname, ready: document.readyState === 'complete',
             password: document.querySelectorAll(PASSWORD).length, challenge: Array.from(document.querySelectorAll(CHALLENGE)).filter(shown).length,
-            modal: Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0).length,
-            notice: speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i).length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
-            kinds: Object.keys(PHRASES).filter(k => PHRASES[k].some(p => page.includes(p))), about: about};
+            modal: dialogs.length, notice: spoken.length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
+            kinds: Object.keys(PHRASES).filter(k => phrases.some(x => x.kind === k && !x.in_region)), phrases: phrases, fp: fp, about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p)))};
   };
   for (let i = 0; i < WAIT && document.readyState !== 'complete'; i++) await sleep();
   const first = read();
@@ -629,18 +703,24 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
 
 <!-- page-warning-reply:begin -->
 ```js
-(async () => {
-  const GAP = 2500, WAIT = 2, PHRASES = {"challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick", "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human", "bestaetigen sie ihre identitaet", "best\u00e4tigen sie ihre identit\u00e4t", "verifica tu identidad", "v\u00e9rifiez votre identit\u00e9"], "unusual-activity": ["unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum"], "usage-limit": ["commercial use limit", "reached the limit", "search limit", "weekly limit", "monthly limit", "upgrade to see more", "too many requests", "rate limit", "hit your limit", "too many searches"], "restricted": ["account has been restricted", "account is restricted", "temporarily restricted", "restricted your account", "prohibited software", "third-party software", "automated activity", "limited your access", "temporarily limited", "access has been limited", "limit your access", "zugriff eingeschraenkt"], "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired", "you've been signed out", "you have been signed out", "log in to continue", "please sign in"]}, IDS = "[componentkey^=\"job-card-component-ref-\"], [data-occludable-job-id], [data-job-id]", DISMISS = "button[aria-label^=\"Dismiss\"]", CHALLENGE = "iframe[src*=\"captcha\"], iframe[src*=\"challenge\"], iframe[src*=\"arkose\"], iframe[src*=\"recaptcha\"], form[action*=\"checkpoint\"], form[action*=\"challenge\"]", MODAL = "[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"], dialog[open]", PASSWORD = "input[type=\"password\"]", NOTICE = "[role=\"alert\"], [role=\"status\"], [class*=\"toast\"], [class*=\"authwall\"], [class*=\"captcha\"], [class*=\"global-alert\"]", ROLEISH = "[role=\"alert\"], [role=\"status\"]", TOKEN = "authwall|captcha|(^|[-_])(toast|global-alert)($|--|__|-item)", LIVE = "[aria-live]", MAIN = "main, [role=\"main\"]", CHROME = "nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", LAYOUT = "main, [role=\"main\"], nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", BLOCKS = "div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog", NOISE = "script, style, noscript, template, code, svg", PROSE = 5;
+(async function pageWarning() {
+  const GAP = 2500, WAIT = 2, PHRASES = {"challenge": ["security check", "security verification", "verify you are not a robot", "i'm not a robot", "complete the puzzle", "solve this puzzle", "let's do a quick", "captcha", "verify your identity", "confirm your identity", "confirm it's you", "verify it's you", "prove you're human", "prove you are human", "bestaetigen sie ihre identitaet", "best\u00e4tigen sie ihre identit\u00e4t", "verifica tu identidad", "v\u00e9rifiez votre identit\u00e9"], "unusual-activity": ["unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum"], "usage-limit": ["commercial use limit", "reached the limit", "search limit", "weekly limit", "monthly limit", "upgrade to see more", "too many requests", "rate limit", "hit your limit", "too many searches"], "restricted": ["account has been restricted", "account is restricted", "temporarily restricted", "restricted your account", "prohibited software", "third-party software", "automated activity", "limited your access", "temporarily limited", "access has been limited", "limit your access", "zugriff eingeschraenkt"], "sign-in": ["sign in to view", "sign in to continue", "sign in to see", "join now to see", "join linkedin to see", "welcome back", "session has expired", "session expired", "you've been signed out", "you have been signed out", "log in to continue", "please sign in"]}, ORDINARY = ["security check", "security verification", "captcha", "verify your identity", "confirm your identity", "unusual activity", "suspicious activity", "unusual traffic", "detected activity", "unusual sign-in", "ungewoehnliche aktivitaet", "ungew\u00f6hnliche aktivit\u00e4t", "actividad inusual", "activit\u00e9 inhabituelle", "atividade incomum", "reached the limit", "search limit", "weekly limit", "monthly limit", "rate limit", "hit your limit", "prohibited software", "third-party software", "automated activity", "temporarily limited", "limit your access", "welcome back", "session expired"], REMOVED = ["may not be valid or the posting has been removed", "this job is no longer available"], POST = "feed-shared-update-v2", IDS = "[componentkey^=\"job-card-component-ref-\"], [data-occludable-job-id], [data-job-id]", DISMISS = "button[aria-label^=\"Dismiss\"]", CHALLENGE = "iframe[src*=\"captcha\"], iframe[src*=\"challenge\"], iframe[src*=\"arkose\"], iframe[src*=\"recaptcha\"], form[action*=\"checkpoint\"], form[action*=\"challenge\"]", MODAL = "[role=\"dialog\"], [role=\"alertdialog\"], [aria-modal=\"true\"], dialog[open]", PASSWORD = "input[type=\"password\"]", NOTICE = "[role=\"alert\"], [role=\"status\"], [class*=\"toast\"], [class*=\"authwall\"], [class*=\"captcha\"], [class*=\"global-alert\"]", ROLEISH = "[role=\"alert\"], [role=\"status\"]", TOKEN = "authwall|captcha|(^|[-_])(toast|global-alert)($|--|__|-item)", LIVE = "[aria-live]", MAIN = "main, [role=\"main\"]", CHROME = "nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", LAYOUT = "main, [role=\"main\"], nav, header, footer, aside, [role=\"navigation\"], [role=\"banner\"], [role=\"contentinfo\"], [role=\"complementary\"]", BLOCKS = "div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5, h6, header, footer, nav, aside, main, dialog", NOISE = "script, style, noscript, template, code, svg", PROSE = 5;
   const lower = s => (s || '').toLowerCase();
   const norm = s => lower(s).replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ').trim();
   const text = e => (e.innerText || '').trim();
   const shown = e => (typeof e.checkVisibility === 'function') ? e.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}) : true;
   const token = new RegExp(TOKEN);
   const sleep = () => new Promise(r => setTimeout(r, GAP));
+  const fp = (() => {
+    let h = 0x811c9dc5;
+    const s = pageWarning.toString().replace(/\s+/g, '');
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
+    return h.toString(16).padStart(8, '0');
+  })();
   const read = () => {
     const keyOf = e => e.getAttribute('componentkey') || e.getAttribute('data-occludable-job-id') || e.getAttribute('data-job-id');
     const dismissed = e => e.querySelectorAll(DISMISS).length > 0 || (!!e.closest('li') && e.closest('li').querySelectorAll(DISMISS).length > 0);
-    const at = Object.create(null), cards = [], regions = [];
+    const at = Object.create(null), cards = [], regions = [], content = [];
     for (const e of Array.from(document.querySelectorAll(IDS))) {
       const id = keyOf(e);
       if (!id) continue;
@@ -649,13 +729,14 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
       if (text(e).length > c.t.length) c.t = text(e);
       c.d = c.d || dismissed(e);
       regions.push(e);
-      if (e.closest('li')) regions.push(e.closest('li'));
+      content.push(e);
+      if (e.closest('li')) { regions.push(e.closest('li')); content.push(e.closest('li')); }
     }
     if (cards.length === 0) {
       const seen = [];
       for (const b of Array.from(document.querySelectorAll(DISMISS))) {
         const c = b.closest('li') || b.parentElement;
-        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); }
+        if (c && !seen.includes(c)) { seen.push(c); cards.push({t: text(c), d: true}); regions.push(c); content.push(c); }
       }
     }
     const page = norm(document.body ? text(document.body) : '');
@@ -667,22 +748,49 @@ type, request and navigate nothing, and each runs on an already loaded page, on 
       if (!b || b === document.body) continue;
       about = Math.max(about, text(b).length - text(h).length);
       if (b.querySelectorAll(IDS + ', ' + CHROME).length === 0) regions.push(b);
+      if (!b.matches(LAYOUT) && b.querySelectorAll(IDS + ', ' + LAYOUT).length === 0) content.push(b);
+    }
+    for (const e of Array.from(document.querySelectorAll('[class*="' + POST + '"]'))) {
+      if (Array.from(e.classList).includes(POST)) content.push(e);
     }
     const html = document.querySelectorAll('html')[0];
     const real = e => e !== document.body && e !== html && (e.matches(ROLEISH) || Array.from(e.classList).some(t => token.test(t)));
     const speaking = Array.from(document.querySelectorAll(NOTICE)).filter(real).concat(Array.from(document.querySelectorAll(LIVE)).filter(e => e.getAttribute('aria-live') !== 'off'));
+    const dialogs = Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0);
+    const spoken = speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i);
     const inRegion = e => { for (let p = e; p; p = p.parentElement) { if (regions.includes(p)) return true; } return !!e.closest(LAYOUT); };
     let banner = 0;
+    const loud = [];
     for (const e of Array.from(document.querySelectorAll('*'))) {
       if (e.querySelectorAll(BLOCKS).length !== 0 || e.closest(NOISE)) continue;
       const t = norm(e.innerText);
-      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) banner++;
+      if (t.split(' ').length >= PROSE && page.includes(t) && !inRegion(e)) { banner++; loud.push(t); }
+    }
+    const outside = [];
+    for (const e of dialogs.concat(spoken)) { outside.push(norm(text(e))); loud.push(norm(text(e))); }
+    const bare = content.length === 0 && document.querySelectorAll(MAIN).length === 0;
+    const owned = new Set(content), holders = new Set();
+    for (const r of content) { for (let p = r.parentElement; p; p = p.parentElement) holders.add(p); }
+    const walk = e => {
+      if (owned.has(e) || !shown(e)) return;
+      if (!holders.has(e)) { outside.push(norm(text(e))); return; }
+      for (const n of Array.from(e.childNodes)) { if (n.nodeType === 3) outside.push(norm(n.textContent)); }
+      for (const c of Array.from(e.children)) walk(c);
+    };
+    if (document.body) walk(document.body);
+    const inside = content.filter(shown).map(r => norm(text(r)));
+    const phrases = [];
+    for (const k of Object.keys(PHRASES)) {
+      for (const p of PHRASES[k]) {
+        const hit = (ORDINARY.includes(p) && !bare ? loud : outside).some(t => t.includes(p));
+        if (hit) phrases.push({kind: k, phrase: p, in_region: false});
+        if (inside.some(t => t.includes(p)) || (!hit && outside.some(t => t.includes(p)))) phrases.push({kind: k, phrase: p, in_region: true});
+      }
     }
     return {proto: location.protocol, host: location.hostname, path: location.pathname, ready: document.readyState === 'complete',
             password: document.querySelectorAll(PASSWORD).length, challenge: Array.from(document.querySelectorAll(CHALLENGE)).filter(shown).length,
-            modal: Array.from(document.querySelectorAll(MODAL)).filter(m => shown(m) && text(m).length > 0).length,
-            notice: speaking.filter((e, i) => shown(e) && text(e).length > 0 && speaking.indexOf(e) === i).length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
-            kinds: Object.keys(PHRASES).filter(k => PHRASES[k].some(p => page.includes(p))), region: Array.from(document.querySelectorAll(MAIN)).reduce((m, e) => Math.max(m, text(e).length), 0)};
+            modal: dialogs.length, notice: spoken.length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
+            kinds: Object.keys(PHRASES).filter(k => phrases.some(x => x.kind === k && !x.in_region)), phrases: phrases, fp: fp, region: Array.from(document.querySelectorAll(MAIN)).reduce((m, e) => Math.max(m, text(e).length), 0)};
   };
   for (let i = 0; i < WAIT && document.readyState !== 'complete'; i++) await sleep();
   const first = read();
@@ -778,6 +886,9 @@ sentence, open no page, and write nothing (the refusal wrote nothing).
    shown) is `STOP NO-PAGE`. **Obey its first words, never its exit code alone: exit 3 is both a STOP and a refused page.**
    - `PAGE ORDINARY cards=<n>` (exit 0): go on. The script has counted this page: **a page is judged once** (a second call for the same `n` is refused),
      and a pass judges at most 20 pages and never more than the plan's `do` pairs.
+   - **`PAGE REFUSED reason=not-the-script. ...` (exit 2): the result was not the fenced script's own.** Nothing was recorded and nothing was counted. Take nothing from the page; run the fenced `WARN_JS`
+     once more, exactly as it stands (never a copy, an edit or a result you wrote), and hand over its whole result; if that is refused too, take nothing from the page, write no `QUERY` or
+     `ROLE` line from it, clear the size, close your tab and open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), hand back what you already hold (every role or search you did not reach is held for the next run) and return.
    - **`PAGE REFUSED reason=later-pair|reopened. ...` (exit 3, and the line does NOT begin `STOP`): this page only.** Take nothing from it and do not retry it:
      it is not opened again in this run. Clear the size and close your tab, write no `QUERY` or `ROLE` line from it (the script counts the pair NOT-ATTEMPTED),
      and go on to the next search's step 2. `later-pair` is a pair the plan left for a later search; `reopened` is a page this run already judged (a retry
@@ -951,6 +1062,8 @@ before `get_page_text`, `read_page`, `find` or any click:
    never a reason to run the script again or to read the page yourself. Only the browser's own page is `PAGE NO-PAGE`.
 3. **Obey its first words, never your own reading of the page:**
    - `PAGE ORDINARY` (exit 0): go on and read the page as the sections below say.
+   - **`PAGE REFUSED reason=not-the-script. ...` (exit 2): the result was not the fenced reply script's own** (a copy, an edit, a re-typed or assembled result). Nothing was recorded. Take nothing from
+     the page; run the fenced reply script once more, exactly as it stands, and hand over its whole result; if that is refused too, close the tab, report the surface `NOT-ATTEMPTED` and open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), hand back what you already hold (every role or search you did not reach is held for the next run) and return.
    - `PAGE NO-PAGE: no LinkedIn page was shown (nothing recorded)` (exit 0): the browser showed a page of its own, not LinkedIn's. Nothing was written. The surface is not read: close the tab
      and report it as a surface that did not load, exactly as you would without this step.
    - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted|unclear>[ reason=<word>]. ...` (exit 3): STOP.** Take nothing from the page (no `VIEW`, no row, no

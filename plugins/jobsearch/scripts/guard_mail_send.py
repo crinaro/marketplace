@@ -312,7 +312,7 @@ def evaluate_connector(payload):
         return True, "hook payload carries no tool_name - failing CLOSED"
     mcp_server = payload.get("mcp_server")
     for server, tool in _splits(name):
-        if not connector_shaped(server, mcp_server):
+        if not connector_shaped(server, mcp_server) or server.startswith("ccd_"):    # dev 1091 (D6): a desktop-app tool is never a send tool
             continue
         if tool.lower() in CONNECTOR_PUBLISHED_SEND_NAMES:
             return True, "tool %s is a published connector send name (%s)" % (name, tool.lower())

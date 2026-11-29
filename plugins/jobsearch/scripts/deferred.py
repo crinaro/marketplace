@@ -196,7 +196,7 @@ import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 import handback as _handback        # handback.py: the hand-back contract (dev #811 / #812)
-from searching import card_evidence as _evidence, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan
+from searching import card_evidence as _evidence, company_slot as _cslot, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan
 
 ROOT = _profile_root()
 QUEUE = os.path.join(ROOT, "data", "pending_actions.jsonl")
@@ -1328,10 +1328,12 @@ def query_degradation(q):
 
 
 def _role_slots(rm):
-    """`(slots, None)` or `(None, why)` for a ROLE url line that matched `_ROLE_URL`: `slots` is
-    the parsed `pay`, `posted`, `setting` and the three verbatim, or `why` names the first rule
-    broken. The two new slots are REQUIRED (dev #715 / public #143): a line without them is a line
-    fault, never a role with the slot defaulted."""
+    """`(slots, None)` or `(None, why)` for a ROLE url line that matched `_ROLE_URL`: `slots` is the parsed `pay`, `posted`, `setting`
+    and the three verbatim, or `why` names the first rule broken. The two new slots are REQUIRED (dev #715 / public #143): a line without
+    them is a line fault, never a role with the slot defaulted. A company slot that names no employer is one too (dev 1083)."""
+    why = _cslot.fault(rm.group("company"), "url")
+    if why:
+        return None, why
     if rm.group("q") is None:
         return None, ("a ROLE url line carries the required `q=<k>[,<k>...]` slot naming the QUERY "
                       "line(s) that showed it (1-based, in block order); this line has no `q=`")
@@ -1340,10 +1342,8 @@ def _role_slots(rm):
         return None, why
     missing = [n for n in ("pay", "setting") if rm.group(n) is None]
     if missing:
-        return None, ("a ROLE line carries the required `pay=` and `setting=` slots "
-                      "(pay=none|stated:<range>|estimate:<range>|? and "
-                      "setting=\"<verbatim|none stated|?>\"); this line has no %s"
-                      % " or ".join("`%s=`" % n for n in missing))
+        return None, ("a ROLE line carries the required `pay=` and `setting=` slots (pay=none|stated:<range>|estimate:<range>|? and "
+                      "setting=\"<verbatim|none stated|?>\"); this line has no %s" % " or ".join("`%s=`" % n for n in missing))
     pay, why = parse_pay_slot(rm.group("pay"))
     if why:
         return None, why
@@ -1352,8 +1352,7 @@ def _role_slots(rm):
         return None, why
     setting = _clip(rm.group("setting"))
     if not setting:
-        return None, ("setting=\"\" is empty: write the posting's own text, `none stated` when it "
-                      "states none, or `?` when you did not read it")
+        return None, "setting=\"\" is empty: write the posting's own text, `none stated` when it states none, or `?` when you did not read it"
     return {"pay": pay, "posted": (kind, value), "setting": setting, "q": qs,
             "slots": {"pay": rm.group("pay"), "posted": rm.group("posted"),
                       "setting": rm.group("setting")}}, None
@@ -1604,8 +1603,9 @@ def parse_roles(text, run_id, surface, worklist=None, evidence=None):
         rm = _ROLE_NOURL.match(raw)
         if rm:
             role_lines += 1
-            if rm.group("reason") not in _journal.REASONS:
-                fault(n, raw, "reason=%s is not a journal.REASONS code" % rm.group("reason"))
+            why = _cslot.nourl_fault(rm.group("reason"), rm.group("company"), _journal.REASONS)    # dev 1083: and its company slot
+            if why:
+                fault(n, raw, why)
                 continue
             roles.append({"url": None, "title": rm.group("title"), "company": rm.group("company"),
                           "location": "?", "posted": "?", "reason": rm.group("reason"), "line": n})

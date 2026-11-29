@@ -88,9 +88,9 @@ claude.ai-managed Gmail connector). jobsearch ADHERES to the selection, enforced
 this guard DENIES the UNSELECTED connector's mail tools, with a message that names the selection and
 how to change it. Under `gmail-multi` it denies the claude.ai connector's tools; under `claude-gmail`
 it denies gmail-multi's. The claude.ai connector's server name is a per-user UUID on desktop
-(`mcp__<uuid>__search_threads`) and `mcp__claude_ai_Gmail__*` elsewhere, so it is matched by an
-ANCHORED tool-name suffix under any server name, limited to that connector's own tool names — a
-non-mail tool from another UUID-named connector (`mcp__<uuid>__search_files`) is never touched.
+(`mcp__<uuid>__search_threads`) and `mcp__claude_ai_Gmail__*` elsewhere, so it is matched by its own tool
+names on a connector-shaped server only (`_shaped`, dev 1091: `mcp__ccd_*` is never one); a non-mail
+tool from another UUID-named connector (`mcp__<uuid>__search_files`) is never touched.
 hooks.json routes it through a SECOND PreToolUse entry whose matcher is a regular expression (any
 matcher with a character outside letters/digits/`_`/`-`/`,`/`|` is a JavaScript regex, unanchored —
 code.claude.com/docs/en/hooks): `CONNECTOR_MATCHER` below, which `check_mail_scope_guard_matcher.py`
@@ -186,18 +186,17 @@ GMAIL_MULTI_TOOL_NAMES = ("gmail_search", "gmail_get_message", "gmail_get_attach
                           "gmail_reply", "gmail_forward")
 
 # the claude.ai Gmail connector's own tool names — UNDETERMINED, a lead from the connector's public
-# page (see the module docstring). Matched as an anchored suffix under ANY server name. dev #799 adds
-# the published `list_filters` and the registry's `create_filter`.
+# page (see the module docstring). Counted only on a connector-shaped server (dev 1091: a `ccd_*` tool's
+# `send_message` is not Gmail's). dev #799 adds the published `list_filters`, the registry's `create_filter`.
 CLAUDE_GMAIL_TOOL_NAMES = ("search_threads", "get_thread", "get_message", "list_labels",
                            "list_drafts", "create_draft", "send_message", "reply", "forward",
                            "list_filters", "create_filter")
 
 # dev #799 — the other three connectors' tool names, each as published (docs/design-mail-any-connector.md
-# §2.1; the committed listing spec/mail_connector_contracts.json holds the sources). Several are
-# GENERIC (`read_resource`, `unsubscribe`, `get_attachment`), so these are matched ONLY on a
-# connector-shaped server (a UUID, `claude_ai_…`, or a server name carrying the product's name), never
-# under any server name the way Gmail's already are: under `gmail-multi` (the default) a `read_resource`
-# from an unrelated MCP server must not be denied.
+# §2.1; spec/mail_connector_contracts.json holds the sources). Several are GENERIC (`read_resource`,
+# `unsubscribe`, `get_attachment`), so, like Gmail's since dev 1091, they are matched ONLY on a connector-shaped
+# server (a UUID, `claude_ai_…`, or a product name in it): under `gmail-multi` (the default) an unrelated
+# MCP server's `read_resource` must not be denied.
 CLAUDE_M365_TOOL_NAMES = ("outlook_email_search", "read_resource")
 CLAUDE_FASTMAIL_TOOL_NAMES = ("search_email", "read_email", "read_thread", "list_folders",
                               "list_identities", "archive_email", "delete_email", "compose_event")
@@ -227,7 +226,6 @@ _CLAUDE_CONNECTORS_PATTERN = r"^mcp__.+__(%s)$" % "|".join(CONNECTOR_TOOL_NAMES)
 # unrelated server reaches the script); `connectors_of` below is the classifier and allows it.
 CONNECTOR_MATCHER = _GMAIL_MULTI_PATTERN + "|" + _CLAUDE_CONNECTORS_PATTERN
 _GMAIL_MULTI_RE = re.compile(_GMAIL_MULTI_PATTERN)
-_CLAUDE_GMAIL_RE = re.compile(r"^mcp__.+__(%s)$" % "|".join(CLAUDE_GMAIL_TOOL_NAMES))
 
 
 def _splits(name):
@@ -267,12 +265,12 @@ def connectors_of(name, mcp_server=None):
     if source not in (None, "claudeai", "sdk"):
         return set()
     cands = set()
-    if _CLAUDE_GMAIL_RE.search(name):
-        cands.add(CLAUDE_GMAIL)
     servers = []
-    for server, tool in _splits(name):
+    for server, tool in (st for st in _splits(name) if not st[0].startswith("ccd_")):    # D6: a desktop-app tool is never a mail tool, whatever the source
         servers.append(server)
         if _shaped(server, mcp_server):
+            if tool in CLAUDE_GMAIL_TOOL_NAMES:   # dev 1091 (D6): shaped servers only, as the others
+                cands.add(CLAUDE_GMAIL)
             for connector, names in SHAPED_FAMILIES:
                 if tool in names:
                     cands.add(connector)
@@ -634,22 +632,10 @@ def selftest():
         failures.append("an unreadable payload did not deny")
 
     uuid_tool = "mcp__0a1b2c3d-0000-4000-8000-000000000000__%s" % CLAUDE_GMAIL_TOOL_NAMES[0]
-    verdict, _ = evaluate({"tool_name": uuid_tool}, True, accounts, connector=GMAIL_MULTI,
-                          scope=False)
-    if verdict != "deny-connector":
-        failures.append("gmail-multi selected did not deny a UUID-named claude.ai Gmail tool")
-    verdict, _ = evaluate({"tool_name": uuid_tool}, True, accounts, connector=CLAUDE_GMAIL,
-                          scope=False)
-    if verdict != "allow":
-        failures.append("claude-gmail selected did not allow a UUID-named claude.ai Gmail tool")
     verdict, _ = evaluate({"tool_name": tool, "tool_input": {"account": accounts[0]}}, True,
                           accounts, connector=CLAUDE_GMAIL)
     if verdict != "deny-connector":
         failures.append("claude-gmail selected did not deny a gmail-multi tool")
-    verdict, _ = evaluate({"tool_name": "mcp__0a1b2c3d-0000-4000-8000-000000000000__search_files"},
-                          True, accounts, connector=GMAIL_MULTI, scope=False)
-    if verdict != "allow":
-        failures.append("a non-mail tool from another UUID-named connector was denied")
     verdict, _ = evaluate({"tool_name": uuid_tool}, True, accounts, connector_error="bad value",
                           scope=False)
     if verdict != "deny-connector":
@@ -666,10 +652,17 @@ def selftest():
     verdict, _ = evaluate({"tool_name": uuid_get}, True, accounts, connector=CLAUDE_M365, scope=False)
     if verdict != "deny-connector":
         failures.append("claude-m365 selected did not deny the Gmail/Superhuman shared tool")
-    verdict, _ = evaluate({"tool_name": "mcp__docs__read_resource"}, True, accounts,
-                          connector=GMAIL_MULTI, scope=False)
-    if verdict != "allow":
-        failures.append("an unrelated server's read_resource was denied under gmail-multi")
+    # dev 1091 (D6): a desktop-app `ccd_*` tool is allowed under every selection; the Gmail connector's
+    # own tools (UUID and claude_ai_ servers) are still denied under gmail-multi; other servers' pass.
+    u = "mcp__0a1b2c3d-0000-4000-8000-000000000000__"
+    cases = [(s, "mcp__ccd_session_mgmt__send_message", "allow") for s in CONNECTOR_VALUES]
+    cases += [(GMAIL_MULTI, u + "send_message", "deny-connector"), (GMAIL_MULTI, uuid_tool, "deny-connector"),
+              (GMAIL_MULTI, "mcp__claude_ai_Gmail__send_message", "deny-connector"),
+              (CLAUDE_GMAIL, uuid_tool, "allow"), (GMAIL_MULTI, u + "search_files", "allow"),
+              (GMAIL_MULTI, "mcp__docs__read_resource", "allow")]
+    for sel, tl, want in cases:
+        if evaluate({"tool_name": tl}, True, accounts, connector=sel, scope=False)[0] != want:
+            failures.append("%s under %s was not %s" % (tl, sel, want))
 
     # M5 — a syntax error in the send guard fails OPEN on the platform (a hook that does not start is a
     # non-blocking error), and nothing in that file can announce its own syntax error. So the SIBLING

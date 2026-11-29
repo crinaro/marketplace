@@ -2,6 +2,7 @@
 
 Capability module of `journal.py` (S4a, moved unedited)."""
 
+from browser_fallback import page_warning
 from journaling.journal_file import append, now_iso, read
 from journaling.pins import require_pin
 from journaling.row_shapes import (
@@ -70,10 +71,20 @@ def record_linkedin_search_skip(root, until, by="owner", at=None):
     return append(root, rec)
 
 
-def record_linkedin_warning(root, run_id, kind, attended, n, at=None, reason=None, page=None):
+def _check_phrase_vocabulary(phrases):
+    """dev 1090 -- what the WRITER holds `phrases` to and the reader does not: each `phrase` is a word of `page_warning.PHRASES[kind]`, so a row can never carry page text. `JournalError` otherwise."""
+    for p in phrases:
+        kind, phrase = (p.get("kind"), p.get("phrase")) if isinstance(p, dict) else (None, None)
+        if not (isinstance(kind, str) and isinstance(phrase, str) and phrase in page_warning.PHRASES.get(kind, ())):
+            raise JournalError("linkedin-warning phrases entry %r is not a word of the judge's phrase list for its kind (a row never carries page text)" % (p,))
+
+
+def record_linkedin_warning(root, run_id, kind, attended, n, at=None, reason=None, page=None, phrases=None):
     """dev 1065 (design-role-first.md 19.6, WN2) -- the ONE writer of a `linkedin-warning` event: `{event, at, at_utc, run_id, kind, attended, n}`, written when a LinkedIn
     warning page ended a search pass (or a posting or reply read: `page`). `kind` is a word of `search_rows.WARNING_KINDS`, never page text; `n` the plan entry whose page it was
     (1 for a posting or reply page); `reason` the judge's word for an `unclear` page (`no-cards`, `tool-error`, ...); `at_utc` the offset-aware stamp (never an order).
+    `phrases` (dev 1090, jobsearch 0.95.2), when given and not empty, is what `page_warning.phrases_for` returned for a warning decided by a phrase: `{kind, phrase, in_region}` each, words of the
+    judge's list only (refused here when a phrase is not one, whatever the reader accepts); a warning with no phrase to name writes no key.
     It turns the scheduled search off (`search_state.scheduled_search_off`) until the owner turns it on. Needs the 0.94.0 pin. Returns the row."""
     require_pin(root, "a LinkedIn warning")
     rec = {"event": "linkedin-warning", "at": at or now_iso(), "run_id": run_id, "kind": kind, "attended": attended, "n": n}
@@ -82,6 +93,9 @@ def record_linkedin_warning(root, run_id, kind, attended, n, at=None, reason=Non
         rec["reason"] = reason
     if page:
         rec["page"] = page
+    if phrases:
+        _check_phrase_vocabulary(phrases)
+        rec["phrases"] = [dict(p) for p in phrases]
     check_warning_row(rec)
     return append(root, rec)
 

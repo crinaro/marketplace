@@ -409,5 +409,15 @@ nothing.
   office"`), `none stated` when you read the listing and it states none, `?` when you did not read
   it. Replace any `"` with `'`.
 
+**⭐ `company="..."` IS THE EMPLOYER THE POSTING NAMES (dev 1083 / public 302).** Read it from the
+posting itself: the company is the employer the posting names, in its header, its "About" text or its apply page. A board's `/companies/<slug>/` URL
+segment is not a company source on its own (a slug can be the board's own tag, a recruiter's or a
+parent's); use it only to find the page that names the employer. A work-setting word (`Remote`,
+`Hybrid`, `On-site`, `In office`, `Flexible`, `Anywhere`) is never a company: it goes in `setting=` or
+`location=`. If you cannot find an employer name, do not write `?`, `-` or an empty `company=""`:
+read one more page for it, or leave the role out and say so in your report. A `ROLE url` or `ROLE
+nourl` line whose company has no letter or digit, or is only one of those words, is a line fault
+under `--check`: the role on it is not recorded and the line is filed as a gap.
+
 **Never submit a form, never click apply, never sign in.** If a surface demands a login this
 machine does not have, that is a gap to report, not an obstacle to work around.
