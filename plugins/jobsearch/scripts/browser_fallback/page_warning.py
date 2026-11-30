@@ -1,9 +1,16 @@
-"""page_warning: is this LinkedIn page an ORDINARY one, and if not, which warning is it? (jobsearch 0.94.0, dev 1065; docs/design-role-first.md 19.6, WN1, WN2; review items 5, 6, 12; 0.95.2: dev 1090, 1084, 1082; 0.95.3: dev 1094).
+"""page_warning: is this LinkedIn page an ORDINARY one, and if not, which warning is it? (jobsearch 0.94.0, dev 1065; docs/design-role-first.md 19.6, WN1, WN2; review items 5, 6, 12; 0.95.2: dev 1090, 1084, 1082; 0.95.3: dev 1094; 0.95.4: dev 1103).
 
 THE OWNER'S CONDITION (19.6). A warning, a sign-in or identity challenge, a CAPTCHA, an unusual-activity page or a commercial-use-limit page, on ANY LinkedIn page the run opens (a search, a
 posting, a reply surface), ends that pass at once: no retry, no further LinkedIn page that run, the scheduled search off until the owner turns it on. **A page that cannot reliably be told from
 an ordinary one counts as a warning: doubtful = warning.** No warning page has been seen, so no list of phrases can be what this rests on. IT RESTS ON A RULE: a page is ORDINARY only when it is
 RECOGNIZED as that kind of page (positive evidence) AND NOTHING ON IT IS UNEXPLAINED. The phrase list is a second net, never the first.
+
+AMENDED, jobsearch 0.95.4 (dev 1103; ADR-045 amendment to row 9): DOUBT IS AN UNREAD PAGE, NOT AN ACCOUNT WARNING. The owner's first real drains (2026-11-30) stopped on ordinary posting pages:
+one shown `aria-live` element (`notice`), and a posting whose "About the job" block was not found (`no-about`); each turned the scheduled search off. Now a WARNING is only an ACCOUNT signal
+(`SEVERITY`: a challenge frame, form or `/checkpoint` address; a password input or a sign-in address; a phrase of the list, by its kind), and it still stops everything as above. Every
+other page that is not ordinary is `UNREAD reason=<word>`: THAT page could not be read. The journal step records it against that page, the run moves on, the scheduled search stays on, and
+three unreadable pages in a row end the run's LinkedIn work for that run only (`journaling/search_state.UNREAD_STOP_AFTER`). The account evidence of a well-formed answer is judged BEFORE the
+host and before the two reads are compared, so an off-LinkedIn page or a page that changed between its reads still stops when either read names a signal.
 
 THREE KINDS, ONE SOURCE. `kind` is `results` (a job-search results page: `/jobs/`), `posting` (a LinkedIn posting page, the jd-reader's: `/jobs/view/`) or `reply` (the reply pass's pages: inbox and
 requests `/messaging/`, invitations and connections `/mynetwork/`, `/notifications/`, `/feed/`). Each kind has a read-only script and the same strict verdict:
@@ -13,11 +20,12 @@ requests `/messaging/`, invitations and connections `/mynetwork/`, `/notificatio
                        fenced byte-equal in `agents/linkedin-runner.md` (`<!-- page-warning:begin -->`, `<!-- page-warning-posting:begin -->`, `<!-- page-warning-reply:begin -->`).
   `WARN_JS`            is `WARN_JS_FOR["results"]`, unchanged in name for every caller.
   `fingerprint(kind)`  the `fp` a read of the shipped script of `kind` carries (below).
-  `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply), `REMOVED` (posting only), `WARNING <kind>[ reason=<word>]`,
-                       `REFUSED reason=not-the-script` or `NO-PAGE`. `<kind>` is one of `search_rows.WARNING_KINDS`; a `reason=` word follows `unclear` always (`REASONS`) and no other kind.
+  `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply), `REMOVED` (posting only), `WARNING <kind>` (an account
+                       signal, `SEVERITY`), `UNREAD reason=<word>` (`REASONS`: this page could not be read; 0.95.4), `REFUSED reason=not-the-script` or `NO-PAGE`. Before 0.95.4 every `UNREAD` was
+                       `WARNING unclear reason=<word>`; the judge no longer says that.
   `phrases_for(raw, kind)`  the phrases that decided a warning, with the in-region ones beside them: what the journal row records.
 
-THE FACTS OF A READ (the only keys; an answer with another set of keys, or a value of another type, is `WARNING unclear reason=shape`):
+THE FACTS OF A READ (the only keys; an answer with another set of keys, or a value of another type, is `UNREAD reason=shape`):
 
   every kind   proto, host, path (`location`: a redirect to a sign-in or checkpoint address is seen) · ready (`readyState` complete) · password (password inputs) · challenge (challenge frames and
                forms that are RENDERED) · modal (open dialogs and modals that are RENDERED and hold text) · notice (RENDERED elements that SPEAK: `role` alert or status, `aria-live` other
@@ -32,8 +40,8 @@ THE FACTS OF A READ (the only keys; an answer with another set of keys, or a val
 ORDINARY NEEDS ALL OF: a LinkedIn host; the kind's path; the page loaded; the two reads EQUAL; no password input; no challenge frame or form; no open modal with text; no speaking element with
 text (`notice`); a document language that is English or not stated; no block of prose outside the recognized regions (`banner`); no phrase of the list OUTSIDE the content regions (below); and the
 kind's own evidence: results, 1 or more cards EACH with text AND its own dismiss control; posting, an "About the job" block of `ABOUT_MIN` (400) characters or more; reply, a `main` landmark holding
-`REPLY_MIN` characters or more. ANYTHING ELSE THAT LOADED IS A WARNING, of the most severe kind the evidence names (`SEVERITY`: challenge, unusual-activity, usage-limit, restricted, sign-in), or
-`unclear` when it names none, and then ALWAYS with a `reason=` word that says which rule fired: the person is told it may be a layout change, never a silent off.
+`REPLY_MIN` characters or more. A page whose evidence names an account signal is a WARNING of the most severe kind it names (`SEVERITY`: challenge, unusual-activity, usage-limit, restricted,
+sign-in), whatever else it shows. ANYTHING ELSE THAT LOADED IS `UNREAD`, ALWAYS with a `reason=` word that says which rule fired (0.95.4; before it, `WARNING unclear`).
 
 THE RECOGNIZED REGIONS (what the `banner` rule does not read): a job card; an "About the job" block that holds no card and no navigation (a wrapper that holds either is the page, not a block);
 `main` and `[role=main]`; `nav`, `header`, `footer`, `aside` and their roles. Prose elsewhere is a block with no block-level descendant and 5 words or more, whose text the page really shows
@@ -67,7 +75,7 @@ in-region ones on its journal row (`phrases_for`), so the next false stop names 
 REMOVED (dev 1084, public 301, D3). A posting page that is loaded, on LinkedIn, at a posting path, English, with no password, challenge frame, shown dialog, speaking notice, banner or phrase outside
 the regions, NO "About the job" block (`about` is 0) and one of LinkedIn's own removed-posting sentences (`REMOVED_PHRASES`) is `REMOVED`: not a warning, nothing recorded by the warning step, and the
 reader records the role `read-failed --outcome dead-link`. **INFERRED, never seen by a maintainer:** the two sentences are the reporter's wording (public 301; "Unable to load the page" alone is any failed load, so it is not one: review F4). Any other evidence on the page wins
-(the same page with a password input, a shown dialog, a phrase or an About block is not REMOVED), and doubt is still a warning. The results and reply kinds never return it.
+(the same page with a password input, a shown dialog, a phrase or an About block is not REMOVED), and doubt is an unread page (0.95.4). The results and reply kinds never return it.
 
 ONLY THE PRINTED SCRIPT IS JUDGED (dev 1082, public 303, D4). Each script is one named async function expression, `pageWarning`, and each read carries `fp`: a fingerprint of the script's OWN source
 (`pageWarning.toString()`, all white space removed, FNV-1a 32 bit over UTF-16 code units, lower-case hex). `fingerprint(kind)` computes the same over the shipped script and the judge requires
@@ -85,18 +93,24 @@ characters before the page runs it (the owner's measurement, 2026-11-29), so `to
 every page, so none is left, not only the measured one. `tests/test_sent_scripts_transport.py` runs every script through the pane's decode (`pane_decode`, which the node harness now
 applies to every run) and holds every OTHER script jobsearch sends (`READY_JS`, `PROBE_JS`, `LINKS_JS`) to no `\\u` or `\\x` escape and ASCII only.
 
-WHAT IT COSTS, PLAINLY (UNMEASURED: no real LinkedIn page was read; every figure below is a consequence of a rule, not a count). One warning of any kind, on any of the three kinds of page, turns
-the scheduled search off until the owner turns it on (WN3), so a false one costs the next scheduled search. Each rule turns off every ordinary page that shows what it looks for:
-  * `notice`: any shown element that speaks, with text. An ordinary page with a shown `aria-live` region that carries text (a result count announced to a screen reader, a badge) reads as
-    a warning.
+WHAT IT COSTS, PLAINLY (0.95.4, dev 1103: MEASURED for two rules on the owner's drains of 2026-11-30, `notice` and `no-about`; every other figure is a consequence of a rule, not a count).
+Before 0.95.4 every rule below turned the scheduled search off. Now each costs ONE PAGE: the page is not read (a results pair is held for the next search, a posting is a read failure of
+that role, retried first next run, a reply surface waits for the next run), and three in a row end that run's LinkedIn work. Each rule leaves unread every ordinary page that shows what it
+looks for:
+  * `notice`: any shown element that speaks, with text. An ordinary page with a shown `aria-live` region that carries text (a result count announced to a screen reader, a badge) is
+    unread. MEASURED on a posting page, 2026-11-30.
   * `modal`: a cookie or survey dialog that is open and shown.
-  * `language`: an account whose LinkedIn language is not English reads a warning on every page; so does any page whose `lang` is not `en`.
+  * `language`: an account whose LinkedIn language is not English leaves every page unread (three of them end each run's LinkedIn work); so does any page whose `lang` is not `en`.
   * `banner`: a block of 5 or more words that sits in none of the recognized regions (a layout that puts the results outside `main`, a promotion or a footer note outside `aside` and `footer`).
-  * `no-cards`: a search with no results has no card, so it is a warning until the wording of an empty page is seen and pinned. `cards-without-text` and `no-dismiss` are a layout change or a
-    page in another language (its dismiss controls are not labelled "Dismiss"). `no-about`: a posting whose block is under 400 characters. `no-main`: a reply page with no `main` landmark.
-  * a phrase that counts: a strong phrase outside the content regions, or an ordinary one in a dialog, a notice or a banner, that happens to match (a shown notice that says "session expired"
-    is one). An ordinary phrase anyone writes in a description, a card, a post, "About the company" or a message costs nothing now.
-How many ordinary pages these turn off is UNKNOWN until one real page of each kind has been read; the first scheduled run is that probe, and the `reason=` word names the rule that fired.
+  * `no-cards`: a search with no results has no card, so its page is unread until the wording of an empty page is seen and pinned. `cards-without-text` and `no-dismiss` are a layout change or a
+    page in another language (its dismiss controls are not labelled "Dismiss"). `no-about`: a posting whose block is under 400 characters (MEASURED, 2026-11-30: a posting whose block was not
+    found at all). `no-main`: a reply page with no `main` landmark.
+  * a phrase that counts is still a WARNING and still turns the search off: a strong phrase outside the content regions, or an ordinary one in a dialog, a notice or a banner, that happens
+    to match (a shown notice that says "session expired" is one). An ordinary phrase anyone writes in a description, a card, a post, "About the company" or a message costs nothing.
+WHAT THE SPLIT COSTS, STATED: a LinkedIn warning that names NO account signal the judge knows (no challenge frame, no password input, no sign-in or checkpoint address, no phrase of the list:
+say, a restriction drawn as a dialog in words the list lacks) used to stop as `unclear` and is now an unread page; if LinkedIn shows it on every page, the run's LinkedIn work ends after three
+pages, the scheduled search stays on, and the next run tries three pages again. That is the owner's trade (2026-11-30): three pages a run against a scheduled search that stopped on ordinary
+pages. The phrase list is the place to close it: a warning seen is a phrase added.
 
 WHAT IS STILL A HOLE (stated, not fixed): a warning that uses none of the phrases, no speaking element, no stated non-English language, and sits INSIDE a recognized region (a banner in `main`,
 `header` or `aside`, text inside the "About the job" block, a card); a warning LinkedIn draws INSIDE a card, the job-detail block or a post is not read as a phrase either (no such page has been seen:
@@ -104,8 +118,10 @@ it is recorded in `phrases` with `in_region` true, and is never evidence); a war
 (the path and 20 characters of `main`): it is not the name check the runner makes on the feed, which a script without parameters cannot make; the phrase list is INFERRED and was never seen
 on a real warning page; and `fp` is no defence against a result computed on purpose.
 
-`NO-PAGE` is only a tool error (the caller passes it as `tool_error=True`, never as text) or a page of the browser itself (`about:`, `chrome-error:` ...): no LinkedIn page was shown, so
-nothing can be said about LinkedIn and no warning is recorded. An answer of any OTHER shape, including text that is not JSON, is `WARNING unclear reason=shape`: junk is never `NO-PAGE`.
+`NO-PAGE` is only a tool error (the caller passes it as `tool_error=True`, never as text; the journal's step reads a tool error as `UNREAD reason=tool-error`) or a page of the browser itself
+(`about:`, `chrome-error:` ...): no LinkedIn page was shown, so nothing can be said about LinkedIn and no warning is recorded. An answer of any OTHER shape, including text that is not JSON,
+is `UNREAD reason=shape`: junk is never `NO-PAGE`. A malformed read that still names an account signal (a positive `password` or `challenge`, a sign-in or checkpoint
+`path`, a phrase kind in `kinds`) stays a WARNING, read tolerantly (`_loose_evidence`; review r1). `NO-PAGE` needs the two reads EQUAL and on a browser page (review F4).
 
 READ-ONLY. The scripts click, scroll, type, request and navigate nothing, and reach only `location.protocol|hostname|pathname`, `document.readyState`, `document.querySelectorAll`,
 `document.body`, `getAttribute`, `closest`, `parentElement`, `children`, `childNodes`, `nodeType`, `textContent`, `innerText`, `checkVisibility`, `matches`, `classList`, `setTimeout` and `Promise`,
@@ -182,7 +198,7 @@ STR_KEYS = ("proto", "host", "path", "lang", "fp")
 INT_KEYS = ("password", "challenge", "modal", "notice", "banner", "cards", "text", "dismiss", "about", "region")
 PHRASE_KEYS = ("kind", "phrase", "in_region")
 READ_KEYS = {kind: COMMON_KEYS + KIND_KEYS[kind] for kind in KINDS}
-# Every `reason=` word that can follow `WARNING unclear`.
+# Every `reason=` word that can follow `UNREAD` (jobsearch 0.95.4, dev 1103; before it, `WARNING unclear`): this page could not be read as an ordinary page of its kind. Never an account warning.
 REASONS = ("shape", "changing", "not-linkedin", "loading", "wrong-path", "language", "modal", "notice", "banner", "no-cards", "cards-without-text", "no-dismiss", "no-about", "no-main")
 REFUSED_REASON = "not-the-script"   # `REFUSED reason=...`: the result did not come from the shipped script (its `fp` differs or is absent)
 
@@ -458,6 +474,26 @@ def _evidence(read):
     return kinds
 
 
+def _loose_evidence(read):
+    """The account-signal kinds a read that FAILED the shape check still names, read tolerantly (review r1 probe A: a malformed answer carrying a password input or a challenge frame was a
+    stop as `unclear` before 0.95.4 and must not become a quiet unread page): a positive integer `password` or `challenge`, a `path` string under a sign-in or checkpoint address, and the
+    known phrase kinds of a `kinds` list. Anything it cannot read names nothing."""
+    if not isinstance(read, dict):
+        return set()
+    kinds = set()
+    for key, kind in (("password", "sign-in"), ("challenge", "challenge")):
+        v = read.get(key)
+        if isinstance(v, int) and not isinstance(v, bool) and v > 0:
+            kinds.add(kind)
+    path = read.get("path")
+    if isinstance(path, str):
+        kinds.update(kind for prefix, kind in PATH_KINDS if path.startswith(prefix))
+    found = read.get("kinds")
+    if isinstance(found, list):
+        kinds.update(k for k in found if isinstance(k, str) and k in PHRASES)
+    return kinds
+
+
 def _unclear_reason(read, kind):
     """The word of the first rule an equal, LinkedIn, kind-less-of-evidence read breaks, or None when the page is recognized as an ordinary page of `kind` with nothing unexplained on it. For a posting
     whose block is absent and which holds one of LinkedIn's removed-posting sentences it is `"removed"`, which is not a reason word and not a warning."""
@@ -490,7 +526,9 @@ def _decisive(read, warn):
 
 
 def _judge(raw, tool_error, kind):
-    """`(word, warning kind, cards, reason, phrases)`: the five-part answer behind `judge_reason` and `phrases_for` (see `judge_reason`; `word` is also `removed` or `refused`)."""
+    """`(word, warning kind, cards, reason, phrases)`: the five-part answer behind `judge_reason` and `phrases_for` (see `judge_reason`; `word` is also `removed`, `refused` or `unread`).
+    jobsearch 0.95.4 (dev 1103): the account evidence of a well-formed answer is judged BEFORE the host and before the two reads are compared, so a page off LinkedIn, or one that changed
+    between the reads, still stops when either read names a challenge, a sign-in or a phrase kind; every other page that is not ordinary is `unread`, never a warning."""
     if kind not in KINDS:
         raise ValueError("unknown page kind %r; the kinds are %s" % (kind, ", ".join(KINDS)))
     if tool_error:
@@ -500,43 +538,47 @@ def _judge(raw, tool_error, kind):
         try:
             value = json.loads(raw)
         except (TypeError, ValueError):
-            return "warning", "unclear", None, "shape", []
+            return "unread", None, None, "shape", []
     if not isinstance(value, dict) or set(value) != {"first", "second"} or not (isinstance(value["first"], dict) and isinstance(value["second"], dict)):
-        return "warning", "unclear", None, "shape", []
+        return "unread", None, None, "shape", []
     first, second = value["first"], value["second"]
     want = fingerprint(kind)
     if first.get("fp") != want or second.get("fp") != want:
         return "refused", None, None, REFUSED_REASON, []      # not the shipped script's own answer: nothing is said about the page
     if not (_well_formed(first, kind) and _well_formed(second, kind)):
-        return "warning", "unclear", None, "shape", []
-    if first != second:
-        return "warning", "unclear", None, "changing", []     # the page was still changing between the two reads
-    if first["proto"] in BROWSER_PROTOS:
-        return "no-page", None, None, None, []                # a page of the browser itself: no LinkedIn page was shown
-    if not _on_linkedin(first["host"]):
-        return "warning", "unclear", None, "not-linkedin", []
-    kinds = _evidence(first)
+        loose = _loose_evidence(first) | _loose_evidence(second)
+        if loose:                                             # a malformed answer that still names an account signal stays a stop (no warning lost)
+            return "warning", next(k for k in SEVERITY if k in loose), None, None, []
+        return "unread", None, None, "shape", []
+    if first == second and first["proto"] in BROWSER_PROTOS:
+        return "no-page", None, None, None, []                # a page of the browser itself, read twice the same: no LinkedIn page was shown
+    kinds = _evidence(first) | _evidence(second)              # an account signal on either read stops, wherever the page is and however it changed (review F4, F5)
     if kinds:
-        warn = next(k for k in SEVERITY if k in kinds)
-        return "warning", warn, None, None, _decisive(first, warn)
+        warn = next(k for k in SEVERITY if k in kinds)        # the most severe across BOTH reads
+        return "warning", warn, None, None, _decisive(first if warn in _evidence(first) else second, warn)
+    if first != second:
+        return "unread", None, None, "changing", []           # the page was still changing between the two reads
+    if not _on_linkedin(first["host"]):
+        return "unread", None, None, "not-linkedin", []
     reason = _unclear_reason(first, kind)
     if reason == "removed":
         return "removed", None, None, None, []
     if reason:
-        return "warning", "unclear", None, reason, []
+        return "unread", None, None, reason, []
     return "ordinary", None, (first["cards"] if kind == "results" else None), None, []
 
 
 def judge_reason(raw, tool_error=False, kind="results"):
-    """`(word, warning kind, cards, reason)`: `("ordinary", None, cards or None, None)`, `("warning", kind, None, reason or None)`, `("no-page", None, None, None)`, and two words only the script's own
-    answer can reach: `("removed", None, None, None)` (a posting LinkedIn shows as removed) and `("refused", None, None, "not-the-script")` (the answer did not come from the shipped script) for what the
-    script of `kind` returned (`raw`: its result as text, or an already-parsed value). `tool_error=True` says the tool call itself failed (an error, a timeout) and is the only way to a `no-page` that is
-    not the browser's own page: text that is not JSON is `warning unclear`. `reason` is set for `unclear` and for no other kind. `ValueError` on a `kind` that is not one of `KINDS`."""
+    """`(word, warning kind, cards, reason)`: `("ordinary", None, cards or None, None)`, `("warning", kind, None, None)` (an account signal: `SEVERITY`), `("unread", None, None, reason)` (the
+    page could not be read as an ordinary page of `kind`: `REASONS`), `("no-page", None, None, None)`, and two words only the script's own answer can reach: `("removed", None, None, None)` (a
+    posting LinkedIn shows as removed) and `("refused", None, None, "not-the-script")` (the answer did not come from the shipped script) for what the script of `kind` returned (`raw`: its result
+    as text, or an already-parsed value). `tool_error=True` says the tool call itself failed and gives `no-page` here; the journal's step makes it `unread reason=tool-error`. Text that is not
+    JSON is `unread reason=shape`. `ValueError` on a `kind` that is not one of `KINDS`."""
     return _judge(raw, tool_error, kind)[:4]
 
 
 def judge(raw, tool_error=False, kind="results"):
-    """`judge_reason` without the reason: `("ordinary", None, cards)`, `("warning", kind, None)` or `("no-page", None, None)` (and `removed`, `refused`). The shape the journal's `search-warning` step reads."""
+    """`judge_reason` without the reason: `("ordinary", None, cards)`, `("warning", kind, None)`, `("unread", None, None)` or `("no-page", None, None)` (and `removed`, `refused`)."""
     word, warn, cards, _ = judge_reason(raw, tool_error, kind)
     return word, warn, cards
 
@@ -548,7 +590,8 @@ def phrases_for(raw, kind="results", tool_error=False):
 
 
 def verdict(raw, kind="results", tool_error=False):
-    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply), `REMOVED` (posting), `WARNING <kind>[ reason=<word>]`, `REFUSED reason=not-the-script` or `NO-PAGE`: the one line the steps act on (see `judge_reason`)."""
+    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply), `REMOVED` (posting), `WARNING <kind>` (an account signal), `UNREAD reason=<word>` (this page could not be read: never an
+    account warning, dev 1103), `REFUSED reason=not-the-script` or `NO-PAGE`: the one line the steps act on (see `judge_reason`)."""
     word, warn, cards, reason = judge_reason(raw, tool_error, kind)
     if word == "ordinary":
         return "ORDINARY cards=%d" % cards if kind == "results" else "ORDINARY"
@@ -556,6 +599,8 @@ def verdict(raw, kind="results", tool_error=False):
         return "REMOVED"
     if word == "refused":
         return "REFUSED reason=%s" % reason
+    if word == "unread":
+        return "UNREAD reason=%s" % reason
     if word == "warning":
-        return "WARNING %s%s" % (warn, " reason=%s" % reason if reason else "")
+        return "WARNING %s" % warn
     return "NO-PAGE"

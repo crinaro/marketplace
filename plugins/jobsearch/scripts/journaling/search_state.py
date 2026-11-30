@@ -21,7 +21,13 @@
   `skip_until`              the last day of the newest `linkedin-search-skip` still in force on a day, or None.
   `last_dispatched_search`  the newest `pass linkedin dispatched` row with `scope: search` of ANY run: the search's own slot, written before its first page.
   `next_due_utc`            the later of `last_dispatched_search` and `last_searched`, plus `every_days` x 24 hours (the cadence is ELAPSED hours, never a calendar day), or None.
-  `reason_note`, `reason_short`   the sentence and the few words a warning's `reason` earns (a layout-ish `unclear` page, a page that could not be judged).
+  `reason_note`, `reason_short`   the sentence and the few words a warning's `reason` earns (a layout-ish `unclear` page, a page that could not be judged; rows written before 0.95.4).
+  `unread_streak`           `(n, ended)` for one run (jobsearch 0.95.4, dev 1103): `n` the LinkedIn pages in a row, in file order, the check could not read (`linkedin-search-page`
+                            `step: unread`; an ordinary page, `step: page` or `read`, resets it), and `ended` the unread row that made it `UNREAD_STOP_AFTER` (3), which ends that
+                            run's LinkedIn work and nothing else: the scheduled search stays on (nothing here is read by `scheduled_search_off`). Once ended it stays ended for the run.
+  `unread_end_for_run`      that `ended` row, or None: what every page call and opener of the run refuses on, beside `warning_for_run`.
+  `unread_line`             the run summary's words for runs with unread pages, or None.
+  `linkedin_end_for_run`    `(reason, sentence)` when a warning (`linkedin-warning`) or unreadable pages (`linkedin-unread`) ended a run's LinkedIn work, else None: the reply worklist's refusal.
 
 ORDER IS APPEND POSITION, NEVER THE CLOCK (dev 1065, review 2026-11-25). "Newest" is the LAST row in file order: a clock set back, another time zone or a copied profile
 stamps a later-appended row EARLIER, and ordering by `at` then ignored a new warning and turned search back on. `at_utc` (an offset-aware stamp, `stamp_utc`) is stored on the
@@ -39,6 +45,9 @@ UNJUDGED_REASONS = ("tool-error", "empty-result", "unparsable-verdict", "judge-e
 LAYOUT_NOTE = "This may be a LinkedIn layout change or a search with no results rather than a warning; it is treated as a warning."
 UNJUDGED_NOTE = "The page could not be judged (a tool error or an answer nobody could read), which counts as a warning."
 STOP_AFTER = 3                     # scheduled searches in a row that returned `unreachable` (design 19.5)
+UNREAD_STOP_AFTER = 3              # LinkedIn pages in a row of one run the check could not read: the run's LinkedIn work ends (jobsearch 0.95.4, dev 1103; the owner, 2026-11-30)
+PAGE_ROW = "linkedin-search-page"
+UNREAD_STEP, READ_STEPS = "unread", ("page", "read")
 
 
 def stamp_utc(at=None):
@@ -172,13 +181,15 @@ def dispatched_search(recs, run_id):
 
 def scheduled_stopped(recs, after=STOP_AFTER):
     """`(stopped, n)`: `n` is the trailing run of scheduled searches that returned `unreachable`, and `stopped` is `n >= after`. A search that returned `reached` (either kind) ends the
-    run; an attended search that was not reached, and a `not-attempted` one, change nothing. A returned row whose run has no dispatched row is read as scheduled (the safe direction)."""
+    run; an attended search that was not reached, a `not-attempted` one and (0.95.4) one closed `unreachable` with `linkedin-unread` change nothing. A returned row whose run has no dispatched row is read as scheduled (the safe direction)."""
     rows = [r for r in recs or () if isinstance(r, dict) and r.get("event") == "pass" and r.get("kind") == "linkedin"
             and r.get("phase") == "returned" and r.get("scope") == "search"]
     n = 0
     for r in rows:
         if r.get("jobsearch") == "reached":
             n = 0
+        elif r.get("jobsearch") == "unreachable" and r.get("reason") == "linkedin-unread":
+            continue                    # 0.95.4 (dev 1103, review F1): unreadable pages never stop the scheduled search, not even three runs of them
         elif r.get("jobsearch") == "unreachable":
             dispatched = dispatched_search(recs, r.get("run_id"))
             if not (dispatched and dispatched.get("attended") is True):
@@ -221,3 +232,61 @@ def reason_short(warn):
         return ""
     meaning = "may be a LinkedIn layout change" if reason in LAYOUT_REASONS else "the page could not be judged" if reason in UNJUDGED_REASONS else ""
     return "reason=%s%s" % (reason, ("; " + meaning) if meaning else "")
+
+
+def _run_page_rows(recs, run_id):
+    return [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("run_id") == run_id
+            and (r.get("step") == UNREAD_STEP or r.get("step") in READ_STEPS)]
+
+
+def unread_streak(recs, run_id, after=UNREAD_STOP_AFTER):
+    """`(n, ended)` for run `run_id`, in FILE ORDER: each `step: unread` row adds one, each `step: page` (an ordinary results page) or `step: read` (an ordinary posting or reply page)
+    sets it back to zero; `ended` is the unread row at which `n` first reached `after`, and stays the answer for the rest of the run (an end is never undone inside the run). A `links`
+    row, and a page that was removed, refused or no page, are not rows here and change nothing."""
+    n, ended = 0, None
+    for r in _run_page_rows(recs, run_id):
+        if r.get("step") == UNREAD_STEP:
+            n += 1
+            if ended is None and n >= after:
+                ended = r
+        else:
+            n = 0
+    return n, ended
+
+
+def unread_end_for_run(recs, run_id):
+    """The unread row that ended run `run_id`'s LinkedIn work (`unread_streak`'s `ended`), or None."""
+    return unread_streak(recs, run_id)[1]
+
+
+def unread_rows(recs, run_ids):
+    """Every `step: unread` row of the runs in `run_ids`, in file order."""
+    ids = set(run_ids)
+    return [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("step") == UNREAD_STEP and r.get("run_id") in ids]
+
+
+def unread_line(recs, run_ids):
+    """`linkedin pages unread: <k> (<reason> x<n>, ...); the scheduled search stays on` for the runs in `run_ids`, with `; LinkedIn work ENDED after <N> unreadable pages in a row`
+    when one of them ended on them; None when none of them has an unread page. Words of the judge only, never page text."""
+    rows = unread_rows(recs, run_ids)
+    if not rows:
+        return None
+    counts = {}
+    for r in rows:
+        counts[r.get("reason")] = counts.get(r.get("reason"), 0) + 1
+    words = ", ".join("%s x%d" % (k, v) for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], str(kv[0]))))
+    ended = any(unread_end_for_run(recs, rid) for rid in set(run_ids))
+    return "linkedin pages unread: %d (%s)%s; the scheduled search stays on" % (
+        len(rows), words, ("; LinkedIn work ENDED after %d unreadable pages in a row" % UNREAD_STOP_AFTER) if ended else "")
+
+
+def linkedin_end_for_run(recs, run_id):
+    """`(reason, sentence)` when run `run_id` opens no further LinkedIn page: `linkedin-warning` (`warning_for_run`, WN2) or, jobsearch 0.95.4 (dev 1103), `linkedin-unread`
+    (`unread_end_for_run`: not a warning, the scheduled search is not affected); None otherwise."""
+    warned = warning_for_run(recs, run_id)
+    if warned:
+        return "linkedin-warning", ("LinkedIn warned at %s (%s) after this run began, so this run opens no further LinkedIn page" % (str(warned.get("at"))[:16], warned.get("kind")))
+    if unread_end_for_run(recs, run_id):
+        return "linkedin-unread", ("%d LinkedIn pages in a row could not be read in this run, so it opens no further LinkedIn page (not a warning: the scheduled search stays on)"
+                                   % UNREAD_STOP_AFTER)
+    return None

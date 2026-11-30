@@ -50,9 +50,9 @@ def run(root, run_id, n, roles_text, raw, tool_error=False, now=None, out=print)
     if n not in {e["n"] for e in disp["plan"]}:
         out("search-links: --n %r is not a query of this run's plan (1..%d) (nothing recorded)" % (n, len(disp["plan"])))
         return EXIT_USAGE
-    warn, ret = sw._ended(recs, run_id)
-    if warn or ret:
-        return sw._stop(out, sw._ended_headline(warn, ret))
+    warn, ret, unread = sw._ended(recs, run_id)      # 0.95.4 (dev 1103): unreadable pages that ended the run end its links step too
+    if warn or ret or unread:
+        return sw._stop(out, sw._ended_headline(warn, ret, unread))
     if not _rows(recs, run_id, "page", n):
         return _refused(out, "page-not-judged", "The results page of n=%d was not judged ordinary in this run (`search-warning` counts the pages it passes)." % n, roles_text)
     if _rows(recs, run_id, "links", n):

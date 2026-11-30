@@ -21,7 +21,7 @@ change, and `pick_browser(browsers)` says which connected Chrome to drive (`--pi
 attended step, then ` CODE <code>` when the rung is `fetch` or `not-checked` and the extension was passed over without being tried
 (`unattended-unprobed` or `not-preferred`: the `fallback.extension` code the agent must record). `NEXT done` means a rung worked.
 
-`NEXT held LATCH <l> REASON linkedin-warning` (0.94.0, dev 1064, design 19.6 WN2) is printed INSTEAD of a rung for `--step posting-read-linkedin` when a `linkedin-warning` row on
+`NEXT held LATCH <l> REASON linkedin-warning|linkedin-unread` (0.94.0, dev 1064, design 19.6 WN2; `linkedin-unread` 0.95.4, dev 1103) is printed INSTEAD of a rung for `--step posting-read-linkedin` when a `linkedin-warning` row on
 the journal is at or after the start of `--run <id>` (`journaling.search_state.warning_for_run`): the run opens no further LinkedIn page, and the role is held for the next run (`browser_fallback/warning_hold.py`, a held-equal copy of that rule)."""
 
 import json
@@ -260,8 +260,9 @@ def run_cli(args, root_fn):
         root = root_fn()
         # WN2 (design 19.6, dev 1064): once LinkedIn has warned, a run that began before the warning opens no LinkedIn page. A posting is HELD for the next run: not a failed read,
         # not an attempt. a journal that cannot be read is NOT CHECKED (the `except` below), never "no warning". A run with no `--run` is treated as begun before every warning.
-        if args.step == "posting-read-linkedin" and warning_hold.held(root, args.run):
-            print("NEXT held LATCH %s REASON linkedin-warning" % _latch_in(args.latch))
+        held = warning_hold.held_reason(root, args.run) if args.step == "posting-read-linkedin" else None
+        if held:                        # 0.95.4 (dev 1103): `linkedin-unread` when the run's LinkedIn work ended on unreadable pages
+            print("NEXT held LATCH %s REASON %s" % (_latch_in(args.latch), held))
             return 0
         out = next_rung(args.step, dict(load_config(root), attended=args.attended), outcomes, args.latch)
     except (RouteError, ValueError) as e:

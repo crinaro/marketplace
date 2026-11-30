@@ -9,10 +9,12 @@ Everything here is DERIVED from the journal rows `recs` the caller already read,
                       only when the profile is asked (the source row is present and on, or a search is on record), the search is neither off nor skipped, and scheduled searching cannot
                       do it: the newest search came back `unreachable`, or it is STOPPED, or a warning turned it off, or nothing has searched for twice `every_days`.
   `not_run_reason`    why a run that did not search did not: `off`, `LinkedIn warning (<kind>)`, `stopped`, `skipped by you until <date>`, `not due until <date>`, `no browser`, or
-                      the reason its own unreachable search gave (`not-readable`, `sign-in`, `challenge`, `refused`, `linkedin-warning`).
+                      the reason its own unreachable search gave (`not-readable`, `sign-in`, `challenge`, `refused`, `linkedin-warning`, `linkedin-unread`).
   `not_run_line`      `linkedin job search: NOT RUN (<reason>; last <date>)`. Never zero found.
   `counts_line`       WN5: `20 planned · 18 read · 412 cards · 390 ids · 31 recorded · 4 held · 6 cut short · 3 filters dropped · stopped by none`, the nine counts of a search that ran.
-  `search_line`       the summary's line for a run: the counts of the search that ran since the run began, else NOT RUN.
+  `search_line`       the summary's line for a run: the counts of the search that ran since the run began, else NOT RUN; then, when this run or that search read LinkedIn pages the check
+                      could not read (0.95.4, dev 1103), ` | linkedin pages unread: <k> (<reason> x<n>, ...)[; LinkedIn work ENDED after 3 unreadable pages in a row]; the scheduled search
+                      stays on` (`search_state.unread_line`).
   `start_lines`       the coordinator's start: the warning first, the lines it already prints, the due line, the first five scheduled searches' counts.
   `first_scheduled_lines`  WN5: the counts of the first five scheduled searches, shown at the coordinator's start while the newest of them is under 14 days old.
 
@@ -179,10 +181,12 @@ def search_line(root, recs, now, run_id, run_start):
     A run with no start on record (`run_start` None) counts only a search of its own run id."""
     rows = [r for r in recs if isinstance(r, dict) and r.get("event") == "pass" and r.get("kind") == "linkedin" and r.get("phase") == "dispatched"
             and r.get("scope") == "search" and ((str(r.get("at") or "") >= str(run_start)) if run_start else r.get("run_id") == run_id)]
+    unread = ss.unread_line(recs, {run_id} | ({rows[-1].get("run_id")} if rows else set()))       # 0.95.4 (dev 1103): pages the check could not read, and a run they ended
+    tail = (" | " + unread) if unread else ""
     if rows:
         line = counts_line(recs, rows[-1].get("run_id"))
-        return "linkedin job search: " + line
-    return not_run_line(root, recs, now, (run_id,))
+        return "linkedin job search: " + line + tail
+    return not_run_line(root, recs, now, (run_id,)) + tail
 
 
 def start_lines(root, recs, existing, now=None):

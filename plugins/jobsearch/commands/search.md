@@ -174,7 +174,7 @@ and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attende
 3. **A warning line comes first.** If the output opens with `LINKEDIN WARNING <date> (<kind>): scheduled LinkedIn search is OFF. Open LinkedIn yourself
    and look. To turn it back on: ~/.claude/jobsearch/run journal.py --linkedin-search-on --attended --warning <date>`, say it before anything else, in
    plain words: LinkedIn warned an earlier run, so the scheduled search stays off until the person has looked at LinkedIn themselves and says so; this
-   attended search may still run. The plain form is the one above. **A warning with a reason prints it in the label and says in a sentence what it may mean:** `LINKEDIN WARNING <date> (<kind>, reason=<word>): scheduled LinkedIn search is OFF. <note> Open LinkedIn yourself and look. To turn it back on: ...`, where the note is `This may be a LinkedIn layout change or a search with no results rather than a warning; it is treated as a warning.` after the reasons `no-cards`, `cards-without-text`, `no-dismiss`, `no-about`, `no-main`, `shape` and `language`, and `The page could not be judged (a tool error or an answer nobody could read), which counts as a warning.` after `tool-error`, `empty-result`, `unparsable-verdict` and `judge-error`. Say the note as printed: it is why the search is off, and a layout change is the likeliest cause of the first.
+   attended search may still run. The plain form is the one above. **A warning with a reason prints it in the label and says in a sentence what it may mean:** `LINKEDIN WARNING <date> (<kind>, reason=<word>): scheduled LinkedIn search is OFF. <note> Open LinkedIn yourself and look. To turn it back on: ...`, where the note is `This may be a LinkedIn layout change or a search with no results rather than a warning; it is treated as a warning.` after the reasons `no-cards`, `cards-without-text`, `no-dismiss`, `no-about`, `no-main`, `shape` and `language`, and `The page could not be judged (a tool error or an answer nobody could read), which counts as a warning.` after `tool-error`, `empty-result`, `unparsable-verdict` and `judge-error`. Say the note as printed: it is why the search is off, and a layout change is the likeliest cause of the first. A `kind=unclear` warning is only ever one recorded before jobsearch 0.95.4 (dev 1103): since then such a page is an unread page of the run, never a warning, and it still stands until the person turns the search back on.
    **Run `--linkedin-search-on` only when the person says, in this session, to turn scheduled searching back on**, with the
    date of the NEWEST warning: nothing else turns it on (not a good search, not time, not an update). **If `--linkedin-search-on` is refused** with `⛔ not turned back on: this turn-on is stamped <at> (UTC <at>), BEFORE the warning it names (<at>, UTC <at>). This machine's clock is behind the warning's, or the profile came from another time zone. Nothing was written: wait until the clock is past the warning's time (or correct it), then run it again.` (exit 2), nothing was written and the search is still off: tell the person that, in those words, and run the same call again only after the clock has passed the warning's time. Never edit the journal, and never name another date to get past it.
 
@@ -189,10 +189,13 @@ and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attende
    no worklist, reads no reply surface, and its own text (`agents/linkedin-runner.md`, "THE SEARCH PASS") carries the rest. Read the plan's `LATER` line to the
    person: those pairs wait for a later search.
 
-6. **When it hands back, say its first line first.** `STOP LINKEDIN WARNING kind=<kind>` means a page was a warning, a sign-in, a CAPTCHA or a page nobody could
-   tell from one: the pass ended at once, nothing was retried, waited on or answered, and **no further LinkedIn page is opened in this run** (do not dispatch
-   the runner again, and open nothing on LinkedIn yourself). Tell the person the scheduled search is now off, that they should open LinkedIn themselves
-   and look, and the command that turns it back on. Whatever the runner read before the stop is still recorded in step 7.
+6. **When it hands back, say its first line first.** `STOP LINKEDIN WARNING kind=<kind>` means a page was a warning, a sign-in or a CAPTCHA: the pass ended
+   at once, nothing was retried, waited on or answered, and **no further LinkedIn page is opened in this run** (do not dispatch the runner again, and open
+   nothing on LinkedIn yourself). Tell the person the scheduled search is now off, that they should open LinkedIn themselves and look, and the command that
+   turns it back on. **`STOP LINKEDIN UNREAD pages=3 reason=<word>` (jobsearch 0.95.4, dev 1103) is not a warning:** three LinkedIn pages in a row could not be
+   read, so this run opens no further LinkedIn page (do not dispatch the runner again), but the scheduled search stays on; say that in those words, with the
+   reason word, and do not tell them to turn anything back on. A search whose single pages were unread (`PAGE UNREAD` inside the pass) holds those pairs for the
+   next search. Whatever the runner read before the stop is still recorded in step 7.
 
 7. Check the ROLES block it filed, then accept it, with the same outcomes and exit codes as daily-run's LinkedIn pass:
 

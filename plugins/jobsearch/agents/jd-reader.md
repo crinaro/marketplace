@@ -178,8 +178,9 @@ question for it. So after EVERY page load (the pane's `preview_start`, and on th
 
 ## ⭐ A LinkedIn posting page is judged by script before you read it (jobsearch 0.94.0; dev 1065; design-role-first.md 19.6, WN2; owner review 2026-11-25)
 
-The owner's condition covers every LinkedIn page a run opens: a warning, a sign-in or identity check, a CAPTCHA, an unusual-activity page, a commercial-use-limit page or a page nobody can tell from an
-ordinary posting ends this run's LinkedIn work at once. **For every role whose address host is `linkedin.com` or ends in `.linkedin.com`** (the roles with `<kind>` `posting-read-linkedin`; a role of another host
+The owner's condition covers every LinkedIn page a run opens: a warning, a sign-in or identity check, a CAPTCHA, an unusual-activity page or a commercial-use-limit page ends this run's LinkedIn work
+at once. **A page the check cannot read is not a warning (jobsearch 0.95.4, dev 1103):** it is a read failure of that one posting (`PAGE UNREAD`), and the run goes on; three in a row end this
+run's LinkedIn work, never the scheduled search. **For every role whose address host is `linkedin.com` or ends in `.linkedin.com`** (the roles with `<kind>` `posting-read-linkedin`; a role of another host
 is never judged), once its page has loaded, is sized and its wait has answered (whatever it answered), and **before `get_page_text`, `read_page`, `find` or any record call**:
 
 1. **Get the script once per dispatch:** `~/.claude/jobsearch/run search_page.py print warning-posting`. It is read-only (it clicks, scrolls, types, requests and navigates nothing). Run it exactly as printed.
@@ -187,7 +188,7 @@ is never judged), once its page has loaded, is sized and its wait has answered (
    source, and a result that is not its own is refused (step 4).
 2. **Run it** with that browser's `javascript_tool` (`mcp__Claude_Browser__javascript_tool` or `mcp__claude-in-chrome__javascript_tool`, always with your own `tabId`), once for the page.
 3. **Hand its whole result to** `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <run id> --kind posting --result '<that result>'` (`--tool-error` instead of `--result` when the call itself failed).
-   **A tool error, a timeout, an empty or unreadable result and a judge that fails are warnings** (`STOP LINKEDIN WARNING kind=unclear reason=tool-error|empty-result|unparsable-verdict|judge-error`): never a reason to
+   **A tool error, a timeout, an empty or unreadable result and a judge that fails are unread pages** (`PAGE UNREAD reason=tool-error|empty-result|unparsable-verdict|judge-error`): never a reason to
    run the script again or to read the page yourself. Only the browser's own page is `PAGE NO-PAGE`.
 4. **Obey its first words, never your own reading of the page:**
    - `PAGE ORDINARY` (exit 0): go on, and read the page as the sections around this one say.
@@ -199,7 +200,15 @@ is never judged), once its page has loaded, is sized and its wait has answered (
      not affected. Take nothing from the page and **record nothing for this role** (no `read-jd`, no `read-failed`, no `not-attempted` call); you may run the printed script once more on the same page,
      exactly as printed, and hand over its whole result. **If that is refused too, stop the LinkedIn work of this dispatch:** close your tab, open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), record nothing more for it, hand back what you already recorded (every role or search you did not reach is held for the next run) and return. Never retry more than once.
    - `PAGE NO-PAGE: no LinkedIn page was shown (nothing recorded)` (exit 0): the browser showed a page of its own. Nothing was written. Go on as the wait and the gate say for a page that did not come.
-   - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted|unclear>[ reason=<word>]. ...` (exit 3): STOP.** Take nothing from the page, and do not retry it, reopen it, wait on it,
+   - **`PAGE UNREAD reason=<word>. ...` (exit 3; jobsearch 0.95.4, dev 1103): this posting could not be read, and it is NOT a LinkedIn warning.** The script has counted it; the scheduled search
+     is not affected. Take nothing from the page and do not retry, reopen or read it yourself. Record the role exactly as the line says, `~/.claude/jobsearch/run record.py read-failed <opp_id> --run
+     <run id> --url <the address you tried> --via render --outcome surface-cannot-read --evidence "PAGE UNREAD reason=<word> (the page check)" --page-result chars=0` (the check read the page, you did
+     not: a `surface-cannot-read` attempt, which the run's report counts against the role and retries first next run), close your tab, and go on to the next role. Never take the next rung (Chrome, the scripted fetch) for it: the page loaded, the check could not read it.
+   - **`STOP LINKEDIN UNREAD pages=3 reason=<word>. ...` (exit 3): the third unreadable LinkedIn page in a row in this run.** It is NOT a warning and the scheduled search stays on, but this run
+     opens no other LinkedIn page: record THIS role read-failed exactly as a `PAGE UNREAD` line says, close your tab, and hold every LinkedIn role you have not read for the next run (open no page,
+     record nothing, list each as `HELD <opp_id> linkedin-unread`; `route.py --next` answers `NEXT held ... REASON linkedin-unread` for them). Roles of other hosts go on as before. A later page call
+     of this run prints the same STOP, so never call the script again to see. Your hand-back's first line is the STOP line as printed.
+   - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted>. ...` (exit 3): STOP.** (A judge older than 0.95.4 could also say `kind=unclear reason=<word>`: obey it the same way.) Take nothing from the page, and do not retry it, reopen it, wait on it,
      sign in, answer it or click on it. Clear the size and close your tab. **Record NOTHING for this role** (no `read-jd`, no `read-failed`, no `not-attempted`: it is not a failed read, and `login-wall` and `challenge`
      are not this). **Hold every LinkedIn role you have not read for the next run the same way:** open no LinkedIn page for any of them, record nothing, and list each in your hand-back as `HELD <opp_id> linkedin-warning`
      (this role too). The script has written the warning (the scheduled LinkedIn search is now off until the owner turns it on); a later `route.py --next` answers `NEXT held ... REASON linkedin-warning` for them as well.

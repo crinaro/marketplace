@@ -854,9 +854,10 @@ tab rules and the fences of this file apply to it as to every pass. **It queues 
 browser is unusable" applies. A search that cannot run is `returned` below, and the run's due line asks the person.
 
 **What it never does (WN2; the owner's condition, 2026-11-25).** A LinkedIn warning, a sign-in or identity check, a CAPTCHA or other bot
-check, an unusual-activity page, a commercial-use-limit page, **or any page you cannot tell from an ordinary results page ends the pass
-at once**: no retry, no reopening of that page, no waiting on it, no sign-in, no answer, no click on it, and no further LinkedIn page in
-this run, attended or not. You never judge a page yourself: `linkedin_sweep.py search-warning` does (step 4). A search pass also makes
+check, an unusual-activity page or a commercial-use-limit page **ends the pass at once**: no retry, no reopening of that page, no waiting on
+it, no sign-in, no answer, no click on it, and no further LinkedIn page in this run, attended or not. **A page the check cannot read is not a
+warning (jobsearch 0.95.4, dev 1103):** that search's page is unread (its pair is held for the next search) and the pass goes on to the next
+search; three unreadable pages in a row in the run end it, and the scheduled search stays on. You never judge a page yourself: `linkedin_sweep.py search-warning` does (step 4). A search pass also makes
 no feed check, records no `signed-in` verdict, asks no paint gate (the content check decides, N11; the pane line is only recorded, N1)
 and never uses Claude in Chrome: it is barred in an unattended run (N7), and a page the pane cannot read ends the pass as
 `not-readable` instead of moving to the extension.
@@ -885,8 +886,8 @@ sentence, open no page, and write nothing (the refusal wrote nothing).
 4. **Judge the page by script, before you take anything from it.** Run the fenced `WARN_JS` with the same `javascript_tool` and `tabId`,
    once, and hand its whole result to `~/.claude/jobsearch/run linkedin_sweep.py search-warning --run <id> --n <the SEARCH n> --result
    '<that result>'` (when the call itself failed, `--tool-error` instead of `--result`). **A tool error, a timeout, an empty or unreadable result
-   and a judge that fails are warnings, never a reason to call `WARN_JS` again or to look at the page yourself:** the script answers
-   `STOP LINKEDIN WARNING kind=unclear reason=tool-error|empty-result|unparsable-verdict|judge-error`. Only the browser's own page (no LinkedIn page was
+   and a judge that fails are unread pages, never a reason to call `WARN_JS` again or to look at the page yourself:** the script answers
+   `PAGE UNREAD reason=tool-error|empty-result|unparsable-verdict|judge-error`. Only the browser's own page (no LinkedIn page was
    shown) is `STOP NO-PAGE`. **Obey its first words, never its exit code alone: exit 3 is both a STOP and a refused page.**
    - `PAGE ORDINARY cards=<n>` (exit 0): go on. The script has counted this page: **a page is judged once** (a second call for the same `n` is refused),
      and a pass judges at most 20 pages and never more than the plan's `do` pairs.
@@ -897,14 +898,19 @@ sentence, open no page, and write nothing (the refusal wrote nothing).
      it is not opened again in this run. Clear the size and close your tab, write no `QUERY` or `ROLE` line from it (the script counts the pair NOT-ATTEMPTED),
      and go on to the next search's step 2. `later-pair` is a pair the plan left for a later search; `reopened` is a page this run already judged (a retry
      or a resume). Never open the refused address again to see whether it passes.
-   - **Any line that begins `STOP` ends the pass: `STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted|unclear>`** (`unclear` always
-     carries a `reason=<word>`), **`STOP NO-PAGE reason=not-readable`, `STOP SEARCH RETURNED ...` or `STOP PAGE REFUSED reason=pass-cap` (exit 3): STOP.**
+   - **`PAGE UNREAD reason=<word>. ...` (exit 3, and the line does NOT begin `STOP`; jobsearch 0.95.4, dev 1103): this page only, and NOT a LinkedIn warning.** The check could not
+     read it (a notice, a dialog, no cards, a tool error ...); the script recorded it against this search and counted it (a page is judged once: it is not opened again in this run).
+     Take nothing from it: write no `QUERY` or `ROLE` line from it (the pair is NOT-ATTEMPTED, held for the next search), make no `links` call, clear the size, close your tab and go on
+     to the next search's step 2. The scheduled search is not affected.
+   - **Any line that begins `STOP` ends the pass: `STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted>`** (a judge older than 0.95.4 could also say
+     `kind=unclear reason=<word>`), **`STOP LINKEDIN UNREAD pages=3 reason=<word>`** (the third unreadable LinkedIn page in a row in this run: not a warning, the scheduled search stays
+     on, but this run opens no other LinkedIn page), **`STOP NO-PAGE reason=not-readable`, `STOP SEARCH RETURNED ...` or `STOP PAGE REFUSED reason=pass-cap` (exit 3): STOP.**
      The line's own tail is the instruction: the pass ends here, open no other LinkedIn page in this run, do not retry or reopen this page,
      do not wait on it, do not sign in, do not answer it. Clear the size and close your tab, file the ROLES block for the pairs you had
-     already read (the rest are NOT-ATTEMPTED), release the lock and return. **The script has written the warning and the `returned` row:
+     already read (the rest are NOT-ATTEMPTED), release the lock and return. **The script has written the warning (or the unread count) and the `returned` row:
      write no `returned` row of your own after a STOP.** Your first line is the STOP line as printed.
-   - Any other answer (an exit other than 0 or 3, no output, an error): you have no verdict, so the page is doubtful, which is a warning:
-     stop exactly as above, and hand back the output verbatim.
+   - Any other answer (an exit other than 0 or 3, no output, an error): you have no verdict, so the page is doubtful and the pass cannot go on safely:
+     stop exactly as above (no further LinkedIn page this run), and hand back the output verbatim. Nothing was recorded by the script.
 5. **Read.** Only after `PAGE ORDINARY`: when step 3 said `READY`, read the cards with `get_page_text` (your `tabId`): no scrolling for more,
    no next control, no click (the first page is all, and a 1280 x 3200 tab holds it). **When step 3 said `NOT-READY` or `READY-ERROR` while step
    4 said ORDINARY, the page does not read:** the pass ends there, with nothing reopened and nothing retried. If no search was read before it,
@@ -930,7 +936,7 @@ sentence, open no page, and write nothing (the refusal wrote nothing).
      keep `ROLE nourl` (the script printed `NOURL` for them): never look an id up yourself. The role lines are all still written.
    - **`LINKS REFUSED reason=page-not-judged|already-read|pass-cap. ...` (exit 3, and the line does NOT begin `STOP`):** no id is taken; every role stays `ROLE nourl` (the lines that follow are
      all `NOURL <k>`). Do not call `links` for this page again. It ends nothing else: write the lines, close the tab, go on.
-   - **A line that begins `STOP` (a warning of any run since this one began, or this run's own `returned` row):** the pass is over, exactly as step 4's STOP.
+   - **A line that begins `STOP` (a warning of any run since this one began, this run's own `returned` row, or, since 0.95.4, three unreadable pages in a row in this run):** the pass is over, exactly as step 4's STOP.
 7. **Compose the lines** for this search: its `QUERY` line (`shown=` the cards on the page, `total=` what the page says it holds or `?`, the slots
    from step 6, `window=` the plan's f_TPR), and a `ROLE` line for every distinct role the page showed. The ROLE rules of capability 3 apply unchanged
    (one line per distinct role, `q=<k>` the position of every `QUERY` that showed it, the three slots, the noise skip); a role already in the block from an
@@ -1056,13 +1062,13 @@ LinkedIn page` instead of a block. A brief that carries that line, or no WORKLIS
 take no lock, write no block, and hand back `LINKEDIN PASS NOT RUN (linkedin-warning)` with the line.
 
 **⭐ THE REPLY PAGE IS JUDGED BEFORE YOU TAKE ANYTHING FROM IT (jobsearch 0.94.0; dev 1065; design-role-first.md 19.6, WN2; owner review 2026-11-25).** The owner's condition covers
-every LinkedIn page a run opens, not only a search's: a warning, a sign-in or identity check, a CAPTCHA, an unusual-activity page or a page nobody can tell from an ordinary one ends this
-run's LinkedIn work at once. So for **each page this pass loads, the feed check first** (the feed, each list surface, each `THREAD`, the notifications page, a one-off's profile page: a fresh, sized tab each, as above), do this
+every LinkedIn page a run opens, not only a search's: a warning, a sign-in or identity check, a CAPTCHA or an unusual-activity page ends this run's LinkedIn work at once. A page the check
+cannot read is not a warning (jobsearch 0.95.4, dev 1103): that surface is unread and the pass goes on; three unreadable pages in a row end the run's LinkedIn work, never the scheduled search. So for **each page this pass loads, the feed check first** (the feed, each list surface, each `THREAD`, the notifications page, a one-off's profile page: a fresh, sized tab each, as above), do this
 before `get_page_text`, `read_page`, `find` or any click:
 
 1. Run the fenced reply script (`<!-- page-warning-reply:begin -->` above) with `javascript_tool` on this pass's own executor, by name, with your own `tabId`: once for the page.
 2. Hand its whole result to `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <id> --kind reply --result '<that result>'` (`--tool-error` instead of `--result` when the call
-   itself failed). **A tool error, a timeout, an empty or unreadable result and a judge that fails are warnings** (`STOP LINKEDIN WARNING kind=unclear reason=tool-error|empty-result|unparsable-verdict|judge-error`),
+   itself failed). **A tool error, a timeout, an empty or unreadable result and a judge that fails are unread pages** (`PAGE UNREAD reason=tool-error|empty-result|unparsable-verdict|judge-error`),
    never a reason to run the script again or to read the page yourself. Only the browser's own page is `PAGE NO-PAGE`.
 3. **Obey its first words, never your own reading of the page:**
    - `PAGE ORDINARY` (exit 0): go on and read the page as the sections below say.
@@ -1070,7 +1076,13 @@ before `get_page_text`, `read_page`, `find` or any click:
      the page; run the fenced reply script once more, exactly as it stands, and hand over its whole result; if that is refused too, close the tab, report the surface `NOT-ATTEMPTED` and open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), hand back what you already hold (every role or search you did not reach is held for the next run) and return.
    - `PAGE NO-PAGE: no LinkedIn page was shown (nothing recorded)` (exit 0): the browser showed a page of its own, not LinkedIn's. Nothing was written. The surface is not read: close the tab
      and report it as a surface that did not load, exactly as you would without this step.
-   - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted|unclear>[ reason=<word>]. ...` (exit 3): STOP.** Take nothing from the page (no `VIEW`, no row, no
+   - **`PAGE UNREAD reason=<word>. ...` (exit 3; jobsearch 0.95.4, dev 1103): this surface could not be read, and it is NOT a LinkedIn warning.** The script counted it. Take nothing from the
+     page and do not retry it; close the tab, report the surface `NOT-ATTEMPTED` (it waits for the next run, never a "no change"), and go on to the next surface. On the feed check it is not a
+     reason to move to the extension: the page loaded, the check could not read it.
+   - **`STOP LINKEDIN UNREAD pages=3 reason=<word>. ...` (exit 3): the third unreadable LinkedIn page in a row in this run.** Not a warning, and the scheduled search stays on, but this run opens
+     no other LinkedIn page: close the tab, file the SWEEP block for the lists you had already read (every surface you did not reach is `NOT-ATTEMPTED`), release the lock, end the journal run as
+     usual and hand back with the STOP line as printed for your first line. Queue no `--add-linkedin-pass`, file no `--gap` and do not move to the Chrome extension.
+   - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted>. ...` (exit 3): STOP.** (A judge older than 0.95.4 could also say `kind=unclear reason=<word>`: obey it the same way.) Take nothing from the page (no `VIEW`, no row, no
      name, no date), and do not retry it, reopen it, wait on it, sign in, answer it or click on it. Clear the size and close your tab. **Open no other LinkedIn page in this run.** The script has
      written the warning (the scheduled LinkedIn search is now off until the owner turns it on) and ended the run's LinkedIn work. File the SWEEP block for the lists you had already read;
      **every surface you did not reach is `NOT-ATTEMPTED`**, never `UNREACHABLE` and never a "no change". Release the lock and end the journal run as usual (the last two calls), and hand back with the STOP

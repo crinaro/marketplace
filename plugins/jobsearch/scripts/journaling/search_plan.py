@@ -78,6 +78,9 @@ def run(root, run_id, attended, scheduled, browser, now=None, out=print):
     if began_before:
         return _refuse(out, "linkedin-warning", "LinkedIn warned at %s (%s) after this run began: this run opens no further LinkedIn page"
                        % (str(began_before.get("at"))[:16], began_before.get("kind")))
+    if ss.unread_end_for_run(recs, run_id):          # 0.95.4 (dev 1103): this run's LinkedIn work ended on unreadable pages; the scheduled search is not affected
+        return _refuse(out, "linkedin-unread", "%d LinkedIn pages in a row could not be read in this run, so this run opens no further LinkedIn page (not a warning: the scheduled search stays on)"
+                       % ss.UNREAD_STOP_AFTER)
     if browser == "no":
         if scheduled:
             _note_no_browser(root, run_id)

@@ -147,7 +147,8 @@ RECORDED_KEPT_PREFIX = ".jobsearch/handbacks/"
 # would have missed). `SEARCH_REASONS` is the `reason` of a `scope: search` `returned` row whose `jobsearch` is `unreachable`: why no
 # page was read (19.5), and `linkedin-warning` (19.6, WN2).
 SEARCH_SCOPE = "search"
-SEARCH_REASONS = ("not-readable", "sign-in", "challenge", "refused", "linkedin-warning")
+SEARCH_REASONS = ("not-readable", "sign-in", "challenge", "refused", "linkedin-warning",
+                  "linkedin-unread")      # jobsearch 0.95.4 (dev 1103): unreadable pages ended the search before any page read; `scheduled_stopped` neither counts nor ends on it
 # dev #826 / public #177 (jobsearch 0.83.0, design-sweep-misfires.md section 2.4) -- what a `recorded` LinkedIn pass row says about
 # the Browser pane (moved here from `passes.py` in 0.94.0 so a `roles` event can name the same two vocabularies). `pane` is the
 # state the runner read from the harness (`displayed`, `hidden`, `unknown`) or `not-pane` (the pass ran on the Chrome extension);

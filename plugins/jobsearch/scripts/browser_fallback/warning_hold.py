@@ -1,7 +1,8 @@
 """warning_hold: has LinkedIn warned since this run began? (jobsearch 0.94.0, dev 1064; docs/design-role-first.md 19.6 WN2)
 
 Capability module of `route.py` (through `rungs.run_cli`): `route.py --next --step posting-read-linkedin --run <id>` prints `NEXT held ... REASON linkedin-warning` for a role whose run
-began before the newest `linkedin-warning` row of the journal, so the run opens no further LinkedIn page.
+began before the newest `linkedin-warning` row of the journal, so the run opens no further LinkedIn page; and (jobsearch 0.95.4, dev 1103) `REASON linkedin-unread` for a role of a run whose
+LinkedIn work ended on `UNREAD_STOP_AFTER` unreadable pages in a row (`journaling.search_state.unread_streak`, copied here as `unread_end` on the same terms as the warning rule).
 
 THE RULE IS `journaling.search_state.warning_for_run`, AND THIS IS A COPY OF IT, ON PURPOSE. This package may not import `journaling`: `route.py` is imported by `validate_data.py` and
 `channels_due.py`, so an import of `journaling` from here put those into one import cycle and grew the largest cycle of the plugin (G6, measured). The copy is small (the last warning
@@ -17,6 +18,7 @@ import json
 import os
 
 JOURNAL = os.path.join("data", "runs.jsonl")      # `journaling.journal_file.JOURNAL` under the profile root (a test holds the two equal)
+UNREAD_STOP_AFTER = 3                             # `journaling.search_state.UNREAD_STOP_AFTER` (a test holds the two equal)
 
 
 def _rows(root):
@@ -55,6 +57,31 @@ def warning_applies(recs, run):
     return last[1] if first_start is None or last[0] > first_start else None
 
 
+def unread_end(recs, run):
+    """The `linkedin-search-page` `step: unread` row at which run `run` reached `UNREAD_STOP_AFTER` unreadable pages in a row (an ordinary page, `step: page` or `read`, resets the count),
+    or None. The same answer as `journaling.search_state.unread_end_for_run` (held equal by a test)."""
+    n = 0
+    for r in recs:
+        if r.get("event") != "linkedin-search-page" or r.get("run_id") != run:
+            continue
+        if r.get("step") == "unread":
+            n += 1
+            if n >= UNREAD_STOP_AFTER:
+                return r
+        elif r.get("step") in ("page", "read"):
+            n = 0
+    return None
+
+
 def held(root, run):
     """The warning that holds a LinkedIn posting of run `run` under profile root `root`, or None. `ValueError` when the journal cannot be read."""
     return warning_applies(_rows(root), run)
+
+
+def held_reason(root, run):
+    """`linkedin-warning` when a warning holds a LinkedIn posting of run `run`, `linkedin-unread` when the run's LinkedIn work ended on unreadable pages, else None. `ValueError` when the
+    journal cannot be read."""
+    recs = _rows(root)
+    if warning_applies(recs, run):
+        return "linkedin-warning"
+    return "linkedin-unread" if unread_end(recs, run) else None

@@ -363,10 +363,9 @@ def build_worklist(root, run_id, one_off=None):
     """The WORKLIST block, as text. Routine mode holds NO profile URL (dev #488, owner decision
     2026-10-03): the runner reads the recency-sorted lists and, for a person a thread URL is on
     record for, that thread. A one-off holds exactly one: the person's profile."""
-    warned = _ss.warning_for_run(journal.read(root), run_id)
-    if warned:          # WN2 (0.94.0, dev 1065): a run that began before a LinkedIn warning opens no LinkedIn page after it, the profile read of --one-off included
-        raise SweepRefused("worklist refused, reason=linkedin-warning: LinkedIn warned at %s (%s) after this run began, so this run opens no further LinkedIn page"
-                           % (str(warned.get("at"))[:16], warned.get("kind")))
+    ended = _ss.linkedin_end_for_run(journal.read(root), run_id)
+    if ended:           # WN2 (0.94.0, dev 1065): a run that began before a LinkedIn warning opens no LinkedIn page after it, the profile read of --one-off included; 0.95.4 (dev 1103): nor one unreadable pages ended
+        raise SweepRefused("worklist refused, reason=%s: %s" % ended)
     lines = ["--- WORKLIST v1 run=%s ---" % run_id]
     if one_off:
         watch = one_off_watch(root, one_off)

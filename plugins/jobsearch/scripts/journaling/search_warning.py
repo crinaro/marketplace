@@ -5,14 +5,22 @@ criteria WN1, WN2, WN3; owner review 2026-11-25).
   linkedin_sweep.py page-warning   --run <id> --kind posting|reply (--result '<json>' | --tool-error)         a posting or reply page of any run
 
 The runner calls this ONCE for each LinkedIn page it loads, with what `WARN_JS` returned (`browser_fallback/page_warning.py`), BEFORE it takes anything from the page. The word comes from
-`page_warning`'s judge, never from the agent. THE OWNER'S RULE IS DOUBT = WARNING: a tool error, a timeout, an empty answer, an unparsable answer and a verdict this module cannot read are all
-`WARNING unclear`, never `NO-PAGE`.
+`page_warning`'s judge, never from the agent. THE OWNER'S RULE, AS AMENDED IN 0.95.4 (dev 1103; ADR-045 row 9 amendment): AN ACCOUNT SIGNAL IS A WARNING, DOUBT IS AN UNREAD PAGE. A tool
+error, a timeout, an empty answer, an unparsable answer, a judge that raises and every page the judge could not read are `UNREAD reason=<word>` (never `NO-PAGE`, and no longer a warning).
 
   ORDINARY   `PAGE ORDINARY cards=<n>` (a results page; `PAGE ORDINARY` for a posting or reply page), exit 0. A results page is also counted here (below); a posting or reply page writes nothing.
   WARNING    writes the `linkedin-warning` event (`kind`, `attended`, `n`, `at_utc`, and `reason` and `page` where there are some: never page text) and, for a search, the `returned` row
              (`jobsearch: unreachable`, `reason: linkedin-warning`); prints `STOP LINKEDIN WARNING kind=<kind>[ reason=<word>]. ...` and exits 3. The scheduled search is OFF from this instant
              until `journal.py --linkedin-search-on --attended --warning <date>`. When `reason` is `no-cards`, `cards-without-text` or `no-dismiss` the line says in words that this may be a LinkedIn
              layout change or a search with no results rather than a warning; it is still a warning (never a silent off).
+  UNREAD     (jobsearch 0.95.4, dev 1103) this page could not be read: `reason` is the judge's word (`REASONS`) or this module's (`tool-error`, `empty-result`, `unparsable-verdict`,
+             `judge-error`). Writes ONE `linkedin-search-page` row (`step: unread`, `page`, `reason`, `n`: the plan entry, 1 for a posting or reply page) and nothing a warning writes;
+             prints `PAGE UNREAD reason=<word>. ...` and exits 3 (take nothing from the page). The run goes on and the scheduled search stays ON. A results page is judged once (`reopened`)
+             and counts toward the pass's 20 pages. An ORDINARY posting or reply page now writes a `step: read` row, which resets the count.
+  UNREAD x3  `UNREAD_STOP_AFTER` (3) unread pages in a row in one run, across every kind and every dispatch of the run (`search_state.unread_streak`, a fold over those rows):
+             prints `STOP LINKEDIN UNREAD pages=3 reason=<word>. ...` and exits 3. That run opens no other LinkedIn page; every later page call of it prints the same STOP, and so do
+             `search-plan`, the reply worklist and `route.py --next --step posting-read-linkedin` (held `linkedin-unread`). For a search it writes the `returned` row (`reached` when a
+             results page of the run was ordinary, else `unreachable` with `linkedin-unread`, which the 19.5 brake `scheduled_stopped` does not count). NOTHING turns the scheduled search off: the next run tries again.
   NO-PAGE    only a page of the browser itself (no LinkedIn page was shown): writes only the `returned` row of a search (`unreachable`, `not-readable`), prints `STOP NO-PAGE ...` and exits 3
              (`PAGE NO-PAGE ...`, exit 0, for a posting or reply page: nothing was shown, nothing is recorded).
   REMOVED    (jobsearch 0.95.2, dev 1084; a POSTING page only) LinkedIn shows the posting as removed: prints `PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)`, exit 0, writes
@@ -65,16 +73,29 @@ NOT_THE_SCRIPT_TAIL = ("Do not copy it, edit it, retype it or assemble its resul
                        "page; if that is refused too, take nothing from the page, open no other LinkedIn page in this run, hand back what you already hold and return. "
                        "Nothing was recorded and the scheduled search is not affected.")      # adversarial review F1: a page that defeats the fingerprint (say, one that patches toString) never opens more pages
 REMOVED_LINE = "PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)"
-_VERDICT_RE = re.compile(r"^(ORDINARY|WARNING|NO-PAGE|REMOVED|REFUSED)(?:\s+(.*))?$")
+_VERDICT_RE = re.compile(r"^(ORDINARY|WARNING|UNREAD|NO-PAGE|REMOVED|REFUSED)(?:\s+(.*))?$")
+UNREAD_LINE = ("PAGE UNREAD reason=%s. This page could not be read (%d of %d unreadable pages in a row this run). It is NOT a LinkedIn warning: nothing about your account was seen and "
+               "the scheduled search stays on. Take nothing from this page and do not retry or reopen it. %s")
+UNREAD_NEXT = {"results": "Write no QUERY or ROLE line from it (the pair is NOT-ATTEMPTED, held for the next search), clear the size, close your tab and go on to the next search.",
+               "posting": ("Record this role `record.py read-failed <opp_id> --run <run id> --url <the address> --via render --outcome surface-cannot-read --evidence \"PAGE UNREAD "
+                           "reason=%s (the page check)\" --page-result chars=0`, close your tab and go on to the next role."),
+               "reply": "Leave this surface for the next run, close your tab and go on to the next surface."}
+UNREAD_STOP_TAIL = {"results": STOP_TAIL,
+                    "posting": ("This run opens no other LinkedIn page: record THIS role `record.py read-failed <opp_id> --run <run id> --url <the address> --via render --outcome "
+                                "surface-cannot-read --evidence \"PAGE UNREAD reason=<the reason word above> (the page check)\" --page-result chars=0`, close your tab, then hand back what "
+                                "you already hold (every LinkedIn role you did not reach is held for the next run) and return."),
+                    "reply": STOP_TAIL_PAGE}
 _WORD_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 
 
 def parse_verdict(line):
-    """`(word, kind, cards, reason)` of a judge's verdict line: word `ordinary`, `warning`, `no-page`, `removed` or `refused`. A line this cannot read is `("warning", "unclear", None, "unparsable-verdict")`: doubt is a warning.
-    Reads `ORDINARY cards=<n>` | `ORDINARY` | `WARNING <kind>[ reason=<word>]` | `NO-PAGE` | `REMOVED` | `REFUSED reason=not-the-script`; tolerates `reason=` and any token it does not know."""
+    """`(word, kind, cards, reason)` of a judge's verdict line: word `ordinary`, `warning`, `unread`, `no-page`, `removed` or `refused`. A line this cannot read is
+    `("unread", None, None, "unparsable-verdict")` (0.95.4: doubt is an unread page). Reads `ORDINARY cards=<n>` | `ORDINARY` | `WARNING <kind>[ reason=<word>]` | `UNREAD reason=<word>` |
+    `NO-PAGE` | `REMOVED` | `REFUSED reason=not-the-script`; tolerates any token it does not know. A `WARNING` line is a warning whatever follows it (an older judge's `WARNING unclear
+    reason=<word>` included): what a judge calls a warning is never weakened here."""
     m = _VERDICT_RE.match(str(line or "").strip())
     if not m:
-        return "warning", "unclear", None, "unparsable-verdict"
+        return "unread", None, None, "unparsable-verdict"
     head, rest = m.group(1), (m.group(2) or "").split()
     reason = next((t[len("reason="):] for t in rest if t.startswith("reason=") and _WORD_RE.match(t[len("reason="):])), None)
     if head == "ORDINARY":
@@ -86,26 +107,28 @@ def parse_verdict(line):
         return "removed", None, None, None
     if head == "REFUSED":
         return "refused", None, None, reason or page_warning.REFUSED_REASON
+    if head == "UNREAD":
+        return "unread", None, None, reason or "unparsable-verdict"
     kind = rest[0] if rest and rest[0] in ("sign-in", "challenge", "unusual-activity", "usage-limit", "restricted", "unclear") else None
     return ("warning", kind, None, reason) if kind else ("warning", "unclear", None, reason or "unparsable-verdict")
 
 
 def judge_page(raw, tool_error=False, kind="results"):
-    """`(word, kind, cards, reason)` for what `WARN_JS` returned on a `kind` page (`results`, `posting` or `reply`). A tool error, a blank answer and a judge that raises are warnings (`tool-error`,
-    `empty-result`, `judge-error`). The judge is `page_warning.verdict(raw, kind=kind)`; an older one that takes no `kind` is called as `verdict(raw)`. `removed` is a posting's word only: a
-    results or reply judge that says it is a verdict nobody can read (`unparsable-verdict`), never a removed page."""
+    """`(word, kind, cards, reason)` for what `WARN_JS` returned on a `kind` page (`results`, `posting` or `reply`). A tool error, a blank answer and a judge that raises are unread pages
+    (`tool-error`, `empty-result`, `judge-error`; 0.95.4, dev 1103: none says anything about the account). The judge is `page_warning.verdict(raw, kind=kind)`; an older one that takes no `kind`
+    is called as `verdict(raw)`. `removed` is a posting's word only: a results or reply judge that says it is a verdict nobody can read (`unparsable-verdict`), never a removed page."""
     if tool_error:
-        return "warning", "unclear", None, "tool-error"
+        return "unread", None, None, "tool-error"
     if raw is None or (isinstance(raw, (str, bytes, bytearray)) and not raw.strip()):
-        return "warning", "unclear", None, "empty-result"
+        return "unread", None, None, "empty-result"
     try:
         takes_kind = "kind" in inspect.signature(page_warning.verdict).parameters
         line = page_warning.verdict(raw, kind=kind) if takes_kind else page_warning.verdict(raw)
-    except Exception:                   # noqa: BLE001 - a judge that cannot answer is a doubtful page, never a crash and never an ordinary one
-        return "warning", "unclear", None, "judge-error"
+    except Exception:                   # noqa: BLE001 - a judge that cannot answer is an unread page, never a crash and never an ordinary one
+        return "unread", None, None, "judge-error"
     parsed = parse_verdict(line)
     if parsed[0] == "removed" and kind != "posting":
-        return "warning", "unclear", None, "unparsable-verdict"
+        return "unread", None, None, "unparsable-verdict"
     return parsed
 
 
@@ -131,11 +154,34 @@ def _not_the_script(out):
 
 
 def _ended(recs, run_id):
-    """`(warning, returned)`: the warning that applies to this run (any run's, appended after its start) and this run's own `returned` search row, either or both."""
+    """`(warning, returned, unread)`: the warning that applies to this run (any run's, appended after its start), this run's own `returned` search row, and the unread row that ended this
+    run's LinkedIn work (0.95.4, `search_state.unread_end_for_run`), any or all."""
     warn = ss.warning_for_run(recs, run_id)
     ret = next((r for r in reversed(recs) if r.get("event") == "pass" and r.get("kind") == "linkedin" and r.get("phase") == "returned"
                 and r.get("scope") == "search" and r.get("run_id") == run_id), None)
-    return warn, ret
+    return warn, ret, ss.unread_end_for_run(recs, run_id)
+
+
+def _unread_headline(row):
+    """`LINKEDIN UNREAD pages=3 reason=<word>. ...`: what ends a run's LinkedIn work on unreadable pages, and says the scheduled search is NOT affected."""
+    return ("LINKEDIN UNREAD pages=%d reason=%s. %d LinkedIn pages in a row could not be read, so this run's LinkedIn work ends here. It is NOT a LinkedIn warning: nothing about your account "
+            "was seen, the scheduled search stays ON and the next run tries again" % (ss.UNREAD_STOP_AFTER, row.get("reason"), ss.UNREAD_STOP_AFTER))
+
+
+def _record_unread(root, recs, run_id, n, kind, reason, now):
+    """Write the unread row of one page and return `(count in a row, ended row or None)` with it counted."""
+    row = record_search_page(root, run_id, n, "unread", 0, at=now, page=kind, reason=reason)
+    return ss.unread_streak(list(recs) + [row], run_id)
+
+
+def _close_search(root, recs, run_id, now):
+    """The `returned` row of a search whose run's LinkedIn work ended on unread pages: `reached` when a results page of this run was ordinary, else `unreachable` with reason
+    `linkedin-unread`, which `search_state.scheduled_stopped` neither counts nor ends on (review F1: `not-readable` there made three such scheduled runs stop the scheduled search,
+    the opposite of the owner's rule that unreadable pages never turn it off)."""
+    if _page_rows(recs, run_id, "page"):
+        record_search_pass(root, run_id, "linkedin", "returned", jobsearch="reached", at=now)
+    else:
+        record_search_pass(root, run_id, "linkedin", "returned", jobsearch="unreachable", reason="linkedin-unread", at=now)
 
 
 def _stop(out, headline, tail=STOP_TAIL):
@@ -150,10 +196,12 @@ def _off_headline(kind, reason):
         kind, (" reason=%s" % reason) if reason else "", (ss.reason_note(row) + " ") if ss.reason_note(row) else "")
 
 
-def _ended_headline(warn, ret):
-    """What an already ended run says: its warning, or how its search returned."""
+def _ended_headline(warn, ret, unread=None):
+    """What an already ended run says: its warning, the unread pages that ended it, or how its search returned."""
     if warn:
         return _off_headline(warn.get("kind"), warn.get("reason"))
+    if unread:
+        return _unread_headline(unread)
     return "SEARCH RETURNED jobsearch=%s%s" % (ret.get("jobsearch"), (" reason=%s" % ret["reason"]) if ret.get("reason") else "")
 
 
@@ -171,7 +219,7 @@ def gate_refusal(recs, disp, run_id, n):
     entry = next(e for e in disp["plan"] if e["n"] == n)
     if not entry.get("do"):
         return "later-pair", "n=%d is a pair this search leaves for a later search, so its page is not opened in this pass." % n, False
-    judged = {r["n"] for r in _page_rows(recs, run_id, "page")}
+    judged = {r["n"] for r in _page_rows(recs, run_id, "page") + [r for r in _page_rows(recs, run_id, "unread") if r.get("page", "results") == "results"]}
     if n in judged:
         return "reopened", "n=%d was already judged in this run: a results page is judged once, never reopened, retried or read again after a resume." % n, False
     limit = min(MAX_SEARCHES, sum(1 for e in disp["plan"] if e.get("do")))
@@ -192,14 +240,26 @@ def run(root, run_id, n, raw, tool_error=False, now=None, out=print):
         out("search-warning: --n %r is not a query of this run's plan (1..%d) (nothing recorded)" % (n, len(disp["plan"])))
         return EXIT_USAGE
     now = now or now_iso()
-    warn, ret = _ended(recs, run_id)
-    if warn or ret:
+    warn, ret, unread = _ended(recs, run_id)
+    if warn or ret or unread:
         if warn and not ret:        # ANOTHER run's warning ended this search: close it, so it is not left as a crashed pass
             record_search_pass(root, run_id, "linkedin", "returned", jobsearch="unreachable", reason="linkedin-warning", at=now)
-        return _stop(out, _ended_headline(warn, ret))
+        elif unread and not ret:    # this run's unread pages (a posting or reply dispatch's) ended its LinkedIn work before this search closed
+            _close_search(root, recs, run_id, now)
+        return _stop(out, _ended_headline(warn, ret, unread))
     word, kind, cards, reason, phrases = judge_page_detail(raw, tool_error, "results")
     if word == "refused":
         return _not_the_script(out)
+    if word == "unread":
+        refusal = gate_refusal(recs, disp, run_id, n)
+        if refusal:
+            return _refuse(out, *refusal)
+        count, ended = _record_unread(root, recs, run_id, n, "results", reason, now)
+        if ended:
+            _close_search(root, read(root), run_id, now)
+            return _stop(out, _unread_headline(ended), UNREAD_STOP_TAIL["results"])
+        out(UNREAD_LINE % (reason, count, ss.UNREAD_STOP_AFTER, UNREAD_NEXT["results"]))
+        return EXIT_STOP
     if word == "ordinary":
         refusal = gate_refusal(recs, disp, run_id, n)
         if refusal:
@@ -222,15 +282,34 @@ def run_page(root, run_id, kind, raw, tool_error=False, now=None, out=print):
     if kind not in PAGE_KINDS:
         out("page-warning: --kind %r is not one of %s (nothing recorded)" % (kind, ", ".join(PAGE_KINDS)))
         return EXIT_USAGE
-    warn = ss.warning_for_run(read(root), run_id)
-    if warn:
-        return _stop(out, _ended_headline(warn, None), STOP_TAIL_PAGE)
+    recs = read(root)
+    now = now or now_iso()
+    warn, unread = ss.warning_for_run(recs, run_id), ss.unread_end_for_run(recs, run_id)
+    if warn or unread:
+        return _stop(out, _ended_headline(warn, None, unread), STOP_TAIL_PAGE)
     word, wkind, _cards, reason, phrases = judge_page_detail(raw, tool_error, kind)
     if word == "refused":
         return _not_the_script(out)
     if word == "ordinary":
+        try:
+            record_search_page(root, run_id, 1, "read", 0, at=now, page=kind)      # 0.95.4: an ordinary page resets the run's unread count
+        except JournalError:            # an unpinned profile stores no count: the page is still ordinary
+            out("PAGE ORDINARY (not counted: this profile is not pinned to jobsearch 0.94.0 yet)")
+            return EXIT_OK
         out("PAGE ORDINARY")
         return EXIT_OK
+    if word == "unread":
+        nxt = UNREAD_NEXT[kind] % reason if kind == "posting" else UNREAD_NEXT[kind]
+        try:
+            count, ended = _record_unread(root, recs, run_id, 1, kind, reason, now)
+        except JournalError:            # an unpinned profile cannot store the count: the page is still unread, and the line says the limit is not held
+            out("%s (NOT COUNTED: this profile is not pinned to jobsearch 0.94.0 yet, so the limit of %d in a row is not held)" % (
+                UNREAD_LINE % (reason, 1, ss.UNREAD_STOP_AFTER, nxt), ss.UNREAD_STOP_AFTER))
+            return EXIT_STOP
+        if ended:
+            return _stop(out, _unread_headline(ended), UNREAD_STOP_TAIL[kind])
+        out(UNREAD_LINE % (reason, count, ss.UNREAD_STOP_AFTER, nxt))
+        return EXIT_STOP
     if word == "removed":
         out(REMOVED_LINE)
         return EXIT_OK
@@ -238,7 +317,7 @@ def run_page(root, run_id, kind, raw, tool_error=False, now=None, out=print):
         out("PAGE NO-PAGE: no LinkedIn page was shown (nothing recorded)")
         return EXIT_OK
     try:
-        record_linkedin_warning(root, run_id, wkind, False, 1, at=now or now_iso(), reason=reason, page=kind, phrases=phrases)
+        record_linkedin_warning(root, run_id, wkind, False, 1, at=now, reason=reason, page=kind, phrases=phrases)
     except JournalError:                # an unpinned profile cannot store the event: the page still ends this run's LinkedIn work, and the line says nothing was recorded
         return _stop(out, "%s (NOT RECORDED: this profile is not pinned to jobsearch 0.94.0 yet, so nothing could be written)" % _off_headline(wkind, reason), STOP_TAIL_PAGE)
     return _stop(out, _off_headline(wkind, reason), STOP_TAIL_PAGE)

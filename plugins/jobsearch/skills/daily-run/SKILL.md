@@ -654,7 +654,11 @@ by you, once, **after `linkedin-runner` has handed back the reply pass and relea
 - **After it hands back,** its first line says what happened. A line beginning `STOP LINKEDIN WARNING` (or a `STOP NO-PAGE` line) goes FIRST in the summary and the
   inbox post, as printed (the warning line that follows it in later sessions names its reason, `(<kind>, reason=<word>)`, and says in a sentence when the page may be a layout change: give it as printed), and **this run then opens no further LinkedIn page**: no second `linkedin-runner` dispatch, no `jd-reader` read of a LinkedIn role (`route.py`
   answers `NEXT held ... REASON linkedin-warning`: hold the role, record nothing for it), no one-off degree check. In every case, check and accept its ROLES block
-  as the reply pass's is (`deferred.py --add-roles <hand-back file> --run <the search run's id> --surface linkedin-jobsearch --check`, then the same call without
+  as the reply pass's is. **A line beginning `STOP LINKEDIN UNREAD pages=3` (jobsearch 0.95.4, dev 1103) is NOT a warning:** say it as printed in the summary;
+  it ended the SEARCH run's LinkedIn work (dispatch no second `linkedin-runner`), the scheduled search stays on and nothing needs turning back on. The count
+  is kept per journal run: this daily run's own LinkedIn reads (the reply pass, the drain's postings) keep their own count of three, and `route.py` answers
+  `NEXT held ... REASON linkedin-unread` only for a run whose own count ended. Check and accept the block
+  (`deferred.py --add-roles <hand-back file> --run <the search run's id> --surface linkedin-jobsearch --check`, then the same call without
   `--check`, the same exit codes), let the drain (§4b) take the roles it carries, and end the search run with `journal.py --run <the search run's id> --end`.
 - The person's own command, `/jobsearch:search linkedin attended`, is the attended form: the summary's due line names it when scheduled searching cannot read
   or has stopped, and a warning's line says how to turn scheduled searching back on. Never run either from here.

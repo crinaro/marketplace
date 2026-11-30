@@ -121,11 +121,16 @@ def record_linkedin_search_on(root, warning, attended, at=None):
     return append(root, rec)
 
 
-def record_search_page(root, run_id, n, step, count, at=None):
+def record_search_page(root, run_id, n, step, count, at=None, page=None, reason=None):
     """dev 1065 (review 2026-11-25, items 3 and 4) -- the ONE writer of a `linkedin-search-page` event: `{event, at, at_utc, run_id, n, step, count}`. `step: page` is one results
     page of plan entry `n` judged ordinary (`count` its cards); `step: links` is the ids the search printed (`count`). The per-page gate counts these rows, so a page is judged once
-    and the caps hold across a crash and a resume. Needs the 0.94.0 pin. Returns the row."""
+    and the caps hold across a crash and a resume. jobsearch 0.95.4 (dev 1103): `step: unread` (with `reason`, and `page`) is a LinkedIn page the check could not read and `step: read` (with `page`)
+    an ordinary posting or reply page: what `search_state.unread_streak` folds. Needs the 0.94.0 pin. Returns the row."""
     require_pin(root, "a LinkedIn search page count")
     rec = {"event": "linkedin-search-page", "at": at or now_iso(), "at_utc": stamp_utc(at), "run_id": run_id, "n": n, "step": step, "count": count}
+    if page:
+        rec["page"] = page
+    if reason:
+        rec["reason"] = reason
     check_search_page_row(rec)
     return append(root, rec)
