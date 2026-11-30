@@ -53,6 +53,72 @@ MEASURED_ONLY_CLASSES = ("viewNames",)
 HEAD_BOILERPLATE_LINKS = ("icon", "shortcut icon", "apple-touch-icon", "mask-icon", "manifest", "stylesheet")
 HEAD_BOILERPLATE_METAS = ("theme-color", "color-scheme")
 
+# A conversion P1 holds back because the person's builder cannot read the new form is a LOCAL step in their repo (dev 1086, design 9.1): `check` and
+# `parity` name the builder file, the key, the old and the new form, and that the builder's output must stay the same (which P1 then measures). Every
+# class of CONVERSION_CLASSES is in exactly one of the two tables: a class added to neither is red (`test_held_conversion_local.EveryClassHasAForm`).
+# LOCAL_FORMS = {class: (key, old form, new form, where the person writes the new form)}: a key a builder reads in two forms.
+LOCAL_FORMS = {
+    "labels": ("work.meta", "[key, label] pairs", "plain keys + work.labels.meta", "site/site.json"),
+    "viewNames": ("view", "the word movement", "the word steps", "each portfolio's content/<portfolio>/page.md"),
+}
+# NO_LOCAL_FORM = {class: why no local step is offered}: there is no one key a builder reads in an old and a new form, or the change is the person's call.
+NO_LOCAL_FORM = {
+    "normalise": "only the spelling of a value changes (a clone URL, a previewUrl's slash); no key takes a new form",
+    "redirectKeys": "the same keys, spelled without the trailing slash; no key takes a new form",
+    "redirects": "a meta-refresh page becomes a site.json entry, so the page the builder copied goes away rather than being read in a new form",
+    "redirectBoiler": "the redirect page's head boilerplate is dropped, which is the person's call (`you decide` by its nature), not a form to learn",
+    "layout": "folders move or gain a page.md: `adopt.py folder` decides each, so no single key changes",
+    "tokens": "the template's local tokens are rewritten in the page templates, which no builder key holds",
+    "viewKeys": "a view the plugin does not model is removed, which is the person's call (`you decide` by its nature), not a form to learn",
+    "navTokens": "a token inside the person's own <nav> wrapper is rewritten in the page templates, which no builder key holds",
+    "personName": "a value in site.json becomes the name on the resume; the key is the same",
+    "resumePdfName": "a file is renamed to the name the old builder published it under; no key takes a new form",
+    "archive": "files nothing builds or reads move under archive/; the builder reads none of them",
+    "draft": "a piece the old builder did not publish is marked draft: true, which the old builder never read",
+    "pieces": "the template's piece file name is changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new one",
+    "pageFiles": "the template's page file names are changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new ones",
+    "pieceKeys": "the template's piece front-matter keys are changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new ones",
+    "blocks": "the template's block lines are changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new ones",
+    "references": "the template's reference keys are changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new ones",
+    "homeKeys": "the template's home keys are changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new ones",
+    "resumeHeader": "the template's resume header keys are changed at takeover, when site-studio becomes the publisher (`takeover_class`), so the kept builder is not asked to read the new ones",
+    "resumeFields": "other resume front-matter fields become body paragraphs, which is the person's call (`you decide` by its nature), not a form to learn",
+}
+_SCRIPT = re.compile(r"(?:file://)?([^\s'\"`()<>;,]+\.(?:mjs|cjs|js))(?![A-Za-z0-9_])")
+
+
+def _inside(repo, path):
+    """`path` as a repo-relative posix path when it resolves inside `repo` (real paths: `commonpath([realpath(repo), realpath(path)]) ==
+    realpath(repo)`, so a sibling folder that shares the repo's name as a prefix is outside, and a repo reached through a symlink is not), else None."""
+    root = os.path.realpath(repo)
+    full = os.path.realpath(path if os.path.isabs(path) else os.path.join(root, path))
+    try:
+        if os.path.commonpath([root, full]) != root:
+            return None
+    except ValueError:                                  # another drive
+        return None
+    rel = os.path.relpath(full, root)
+    return None if rel == "." or rel == ".." or rel.startswith(".." + os.sep) else rel.replace(os.sep, "/")
+
+
+def builder_in_repo(fail, repo):
+    """The builder file `fail` (P1's failure line) names, repo-relative, only when it resolves inside `repo` (design 9.1, dev 1086): a path of the person's
+    machine never enters a row `check`, `parity` and `report --file` print. A file under node_modules is a dependency, not the builder. None when none does."""
+    for m in _SCRIPT.finditer(fail or ""):
+        rel = _inside(repo, m.group(1)) if repo else None
+        if rel and "node_modules" not in rel.split("/"):
+            return rel
+    return None
+
+
+def local_step_line(cls, builder=None):
+    """The one line that says a held conversion is a LOCAL step (design 9.1): `builder` is the repo-relative builder file, or None when the failure line
+    names none inside the repo and the caller has no entry to give."""
+    key, old, new, where = LOCAL_FORMS[cls]
+    return ("LOCAL STEP, in your repo (not a plugin fault): your builder%s reads %s as %s and fails on %s. Make it read the new form too, write the new "
+            "form yourself in %s, and keep its output the same: `adopt.py parity` measures that (P1), and then nothing is left to convert for %s."
+            % ((" (%s)" % builder) if builder else "", key, old, new, where, cls))
+
 
 class Spec(object):
     def __init__(self, data):

@@ -87,10 +87,11 @@ from configschema.configkeys import (BUILTIN_PIECE_KEYS, COUNT_ANY, MEDIA_PATH_F
 from configschema.diagnostics import SiteConfigError
 from contentmodel.keytables import KEY_RE, piece_keys_read
 
-from adoption import carry, lookwrite, menulabels, settings10
+from adoption import carry, lookwrite, menulabels, settings10, settings11
 from adoption.base import Refused
 from adoption.accounting import stale_line
 from adoption.plan import _current_base, _plan_for, save_plan
+from adoption.tree import Tree
 from adoption.homeparts import HOME_PATHS, front_values
 from adoption.template import _emit, _list_entry, _yaml, entries, home_path, scalar, split_front
 
@@ -341,7 +342,7 @@ def apply_settings(view, files, d, settings, hints, notes, portfolios):
     lookwrite.carry(view, files, d, settings10.look_for(settings), notes)     # both look files, as adopt's own (step 8); `images.sizes: held` completes the derived look's pictures first (0.10.0)
     for name in sorted(settings, key=lambda n: (order.index(setting_family(n)) if setting_family(n) in order else 99, n)):
         value, fam = settings[name], setting_family(name)
-        if name.startswith(PERSON_ROWS) or settings10.apply_site(d, settings, name, value, notes):
+        if name.startswith(PERSON_ROWS) or settings10.apply_site(d, settings, name, value, notes) or settings11.apply_site(d, settings, name, value, notes):
             continue
         if name == "carried":                  # section 7.4's `carried` row: the bytes from `hints`, checked against their sha256
             if value and carry.HINT in (hints or {}):
@@ -608,9 +609,11 @@ def unwritten_reason(paths, name, value):
 
 
 _BOOL = {"true": True, "false": False}
+# `view` holds every view `adopt.py parity` offers (`candidates.BUILT_IN_VIEWS`, `steps` among them: dev 1086). `candidates` imports this module, so
+# the two are held equal by test_held_conversion_local.ViewCandidatesAccepted, not by an import (a package cycle)
 _CHOICES = {"featuredFrom": ("home", "flags", "showcase"), "sort": ("date", "order"), "resume.headings": ("shift", "as-written"),
             "resume.layout": ("plain", "cards"),
-            "view": ("grid", "page", "roles", "map", "showcase"), "look": ("site-studio",), "menuLinks": ("index", "single-piece"),
+            "view": ("grid", "page", "roles", "map", "showcase", "steps"), "look": ("site-studio",), "menuLinks": ("index", "single-piece"),
             "workKeys": ("work", "all"), "cardNumberFormat": ("padded", "plain", "order"), "onePieceIndex": ("redirect", "listing"),
             "titleForm": ("site", "page"), "introScope": ("body", "first-block"), "blocks.videoEmbed": ("facade", "live"),
             "cardImage": ("cover", "photo"), "resume.titleForm": menulabels.TITLE_FORMS}
@@ -623,12 +626,14 @@ def parse_chosen(name, text):
     (a derived look is measured, never chosen: it is a file adopt writes); `backLink` takes one line of text."""
     if settings10.is_v10(name):                     # 0.10.0: `images.sizes`, `sitemap`, `blankMeta.<portfolio>`
         return settings10.parse_chosen(name, text)
+    if settings11.is_v11(name):                     # 0.11.0: `publishMedia`, the media files kept published
+        return settings11.parse_chosen(name, text)
     fam = setting_family(name)
     portfolio_form = "." in name and name.split(".", 1)[0] in _PER_PORTFOLIO
     if (fam not in SETTING_ORDER + V6_SETTING_ORDER or ((fam in _PER_PORTFOLIO) != portfolio_form and fam != "backLink")
             or (fam == "mediaPaths" and name.split(".", 1)[-1] not in MEDIA_PATH_FOLDERS)):
         raise Refused("%s is not a setting adopt measures; the settings are %s (sort and view take a portfolio: `sort.work`; "
-                      "mediaPaths a folder: `mediaPaths.home`); pass one of those names" % (name, ", ".join(SETTING_ORDER + V6_SETTING_ORDER + settings10.NAMES)))
+                      "mediaPaths a folder: `mediaPaths.home`); pass one of those names" % (name, ", ".join(SETTING_ORDER + V6_SETTING_ORDER + settings10.NAMES + settings11.NAMES)))
     if text == NAV_HOME_TITLE and (name == "nav.home" or fam == "cardAlt"):
         return NAV_HOME_TITLE                                # schema 6: the site title (nav.home), the piece's title (cardAlt)
     if fam in ("groupCount", "pieceRoles"):
@@ -726,7 +731,9 @@ def cmd_setting(repo, name, text, clear=False):
         save_plan(repo, plan)
         return "\n".join(["adopt: %s is measured again at the next `adopt.py parity`" % name] + [l for l in (stale_line(plan),) if l])
     value = parse_chosen(name, text)
+    if settings11.is_v11(name):
+        value = settings11.chosen(Tree(repo, plan["base"]), plan, value)       # added to the list, each file checked against the basis tree
     plan["settings"][name] = {"value": value, "how": "chosen", "reason": "chosen with `adopt.py setting`"}
     save_plan(repo, plan)
     return "\n".join(["adopt: %s = %s (chosen: `adopt.py parity` keeps it and does not measure it)" % (name, json.dumps(value))]
-                     + settings10.chosen_lines(name, value) + [l for l in (stale_line(plan),) if l])
+                     + settings10.chosen_lines(name, value) + settings11.chosen_lines(name, value) + [l for l in (stale_line(plan),) if l])

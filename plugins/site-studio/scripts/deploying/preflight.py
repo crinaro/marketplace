@@ -25,14 +25,33 @@ from deploying.staging import staged_mismatch
 from deploying.target import check_not_dev_repo, check_public_repo, check_push_url, public_target
 
 
-def run_preflight(out_dir, repo, tree=None, public_url=None, dev_origin=None, gh="gh", out=None):
+def read_left_out(path):
+    """`(left_out, why)` for `--left-out FILE`: the build's `left_out_media`, one JSON object {output path: repo path} (0.11.0: media no page
+    uses, withheld), and None for `why`; or None and the sentence that says the file is not that. Strict: a stale or hand-written file never reads
+    as an empty list, and the caller (`deploy.py`) makes it a usage error naming the file."""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError) as e:
+        return None, ("--left-out %s cannot be read (%s); it is the JSON object {output path: repo path} the build's left_out_media holds: leave the "
+                      "flag out, or write the file again from a build" % (path, e.__class__.__name__))
+    if not isinstance(d, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in d.items()):
+        return None, ("--left-out %s must hold one JSON object whose keys and values are text ({output path: repo path}): leave the flag out, or "
+                      "write the file again from a build" % path)
+    return d, None
+
+
+def run_preflight(out_dir, repo, tree=None, public_url=None, dev_origin=None, gh="gh", out=None, left_out=None):
     """The dry run's refusal set, read-only, against a build someone else made (module docstring, PREFLIGHT).
-    Never raises for a cause: every refusal and every unanswered read becomes a row of the printed object."""
+    Never raises for a cause: every refusal and every unanswered read becomes a row of the printed object. `left_out` is the build's
+    `left_out_media` ({output path: repo path}, from `--left-out`): an address the public site serves that the build lacks only because
+    no page uses the file is then the `publish/release` cause (a release the person approves), not `publish/address`; without it every
+    dropped path is `publish/address`, as in 0.10.0."""
     with quiet_git():
-        return _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out or sys.stdout)
+        return _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out or sys.stdout, left_out)
 
 
-def _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out):
+def _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out, left_out=None):
     repo = _toplevel(repo)
     tree = os.path.abspath(tree or repo)
     out_dir = os.path.abspath(out_dir)
@@ -123,9 +142,11 @@ def _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out):
             except addresses.AddressError as e:
                 cause("publish/address", "blocks", str(e))
             else:
-                left = addresses.dropped(public_paths(clone), build_paths, record)
-                if left:
-                    cause("publish/address", "blocks", addresses.refusal(left, sorted(cfg.redirects)))
+                other, unused = addresses.split_dropped(addresses.dropped(public_paths(clone), build_paths, record), left_out)
+                if other:
+                    cause("publish/address", "blocks", addresses.refusal(other, sorted(cfg.redirects)))
+                if unused:
+                    cause("publish/release", "blocks", addresses.release_text(unused, left_out, adopt=True))      # `--left-out` is adopt's: it never runs `deploy.py drop`
         try:
             mismatch = staged_mismatch(clone, out_dir, build_paths, had_head, getattr(cfg, "siteKind", "portfolio"), work)
         except (DeployError, OSError) as e:

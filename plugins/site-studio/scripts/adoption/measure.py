@@ -18,7 +18,7 @@ import parity_classes  # noqa: E402
 
 from adoption.base import PARITY_RECORD_REL, PlanError, Refused, git, gitt
 from adoption.candidates import measured_names
-from adoption.choose import Row, choose
+from adoption.choose import Row, choose, chosen_alt_only
 from adoption.engine import compute_engine, invocation_for, unmeasurable_language
 from adoption.template import live_pdf_name
 from adoption.tokens import OLD_PAGES, detect_resume, old_pages_hint, token_files
@@ -30,7 +30,7 @@ from adoption.fileacct import pass_one, run_accounting, undecided_folders
 from adoption.parity import (
     BUILDER_FAILS, TAKEOVER, takeover_class, OUTPUT_DIRS, _NET_BLOCK, _archive_to, _copy_working_copy,
     _run_builder, _walk, active_classes, builder_entry,
-    builder_failed, classify_p2, compare_builds, parse_parity_record, preconditions, record_text,
+    builder_failed, classify_p2, compare_builds, local_step, parse_parity_record, preconditions, record_text,
     scrubbed_env, served_at, stamp_plugin, write_kept,
 )
 from adoption.accepts import open_rows
@@ -39,7 +39,7 @@ from adoption.plan import _plan_for, save_plan
 from adoption.problems import accept_problems, check_only, format_problems, look_lines, problem_dicts, problems_from_dicts
 from adoption.report import accept_lines, reference_lines
 from adoption.scoring import Output
-from adoption import carry, lookperson, lookwrite, publishchecks, readpropose, referencepropose, resumeproof, settings10
+from adoption import carry, lookperson, lookwrite, publishchecks, readpropose, referencepropose, release, resumeproof, settings10
 from adoption.usage import old_runner, prune
 
 SUGGEST_POINTER = ("look: %d of your look entries reproduce the old pages exactly; adopt.py suggest shows whether one could help "
@@ -245,17 +245,19 @@ def run_parity(repo, infos, basis, tree, data, which=None, run=None, folders=Non
         b_dir, files, cnotes = _plugin_side(repo, base, scratch, tree, data, folders, kind, only, settings, dispositions, persons, hints, res)
         out_dir = os.path.join(scratch, "plugin-out")
         try:
-            running.publish_build(b_dir, out_dir)
+            built = running.publish_build(b_dir, out_dir)
         except outcomes.BuildError as e:
             res["reason"] = "the plugin's build refused this repo (%s); the builder is kept" % e
             res["problems"] = problem_dicts(e.problems)
             return res
         plugin_files = _walk(out_dir)
-        p2 = classify_p2(local, plugin_files, **({"limit": None} if every else {}))     # dev #1009: --json, every cause
+        rel = release.measure(local, built.left_out_media, plugin_files, served_at(plugin_files)[0])    # 0.11.0 (R2-m2): an address no page reaches is a release, not a difference
+        release.relabel(res.get("accounting"), rel.rows)        # the accounting ran before this build: a released file is no `no-landing` one
+        p2 = classify_p2(rel.local, plugin_files, **({"limit": None} if every else {}))     # dev #1009: --json, every cause
         res.update(differences=p2["differences"], report=p2["report"], verdict=p2["verdict"], reason=p2["reason"],
                    markup=p2["markup"], tokens=p2["tokens"], external=p2["external"], kinds=p2["kinds"],
                    accepts=[list(c) for c in parity_classes.description_changes(local, plugin_files)],
-                   open=open_rows(p2["differences"], local, served_at(plugin_files)[0], cnotes.get("settings")))
+                   open=release.mark(open_rows(p2["differences"], local, served_at(plugin_files)[0], cnotes.get("settings")), rel.rows), release=rel.rows, blank=lookperson.blank_lines(local, plugin_files, res.get("lookStatus"), chosen_alt_only((plan or {}).get("settings"))))   # dev 1095
         if keep:
             res["kept"] = write_kept(keep, local, plugin_files)
         if p2["verdict"] == "DIFFERENT":     # P2 shows a visible difference, so the builder is kept: does the CONVERSION change what it publishes?
@@ -282,11 +284,11 @@ def parity_json(res, plan):
     lines, and `builds`, the builds the measured settings made (`counted`; design-adopt-ownership-line 8.3, None when no setting
     was measured). The plan is the record; this is the same run, readable whole."""
     acct = res.get("accounting") or {}
-    return {"verdict": res["verdict"], "reason": res["reason"], "causes": list(res.get("report") or ()),
+    return {"verdict": res["verdict"], "reason": res["reason"], "causes": list(res.get("blank") or ()) + list(res.get("report") or ()),
             "differences": [list(d) for d in res.get("differences") or ()], "problems": list(res.get("problems") or ()),
             "notes": list(res.get("notes") or ()), "settings": (plan.get("settings") or {}),
             "accounting": list(acct.get("lines") or ()) if isinstance(acct, dict) else [], "p1": res.get("p1"),
-            "builds": res.get("builds"), "publish": res.get("publish")}
+            "builds": res.get("builds"), "publish": res.get("publish"), "release": list(res.get("release") or ())}
 
 
 def _builder_failed(res, why, probs):
@@ -380,6 +382,7 @@ def _choose_settings(tree, data, plan, local, folders, kind, chosen, disposition
     if acc is None:
         return None
     only = check_only(chosen)
+    local = release.measure(local, acc.left_out_media, acc.output, served_at(acc.output)[0]).local     # 0.11.0: an address no page reaches is no difference a setting could remove
 
     def snapshot(settings):
         f, n = converted_site_files(tree, data, None, folders, kind, only, settings=settings, dispositions=dispositions,
@@ -528,17 +531,18 @@ def measure_adopted(repo, which=None, keep=None):
         git(b_dir, "commit", "-q", "-m", "HEAD", "--allow-empty", env=ident)
         out_dir = os.path.join(scratch, "plugin-out")
         try:
-            running.publish_build(b_dir, out_dir)
+            built = running.publish_build(b_dir, out_dir)
         except outcomes.BuildError as e:
             res["reason"] = "the plugin's build refuses HEAD (%s)" % e
             res["problems"] = problem_dicts(e.problems)
             return res
         plugin_files = _walk(out_dir)
-        p2 = classify_p2(local, plugin_files)
+        rel = release.measure(local, built.left_out_media, plugin_files, served_at(plugin_files)[0])    # 0.11.0: measured again on HEAD (the record `apply` committed releases them)
+        p2 = classify_p2(rel.local, plugin_files)
         res.update(differences=p2["differences"], report=p2["report"], verdict=p2["verdict"], reason=p2["reason"],
                    markup=p2["markup"], tokens=p2["tokens"], external=p2["external"], kinds=p2["kinds"],
                    accepts=[list(c) for c in parity_classes.description_changes(local, plugin_files)],
-                   open=open_rows(p2["differences"], local, served_at(plugin_files)[0]),
+                   open=release.mark(open_rows(p2["differences"], local, served_at(plugin_files)[0]), rel.rows), release=rel.rows,
                    kept=write_kept(keep, local, plugin_files) if keep else None)
         res["lookRows"], res["accents"] = lookperson.for_remeasure(tree, local)        # section 4, measured again on HEAD
         return res
@@ -671,9 +675,9 @@ def cmd_parity(repo, accept=False, keep=None, shots_dir=None, as_json=False):
     plan = _plan_for(repo, basis.sha, print)
     res = run_parity(repo, inventory(tree), basis, tree, data, folders=plan["folders"],
                      kind=plan.get("siteKind"), chosen=plan["convert"], keep=keep, plan=plan, every=as_json)
-    causes = res.get("report") or ["  %s: %s%s" % (k, p, (" (%s)" % d) if d else "")
-                                   for k, p, d in res["differences"]]
-    prev = plan["parity"]               # what the last `parity` on this basis stored (a moved basis cleared it)
+    causes = ["  " + l for l in res.get("blank") or ()] + (res.get("report") or ["  %s: %s%s" % (k, p, (" (%s)" % d) if d else "")
+                                   for k, p, d in res["differences"]])       # dev 1095: a blank card picture's own line comes before the band counts
+    prev = plan["parity"]              # what the last `parity` on this basis stored (a moved basis cleared it)
     to_accept = accept_lines(res)       # the pages whose search-result description will read differently, named once as an ACCEPT
     accepted_now = shown_first = False
     if accept:
@@ -692,7 +696,7 @@ def cmd_parity(repo, accept=False, keep=None, shots_dir=None, as_json=False):
                       "differences": [list(d) for d in res["differences"]], "p1": res.get("p1")}
     if res["verdict"] == "MARKUP-ONLY":          # what the record (schema 2) will list: every invisible hunk and token
         plan["parity"].update(markup=res["markup"], tokens=res["tokens"])
-    for key in ("accounting", "cause", "engine", "kinds", "hints", "lookStatus", "accepts"):    # what `apply` disposes by, and the causes it records
+    for key in ("accounting", "cause", "engine", "kinds", "hints", "lookStatus", "accepts", "release"):    # what `apply` disposes by, and the causes it records
         if res.get(key):
             plan["parity"][key] = res[key]
     pictures.store(stamp_plugin(plan["parity"]))     # plan schema 3: the version that measured, the `open` rows, the `shots`
@@ -743,10 +747,12 @@ def cmd_parity(repo, accept=False, keep=None, shots_dir=None, as_json=False):
         print("P1 (does the conversion change what your own builder publishes?): %s%s"
               % (p1["verdict"], (" -- " + p1["reason"]) if p1.get("reason") else ""))
         for cls, ds in sorted(p1.get("classes", {}).items()):
-            print("  %s: %s" % (cls, ("%s: your own builder cannot read what it makes (%s)" % (TAKEOVER, ds[0][1]))
+            step = local_step(cls, ds[0][1], tree) if ds and ds[0][0] == BUILDER_FAILS else ""       # dev 1086: a held conversion is a LOCAL step
+            print("  %s: %s%s" % (cls, ("%s: your own builder cannot read what it makes (%s)" % (TAKEOVER, ds[0][1]))
                                 if ds and ds[0][0] == BUILDER_FAILS and takeover_class(cls) else
                                 ("your own builder FAILS on it: %s" % ds[0][1]) if ds and ds[0][0] == BUILDER_FAILS else
-                                ("%d difference(s), first %s %s" % (len(ds), ds[0][0], ds[0][1])) if ds else "no difference"))
+                                ("%d difference(s), first %s %s" % (len(ds), ds[0][0], ds[0][1])) if ds else "no difference",
+                                "; " + step if step else ""))
     if shown_first:
         print("parity --accept did NOT accept: %s Run `adopt.py parity --accept` again to accept exactly "
               "these." % ("no earlier `parity` on this basis had shown you differences, so the ones listed "

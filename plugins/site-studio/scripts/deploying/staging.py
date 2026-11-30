@@ -49,7 +49,8 @@ def stage_and_verify(repo, out_dir, result, public_url, message, work, hooks=Non
     guard runs right after the clone, before anything is staged (section 8 A1)."""
     clone = os.path.join(work, "public")
     had_head = clone_public(public_url, clone)
-    released, pages_note = guard_addresses(repo, clone, result.files, cfg, gh) if had_head else ([], None)
+    # 0.11.0: a public path the build withheld because no page uses the file is a release the person approves (`ReleaseAsk`), never a silent drop
+    released, pages_note = guard_addresses(repo, clone, result.files, cfg, gh, getattr(result, "left_out_media", None)) if had_head else ([], None)
     replace_tree(clone, out_dir, result.files)
     stage(clone, result.files, had_head)
     changes = change_list(clone)

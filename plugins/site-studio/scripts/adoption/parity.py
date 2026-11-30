@@ -49,9 +49,9 @@ import report_issue  # noqa: E402
 
 from adoption.base import PARITY_RECORD_REL, PLAN_REL, PlanError, RECORD_SCHEMA, Refused, git, gitt  # noqa: F401 (PLAN_REL: read here by name)
 from configschema.configkeys import ADOPT_SCRATCH
-from adoption.spec import CONVERSION_CLASSES, MEASURED_ONLY_CLASSES, OPT_IN_CLASSES
+from adoption.spec import CONVERSION_CLASSES, LOCAL_FORMS, MEASURED_ONLY_CLASSES, OPT_IN_CLASSES, builder_in_repo, local_step_line
 from adoption.blocks import piece_pages as blocks_page
-from adoption.tree import Tree
+from adoption.tree import Tree, inventory
 # The comparison, its stated rules and the grouped report are `parity_classes`' (design R2-13, R4 row 11): adopt
 # imports them and holds no copy, so the build, the publish re-check and adopt cannot disagree on what differs.
 from parity_classes import (  # noqa: E402,F401
@@ -465,7 +465,19 @@ def _builder_failure(p1, cls):
     return ds[0][1] if ds and ds[0][0] == BUILDER_FAILS else ""
 
 
-def decide_conversions(notes, parity, fingerprint=False, chosen=()):
+def local_step(cls, fail, tree):
+    """The LOCAL STEP line (`spec.local_step_line`, dev 1086) for a held class whose kept builder FAILED with `fail`, or '' when the class has no
+    local form or there is no failure. The builder file is the one `fail` names inside the repo (`spec.builder_in_repo`: never a path of the
+    person's machine), else the entry the inventory classifies as the builder; without a `tree` the line names no file."""
+    if not fail or cls not in LOCAL_FORMS:
+        return ""
+    found = builder_in_repo(fail, tree.repo) if tree is not None else None
+    if found is None and tree is not None:
+        found = builder_entry(inventory(tree))
+    return local_step_line(cls, found)
+
+
+def decide_conversions(notes, parity, fingerprint=False, chosen=(), tree=None):
     """Every conversion `notes` records, each with its label and its status under design-site-fidelity section
     5.0.3: `apply fixes this` only when parity MEASURES no visitor-facing difference; `you decide`, with the
     reason, when it measures one or cannot measure; `waits on parity` when it has not run yet. A conversion
@@ -473,7 +485,10 @@ def decide_conversions(notes, parity, fingerprint=False, chosen=()):
     parity to measure and is mechanical. Returns [{class, label, what, status, reason}].
 
     A stored parity another site-studio measured (`stale_parity`, design-adopt-parity-2 section 7.5) is read as none: every
-    row `waits on parity`, its reason the stale line, and nothing that parity says is repeated."""
+    row `waits on parity`, its reason the stale line, and nothing that parity says is repeated.
+
+    `tree` (dev 1086) names the repo a builder failure is read against: a class held because the kept builder cannot read its new form, and that has
+    a row in `spec.LOCAL_FORMS`, says it is a LOCAL step in the person's repo (`row["local"]`, also the last sentence of its reason)."""
     out = []
     stale = stale_parity(parity)
     parity = None if stale else parity
@@ -484,7 +499,7 @@ def decide_conversions(notes, parity, fingerprint=False, chosen=()):
         if cls not in active_classes(notes):
             continue
         paths = _output_paths(cls, notes)
-        row = {"class": cls, "label": label, "what": what, "status": "apply fixes this", "reason": "", "failure": ""}
+        row = {"class": cls, "label": label, "what": what, "status": "apply fixes this", "reason": "", "failure": "", "local": ""}
         fail = _builder_failure(p1, cls)
         if cls in OPT_IN_CLASSES:
             row.update(status="you chose" if cls in chosen else "you decide",
@@ -515,9 +530,11 @@ def decide_conversions(notes, parity, fingerprint=False, chosen=()):
             if fail and takeover_class(cls):      # P1R: a rename the kept builder cannot read is made at takeover, not a blocker
                 reasons.append("%s; %s" % (TAKEOVER, measured_alone(fail, paths, diffs)))
                 hit = []                          # the P2-only line names the pages it touches
+                row["local"] = local_step(cls, fail, tree)
             elif fail:                # dev #890, B1: not a difference, a failure, named with the builder's own line
                 row["failure"] = fail
                 reasons.append("your own builder FAILS on the tree this conversion makes (%s)" % fail)
+                row["local"] = local_step(cls, fail, tree)
             elif p1.get("verdict") in ("DIFFERENT", "FAILS") and p1.get("classes", {}).get(cls):
                 first = p1["classes"][cls][0]
                 reasons.append("it would change what your own builder publishes (%s %s)" % (first[0], first[1]))
@@ -531,7 +548,7 @@ def decide_conversions(notes, parity, fingerprint=False, chosen=()):
                 reasons.append("parity could not measure whether this changes what your own builder publishes (%s)"
                                % (p1.get("reason") or "P1 was not run"))
             if reasons:
-                row.update(status="you decide", reason="; ".join(reasons))
+                row.update(status="you decide", reason="; ".join(reasons + ([row["local"]] if row["local"] else [])))
         out.append(row)
     return out
 

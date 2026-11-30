@@ -2,7 +2,8 @@
 `checker.Checker`.
 
   performance  the budgets of site.json (siteconfig.BUDGET_DEFAULTS): an image over sizeCopyOverKB
-               that images.plan_copies says needs size copies but has none; per page, the images
+               that images.plan_copies says needs size copies but has none (a copy is found as the build finds one,
+               `_sizecopies`, under the `sizeCopies` setting in force: 0.11.0, dev 1098); per page, the images
                it loads against firstViewMaxMB (non-lazy images and the first image) and
                pageImagesMaxMB (the images that are not lazy). An image costs the LOWER of its largest candidate up to
                1440 px wide (0.9.0's) and the candidate its `sizes` slot asks for (`imageweight.py`). OURS: an
@@ -21,13 +22,14 @@
 """
 
 from configschema.configkeys import LAZY_IMAGES_MAX_MB_DEFAULT
+import _sizecopies
 from imaging import plan, sniff
 import os
 import re
 from sitechecks import imageweight
 from sitechecks.kinds import IMAGE_EXTS
 from sitechecks.page import parse_srcset
-from sitechecks.tree import _size_copy_of, classify
+from sitechecks.tree import classify
 
 
 class BudgetChecks(object):
@@ -61,25 +63,21 @@ class BudgetChecks(object):
         b = self.cfg.effective_budgets()
         n = 0
         over_kb = b["sizeCopyOverKB"]
-        schema3 = getattr(self.cfg, "schema", 1) >= 3
+        schema = getattr(self.cfg, "schema", 1)
         for rel in sorted(self.t.files):
             if not rel.lower().endswith(IMAGE_EXTS) or re.search(r"-\d+w\.\w+$", rel):
-                continue
-            if schema3 and _size_copy_of(rel, self.t.files):
-                continue            # a `.wNNN` size copy (schema 3, F4) is a copy of its original, not an original
+                continue            # a lone `-NNNw` file is skipped as it always was (0.11.0 keeps it: the check only accepts more)
+            if _sizecopies.is_copy(rel, self.t.files, self.cfg, schema):
+                continue            # a size copy as the build reads one (`.wNNN` at schema 3, F4; any-format at schema 6) is not an original
             n += 1
             d = sniff.read_dimensions(self.t.read(rel))
             if not d:
                 continue
-            stem, ext = os.path.splitext(rel)
-            has_copy = any(f.startswith(stem + "-") and re.match(r"-\d+w" + re.escape(ext) + "$", f[len(stem):])
-                           for f in self.t.files)
-            if schema3 and not has_copy:
-                has_copy = any(f.startswith(stem + ".w") and re.match(r"\.w\d+" + re.escape(ext) + "$", f[len(stem):])
-                               for f in self.t.files)
+            # the build's own finder (dev 1098): the namings and the extension rule of the `sizeCopies` setting in force
+            has_copy = bool(_sizecopies.copies_of(rel, self.t.files, self.cfg, schema))
             if plan.plan_copies(d[0], self.t.files[rel], over_kb) and not has_copy:
-                self.r.add(fam, rel, "%d KB is over the %s KB budget and the image has no size copies "
-                                     "(<stem>-<width>w.<ext>); import it again" % (self.t.files[rel] // 1024, over_kb))
+                self.r.add(fam, rel, "%d KB is over the %s KB budget and the image has no size copies (looked for %s); import it again"
+                           % (self.t.files[rel] // 1024, over_kb, _sizecopies.namings_text(os.path.splitext(rel)[1], self.cfg, schema)))
         first_cap = b["firstViewMaxMB"] * 1024 * 1024
         page_cap = b["pageImagesMaxMB"] * 1024 * 1024
         lazy_mb = self.lazy_limit_mb(b)

@@ -30,6 +30,14 @@ AI-generate the person's own work; propose a change and let them make it. Prepar
 metadata and makes size copies; it never changes what the picture shows. If a photo seems to need a retouch,
 say what you see and let the person decide how.
 
+**A picture is published only when a page uses it (0.11.0).** A file in the piece's `media/` folder that no page, stylesheet or
+carried page uses stays in the repo and is left out of the published site; the build and the preview print "N file(s) in
+content/<portfolio>/<piece>/media/ are not used by any page and are not published" and name each one. A picture the story places
+(`img`, a gallery line, a video poster, the card's cover) is used. So when the person adds a spare photo on purpose, say so, and offer the
+two ways: use it in the piece, or list its repo path in `publishMedia` in `site/site.json` (and set `"schema": 11`) to publish it though
+no page links it. A size copy is published when a page references it (a used picture's `srcset` does), and listing an original publishes its copies too; list the original, never a copy on its own. A file
+the public site already served that the build now leaves out is a release the person approves at the publish ask, never dropped silently.
+
 **Importing images needs Chrome, on every kind of session.** With no Chrome, the import refuses
 and names the install step: say that, and stop the image part. The text of the piece can still be
 written.

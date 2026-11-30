@@ -80,16 +80,34 @@ def committed_record(repo):
         raise DeployError(str(e))
 
 
-def guard_addresses(repo, clone, build_paths, cfg=None, gh="gh"):
+class ReleaseAsk(DeployError):
+    """The publish stops because the build no longer makes an address the public site serves, and the reason is that no page uses the file
+    (0.11.0 publishes only the media pages use): releasing it, or keeping it with `publishMedia`, is the person's decision. A person's cause
+    (`publish/release`), never filed. `unused` is the sorted output paths it names."""
+
+    def __init__(self, message, unused=()):
+        DeployError.__init__(self, message)
+        self.unused = list(unused)
+
+
+def guard_addresses(repo, clone, build_paths, cfg=None, gh="gh", left_out=None):
     """Pages source (when `cfg` names the public repo), then the address guard. Returns (released, note): the
     `[[path, reason]]` this publish ends on purpose, and the Pages note, if any. Refuses, listing each path with its
-    own fix, while a public path is neither in the build nor released."""
+    own fix, while a public path is neither in the build nor released. `left_out` is the build's `left_out_media`
+    ({output path: repo path}): a public path in it is an address ended because no page uses the file, which is asked for
+    as a release (`ReleaseAsk`: `deploy.py drop`, or `publishMedia` to keep it) and never dropped silently; every other path
+    refuses exactly as before. With no `left_out` every refusal is the old one."""
     note = check_pages_source(cfg.publicRepo, gh) if cfg is not None else None
     record = committed_record(repo)
     public = public_paths(clone)
-    left = addresses.dropped(public, build_paths, record)
-    if left:
-        raise DeployError(addresses.refusal(left, sorted(cfg.redirects) if cfg is not None else ()))
+    other, unused = addresses.split_dropped(addresses.dropped(public, build_paths, record), left_out)
+    if unused:
+        text = addresses.release_text(unused, left_out, tail=not other)
+        if other:
+            text += "\n" + addresses.refusal(other, sorted(cfg.redirects) if cfg is not None else ())
+        raise ReleaseAsk(text, unused)
+    if other:
+        raise DeployError(addresses.refusal(other, sorted(cfg.redirects) if cfg is not None else ()))
     return addresses.released(public, build_paths, record), note
 
 

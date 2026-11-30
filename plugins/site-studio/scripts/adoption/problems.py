@@ -14,7 +14,7 @@ import json
 import posixpath
 import re
 
-from building import acceptance, running, tokens  # noqa: E402
+from building import acceptance, mediause, running, tokens  # noqa: E402
 from contentmodel import errors, frontmatter, keytables, layout as layout_mod  # noqa: E402
 from configschema import configkeys, diagnostics, model, treeschema, workcheck  # noqa: E402
 
@@ -34,7 +34,7 @@ from adoption.convert import (
 )
 from adoption.parity import current_parity, decide_conversions, template_fingerprint
 from adoption import referencepropose
-from adoption.keycover import cover_keys, reads_note_problems, split_notes
+from adoption.keycover import NOTE, cover_keys, reads_note_problems, split_notes
 
 # A template key `pieceKeys` leaves under `view: showcase`, with the plugin key the steps view reads it as (design-movement-view
 # rule 5 and 6.2): `check` names it once, with that fix.
@@ -151,6 +151,20 @@ def waits_on_work_keys(probs, data, settings):
         out.append(p)
     return out
 
+ADOPT_KEEP_FIX = "to publish any of them anyway: adopt.py setting publishMedia <repo path> (several: separate the repo paths with commas)"
+
+
+def left_out_notes(acc, parity, notes):
+    """0.11.0 (R2-s7): the media files the converted build leaves out that are NOT in parity's release set (the old builder did not serve them, so no address ends), as
+    the build's own per-folder warning with adopt's fix, added to `notes` as notes, never as a refusal: a spare file that nothing publishes is no decision. The ones in
+    the release set (`parity["release"]`) are said by `release.block_lines` instead, so each file is said once."""
+    if notes is None:
+        return
+    held = set(r["path"] for r in (parity or {}).get("release") or ())
+    rest = dict((o, r) for o, r in (getattr(acc, "left_out_media", None) or {}).items() if o not in held)
+    notes.extend(diagnostics.make_problem(w.message, w.path, NOTE, w.expected, w.fix, False) for w in mediause.left_out_warnings(rest, ADOPT_KEEP_FIX))
+
+
 def accept_warnings(acc, pending=(), parity=None, notes=None):
     """The build's WARNINGS over the tree adopt would write, as problems (dev #885, dev #882; adopt-honesty W1): a stray
     `.md` or sub-folder in a piece folder, a piece key neither built in nor in meta or cardMeta. They never change what
@@ -164,7 +178,11 @@ def accept_warnings(acc, pending=(), parity=None, notes=None):
         return []
     model_ = getattr(acc, "model", None)
     views = dict((pf.slug, pf.settings.get("view")) for pf in getattr(model_, "portfolios", None) or ())
-    probs, found = split_notes(cover_keys(reword_unmodelled(list(getattr(acc, "warnings", ()) or ())), views, pending, parity,
+    # 0.11.0 (dev 1101): "media no page uses" is dropped by its closed `found` code, never by its words: the build says it and builds, and a
+    # file in no page is no change to what adopt converts (the release block of parity, `adoption/release.py`, says the same set).
+    kept = [w for w in (getattr(acc, "warnings", ()) or ()) if w.found != mediause.LEFT_OUT]
+    left_out_notes(acc, parity, notes)
+    probs, found = split_notes(cover_keys(reword_unmodelled(kept), views, pending, parity,
                                           UNMODELLED_PIECE_KEYS, SHOWCASE_LEFT))
     if notes is not None:
         notes.extend(found)
@@ -435,7 +453,7 @@ def held_problems(tree, data, plan):
         _files, notes = converted_site_files(tree, data, plan["paper"], plan["folders"], plan.get("siteKind"))
     except Refused:
         return []
-    rows = decide_conversions(notes, plan["parity"], template_fingerprint(tree), plan["convert"])
+    rows = decide_conversions(notes, plan["parity"], template_fingerprint(tree), plan["convert"], tree)
     # dev #890, B1: a conversion the person CHOSE, on which P1 showed the kept builder FAILS, is a problem here: the one
     # `apply` refuses on, so `check` never says "adopt ok" over a tree `apply` will not write
     out = [diagnostics.make_problem(

@@ -52,8 +52,20 @@ hold. **The dry run refuses while any of them is neither built nor kept on purpo
 with its own fix:
 
 - **A page** (HTML) is kept by a redirect: add it to `site/site.json`'s `redirects`.
-- **Any other file** (a PDF, an image) cannot be kept by a redirect page. Keep it by a file at that
-  path (the same name, or a copy under `site/src/`), or release it on purpose.
+- **A file under a `media/` folder** (a piece's, the home's or the about page's) is published only when a
+  page, a stylesheet or a carried page uses it, and the build, the preview and the dry run each say which
+  files they left out ("N file(s) in content/<portfolio>/<piece>/media/ are not used by any page and are
+  not published"). To keep one published anyway, list its repo path in `publishMedia` in
+  `site/site.json` (and set `"schema": 11`); a copy of it under `site/src/` is not needed. The file stays
+  in the repo either way.
+- **Any other file** (a PDF, an image outside a `media/` folder) cannot be kept by a redirect page. Keep
+  it by a file at that path (the same name, or a copy under `site/src/`), or release it on purpose.
+- **`publish/release`: the build no longer publishes an address the public site serves, because no page
+  uses the file.** A site published before 0.11.0 may hold such a file. The dry run stops and lists each
+  one, with the two ways out, and neither is the plugin's to choose: **release it** with `deploy.py drop`
+  (as below), or **keep it** by adding its repo path to `publishMedia` in `site/site.json` and setting
+  `"schema": 11`. The person decides each one; then commit, push that commit to `origin/main`, and run the
+  dry run again. This is a stop for the person, not a fault to report.
 - **To release addresses on purpose:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy.py" drop <path>...
   --reason "<why>"`. It writes the record `.site-studio/addresses.json` and `site/site.json`, commits
   exactly those two paths, and publishes nothing. The person decides each release; never drop an

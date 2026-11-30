@@ -26,13 +26,16 @@ class Acceptance(object):
     piece folder, an unknown piece key; dev #885, dev #882). Empty `problems` with warnings is still an
     accepted tree whose output bytes the warnings never change; `adopt check` may refuse one. `used` is the sorted repo
     paths the build read to make that output (`provenance.used`, design-adopt-parity-2 rule S1); empty when the run
-    stopped before it built."""
+    stopped before it built. `left_out_media` is {output path: repo path} of the media files the build added and then withheld because no
+    page, stylesheet or kept svg uses them (`building.mediause`, 0.11.0; dev 1101): the output SET is the 0.10.0 set minus these keys, and
+    every other output is byte-identical. Empty when the run stopped before it built, and for a tree that holds no unused media."""
 
-    def __init__(self, problems, notes, cfg, model, output, pages, warnings=None, used=None):
+    def __init__(self, problems, notes, cfg, model, output, pages, warnings=None, used=None, left_out_media=None):
         self.problems = problems
         self.notes = notes
         self.warnings = list(warnings or [])
         self.used = list(used or [])
+        self.left_out_media = dict(left_out_media or {})
         self.cfg = cfg
         self.model = model
         self.output = output
@@ -42,7 +45,7 @@ class Acceptance(object):
 class BuildResult(object):
     """What a build produced. `preview_build` returns exactly this: it has no digest."""
 
-    def __init__(self, out_dir, files, pages, site_url, drafts, notes, warnings=None):
+    def __init__(self, out_dir, files, pages, site_url, drafts, notes, warnings=None, left_out_media=None):
         self.out_dir = out_dir
         self.files = files          # sorted output paths (NFC, relative)
         self.pages = pages          # sorted [(output path, kind)]
@@ -50,13 +53,14 @@ class BuildResult(object):
         self.drafts = drafts
         self.notes = notes
         self.warnings = list(warnings or [])      # `Acceptance.warnings` of this build (dev #885, dev #882)
+        self.left_out_media = dict(left_out_media or {})     # `Acceptance.left_out_media`: what this build withheld (0.11.0, dev 1101)
 
 
 class PublishResult(BuildResult):
     """What `publish_build` returns: a BuildResult plus the digest and the site kind it covers."""
 
     def __init__(self, out_dir, files, pages, site_url, drafts, notes, digest, site_kind="portfolio",
-                 warnings=None):
-        BuildResult.__init__(self, out_dir, files, pages, site_url, drafts, notes, warnings)
+                 warnings=None, left_out_media=None):
+        BuildResult.__init__(self, out_dir, files, pages, site_url, drafts, notes, warnings, left_out_media)
         self.digest = digest
         self.site_kind = site_kind

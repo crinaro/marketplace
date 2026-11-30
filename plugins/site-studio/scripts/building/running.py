@@ -16,7 +16,7 @@ from building.acceptance import (
 from building.constants import ACCEPT_PREVIEW_URL, PREVIEW_SITE_URL, ACCEPT_YEAR
 from building.digest import _check_out_dir, _write_outputs, _digest_tree
 from building.gitfiles import _commit_files, _disk_files, _is_shallow, _last_commit_epoch, _utc_date
-from building import provenance
+from building import mediause, provenance
 from building.lookneeds import look_needs
 from building.outcomes import Acceptance, BuildError, PublishResult, BuildResult
 from configschema import diagnostics, model as model_mod, treeschema
@@ -62,9 +62,9 @@ def _accept(files, drafts, year, lastmod, grammar=None):
             add(_not_checked(label, e, default_path))
         return False, None
 
-    def finish(cfg=None, model=None, out=None, pages=None, used=None):
+    def finish(cfg=None, model=None, out=None, pages=None, used=None, left_out=None):
         ordered = sorted(problems, key=lambda p: (p.path or "", p.lineno or 0, p.message))
-        return Acceptance(ordered, notes, cfg, model, out if out is not None else {}, pages or {}, warnings, used)
+        return Acceptance(ordered, notes, cfg, model, out if out is not None else {}, pages or {}, warnings, used, left_out)
 
     raw = files.get("site/site.json")
     if raw is None:
@@ -83,7 +83,7 @@ def _accept(files, drafts, year, lastmod, grammar=None):
     if not ok:
         return finish()
     ok, _ = stage("check_tree_schema", "site/site.json",                                         # stage 2
-                  lambda: treeschema.check_tree_schema(cfg, files, look_needs(files)))
+                  lambda: treeschema.check_tree_schema(cfg, files, look_needs(files), committed=not drafts))
     if not ok:
         return finish(cfg)
     ok, layout = stage("content.layout_problems", "content/", layout_mod.layout_problems, files, cfg.siteKind, cfg)
@@ -160,13 +160,16 @@ def _accept(files, drafts, year, lastmod, grammar=None):
     for old in sorted(cfg.redirects):
         stage("_Builder.build_redirect", "site/site.json", b.build_redirect, old)
     stage("_Builder.build_sitemap", "sitemap.xml", b.build_sitemap, lastmod)
+    _ok, left_out = stage("_Builder.withhold_media", "content/", b.withhold_media)     # 0.11.0 (dev 1101): the media no page uses stays out of the output
+    left_out = left_out or {}
+    warnings.extend(mediause.left_out_warnings(left_out))
     for p in _cr_problems(b.out):
         add(p)
     notes.extend(b.notes)
     if not problems and cfg.siteKind == "portfolio":      # dev 1058: every page rendered and none refused: what no page read
         notes.extend(strays.unread_notes(b.look, model))
     _ok, used = stage("provenance.used", "site/", provenance.used, b, files)    # rule S1: what the build read; no byte
-    return finish(cfg, model, b.out, b.pages, used)
+    return finish(cfg, model, b.out, b.pages, used, left_out)
 
 
 def accept(files, drafts=False):
@@ -213,17 +216,17 @@ def _run(repo, out_dir, drafts):
     files_out = sorted(acc.output, key=lambda p: p.encode("utf-8"))
     pages = sorted((p, acc.pages[p]["kind"]) for p in acc.pages)
     return (out_dir, files_out, pages, acc.cfg.site_url() or PREVIEW_SITE_URL, acc.notes, acc.cfg.siteKind,
-            acc.warnings)
+            acc.warnings, acc.left_out_media)
 
 
 def publish_build(repo, out_dir):
     """The one digested build: committed tree at HEAD, no drafts. Returns a PublishResult."""
-    out_dir, files, pages, site_url, notes, site_kind, warnings = _run(repo, out_dir, drafts=False)
+    out_dir, files, pages, site_url, notes, site_kind, warnings, left_out = _run(repo, out_dir, drafts=False)
     return PublishResult(out_dir, files, pages, site_url, False, notes, _digest_tree(out_dir, site_kind),
-                         site_kind, warnings)
+                         site_kind, warnings, left_out)
 
 
 def preview_build(repo, out_dir):
     """A drafts-included build of the working tree. Returns a BuildResult with NO digest."""
-    out_dir, files, pages, site_url, notes, _kind, warnings = _run(repo, out_dir, drafts=True)
-    return BuildResult(out_dir, files, pages, site_url, True, notes, warnings)
+    out_dir, files, pages, site_url, notes, _kind, warnings, left_out = _run(repo, out_dir, drafts=True)
+    return BuildResult(out_dir, files, pages, site_url, True, notes, warnings, left_out)

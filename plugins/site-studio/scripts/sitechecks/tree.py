@@ -4,6 +4,7 @@ URL, and the classification of a URL as internal, external or insecure.
 
 import os
 import re
+import _sizecopies
 from contentmodel import links as links_mod
 
 
@@ -76,6 +77,7 @@ def classify(url, base):
 
 
 def _size_copy_of(rel, files):
-    """True when `rel` is a `<stem>.w<NNN>.<ext>` copy whose original `<stem>.<ext>` is in `files` (schema 3, F4)."""
-    m = re.match(r"^(?P<stem>.+)\.w\d+(?P<ext>\.\w+)$", rel)
-    return bool(m) and (m.group("stem") + m.group("ext")) in files
+    """True when `rel` is a `<stem>.w<NNN>.<ext>` copy whose original `<stem>.<ext>` is in `files` (schema 3, F4). Since 0.11.0 (dev 1098) the
+    rule is `_sizecopies`'s, the build's own, read under the schema-3 namings and no `sizeCopies` key; `budgets.performance` calls
+    `_sizecopies.is_copy` with the site's config, which also knows `any-format`."""
+    return _sizecopies.is_copy(rel, files, None, 3)

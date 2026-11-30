@@ -46,7 +46,7 @@ from adoption.redirects import redirect_pages
 from adoption.convert import converted_site_files, holds_markdown, pageless_folders
 from adoption.fileacct import measured_folders
 from adoption.keycover import note_lines
-from adoption import referencepropose
+from adoption import referencepropose, release
 from adoption.features import FEATURES, detect_signals, feature_lines, infer_kind
 from adoption.parity import conversion_lines, current_parity, decide_conversions, preconditions, template_fingerprint
 from adoption.problems import plan_settings, format_problems, held_problems, problem_dicts, site_problems, size_copy_note
@@ -86,10 +86,10 @@ def cmd_inventory(repo, as_json):
     basis, tree, data = preconditions(repo)
     base = basis.sha
     spec = load_spec()
-    infos = inventory(tree, spec)
     resume = detect_resume(tree)
     cleared_msgs = []
     plan = _plan_for(repo, base, cleared_msgs.append)
+    infos = inventory(tree, spec, plan["files"])             # dev 1096: a file confirmed `--as <capability>` is listed under that capability (`tree.effective`)
     for i in infos:
         plan["files"].setdefault(i["path"], {"removal": None, "reviewed": False, "units": {}})
     for stale in [p for p, e in plan["files"].items() if p not in set(i["path"] for i in infos) and not e.get("disposition")]:
@@ -258,8 +258,9 @@ def _shown(text):
 
 def accept_lines(parity):
     """The ACCEPT list `parity` and `check` print (design-adopt-parity-2 7.3): the description rows (`_description_lines`), then the
-    visible differences still open (`parity["open"]`, `accepts.open_lines`). Nothing for a verdict that is not DIFFERENT."""
-    return _description_lines(parity) + open_lines(parity)
+    visible differences still open (`parity["open"]`, `accepts.open_lines`: nothing for a verdict that is not DIFFERENT), then the addresses the converted build no longer
+    makes because no page uses the file, which are released at the publish ask unless kept (`parity["release"]`, `release.block_lines`: whatever the verdict, 0.11.0)."""
+    return _description_lines(parity) + open_lines(parity) + release.block_lines(parity)
 
 
 def _description_lines(parity):
@@ -295,7 +296,7 @@ def _conversion_block(tree, data, plan):
                                              settings=plan_settings(plan))
     except Refused:
         return accepts
-    rows = decide_conversions(notes, plan["parity"], template_fingerprint(tree), plan["convert"])
+    rows = decide_conversions(notes, plan["parity"], template_fingerprint(tree), plan["convert"], tree)
     head = (["conversions (GENERAL follows from site-studio's own model, TEMPLATE from the template's conventions):"]
             + conversion_lines(rows) + conversion_notes(notes)) if rows else []
     return head + ([""] if head and accepts else []) + accepts + reference_lines(tree, data, plan)

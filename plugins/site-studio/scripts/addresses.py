@@ -43,6 +43,7 @@ import os
 import posixpath
 import subprocess
 import sys
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -226,6 +227,54 @@ def refusal(paths, redirect_keys=()):
     lines.append("then commit, push that commit to the main branch (a pull request merge), and run the dry run "
                  "again")
     return "; ".join(lines)
+
+
+# ---------------------------------------------------------------- an address the build no longer makes because no page uses the file
+
+KEEP_FIX = 'add its repo path to "publishMedia" in site/site.json and set "schema": 11'      # outside adopt; inside adopt `adopt.py setting publishMedia <repo path>`
+RELEASE_REASON = "not used by any page"
+
+
+def split_dropped(left, left_out):
+    """`(other, unused)`: `left` is `dropped()`'s answer (public paths the build lacks and the record does not release), `left_out` the
+    build's `left_out_media` (`{output path: repo path}`, 0.11.0: media no page uses, withheld). `unused` is each path of `left` that the
+    build withheld for that reason, sorted; `other` is every other, sorted, and is refused exactly as before. A name the build keyed in NFC
+    matches a public name in either form. With no `left_out` everything is `other`, as in 0.10.0 (design-site-studio-adopt-friction 4.3)."""
+    out = set(left_out or ())
+    unused = sorted(p for p in left if p in out or unicodedata.normalize("NFC", p) in out)
+    taken = set(unused)
+    return sorted(p for p in left if p not in taken), unused
+
+
+def _source(left_out, path):
+    return (left_out or {}).get(path) or (left_out or {}).get(unicodedata.normalize("NFC", path), "")
+
+
+def release_text(unused, left_out, tail=True, adopt=False):
+    """The ask a publish stops with when `unused` (output paths the public site serves, which the build no longer makes because no page
+    uses the file) are not yet released: each address with its repo file, the `deploy.py drop` line in full (never capped), and the way to keep
+    one. A stop, not a fault: releasing an address is the person's decision (the publish ask then lists it). `tail` ends with the commit and
+    push line the other refusal shares, and is left off when that refusal follows in the same message. `adopt` is the wording for a `deploy.py --preflight --left-out` that
+    `adopt.py check --online` asked: inside adopt a person never runs `deploy.py drop` (`adopt.py parity` lists the addresses, `apply` records them, and the publish ask names
+    them), and keeps a file with `adopt.py setting publishMedia` (R2-s5)."""
+    n = len(unused)
+    them = "it" if n == 1 else "them"
+    lines = ["the build no longer publishes %d address(es) the public site serves today, because no page uses the file "
+             "(site-studio 0.11.0 publishes only the media pages use); a visitor or a bookmark may still use %s:" % (n, them)]
+    lines += ["  ! %s  (%s)" % (p, _source(left_out, p)) for p in unused[:LIST_CAP]]
+    if n > LIST_CAP:
+        lines.append("  ... and %d more (%s names every one)" % (n - LIST_CAP, "`adopt.py parity`" if adopt else "the drop line below"))
+    if adopt:
+        lines.append("to release %s, which is your decision: run `adopt.py parity` (it lists %s as released, `apply` records %s, and the publish ask names %s)"
+                     % (them, them, them, them))
+        lines.append("to keep one: adopt.py setting publishMedia <repo path>")
+        return "\n".join(lines)
+    lines.append("to release %s, which is your decision (the publish ask then lists %s): deploy.py drop %s --reason \"%s\""
+                 % (them, them, " ".join(unused), RELEASE_REASON))
+    lines.append("to keep one: %s" % KEEP_FIX)
+    if tail:
+        lines.append("then commit, push that commit to the main branch (a pull request merge), and run the dry run again")
+    return "\n".join(lines)
 
 
 # ---------------------------------------------------------------- what both writers share

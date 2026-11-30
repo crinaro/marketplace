@@ -37,6 +37,8 @@ the count of the cause says how many there were; the value is never echoed (Q1.8
     draft/unsupported/<unit>             `UNITS`
     publish/gate/<family>                `GATE_FAMILIES` (check_site.FAMILIES, asserted equal by a test)
     publish/address
+    publish/release                      the build no longer makes an address the public site serves, because no page uses the file (0.11.0):
+                                         the person releases it (`deploy.py drop`) or keeps it (`publishMedia`)
     apply/<stop>                         `APPLY_STOPS`: where the one-process `apply` ended at step 3, 4 or 5 (the publish, the
                                          wait for Pages, the retirement of the old builder); a stop only Pages answers is an
                                          `env/pages-*` cause
@@ -46,7 +48,7 @@ the count of the cause says how many there were; the value is never echoed (Q1.8
 EVERY CAUSE HAS A KIND, and only a PLUGIN cause is ever filed (R3N-13 amends decision 17):
     plugin       a release of the plugin can resolve it. Filed on the person's yes, one issue per cause id.
     person       only the person can resolve it: `publish/other-publisher`, `publish/pages-workflow`,
-                 `publish/serves-dev-repo`, `refusal/unknown-piece-key`, `apply/run-in-progress`, `apply/no-review`,
+                 `publish/serves-dev-repo`, `publish/release`, `refusal/unknown-piece-key`, `apply/run-in-progress`, `apply/no-review`,
                  `apply/push-refused`. Printed with its fix by the caller, never filed.
     environment  `env/*`. Printed with its fix by the caller, never filed.
 

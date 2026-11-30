@@ -56,10 +56,9 @@ def asset_version(served):
         h.update(served[path])
     return h.hexdigest()[:ASSET_VERSION_DIGITS]
 
-# The size-copy namings schema 3 reads IN ADDITION to `<stem>-<w>w.<ext>` (design-site-fidelity section 5.3, I-3):
-# a copy sits beside its original and its file keeps its name and its public URL, so nothing is renamed and no
-# image address changes. Each pattern takes (stem, extension); below schema 3 such a file is a plain media file.
-SIZE_COPY_SHAPES = ((r"^%s\.w(\d+)%s$", ".wNNN"),)
+# The size-copy namings schema 3 reads IN ADDITION to `<stem>-<w>w.<ext>` (design-site-fidelity section 5.3, I-3) live in
+# `_sizecopies` since 0.11.0 (dev 1098), where the build and the site gate both read them; re-bound here so importers are unchanged.
+from _sizecopies import SIZE_COPY_SHAPES  # noqa: E402,F401
 
 
 def token_known(name, layout=False, schema=None):

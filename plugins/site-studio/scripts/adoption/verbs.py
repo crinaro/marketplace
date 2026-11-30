@@ -25,7 +25,7 @@ from adoption.base import NeedsAnswer, PlanError, Refused, git, gitt
 from adoption.measure import cmd_parity, cmd_remeasure
 from adoption.parity import current_parity, example_site_json, preconditions
 from adoption.tokens import detect_resume
-from adoption.tree import Tree
+from adoption.tree import Tree, effective
 from adoption.plan import _current_base, _plan_for, _set, save_plan
 from adoption.problems import plan_settings, analyse_problems, format_problems, held_problems, look_lines, site_problems, size_copy_note
 from adoption.report import _conversion_block, cmd_inventory
@@ -65,9 +65,10 @@ def verb_check(repo, args):
     # the layout is judged with the folders `parity` measured as archived (F2); the build is asked about the tree as `apply` converts it, whose folder
     # decisions are the person's own less those the archive satisfied (F1: `wouldwrite.conversion`)
     opened = open_folders(plan["folders"], tree.paths(), dispositions) if dispositions else None
+    held = held_problems(tree, data, plan)
     probs = (site_problems(tree, data, None, plan.get("siteKind"), measured_folders(tree, plan), plan["convert"], plan_settings(plan),
                            plan.get("parity"), notes, dispositions, persons, hints, opened)
-             + held_problems(tree, data, plan))               # F2: a folder the last `parity` archived wholly is no question
+             + held)                                          # F2: a folder the last `parity` archived wholly is no question
     if dispositions:                                          # a stray file is disposed by the file accounting, never also a refusal (R4 row 16 (a))
         probs = [p for p in probs if not is_stray_warning(p)]
     look = ["note: %s" % l for l in look_lines(tree, data, ((plan.get("settings") or {}).get("look") or {}).get("value"))]   # P5, P6
@@ -86,13 +87,14 @@ def verb_check(repo, args):
             print(line)
         if size_copy_note(tree):
             print(size_copy_note(tree))
+        if held:                                       # dev 1086: a held conversion hides no publish check; they are read on the tree with it made
+            _say(_publish_lines(repo, tree, data, plan, args)[1])
         _say(said_before_apply(plan))                  # 4.6: the files that will block apply, and the choices parity has not measured
         return 1
     res, lines = _publish_lines(repo, tree, data, plan, args, ask_online=getattr(args, "online", False))
     after = current_parity(plan.get("parity")) is not None
     refused = after and res.blocks
     decide, stops = applyrefusals.collect(repo, data, plan)                  # dev 1068, review R1 item 2: what `apply` itself would refuse, asked of the same functions
-    decide = [d for d in decide if d != res.pending]                         # a decision `check` already named as a note is not named twice
     if refused or stops:
         said = (["the publish would refuse it: %d finding(s)" % len(res.findings)] if refused else []) + (
             ["apply would refuse it: %d refusal(s)" % len(stops)] if stops else [])
@@ -138,17 +140,14 @@ def verb_inventory(repo, args):
 
 
 def _classified(repo, path, entry):
-    """The classification `apply` reads a file by (`wouldwrite.collect_removals`): the inventory's, and for an AMBIGUOUS file the one the person's `--as`
-    names. Read at the plan's basis; raises Refused for a path adopt reads no units of (dev 1068, S6)."""
+    """The classification `apply` reads a file by (`tree.effective`, the one `wouldwrite.collect_removals` and the inventory read it by): the inventory's, and
+    for an AMBIGUOUS file the one the person's `--as` names. Read at the plan's basis; raises Refused for a path adopt reads no units of (dev 1068, S6)."""
     tree = Tree(repo, _current_base(repo))
     kind = file_kind(path)
     if kind in (None, "mixed") or not tree.exists(path):
         raise Refused("%s is not a file adopt classifies (an agent, a command, a skill or a script); run `adopt.py inventory` to see them" % path)
     spec = load_spec()
-    info = classify_text(spec, path, kind, tree.text(path), shadows=shadow_names())
-    if info["class"] == "AMBIGUOUS" and entry.get("as"):
-        info = classify_text(spec, path, kind, tree.text(path), as_cap=entry["as"])
-    return info
+    return effective(spec, tree, classify_text(spec, path, kind, tree.text(path), shadows=shadow_names()), entry)
 
 
 def verb_confirm(repo, args):

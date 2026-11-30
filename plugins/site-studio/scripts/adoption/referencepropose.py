@@ -43,6 +43,8 @@ from adoption.scoring import refusals
 NAME = "referenceLayout"
 KEYS = V9_REFERENCE_KEYS
 TAKEN = ("EQUAL", "MARKUP-ONLY", "ACCEPTED")        # parity verdicts under which site-studio is the publisher
+WAITS_CHOSEN = "  written when site-studio takes over (chosen; your builder stays the publisher until parity is ACCEPTED)"    # dev 1097: the one tail
+WAITS_MEASURED = "  written when site-studio takes over: your own builder is still the publisher, and it may refuse a key it does not know"
 FORMS = {"post": "Post", "video": "Video", "reel": "Video", "article": "Article"}      # the `<form>` of a kind, and the word it gives
 REFERENCE_RE = re.compile(r"^content/references/([^/]+)/reference\.json$")
 _CLOSE = re.compile(r"^:::[ \t]*$")
@@ -405,6 +407,27 @@ def waits(row, parity):
     return verdict == "DIFFERENT" or (row["how"] == "measured" and verdict not in TAKEN)
 
 
+def layout_state(mine, parity, newer):
+    """{key: word} for each key of `KEYS`: what `lines` says of the key and the one reading of the plan's `referenceLayout` row (`mine`, or
+    None) that every print goes through, `parity`'s report and `parity --accept` alike (dev 1097). `written` is a key the layout writes: one
+    `taken` (the call `apply` writes by) gives, and, for a layout the person CHOSE, every key they listed even while `waits` holds, since
+    their word is written once site-studio takes over (the tail line says when, and the key lines never say otherwise). `not written (you
+    left KEY out)` is only for a key a chosen value does not list; `not written` for every other key that is not taken (a layout that
+    waits and was measured, a choice newer than the last `parity`)."""
+    value = list(mine["value"] or []) if mine and mine["how"] in ("measured", "chosen") and not newer else []
+    now = set((taken({NAME: mine}, parity).get(NAME) or ()) if value else ())
+    chosen = bool(mine) and mine["how"] == "chosen" and bool(value)
+    out = LayoutState((k, "written" if k in now or (chosen and k in value) else
+                       "not written (you left %s out)" % k if chosen else "not written") for k in KEYS)
+    out.waiting = bool(value) and waits(mine, parity)          # the tail's one fact: the layout is the person's or measured, and waits
+    return out
+
+
+class LayoutState(dict):
+    """`layout_state`'s answer: {key: word}, and `waiting`, whether the layout waits for the takeover (what the tail line says)."""
+    waiting = False
+
+
 def _pages(base, out):
     return sorted(set(p for p in list(base) + list(out) if p.lower().endswith((".html", ".htm")) and base.get(p) != out.get(p)))
 
@@ -475,7 +498,7 @@ def lines(proposal, rows=None, parity=None):
     chosen_none = bool(mine) and mine["how"] == "chosen" and not mine["value"]
     newer = bool(mine) and isinstance((parity or {}).get("answers"), dict) and (parity["answers"].get("setting " + NAME)
                                                                                  != (json.dumps(mine["value"], sort_keys=True) if mine["value"] else None))
-    keys = list(mine["value"] or []) if mine and mine["how"] in ("measured", "chosen") and not newer and not waits(mine, parity) else []
+    states = layout_state(mine, parity, newer)
     head = ("suggested reference layout (you said none, so the references stay as they are; `adopt.py setting %s all` writes the sure rows)" % NAME
             if chosen_none else
             "suggested reference layout (apply writes the rows marked `written`; `adopt.py setting %s none` leaves the references as they are)" % NAME)
@@ -486,9 +509,7 @@ def lines(proposal, rows=None, parity=None):
         if not sure:
             continue
         said = "; ".join("%s (%d)" % (w, n) for w, n in sorted(words[key].items())) if key in words else ""
-        state = ("written" if key in keys else "not written (you left %s out)" % key if mine and mine["how"] == "chosen" and not newer
-                 and mine["value"] else "not written")
-        out.append("  %s: %d sure, %s: %s%s" % (key, len(sure), state, _all(["%s -> %s" % (r.name, r.value) for r in sure]),
+        out.append("  %s: %d sure, %s: %s%s" % (key, len(sure), states[key], _all(["%s -> %s" % (r.name, r.value) for r in sure]),
                                                 ("; every word: " + said) if said else ""))
     unsure = [r for r in proposal.rows if not r.sure]
     for r in [r for r in unsure if r.value is not None]:
@@ -516,8 +537,8 @@ def lines(proposal, rows=None, parity=None):
         out.append("  not written yet: your choice is newer than the last `adopt.py parity`, which has not measured it; run it again")
     elif mine["how"] == "not measured":
         out.append("  not written: %s" % mine["reason"])
-    elif mine["value"] and waits(mine, parity):
-        out.append("  written when site-studio takes over: your own builder is still the publisher, and it may refuse a key it does not know")
+    elif states.waiting:
+        out.append(WAITS_CHOSEN if mine["how"] == "chosen" else WAITS_MEASURED)
     elif mine["value"]:
         out.append("  written: %s (%s)" % (", ".join(mine["value"]), mine["reason"]))
     return out

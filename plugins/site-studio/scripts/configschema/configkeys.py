@@ -1,4 +1,4 @@
-"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 10.
+"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 11.
 
 Constants only: the schema ceiling, the engine marker, each key table, the budget defaults and the patterns the
 value checks use. No code runs here."""
@@ -6,7 +6,7 @@ value checks use. No code runs here."""
 import re
 
 
-SCHEMA_MAX = 10
+SCHEMA_MAX = 11
 ENGINE_MARKER = "site-studio"
 CANONICAL_MARKER_LINE = '  "engine": "site-studio",'
 
@@ -20,7 +20,7 @@ V2_TOP_KEYS = ("siteKind", "featuredFrom")
 CANON_ORDER = (
     "schema", "engine", "name", "siteTitle", "titleSeparator", "siteKind", "publicRepo", "previewUrl", "domain",
     "cutover", "publicEmails", "privateTerms", "work", "featuredFrom", "featuredView", "nav", "look", "lookLocal",
-    "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "redirects", "resume", "budgets",
+    "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "publishMedia", "redirects", "resume", "budgets",
 )
 # Schema 4 adds these top-level keys (design-template-fidelity section 3.2), refused below 4.
 V4_TOP_KEYS = ("nav", "look", "blocks")
@@ -42,6 +42,13 @@ V10_TOP_KEYS = ("images", "sitemap")
 IMAGES_KEYS = ("sizes",)
 IMAGES_SIZES = ("as-written", "held")
 SITEMAP_VALUES = ("indexable",)
+# Schema 11 adds one top-level key (design-site-studio-adopt-friction section 3, dev 1101), a K reason: 0.10.0 refuses it as an unknown key.
+# `publishMedia` is a list of committed media files, each by its repo path, that the build publishes ON PURPOSE though no page uses them
+# (since 0.11.0 a media file nothing uses is not published); the site gate's `reachable` family does not ask a listed file to be
+# referenced. An absent key and `[]` are the default and are written away. Each entry is a file of a piece's, the home page's, the about
+# page's, a reference's or the shared `content/media/` folder (`PUBLISH_MEDIA_FOLDERS`, read by `model._publish_media_check`).
+V11_TOP_KEYS = ("publishMedia",)
+PUBLISH_MEDIA_FOLDERS = "a media/ folder of a piece (content/<portfolio>/<piece>/media/), the home page (content/home/media/), the about page (content/about/media/), a reference (content/references/<name>/media/) or content/media/"
 LOOK_LOCAL_PATH = "site/looks/local.json"
 # design-adopt-ownership-line 2.5, 2.6 and 3.1: the look derive writes, its stamp (committed with it, never read by a build) and
 # adopt's two scratch files, which are never committed and are never a dirty path at the three dirty tests (parity's
@@ -59,7 +66,8 @@ TITLE_SEPARATOR_DEFAULT = " | "
 TITLE_SEPARATOR_MAX = 3
 # `sizeCopies`: "any-format" lets a size copy have another raster extension than its original (section 4.6).
 SIZE_COPIES = ("any-format",)
-SIZE_COPY_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".avif")
+# `_sizecopies.SIZE_COPY_EXTS` since 0.11.0 (dev 1098): the build and the site gate read one list; re-bound here.
+from _sizecopies import SIZE_COPY_EXTS  # noqa: E402,F401
 # `mediaPaths`: where a folder's media is published, one pattern per folder (section 4.6): two to four `/`-separated
 # segments, each a slug or `{name}`, the last `{file}`; `references` holds `{name}` once, `home` and `about` hold none.
 MEDIA_PATH_FOLDERS = ("references", "home", "about")

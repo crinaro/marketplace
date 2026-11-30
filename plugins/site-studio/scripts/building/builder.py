@@ -7,6 +7,7 @@ import re
 from building.constants import CONTENT_MODEL, OUTPUT_TEMPLATES, PLUGIN_ASSETS
 from building.homepage import _HomePage
 from building.markdownenv import _MarkdownEnv
+from building.mediause import _MediaUse
 from building.outcomes import BuildError
 from building.pagebase import _PageBase
 from building.portfolios import _Portfolios
@@ -73,7 +74,7 @@ def held_position(text):
     return head.start() if head else held_images(text)[0]
 
 
-class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts):
+class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _MediaUse):
     def asset_html(self, from_out, kind):
         """The tag that links a plugin output file from `from_out`, the FIRST time a page uses a block that
         needs it; "" after that (design-site-fidelity section 7.7). A stylesheet is linked from the body (a

@@ -25,7 +25,7 @@ from adoption.tokens import detect_resume
 from adoption.parity import parity_basis, stale_parity
 
 PLAN_SCHEMA = 1                    # what an empty plan, and a plan with nothing that needs 2, is written at
-PLAN_SCHEMA_MAX = 6                # schema 2 adds `settings`, `files[path].disposition` and the verdict MARKUP-ONLY; 3 the parity's
+PLAN_SCHEMA_MAX = 7                # schema 2 adds `settings`, `files[path].disposition` and the verdict MARKUP-ONLY; 3 the parity's
 #                                    `plugin`, `open` and `shots` (design-adopt-parity-2 3.2), and a setting 0.5.x has no name for
 PARITY_V3 = ("plugin", "open", "shots")
 # Plan schema 4 (design-adopt-ownership-line 2.7): the measured rows of the person's look entries, named `look.<construct>` and
@@ -44,6 +44,13 @@ V9_SETTINGS = ("blocks.unlistedVideos", "referenceLayout")
 # (no settings) or "unknown key 'settings'; edit or delete ..." (with them): so a plan is written at 6 ONLY where `lowest_schema` finds a 0.10.0 record in it.
 V10_SETTINGS = ("images.sizes", "sitemap")
 V10_SETTING_PREFIX = "blankMeta."
+# Plan schema 7 (design-site-studio-adopt-friction 10.4, dev 1101): the setting 0.11.0 writes (`publishMedia`, the media files the person keeps published
+# though no page uses them) and the parity member `release` (the addresses the old builder served that the converted build no longer makes, because no
+# page uses the file: `adoption.release`, a list of {path (the output path), source (its repo path)}). 0.10.0 reads a schema-6 plan holding `publishMedia`
+# WITHOUT refusing it (TESTED against the tag: a half-read), so a plan holding either is written at 7, which 0.10.0 refuses ("schema 7 is not
+# understood ... update site-studio", or "unknown key 'settings'"); a plan with neither stays at the schema it had.
+V11_SETTINGS = ("publishMedia",)
+PARITY_V7 = ("release",)
 _WORKFLOW = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")      # `accounting.is_workflow`'s (that module imports this one; a test says they agree)
 PERSON_VALUE_KEYS = ("file", "sha256", "pages", "yours", "derived", "status")
 PERSON_FILES = ("site/looks/local.json", "site/looks/derived.json")
@@ -80,7 +87,7 @@ def parse_plan(text):
                         "again), then run `adopt.py check`" % e)
     if not isinstance(d, dict):
         raise PlanError("adopt plan: the top level must be an object")
-    two = d.get("schema") in (2, 3, 4, 5, 6) and not isinstance(d.get("schema"), bool)
+    two = d.get("schema") in (2, 3, 4, 5, 6, 7) and not isinstance(d.get("schema"), bool)
     # an empty `settings` is what an in-memory plan carries (save_plan does not write it at schema 1); a schema-1 file
     # that holds a setting is refused as an unknown key, as an older install refuses it
     allowed = ("schema", "base", "files", "facts", "paper", "parity", "folders", "siteKind", "convert", "resumeProof") + (
@@ -126,17 +133,19 @@ def parse_plan(text):
         person = isinstance(name, str) and name.startswith(PERSON_ROWS)
         if (not isinstance(row, dict) or set(row) != {"value", "how", "reason"} or row["how"] not in SETTING_HOWS
                 or not isinstance(row["reason"], str)
-                or not re.match(r"^(?:look|reads)\.[A-Za-z][A-Za-z0-9._-]*$" if person else r"^[A-Za-z][A-Za-z0-9.]*$", str(name))):
-            raise PlanError("adopt plan: settings[%r] must hold exactly value, how (%s) and reason (text)"
-                            % (name, ", ".join(SETTING_HOWS)))
+                or not re.match(r"^(?:look|reads)\.[A-Za-z][A-Za-z0-9._-]*$" if person else r"^[A-Za-z][A-Za-z0-9.]*$", str(name))
+                or (name in V11_SETTINGS and not _repo_paths(row["value"]))):
+            raise PlanError("adopt plan: settings[%r] must hold exactly value, how (%s) and reason (text)%s"
+                            % (name, ", ".join(SETTING_HOWS), "; its value is a sorted list of repo paths, each once" if name in V11_SETTINGS else ""))
         if person:
             _person_row(name, row, d["schema"])
         if name in V9_SETTINGS and d["schema"] < 5:
             raise PlanError("adopt plan: settings[%r] needs plan schema 5 (this plan says %r); delete .site-studio/adopt-plan.json and run "
                             "`adopt.py parity` to measure again" % (name, d["schema"]))
-        if is_v10_setting(name) and d["schema"] < 6:
-            raise PlanError("adopt plan: settings[%r] needs plan schema 6 (this plan says %r); delete .site-studio/adopt-plan.json and run "
-                            "`adopt.py parity` to measure again" % (name, d["schema"]))
+        need = 7 if name in V11_SETTINGS else 6 if is_v10_setting(name) else 0      # one refusal for both, so `publishfixes.STOPS`' walk counts what it counted
+        if need and d["schema"] < need:
+            raise PlanError("adopt plan: settings[%r] needs plan schema %d (this plan says %r); delete .site-studio/adopt-plan.json and run "
+                            "`adopt.py parity` to measure again" % (name, need, d["schema"]))
     if not isinstance(d["base"], str) or not re.match(r"^[0-9a-f]{40}$", d["base"]):
         raise PlanError("adopt plan: 'base' must be a 40-hex commit")
     if not isinstance(d["files"], dict):
@@ -185,6 +194,17 @@ def parse_plan(text):
     return d
 
 
+def _repo_path(v):
+    """True for a path that stays inside the repo: text, relative, `/`-separated, with no empty, `.` or `..` segment and no backslash."""
+    return (isinstance(v, str) and bool(v) and "\\" not in v and not v.startswith("/")
+            and all(seg not in ("", ".", "..") for seg in v.split("/")))
+
+
+def _repo_paths(v):
+    """True for a sorted list of repo paths, each once (`publishMedia`'s value)."""
+    return isinstance(v, list) and all(_repo_path(p) for p in v) and v == sorted(set(v))
+
+
 def _whole(v, none_ok=True):
     return (v is None and none_ok) or (isinstance(v, int) and not isinstance(v, bool) and v >= 0)
 
@@ -206,24 +226,36 @@ def _person_row(name, row, schema):
                         % (name, " or ".join(PERSON_FILES), ", ".join(PERSON_STATUSES), again))
 
 
+# Plan schema 3's `open` and schema 7's `release`: (member, its keys, a row's check, its sort key, its form, what it sorts by). A `release` row names an
+# output path the old build served and a repo path, each inside the repo (never a path of the person's machine).
+_PARITY_LISTS = (
+    ("open", ("kind", "path", "what"), lambda r: r["kind"] in OPEN_KINDS and isinstance(r["path"], str) and bool(r["path"]) and isinstance(r["what"], str),
+     lambda r: (OPEN_KINDS.index(r["kind"]), r["path"]), "{kind (KINDS), path, what}", "kind, then path"),
+    ("release", ("path", "source"), lambda r: _repo_path(r["path"]) and _repo_path(r["source"]), lambda r: r["path"],
+     "{path (an output path), source (its repo path)}, each inside the repo", "path"),
+)
+
+
 def _parity_v3(parity, schema):
     """Plan schema 3's members of `parity` (design-adopt-parity-2 3.2), strict: `plugin` (the version that measured), `open` (the
-    ACCEPT candidates, `adoption.accepts`) and `shots` (the pictures' names and hashes, `adoption.shots`). Each is refused at
-    schema 1 or 2, as 0.5.x refuses the whole plan at schema 3. No path of the person's machine and no browser text is accepted."""
+    ACCEPT candidates, `adoption.accepts`) and `shots` (the pictures' names and hashes, `adoption.shots`); and schema 7's `release` (the addresses
+    the converted build no longer makes because no page uses the file, `adoption.release`). Each is refused below its schema, as 0.5.x refuses the
+    whole plan at schema 3. No path of the person's machine and no browser text is accepted."""
     again = "; delete .site-studio/adopt-plan.json and run `adopt.py parity` to measure again"
-    held = [k for k in PARITY_V3 if k in parity]
-    if held and schema < 3:
-        raise PlanError("adopt plan: parity.%s needs plan schema 3 or later (this plan says %r)%s" % (held[0], schema, again))
+    held = [(k, 7 if k in PARITY_V7 else 3) for k in PARITY_V3 + PARITY_V7 if k in parity]
+    early = [(k, need) for k, need in held if schema < need]
+    if early:
+        raise PlanError("adopt plan: parity.%s needs plan schema %d or later (this plan says %r)%s" % (early[0][0], early[0][1], schema, again))
     if "plugin" in parity and not (isinstance(parity["plugin"], str) and _VERSION.match(parity["plugin"])):
         raise PlanError("adopt plan: parity.plugin must be a site-studio version%s" % again)
-    if "open" in parity:
-        rows = parity["open"]
-        if not isinstance(rows, list) or not all(
-                isinstance(r, dict) and sorted(r) == ["kind", "path", "what"] and r["kind"] in OPEN_KINDS
-                and isinstance(r["path"], str) and r["path"] and isinstance(r["what"], str) for r in rows):
-            raise PlanError("adopt plan: parity.open must be a list of {kind (%s), path, what}%s" % (", ".join(OPEN_KINDS), again))
-        if rows != sorted(rows, key=lambda r: (OPEN_KINDS.index(r["kind"]), r["path"])):
-            raise PlanError("adopt plan: parity.open must be sorted by kind, then path%s" % again)
+    for member, keys, ok, order, form, by in _PARITY_LISTS:      # one pair of refusals for both lists, so the walk of `publishfixes.STOPS` counts what it counted
+        if member not in parity:
+            continue
+        rows = parity[member]
+        if not isinstance(rows, list) or not all(isinstance(r, dict) and sorted(r) == sorted(keys) and ok(r) for r in rows):
+            raise PlanError("adopt plan: parity.%s must be a list of %s%s" % (member, form.replace("KINDS", ", ".join(OPEN_KINDS)), again))
+        if rows != sorted(rows, key=order):
+            raise PlanError("adopt plan: parity.%s must be sorted by %s%s" % (member, by, again))
     if "shots" in parity:
         s = parity["shots"]
         if isinstance(s, dict) and set(s) == {"none"}:
@@ -262,8 +294,11 @@ def lowest_schema(plan):
     install reads every plan that has nothing a schema-1 plan cannot hold). Schema 3 when the parity holds a member of
     `PARITY_V3` (every parity this site-studio measures names its `plugin`) or a setting is one 0.5.x has no name for; schema 4 for a
     row of the person's look entries; schema 5 for a `keep` on a file that is not a workflow, or a `V9_SETTINGS` row; schema 6 for a
-    setting only 0.10.0 writes (`is_v10_setting`), a `resumeProof`, or a `covered` answer (a unit's or a whole file's)."""
+    setting only 0.10.0 writes (`is_v10_setting`), a `resumeProof`, or a `covered` answer (a unit's or a whole file's); schema 7 for a `publishMedia`
+    setting or a parity `release` (0.11.0: `V11_SETTINGS`, `PARITY_V7`)."""
     parity = plan.get("parity") or {}
+    if any(k in parity for k in PARITY_V7) or any(n in V11_SETTINGS for n in plan.get("settings") or {}):
+        return 7                  # 0.10.0 half-reads `publishMedia` at schema 6 (TESTED), so only schema 7 makes it refuse the plan
     if plan.get("resumeProof") or any(is_v10_setting(n) for n in plan.get("settings") or {}) or any(
             f.get("covered") or any(u.get("disposition") == "covered" for u in (f.get("units") or {}).values())
             for f in plan["files"].values()):

@@ -396,6 +396,41 @@ says so ("read from your old pages", "read from your old sitemap, which parity c
 
 A published site is never changed by any of the three unless its owner sets the key.
 
+**From 0.11.0 the build publishes only the media a page uses, and adopt says what that ends.** A file in a `media/` folder (a piece's, the
+home's, the about page's, `references/<name>/media/`) that no page, stylesheet or carried page uses stays in the repo as source and is left out
+of the output. Your old builder may have copied every media file, so each address it served that the converted build no longer makes is a
+**release**: the person approves it at the publish ask, or keeps the file. Nothing is dropped silently, and every page and stylesheet is
+byte-identical to what 0.10.0 built:
+
+- **`parity` and `check`** print the block "released at the publish ask (no page of the converted site uses these, and your old
+  builder published them; approving the publish approves each one)", one line per address with its repo file, and "to keep one: `adopt.py
+  setting publishMedia <repo path>`". An old page that linked the file stays an accept row (a page visibly changed) and reads "(released at
+  apply unless kept)"; a file no old page links is not a difference, so a site whose only differences are such files measures EQUAL. The build's
+  own warning ("N file(s) in <folder> are not used by any page and are not published") is not repeated by `check` for a file this block names;
+  one the old builder did not publish is still said, as a note, never a refusal.
+- **`adopt.py setting publishMedia <repo path>[,<repo path>...]`** is the person's choice only, never measured (`--clear` forgets it). `apply`
+  writes the list into the converted `site/site.json` (schema 11, so a copy of the plugin older than 0.11.0 says "update site-studio") and
+  writes every address not kept into `.site-studio/addresses.json` and `site/site.json`, in the same commit as the conversion, so the publish
+  ask lists them under "releases N published addresses". Read each one to the person; approving the publish approves them all.
+- **A plan measured by 0.10.0 is stale** after the update: `check` says "run `adopt.py parity`", which runs the old builder again (`node` for a
+  JavaScript builder; without it parity is not measured and `apply` refuses, as in 0.10.0).
+
+Four more adopt frictions are fixed in 0.11.0, each a fact to read out as it is printed:
+
+- **Every `apply` refusal at once.** `check` and `apply --dry-run` run the removal collector to the end and list every refusal in one pass, the same
+  set strict `apply` would stop on, one line per unit. After `confirm <path> --as <capability>`, `inventory` and `check` list the residual
+  units of the chosen capability. A file whose every unit is answered (rule or covered) and that has no removal decision says "confirm the file
+  for archive" (`adopt.py confirm <path>`).
+- **A chosen `referenceLayout` reads the same in `parity` and in `parity --accept`:** with `referenceLayout` chosen as `[project, type,
+  channel]`, both say "written" for each listed key.
+- **A chosen `cardAlt.<portfolio>` changes only the alt text.** The look is derived the same way whether the setting is measured or chosen, and
+  a card picture that prints blank (an `img` with no `src`, an empty box) is its own named line in parity's verdict, not one more changed band.
+- **A held conversion is a LOCAL step, in the person's repo, not a plugin fault.** When a conversion is held because the site's own builder
+  cannot read the new form, `check` and `parity` print "LOCAL STEP, in your repo": the builder file (only when it is inside the repo), the key,
+  the old and the new form, and that the builder's output must stay the same (`parity` then measures it). The publish checks run on the
+  converted tree meanwhile, so a held conversion hides none of them (each row is checked, or marked "after <class> is converted"), and
+  `adopt.py setting view.<portfolio>` accepts every view `parity` offers as a candidate, `steps` included.
+
 - **A per-portfolio value adopt cannot write.** A setting that lives in a portfolio's `page.md` (a sort order, say) has
   no place to go when a portfolio other than `work` has no `content/<portfolio>/page.md`. The row then reads `not
   written: needs content/<p>/page.md with <key>: <value>; the default stays`, never "no candidate changes what a

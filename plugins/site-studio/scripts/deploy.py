@@ -112,6 +112,11 @@ THE ADDRESS GUARD (template-fidelity step 1.6, design section 8 A1; `addresses.p
   argparse, as `build.py raise-schema` is, so `--dry-run` and `--confirm` and the hook's reading of them are
   untouched; the publish guard decides nothing on it because it names no `--confirm`). It writes the record and
   `site.json` at the schema the tree then needs, commits exactly those two paths, and publishes nothing.
+  0.11.0 (dev 1101, the owner invariant: an address never ends silently). A public path the build lacks ONLY because no page uses the media file (the
+  build's `left_out_media`, which `stage_and_verify` hands the guard) is never refused as an address fault: `guard_addresses` stops with a `ReleaseAsk`
+  (a person's cause, `publish/release`), naming every address, the `deploy.py drop` line in full and `publishMedia` as the way to keep one; one message holds
+  it and any other missing path, which refuses as before. `--preflight OUT --left-out FILE` is adopt's input (a JSON object {output path: repo path}): with it the
+  same address is the cause `publish/release`, in adopt's words, and without it every missing path is `publish/address` as in 0.10.0.
   THE MARKUP-ONLY RE-CHECK (R2-12). `check_adopt_record` hands back a MARKUP-ONLY record, and `prepare` re-runs
   `parity_classes.recheck` for its tokens against the build it has just made (so it needs `out_dir`): any token a
   stylesheet or script now names, any attribute selector or `attr(` now present, any off-origin stylesheet or script
@@ -155,7 +160,7 @@ from deploying.constants import EXIT_RED  # noqa: E402
 from deploying.drop import run_drop  # noqa: E402
 from deploying.dryrun import run_dry  # noqa: E402
 from deploying.gitrun import DeployError  # noqa: E402
-from deploying.preflight import run_preflight  # noqa: E402
+from deploying.preflight import read_left_out, run_preflight  # noqa: E402
 from reviews.basics import ReviewError  # noqa: E402
 
 
@@ -192,6 +197,8 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
     ap.add_argument("--repo", default=".", help="the dev repo (default: the current folder)")
     ap.add_argument("--tree", default=None, help="with --preflight: the folder holding the site/site.json and "
                                                  ".site-studio/addresses.json the build used (default: --repo)")
+    ap.add_argument("--left-out", default=None, metavar="FILE", help="with --preflight: the build's left_out_media as JSON {output path: repo path}; "
+                    "an address it names that the public site serves is asked for as a release (publish/release), not refused as publish/address")
     ap.add_argument("--adopt", action="store_true", help="adopt.py apply only: HEAD may be one fast-forward ahead of origin/main")
     ap.add_argument("message", nargs="?", help="the public commit message (with --confirm)")
     args = ap.parse_args(argv)
@@ -199,6 +206,11 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
         ap.error("--adopt is for --dry-run and --confirm")
     if args.tree is not None and args.preflight is None:
         ap.error("--tree is only for --preflight")
+    if args.left_out is not None and args.preflight is None:
+        ap.error("--left-out is only for --preflight")
+    left_out, why = read_left_out(args.left_out) if args.left_out is not None else (None, None)
+    if why:
+        ap.error(why)
     if args.preflight is not None and args.message:
         ap.error("--preflight takes no message")
     if args.confirm is not None and not (args.message or "").strip():
@@ -207,7 +219,8 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
         ap.error("--dry-run takes no message")
     try:
         if args.preflight is not None:
-            return run_preflight(args.preflight, args.repo, args.tree, public_url, dev_origin)
+            return run_preflight(args.preflight, args.repo, args.tree, public_url, dev_origin,
+                                 left_out=left_out)
         if args.dry_run:
             return run_dry(args.repo, public_url, hooks, build_fn, dev_origin=dev_origin, adopt=args.adopt)
         return run_confirm(args.repo, args.confirm, args.message.strip(), public_url, hooks, build_fn, interval=interval,

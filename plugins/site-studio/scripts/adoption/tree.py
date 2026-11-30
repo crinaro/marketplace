@@ -179,8 +179,21 @@ class TreeFiles(object):
             return default
 
 
-def inventory(tree, spec=None):
-    """Classify every file adopt looks at. Returns a list of info dicts, sorted by path."""
+def effective(spec, tree, info, decision):
+    """The classification `apply` reads a file by (dev 1096, R2-m9): `info` (the inventory's), and for an AMBIGUOUS file whose decision says `--as <capability>`
+    the classification under that capability, with `"as"` naming it. One function for `collect_removals`, `inventory` and `verbs._classified`, so what a
+    verb shows, what `check` lists and what `apply` removes are one reading. The result's `capability` is None when the file does not match the one chosen:
+    the caller says so (`collect_removals` refuses; `inventory` keeps `info`)."""
+    as_cap = (decision or {}).get("as")
+    if info["class"] != "AMBIGUOUS" or not as_cap:
+        return info
+    eff = classify_text(spec, info["path"], info["kind"], tree.text(info["path"]), as_cap=as_cap)
+    return dict(info, **dict(eff, **{"as": as_cap}))
+
+
+def inventory(tree, spec=None, decisions=None):
+    """Classify every file adopt looks at. Returns a list of info dicts, sorted by path. With `decisions` (the plan's `files`), a file the person
+    confirmed `--as <capability>` is read under that capability (`effective`): its residual units are the chosen capability's, and the dict says `"as"`."""
     spec = spec or load_spec()
     shadows = shadow_names()
     out = []
@@ -199,7 +212,8 @@ def inventory(tree, spec=None):
             stem = posixpath.splitext(posixpath.basename(path))[0]
             if stem in shadows:
                 info["shadows"] = stem                    # whatever its class: precedence ignores class (7.6)
-        out.append(info)
+        chosen = effective(spec, tree, info, (decisions or {}).get(path))
+        out.append(chosen if chosen["capability"] is not None else info)       # a capability the file does not match is `apply`'s refusal to say
     return out
 
 

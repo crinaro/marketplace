@@ -11,10 +11,9 @@ note when the tree holds a carried page. Since 0.10.0 it also holds `pieces` (`_
 """
 
 import os
-import posixpath
 from configschema import frontmatter, model
-from urllib.parse import unquote, urlsplit
-from sitechecks import carriedpages
+from urllib.parse import urlsplit
+from sitechecks import carriedpages, refs as refs_mod
 from sitechecks.budgets import BudgetChecks
 from sitechecks.contentchecks import ContentChecks
 from sitechecks.domain import DomainChecks
@@ -95,40 +94,9 @@ class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetCh
         return urlsplit(self.base).path.rstrip("/")
 
     def resolve(self, from_rel, url):
-        """(target_rel or None, fragment, problem). `url` is relative or site-internal."""
-        sp = urlsplit(url)
-        path = unquote(sp.path)
-        frag = unquote(sp.fragment)
-        if path == "":
-            return (from_rel, frag, None)
-        if url.startswith("/"):
-            # only ever a site-internal absolute URL whose origin and base path were already removed
-            joined = path.lstrip("/")
-            cand = posixpath.normpath(joined) if joined else "."
-            trailing = path.endswith("/") or joined == ""
-        else:
-            cand = posixpath.normpath(posixpath.join(posixpath.dirname(from_rel), path))
-            trailing = path.endswith("/")
-        if cand.startswith(".."):
-            return (None, frag, "the link climbs out of the site root")
-        if cand == ".":
-            cand = ""
-        if trailing or cand == "":
-            idx = (cand + "/index.html").lstrip("/")
-            if idx in self.t.files:
-                return (idx, frag, None)
-            miss = "no such page"
-        else:
-            if cand in self.t.files:
-                return (cand, frag, None)
-            if (cand + "/index.html") in self.t.files:
-                return (cand + "/index.html", frag, None)
-            idx = cand
-            miss = "no such file"
-        lower = dict((k.lower(), k) for k in self.t.files)
-        if idx.lower() in lower:
-            return (None, frag, "case differs from the file (%s); Pages is case-sensitive" % lower[idx.lower()])
-        return (None, frag, miss)
+        """(target_rel or None, fragment, problem). `url` is relative or site-internal. Since 0.11.0 this is `refs.resolve`, which the build's
+        media step reads too (design-site-studio-adopt-friction 2.1)."""
+        return refs_mod.resolve(self.t.files, from_rel, url)
 
     def collect_refs(self):
         """Every reference in every page and stylesheet: (from_rel, kind, url). The readers are

@@ -209,6 +209,59 @@ def accent_lines(local, pages):
     return out
 
 
+BLANK_LINE = ("blank card picture: %d card(s) on %d page(s) (%s): the plugin's own picture markup renders where your page shows a picture "
+              "(chosen in force: %s)")
+OWN_PICTURE = "ss-card-picture"        # the class of the plugin's own wrap of a card's picture (`card-picture.wrap` of `templates/looks/site-studio.json`)
+
+
+def _pictures(text):
+    """The `<img>` elements of a page's text that carry a `src`: where a page shows a picture."""
+    return [e for e in walk(Page("", text).root) if e.tag == "img" and (dict(e.attrs).get("src") or "").strip()]
+
+
+def _blank_cards(text, plugin_markup):
+    """How many card pictures of the plugin's page `text` are blank: an `<img>` with no `src` (or an empty one), and, when `plugin_markup`
+    (derive had no reading of `card-picture`, so the plugin's own wrap renders), each own wrap. An `<img>` inside an own wrap is that wrap's."""
+    n = 0
+    for el in walk(Page("", text).root):
+        own = plugin_markup and OWN_PICTURE in (dict(el.attrs).get("class") or "").split()
+        inside = plugin_markup and any(OWN_PICTURE in (dict(a.attrs).get("class") or "").split() for a in _above(el))
+        if own or (el.tag == "img" and not (dict(el.attrs).get("src") or "").strip() and not inside):
+            n += 1
+    return n
+
+
+def _above(el):
+    while el.parent is not None:
+        el = el.parent
+        yield el
+
+
+def blank_lines(local, plugin, status, chosen_alt=()):
+    """dev 1095 (design section 8, R2-m10): `parity`'s own verdict line for a BLANK card picture, printed before the band counts, so it
+    stands out and is never one more changed band: on each page of the plugin's build (`plugin`, {path: bytes}) where the old page
+    (`local`) shows a picture, every card picture that is an `<img>` with no `src`, and every plugin-made wrap of a card picture
+    (`OWN_PICTURE`) while derive has no reading of `card-picture` (`status`, derive's status per construct, says `ambiguous` or
+    `unmapped`: the plugin's own markup then replaces what the old page wrote). The parenthesis names each alt-only setting
+    (`chosen_alt`, the plan's chosen `cardAlt.<portfolio>` names) in force on the pages named, as a fact, and says `none` when there
+    is none: it does not say the setting is the cause. [] when no card picture is blank, and when there are no old pages."""
+    if not local:
+        return []
+    plugin_markup = (status or {}).get("card-picture") in ("ambiguous", "unmapped")
+    found = []
+    for path in sorted(plugin):
+        if path.lower().endswith((".html", ".htm")) and path in local and _pictures(local[path].decode("utf-8", "replace")):
+            n = _blank_cards(plugin[path].decode("utf-8", "replace"), plugin_markup)
+            if n:
+                found.append((path, n))
+    if not found:
+        return []
+    pages = [p for p, _n in found]
+    forced = sorted(n for n in (chosen_alt or ()) if n.partition(".")[2] == "" or "index.html" in pages
+                    or any(p.startswith(n.partition(".")[2] + "/") for p in pages))
+    return [BLANK_LINE % (sum(n for _p, n in found), len(found), ", ".join(pages), ", ".join(forced) or "none")]
+
+
 def counting(evaluate):
     """`build(files)` for `rows`: the plugin's build of a tree, counted in `evaluate.builds` (section 8.3's bound counts it)."""
     def build(files):

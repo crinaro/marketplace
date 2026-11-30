@@ -42,11 +42,8 @@
 """
 
 import os
-import posixpath
-import re
 from configschema import frontmatter
-from sitechecks.carriedpages import SITE, read_address
-from sitechecks.kinds import FONT_EXTS, ROOT_EXEMPT, is_font_licence
+from sitechecks import refs as refs_mod
 from sitechecks.tree import classify
 
 
@@ -62,12 +59,9 @@ class LinkChecks(object):
         for rel, kind, url in refs:
             n += 1
             carried = rel in self.carried
-            k, rest = classify(url, self.base)
-            if carried and k == "rootabs":      # read inside the site's path, or left to `basepath` (the dated note)
-                reading, rest = read_address(url, self.base)
-                if reading != SITE:
-                    continue
-                k = "internal"
+            k, rest = refs_mod.read_ref(rel, url, self.base, self.carried)     # a carried file's root-absolute address is read inside the site's path, or left to `basepath` (the dated note)
+            if k == refs_mod.SKIP:
+                continue
             if kind == "meta" and k == "internal":
                 pass
             if k == "empty":
@@ -100,6 +94,12 @@ class LinkChecks(object):
                 self.referenced.add(target)
                 if frag:
                     self._check_fragment(rel, target, frag)
+        # 0.11.0 (design-site-studio-adopt-friction 2.1, dev 1101): an svg's own `href`, `xlink:href` and `url()` count toward `referenced` and
+        # nothing else, so a part picture an svg uses is not "published but not referenced" (a loosening only: no finding is ever added for one).
+        # The final review of 0.11.0 (finding 1): the same MAYBE USED reading the build's withhold makes (any element's src, srcset, poster,
+        # data and href; a file a script, JSON, XML or manifest names), so the build and the gate agree; it only ever adds to `referenced`.
+        texts = dict((r, self.t.text(r)) for r in sorted(self.t.files) if r.lower().endswith((".svg", ".html", ".htm") + refs_mod.NAMED_EXTS))
+        self.referenced |= refs_mod.referenced(texts, self.t.files, self.cfg)
         self.r.count(fam, n)
 
     def _check_fragment(self, from_rel, target, frag):
@@ -162,18 +162,6 @@ class LinkChecks(object):
                 return False
         return True
 
-    _COPY_NAMES = (re.compile(r"^(?P<stem>.+)\.w\d+(?P<ext>\.\w+)$"), re.compile(r"^(?P<stem>.+)-\d+w(?P<ext>\.\w+)$"))
-
-    def _copy_of_referenced(self, rel):
-        """True when `rel` is a size copy (`<stem>.w<N>.<ext>` or `<stem>-<N>w.<ext>`) of an original that a page or stylesheet
-        references: under `images.sizes` (either value) the copy is kept as that picture's own, because the old site served its address
-        and the address guard keeps it (design-publish-preflight section 3.4)."""
-        for rx in self._COPY_NAMES:
-            m = rx.match(rel)
-            if m and (m.group("stem") + m.group("ext")) in self.referenced:
-                return True
-        return False
-
     def reachable(self):
         fam = "reachable"
         if "index.html" not in self.pages:
@@ -205,25 +193,25 @@ class LinkChecks(object):
                                     % (rel, listings[rel]))
                 continue
             self.r.add(fam, rel, "page cannot be reached from the home page by following links")
-        font_dirs = set(posixpath.dirname(r) for r in self.t.files if r.lower().endswith(FONT_EXTS))
+        fonts = refs_mod.font_dirs(self.t.files)
         sizes_key = (getattr(self.cfg, "images", None) or {}).get("sizes")      # schema 10 (design-publish-preflight 3.4, dev 1068)
-        kept_copies, kept = sizes_key in ("as-written", "held"), 0
+        kept, on_purpose = 0, 0
+        listed = refs_mod.listed_outputs(self.cfg, self.t.files)          # `site.json` `publishMedia` (schema 11): published on purpose, never asked to be linked
         for rel in sorted(self.t.files):
-            low = rel.lower()
-            name = posixpath.basename(rel)
-            if low.endswith((".html", ".htm")) or ("/" not in rel and name in ROOT_EXEMPT):
-                continue
-            if "/" not in rel and name.lower().startswith(("favicon", "apple-touch-icon")):
-                continue
-            if is_font_licence(name) and posixpath.dirname(rel) in font_dirs:
+            if refs_mod.exempt(rel, self.t.files, self.cfg, fonts):       # `refs.exempt` holds the exemptions that need no reference (0.11.0)
                 continue
             if rel in self.flagged or rel in self.carried:
                 continue
             if rel not in self.referenced:
-                if kept_copies and self._copy_of_referenced(rel):
+                if rel in listed:
+                    on_purpose += 1
+                    continue
+                if refs_mod.kept_copy(rel, self.referenced, self.cfg):
                     kept += 1
                     continue
                 self.r.add(fam, rel, "published but not referenced by any page or stylesheet")
+        if on_purpose:
+            self.r.notes.append("reachable: %d file(s) are published on purpose though no page links them (site.json publishMedia)" % on_purpose)
         if kept:
             self.r.notes.append("reachable: %d size copy(ies) of a picture a page uses are kept though no page links them "
                                 "(`images.sizes: %s` in site.json; the old site served those addresses)" % (kept, sizes_key))

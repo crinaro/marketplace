@@ -10,6 +10,7 @@ from configschema.configkeys import (
     ENGINE_MARKER,
     FEATURED_FROM,
     KEY_ORDER,
+    PUBLISH_MEDIA_FOLDERS,
     SCHEMA_MAX,
     SITE_KINDS,
     TITLE_SEPARATOR_DEFAULT,
@@ -18,6 +19,7 @@ from configschema.configkeys import (
     V6_TOP_KEYS,
     V7_TOP_KEYS,
     V10_TOP_KEYS,
+    V11_TOP_KEYS,
     V9_TOP_KEYS,
     _DOMAIN_RE,
     _REPO_RE,
@@ -84,6 +86,7 @@ class SiteConfig(object):
         self.references = d.get("references", {})
         self.images = d.get("images", {})
         self.sitemap = d.get("sitemap")
+        self.publishMedia = d.get("publishMedia", [])
 
     def to_dict(self):
         """The config as a plain dict that `parse_data` reads back. A schema-2 key appears only when
@@ -128,6 +131,8 @@ class SiteConfig(object):
             d["images"] = dict(self.images)
         if self.sitemap is not None:
             d["sitemap"] = self.sitemap
+        if self.publishMedia:
+            d["publishMedia"] = list(self.publishMedia)
         return d
 
     def effective_budgets(self):
@@ -168,6 +173,55 @@ def _no_dupes(pairs):
     return out
 
 
+def needs_schema_11(where, have):
+    """A schema-11 key under a lower declared schema: 0.10.0 refuses it as an unknown key, and 0.11.0 refuses it naming the schema
+    (design-site-studio-adopt-friction section 3; dev 1101). The fix is the complete one: the key's own line is already written, so the
+    only thing left is the schema number."""
+    return SiteConfigError("site.json: '%s' needs \"schema\": 11" % where, path=where,
+                           found="schema %d" % have, expected="schema 11",
+                           fix="set \"schema\": 11 in site/site.json (a save by site-studio does this)")
+
+
+def publish_media_shape(path):
+    """True when `path` is a file of one of the media folders `publishMedia` may name (`configkeys.PUBLISH_MEDIA_FOLDERS`): a piece's,
+    the home page's, the about page's, a reference's (a piece-shaped path under `content/references/`) or the shared `content/media/`.
+    Every segment is a name: no empty segment, no `.` or `..`."""
+    parts = path.split("/")
+    if len(parts) < 3 or parts[0] != "content" or any(seg in ("", ".", "..") for seg in parts):
+        return False
+    if parts[1] == "media":
+        return True
+    if parts[1] in ("home", "about") and parts[2] == "media":
+        return len(parts) >= 4
+    return len(parts) >= 5 and parts[3] == "media"
+
+
+def _publish_media_check(raw, col):
+    """`publishMedia` (schema 11): a list of repo paths of files in a media folder, each once. Every fault is recorded in `col` naming the
+    entry and its fix. Whether an entry names a file of the build input is `treeschema.publish_media_problems`, which has the tree."""
+    if not isinstance(raw, list):
+        col.run(_bad, "publishMedia", "a list of repo paths", raw)
+        return []
+    out, seen = [], set()
+    for i, v in enumerate(raw):
+        if not isinstance(v, str) or not v.strip():
+            col.add("site.json: 'publishMedia[%d]' must be a repo path (text), got %s" % (i, _kind(v) if not isinstance(v, str) else "an empty string"),
+                    "publishMedia[%d]" % i, _kind(v), "a repo path", "write the file's repo path, such as content/work/<piece>/media/<file>")
+        elif any(c in v for c in "*?[]{}") or v.endswith("/"):
+            col.add("site.json: 'publishMedia' names %s, which is a folder or a pattern, not a file" % _shown(v), "publishMedia[%d]" % i,
+                    _shown(v), "a file", "list each file by its own repo path")
+        elif not publish_media_shape(v):
+            col.add("site.json: 'publishMedia' names %s, which is not a file in %s" % (_shown(v), PUBLISH_MEDIA_FOLDERS), "publishMedia[%d]" % i,
+                    _shown(v), "a file in a media folder", "list a file that is in one of those folders")
+        elif v in seen:
+            col.add("site.json: 'publishMedia' lists %s twice" % _shown(v), "publishMedia[%d]" % i, _shown(v), "each file once",
+                    "remove the repeated entry")
+        else:
+            seen.add(v)
+            out.append(v)
+    return out
+
+
 def _clone_slug(value):
     """'owner/name' when `value` is a github.com clone URL (https, scp or ssh form), else None."""
     try:
@@ -203,9 +257,11 @@ def _check(data):
         return col.problems, None
     for k in data:
         if (k not in KEY_ORDER and k not in V2_TOP_KEYS and k not in V4_TOP_KEYS and k not in V6_TOP_KEYS
-                and k not in V7_TOP_KEYS and k not in V9_TOP_KEYS and k not in V10_TOP_KEYS):
+                and k not in V7_TOP_KEYS and k not in V9_TOP_KEYS and k not in V10_TOP_KEYS and k not in V11_TOP_KEYS):
             col.add("site.json: unknown key '%s'" % k, k, "unknown key", "one of: " + ", ".join(CANON_ORDER),
                     "remove '%s'" % k)
+        elif k in V11_TOP_KEYS and schema < 11:
+            col.problems.append(needs_schema_11(k, schema).problem)
         elif k in V10_TOP_KEYS and schema < 10:
             col.problems.append(needs_schema_10(k, schema).problem)
         elif k in V9_TOP_KEYS and schema < 9:
@@ -293,6 +349,10 @@ def _check(data):
         d.update(v6_top_check(data, col))
     if schema >= 10:
         d.update(v10_top_check(data, col))
+    if schema >= 11 and "publishMedia" in data:
+        listed = _publish_media_check(data["publishMedia"], col)
+        if listed:
+            d["publishMedia"] = listed
     d["resume"] = _resume_check(data.get("resume"), col, schema)
     d["budgets"] = _budgets_check(data.get("budgets", {}), col, schema)
     if col.problems:

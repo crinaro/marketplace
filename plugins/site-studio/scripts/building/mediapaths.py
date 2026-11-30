@@ -12,24 +12,10 @@ computed from them. Two sources at one address refuse the build in `_PageBase.ad
 cannot hold either key: both are schema-6 reasons) builds the bytes it built.
 """
 
-FOLDER_MEDIA = (("home", "content/home/media/"), ("about", "content/about/media/"))
+from _mediaplace import FOLDER_MEDIA, patterns, place  # noqa: E402,F401  (the one rule for where a media file is published, shared with the site gate; dev 1101)
+from _sizecopies import any_format  # noqa: E402,F401  (the one reading of `sizeCopies`, shared with the site gate; dev 1098)
+
 REFERENCE_MEDIA = "content/references/%s/media/"
-
-
-def patterns(cfg):
-    """`site.json` `mediaPaths` ({folder: pattern}); {} for a tree without it, or no config at all."""
-    return getattr(cfg, "mediaPaths", None) or {}
-
-
-def any_format(cfg):
-    """True under `sizeCopies: "any-format"`: a size copy may carry another raster extension than its original."""
-    return getattr(cfg, "sizeCopies", None) == "any-format"
-
-
-def place(pattern, file, name=None):
-    """The output path `pattern` gives `file` (a path under the folder's `media/`), with `{name}` read as `name`."""
-    segs = pattern.split("/")
-    return "/".join([file if s == "{file}" else name if s == "{name}" else s for s in segs])
 
 
 def media_map(media, cfg):

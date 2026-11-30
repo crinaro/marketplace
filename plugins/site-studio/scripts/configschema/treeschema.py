@@ -1,10 +1,11 @@
-"""treeschema: which schema a site needs. The schema-2, 3, 4, 5, 6, 7, 8, 9 and 10 reasons a tree can hold, `required_schema` (the one
+"""treeschema: which schema a site needs. The schema-2, 3, 4, 5, 6, 7, 8, 9, 10 and 11 reasons a tree can hold, `required_schema` (the one
 place that says), `tree_schema_problems` and `check_tree_schema` (the build's refusal of a file whose schema is
 below what its tree needs) and `kind_conflicts`. K reasons are keys older plugins refused; I reasons are new
 readings of text they accepted (see the `siteconfig.py` docstring)."""
 
 import json
 import re
+import unicodedata
 from collections import namedtuple
 from configschema.configkeys import (
     ADDRESSES_RECORD,
@@ -34,6 +35,7 @@ from configschema.configkeys import (
     V10_BUDGET_KEYS,
     V10_TOP_KEYS,
     V10_WORK_KEYS,
+    V11_TOP_KEYS,
 )
 from configschema.diagnostics import SiteConfigError, make_problem
 from configschema.frontmatter import (
@@ -510,6 +512,44 @@ def schema_10_reasons(cfg, files=None, look_needs=None):
     return out
 
 
+_EFFECT_K11 = "site-studio 0.10 would refuse the key as unknown"
+
+
+def schema_11_reasons(cfg, files=None):
+    """Every reason this site needs schema 11 (design-site-studio-adopt-friction section 3; dev 1101), as [Reason(..., "K")]: the top-level key
+    `publishMedia` (`V11_TOP_KEYS`; a parsed config holds it only when it lists a file), which 0.10.0 refuses as an unknown key, so no tree
+    0.10.0 accepted holds one and raising a tree from 10 to 11 changes no output. `files` is accepted for the shape the other reasons share."""
+    out = []
+    for k in V11_TOP_KEYS:
+        if k in cfg.to_dict():
+            out.append(Reason("site/site.json", "sets %s" % k, _EFFECT_K11, None, "K"))
+    return out
+
+
+def publish_media_problems(cfg, files, committed=None):
+    """One Problem for each `publishMedia` entry that is not a file of the build input `files` (design-site-studio-adopt-friction section 3.1):
+    a path that does not exist cannot be published on purpose, and refusing it names the entry. `committed` says which input the caller holds:
+    True for the publish build (the tree at HEAD: the text says "commit it"), False for the preview and `--list` (the working tree), None when
+    the caller does not know (a tree held in memory)."""
+    out = []
+    names = None
+    for path in getattr(cfg, "publishMedia", None) or ():
+        if path in files:
+            continue
+        if names is None:                    # a name as macOS or Finder writes it (NFD) is the same file (the final review of 0.11.0, finding 2)
+            names = set(unicodedata.normalize("NFC", f) for f in files)
+        if unicodedata.normalize("NFC", path) in names:
+            continue
+        if committed:
+            why, fix = "which is not committed", "commit it, or remove it from publishMedia"
+        elif committed is None:
+            why, fix = "which is not a file of the tree", "add the file, or remove it from publishMedia"
+        else:
+            why, fix = "which is not a file in the working tree", "add the file, or remove it from publishMedia"
+        out.append(make_problem("site/site.json: publishMedia names %s, %s" % (path, why), "site/site.json", path, "a file of the tree", fix))
+    return out
+
+
 def _looks_read(files, look_needs):
     """`look_needs` as given, else {}. Given `files` and no `look_needs`, {} means the looks are NOT scanned (called
     directly, `schema_5_reasons` refuses `files` without it; through here it is not refused). Since 0.5.0 a look can
@@ -520,7 +560,8 @@ def _looks_read(files, look_needs):
 
 
 def required_schema(cfg, files=None, interpretations=None, look_needs=None):
-    """The lowest schema that holds the site: 10 when any schema-10 reason holds (`schema_10_reasons`, design-publish-preflight
+    """The lowest schema that holds the site: 11 when any schema-11 reason holds (`schema_11_reasons`, design-site-studio-adopt-friction
+    section 3), 10 when any schema-10 reason holds (`schema_10_reasons`, design-publish-preflight
     section 8), 9 when any schema-9 reason holds (`schema_9_reasons`, design-reference-layout
     section 5), 8 when any schema-8 reason holds (`schema_8_reasons`, design-adopt-local-reach
     section 2.1), 7 when any schema-7 reason holds (`schema_7_reasons`), 6 when any schema-6 reason holds (`schema_6_reasons`, a section 3.2 row
@@ -535,6 +576,8 @@ def required_schema(cfg, files=None, interpretations=None, look_needs=None):
     if files is not None and interpretations is None:
         raise ValueError("required_schema(cfg, files) needs interpretations= (content.interpretation_reasons"
                          "(files)); pass [] only when you know the tree holds none")
+    if schema_11_reasons(cfg, files):
+        return 11
     if schema_10_reasons(cfg, files, _looks_read(files, look_needs)):
         return 10
     if schema_9_reasons(cfg, files, _looks_read(files, look_needs)):
@@ -626,15 +669,21 @@ def tree_schema_problems(cfg, files, look_needs=None):
                                     "raise-schema --to 10`)" % (at, r.what), r.where, "schema %d" % cfg.schema,
                                     "schema 10", "run `python3 build.py raise-schema --to 10`, which lists what "
                                     "the page changes before it writes schema 10", False, r.lineno))
+    if cfg.schema < 11:
+        for r in schema_11_reasons(cfg, files):
+            out.append(make_problem("%s %s, which needs \"schema\": 11 in site/site.json (run `build.py raise-schema --to 11`)"
+                                    % (r.where, r.what), r.where, "schema %d" % cfg.schema, "schema 11",
+                                    "set \"schema\": 11 in site/site.json (a save by site-studio does this)", False, r.lineno))
     return out
 
 
-def check_tree_schema(cfg, files, look_needs=None):
+def check_tree_schema(cfg, files, look_needs=None, committed=None):
     """The build's refusal of a `site.json` whose schema is lower than the tree needs, naming the file
     and the feature (the hand-edit case: a person typed a section into a layout, or a `page.md` key
-    from 0.3.0). Raises ONE error that carries every reason (`.problems`); with one reason its message
+    from 0.3.0), and of a `publishMedia` entry that names no file of `files` (schema 11; `publish_media_problems`, which `committed`
+    tells the input of). Raises ONE error that carries every reason (`.problems`); with one reason its message
     is exactly that reason's. `look_needs`: see `tree_schema_problems`."""
-    probs = tree_schema_problems(cfg, files, look_needs)
+    probs = tree_schema_problems(cfg, files, look_needs) + publish_media_problems(cfg, files, committed)
     if probs:
         raise SiteConfigError.of(probs)
 

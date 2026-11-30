@@ -23,7 +23,9 @@ clauses to be in `EXCEPTIONS`: a new raise, or a new exception name, is red unti
 
 THE REFUSALS OF `apply` ITSELF (dev 1068, review R1, item 2): the walk also counts every `raise Refused`, `NeedsAnswer` and `PlanError` of the functions
 `adoption.apply.do_apply` can reach in `apply`, `wouldwrite`, `convert`, `carry`, `dispose`, `parity`, `plan`, `accounting`, `state`, `base` (a verb's own
-refusals, in the same files, are not on that path) and in `finish.py`. Each row says one of two things, and the test holds that they are not mixed:
+refusals, in the same files, are not on that path) and in `finish.py`. Each row says one of two things, and the test holds that they are not mixed.
+Since dev 1096 `collect_removals`, `_unit_answer` and `_refuse_stray_rules` raise only to be caught and listed (every refusal at once, `apply.refusal_lines`),
+and `apply.refuse_collected` is the one raise that stops a run with all of them; the count of the walk is unchanged by it (117):
 
   named        category `named`, and the checks that say it first in the third place: `check` names it before `apply` does, by asking the same function
                (`apply` = `adoption.applyrefusals`, which runs `apply.stage`, the branch, the identity and the path rules read-only), by reading the same
@@ -130,7 +132,7 @@ ROWS = (
     Row("unfinished", "a link that goes nowhere (href=%r)", SITE, "give the link a real address, or remove it"),
     Row("unfinished", "development address %r left in", SITE, "replace it with the site's own address"),
     # performance
-    Row("performance", "%d KB is over the %s KB budget and the image has no size copies (<stem>-<width>w.<ext>); import it again", SITE,
+    Row("performance", "%d KB is over the %s KB budget and the image has no size copies (looked for %s); import it again", SITE,
         "import the picture again so it gets size copies, or raise budgets.sizeCopyOverKB in site.json"),
     Row("performance", "first-view images weigh %.2f MB at 2x, over the %s MB budget", SITE, "use lighter pictures where the page first opens, or raise budgets.firstViewMaxMB in site.json"),
     Row("performance", "images on the page weigh %.2f MB at 2x, over the %s MB budget", SITE, "use lighter pictures, or raise budgets.pageImagesMaxMB in site.json"),
@@ -255,6 +257,7 @@ STOPS = {
     "adoption/apply.py::archive_file": (1, ("named",), ("apply",)),
     "adoption/apply.py::check_branch_free": (1, ("named",), ("apply",)),
     "adoption/apply.py::refuse_no_identity": (1, ("named",), ("apply",)),
+    "adoption/apply.py::refuse_collected": (1, ("named",), ("apply", "decide")),
     "adoption/apply.py::refuse_path": (1, ("named",), ("apply",)),
     "adoption/apply.py::refuse_placeholder": (1, ("named",), ("apply",)),
     "adoption/apply.py::reports_at": (1, ("named",), ("apply",)),
@@ -276,10 +279,11 @@ STOPS = {
     "adoption/state.py::digest_after_move": (1, ("later",), ()),
     "adoption/state.py::output_digest": (1, ("later",), ()),
     "adoption/state.py::retire_engine": (8, ("later", "moved"), ()),
-    "adoption/wouldwrite.py::collect_removals": (8, ("named",), ("apply", "decide")),
+    "adoption/wouldwrite.py::_unit_answer": (2, ("named",), ("apply", "decide")),
+    "adoption/wouldwrite.py::collect_removals": (6, ("named",), ("apply", "decide")),
     "adoption/wouldwrite.py::decided_conversions": (1, ("named",), ("apply", "problems")),
     "adoption/wouldwrite.py::hook_plan": (2, ("named",), ("apply", "decide")),
-    "adoption/wouldwrite.py::refuse_undecided": (2, ("named",), ("decide",)),
+    "adoption/wouldwrite.py::refuse_undecided": (1, ("named",), ("decide",)),
     "adoption/finish.py::run": (2, ("refused",), ()),
     "adoption/publish.py::_confirm": (6, ("ask", "pages", "moved"), ("build", "gate", "address", "staging")),
     "adoption/publish.py::check_no_run_in_progress": (2, ("moved",), ()),
@@ -288,12 +292,13 @@ STOPS = {
     "adoption/publish.py::publish": (4, ("review", "moved"), ("build", "gate", "address", "staging", "public-target")),
     "deploying/addressguard.py::check_pages_source": (2, ("moved", "notchecked"), ("pages-source",)),
     "deploying/addressguard.py::committed_record": (1, ("moved",), ("address",)),
-    "deploying/addressguard.py::guard_addresses": (1, ("moved",), ("address",)),
+    "deploying/addressguard.py::guard_addresses": (2, ("moved", "ask"), ("address",)),   # 0.11.0: + the ReleaseAsk, the person's answer (dev 1101)
     "deploying/addressguard.py::read_pages": (5, ("notchecked", "moved"), ("pages-source",)),
     "deploying/adoptgate.py::check_adopt_record": (2, ("changed",), ()),
     "deploying/adoptgate.py::recheck_markup_only": (2, ("changed",), ("markup",)),
     "deploying/confirm.py::run_confirm": (4, ("ask", "changed"), ()),
-    "deploying/drop.py::run_drop": (4, ("elsewhere",), ()),
+    "deploying/drop.py::record": (1, ("elsewhere",), ()),
+    "deploying/drop.py::run_drop": (3, ("elsewhere",), ()),
     "deploying/gates.py::run_gates": (2, ("changed",), ("gate",)),
     "deploying/gitrun.py::_git": (3, ("moved", "hooks"), ()),
     "deploying/headcheck.py::refuse_if_remote": (1, ("moved",), ()),

@@ -65,7 +65,7 @@ class Result(object):
 
     def __init__(self):
         self.findings, self.causes, self.scratch, self.proof = [], [], None, None
-        self.pending = None          # the decision `for_plan` ran past (`wouldwrite.Conversion.pending`): `check` names it as a note, so `applyrefusals` does not repeat it
+        self.pending = []            # the decisions `for_plan` ran past, one text each (`wouldwrite.Conversion.pending`): the note names the first, and `check` lists every one
         self.rows = dict((k, {"id": k, "label": v, "state": "not-checked", "reason": "not asked here", "how": HOW_ONLINE})
                                 for k, v in ROW_LABELS.items())
 
@@ -172,6 +172,10 @@ def offline(files, parity, work, vouched=None):
         res.not_checked("case", "the build refuses the tree")
         return res
     res.out_dir, res.tree_dir = out_dir, tree_dir
+    res.left_out = os.path.join(work, "left-out.json")      # 0.11.0: the media this build left out, for `deploy.py --preflight --left-out` (a release the person approves, not an address refusal)
+    with open(res.left_out, "w", encoding="utf-8") as fh:
+        left = getattr(acc, "left_out_media", None)
+        json.dump(dict(left) if isinstance(left, dict) else {}, fh, sort_keys=True)
     try:
         rep = check_tree(out_dir, cfg, tree_dir)
     except Exception as e:      # noqa: BLE001 -- the gate does not raise on a tree it can read; a doubt is a row, never a pass
@@ -229,9 +233,12 @@ def run_process(argv, runner=None, timeout=PREFLIGHT_TIMEOUT):
     return rows, final, why
 
 
-def preflight_argv(out_dir, tree_dir, repo):
-    """`deploy.py --preflight` over a build in `out_dir` whose sources are in `tree_dir`, for the dev repo `repo` (its `origin` is V1's)."""
-    return [sys.executable, "-B", os.path.join(PLUGIN, "scripts", "deploy.py"), "--preflight", out_dir, "--repo", repo, "--tree", tree_dir]
+def preflight_argv(out_dir, tree_dir, repo, left_out=None):
+    """`deploy.py --preflight` over a build in `out_dir` whose sources are in `tree_dir`, for the dev repo `repo` (its `origin` is V1's). `left_out` is the file of the
+    build's `left_out_media` (`--left-out`, 0.11.0): an address the public site serves that the build lacks only because no page uses the file is then a release, not an
+    address refusal."""
+    return [sys.executable, "-B", os.path.join(PLUGIN, "scripts", "deploy.py"), "--preflight", out_dir, "--repo", repo, "--tree", tree_dir] + (
+        ["--left-out", left_out] if left_out else [])
 
 
 def merged(rows, final):
@@ -279,7 +286,7 @@ def online(res, repo, runner=None):
         res.not_checked("staging", "the build refuses the tree, so there is nothing to stage", HOW_ONLINE)
         res.not_checked("online", "the build refuses the tree, so there is nothing to ask the public repo about", HOW_ONLINE)
         return res
-    rows, final, why = run_process(preflight_argv(res.out_dir, res.tree_dir, repo), runner)
+    rows, final, why = run_process(preflight_argv(res.out_dir, res.tree_dir, repo, getattr(res, "left_out", None)), runner)
     return absorb(res, merged(rows, final), ["deploy.py --preflight stopped: %s" % why] if why else [])
 
 
@@ -328,21 +335,35 @@ def environment_notes(repo, gh=None):
     return notes
 
 
+def _after_held(res, held):
+    """Label every row that ran `(after <class> is converted)` (dev 1086, design 9.2): the tree the checks read has the classes held back made,
+    which `apply` does not write yet. Returns the note that says so."""
+    names = "%s %s converted" % (", ".join(sorted(held)), "is" if len(held) == 1 else "are")
+    for r in res.rows.values():
+        if r["state"] == "ran":
+            r["label"] = "%s (after %s)" % (r["label"], names)
+    return ("the publish checks read the tree after %s, which a held-back conversion keeps `apply` from writing yet; a finding "
+            "here is real once it is made (`adopt.py check` says why it is held)" % names)
+
+
 def for_plan(repo, tree, data, plan, ask_online=False, runner=None, mode="check"):
     """(Result, [notes]): the publish checks over the one converted tree of `plan` (`wouldwrite`), as `check`, `inventory` and `parity` ask
     them. A tree that cannot be converted at all is a Result whose every row is not checked, never an empty list. `notes` are what the
     conversion assumed to get this far (a decision `apply` will still ask for)."""
     try:
         conv = wouldwrite.conversion(tree, data, plan, mode=mode)
-        snap = wouldwrite.snapshot(conv)
+        snap = wouldwrite.snapshot(conv, every_class=True)       # dev 1086, design 9.2: a held conversion hides no check: they read the tree with it made
     except Refused as e:
         res = Result()
         for key in ROW_LABELS:
             res.not_checked(key, "the converted tree could not be made (%s)" % e)
         return res, []
-    notes = ["the list assumes no file under site/ or content/ is removed, because a decision is still missing: %s" % conv.pending] if conv.pending else []
+    notes = ["the list assumes no file under site/ or content/ is removed, because a decision is still missing: %s%s" % (
+        conv.pending[0], "" if len(conv.pending) == 1 else " (and %d more: `adopt.py check` lists them all)" % (len(conv.pending) - 1))] if conv.pending else []
     res = run(repo, snap.files, current_parity(plan.get("parity")), ask_online, runner, resumeproof.vouched_sha(plan))
     res.pending = conv.pending
+    if wouldwrite.made_held(conv):
+        notes.append(_after_held(res, wouldwrite.made_held(conv)))
     if res.proof is not None and res.proof.sentence():
         notes.append(res.proof.sentence())
     return res, notes

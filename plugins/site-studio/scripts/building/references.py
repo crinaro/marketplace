@@ -22,12 +22,11 @@ import posixpath
 import re
 
 import looks
-from configschema.configkeys import SIZE_COPY_EXTS
+from _sizecopies import copy_shapes  # noqa: F401  (the one size-copy rule, shared with the site gate; dev 1098)
 from contentmodel.grammar import _REFLINE
 
 from building import mediapaths
 from building.outcomes import BuildError
-from building.tokens import SIZE_COPY_SHAPES
 
 
 def _folder(ref):
@@ -52,19 +51,6 @@ def card_out(ref, cfg=None):
                          % (ref.card_path, media), path=ref.card_path,
                          fix="move the picture under %s and name it with image, or remove mediaPaths.references" % media)
     return out
-
-
-def copy_shapes(stem, ext, named=True, any_format=False):
-    """The size-copy namings of an image `<stem><ext>`, compiled, group 1 the width: `<stem>-NNNw<ext>` always; the
-    `SIZE_COPY_SHAPES` namings too when `named` (schema 3 and above), whose extension under `any_format` (`sizeCopies:
-    any-format`) may be any of `SIZE_COPY_EXTS` as well as the original's. `img_tag` and `size_copies` both read it."""
-    s, e = re.escape(stem), re.escape(ext)
-    shapes = [re.compile(r"^%s-(\d+)w%s$" % (s, e))]
-    if named:
-        if any_format:
-            e = "(?:%s)" % "|".join([e] + [re.escape(x) for x in SIZE_COPY_EXTS if x != ext])
-        shapes += [re.compile(pat % (s, e)) for pat, _name in SIZE_COPY_SHAPES]
-    return shapes
 
 
 def size_copies(ref, files, cfg=None):

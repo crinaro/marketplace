@@ -30,7 +30,7 @@ import tempfile
 import github_url  # noqa: E402
 import report_issue  # noqa: E402
 
-from adoption import finish, lookperson, referencepropose, resumeproof
+from adoption import finish, lookperson, referencepropose, release, resumeproof
 from adoption.accounting import ARCHIVE_REL, archive_path, dump_archive, parse_archive, stale_line
 from adoption.base import PARITY_RECORD_REL, PlanError, Refused, git
 from adoption.spec import load_spec
@@ -45,7 +45,7 @@ from adoption.outcome import assess, dry_run_line
 from adoption.reports import REPORTS_REL
 from adoption.hookpaths import dangling_hook_paths
 from adoption.wouldwrite import (          # noqa: F401 -- merge_settings and STARTER_SETTINGS stay reachable here for the tests
-    STARTER_SETTINGS, build_refusals, conversion, held_refusal, merge_settings, snapshot, unlisted,
+    ANSWER, REFUSE, STARTER_SETTINGS, UNDECIDED, Refusal, build_refusals, conversion, held_refusal, merge_settings, snapshot, unlisted,
 )
 
 # Named change S8: pinned word for word in tests/test_adopt.py and the starter's test_repos.
@@ -248,7 +248,7 @@ def _write_site(tree, data, plan, only, kw, held, rows, infos, base, parity):
     try:
         site_files, notes = converted_site_files(tree, data, plan["paper"], plan["folders"], plan.get("siteKind"), only, **kw)
     except Refused as e:
-        raise held_refusal(e, held)
+        raise held_refusal(e, held, rows)
     notes["held"] = [r for r in rows if r["status"] == "you decide"]
     for p, blob in sorted(site_files.items()):
         tree.write(p, blob)
@@ -393,23 +393,53 @@ def covered_units(decisions, removals):
     return out
 
 
-def _refuse_stray_rules(decisions, removals):
-    """A standing rule, and a unit the plugin covers, travel only out of a file adopt removes: a drop goes with the file it is in (dev 1068, S6)."""
+def _refuse_stray_rules(decisions, removals, intended=(), found=None):
+    """A standing rule, and a unit the plugin covers, travel only out of a file adopt removes: a drop goes with the file it is in (dev 1068, S6). A file
+    in `intended` (a refusal holds it back, `wouldwrite.collect_removals`) is going, so it is not asked here. Raises Refused at the first; with `found`
+    (a list) every file's refusal is appended to it instead and nothing is raised (dev 1096: `refusal_lines` is the one function that lists them all)."""
     for path, d in sorted(decisions.items()):
-        dropped = sorted(uid for uid, u in (d.get("units") or {}).items() if u.get("disposition") == "covered")
-        if (dropped or d.get("covered")) and path not in removals:
-            raise Refused("%s: %s marked covered by the plugin, but the file stays; a drop travels only with the file it is in. Mark the unit "
-                          "person-data or keep, or confirm the file for removal" % (path, ("unit %s is" % dropped[0]) if dropped else "the file is"))
-        ruled = sorted(uid for uid, u in (d.get("units") or {}).items() if u.get("disposition") == "rule")
-        if not ruled:
-            continue
-        if path not in removals:
-            raise Refused("%s: unit %s is marked rule, but the file stays; a standing rule is carried only out of "
-                          "a file adopt removes. Mark the unit person-data or keep, or confirm the file for removal"
-                          % (path, ruled[0]))
-        if removals[path]["kind"] not in ("agent", "command", "skill"):
-            raise Refused("%s: unit %s is marked rule, but only an agent, command or skill file carries a "
-                          "standing rule" % (path, ruled[0]))
+        try:
+            dropped = sorted(uid for uid, u in (d.get("units") or {}).items() if u.get("disposition") == "covered")
+            if (dropped or d.get("covered")) and path not in removals and path not in intended:
+                raise Refused("%s: %s marked covered by the plugin, but the file stays; a drop travels only with the file it is in. Mark the unit "
+                              "person-data or keep, or confirm the file for archive" % (path, ("unit %s is" % dropped[0]) if dropped else "the file is"))
+            ruled = sorted(uid for uid, u in (d.get("units") or {}).items() if u.get("disposition") == "rule")
+            if not ruled:
+                continue
+            if path not in removals and path not in intended:
+                raise Refused("%s: unit %s is marked rule, but the file stays; a standing rule is carried only out of "
+                              "a file adopt removes. Mark the unit person-data or keep, or confirm the file for archive"
+                              % (path, ruled[0]))
+            if (removals.get(path) or intended[path])["kind"] not in ("agent", "command", "skill"):
+                raise Refused("%s: unit %s is marked rule, but only an agent, command or skill file carries a "
+                              "standing rule" % (path, ruled[0]))
+        except Refused as e:
+            if found is None:
+                raise
+            found.append(str(e))
+
+
+def refusal_lines(conv):
+    """[Refusal]: every line a real `apply` of the conversion `conv` stops at, in the order it meets them (dev 1096, U1). The ONE function: `prepare`
+    (`refuse_collected`, strict and `--dry-run`) and `check` (`applyrefusals.collect`) both ask it, so they print the same set. The decisions still
+    missing, the units and files `collect_removals` refuses and the hooks are `conv.refusals`; the standing rules and drops that have no file to go
+    with are asked here."""
+    found = []
+    _refuse_stray_rules(conv.decisions, conv.removals, conv.intended, found)
+    return list(conv.refusals) + [Refusal(REFUSE, t) for t in found]
+
+
+def refuse_collected(conv, dry_run):
+    """Raises when `conv` holds a line `apply` stops at, with ALL of them: the one line as it is, several as `apply would refuse N thing(s):` and one
+    line each. `--dry-run` previews a file with no decision yet (it lists it, and does not stop for it alone); the paper size nobody gave is NeedsAnswer
+    when it is the only line."""
+    lines = refusal_lines(conv)
+    stops = [r for r in lines if not (dry_run and r.kind == UNDECIDED)]
+    if not stops:
+        return
+    if all(r.kind == ANSWER for r in lines) and conv.answer is not None:
+        raise conv.answer
+    raise Refused(lines[0].text if len(lines) == 1 else "apply would refuse %d thing(s):\n%s" % (len(lines), "\n".join("  - " + r.text for r in lines)))
 
 
 def _assess_outcome(repo, tree, base, data, spec, plan, decisions, parity, refusals, notes, snap):
@@ -491,8 +521,11 @@ def stage(tree, data, plan, conv, snap, proof, base, date):
     moved = write_facts(tree, conv.facts, date)
     # 3. config second
     notes, record = _write_site(tree, data, plan, only, kw, held, rows, conv.infos, base, parity)
+    released = release.record_files(tree, snap.files, plan)       # 0.11.0 (dev 1101): the record and the site.json it needs, the call `snapshot` made, so `unlisted` finds the same bytes
+    for p, blob in released.items():
+        tree.write(p, blob)
     notes["referenceLines"] = referencepropose.lines(notes.get("referenceLayout"), plan.get("settings"), parity)     # dev 1061: every word, before the yes
-    changes = _site_changes(tree, notes, record, plan)
+    changes = _site_changes(tree, notes, record, plan) + release.change_lines(released, plan)
     if proof.sidecar is not None:
         tree.write(proof.side, proof.sidecar)                  # the PDF itself is never touched: only the proof beside it is new
         changes.append(proof.commit_line())
@@ -528,6 +561,7 @@ def prepare(repo, date, spec=None, dry_run=False):
     base = basis.sha
     plan = _checked_plan(repo, base)
     conv = conversion(tree, data, plan, spec, "dry" if dry_run else "apply")         # dev 1068: the one converted tree every stage asks about
+    refuse_collected(conv, dry_run)                                                    # dev 1096: every refusal at once
     plan, kw, only = conv.plan, conv.kw, conv.only
     snap = snapshot(conv)
     proof = resumeproof.prove(snap.files, resumeproof.vouched_sha(plan))              # dev 1068, S5: the resume PDF's proof, made once, written in the one commit

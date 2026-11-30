@@ -122,8 +122,15 @@ HOME_OPTIONS = ("titleForm", "introScope", "partOrder")    # the home page's own
 LONE_REFERENCE = "blocks.loneReferenceGrid"    # judged under every other setting, and no other setting under it (see JUDGED_LAST)
 BODY_HEADINGS = "blocks.headings"     # step 8b: judged under `blocks.headingLevel` (which wins inside a block), never it under this
 JUDGED_LAST = HOME_OPTIONS + (LONE_REFERENCE, VIDEO_EMBED, UNLISTED, BODY_HEADINGS)   # judged under every other setting; no setting that is not one of these is judged under them
+ALT_ONLY = ("cardAlt",)       # dev 1095: families whose value changes only the alt text a card's picture prints. A look is derived under the value the
+#                               measurement finds for one the person CHOSE, never under the chosen value (`choose.derive_settings`), so choosing it changes the alt
 NEEDS_LOCAL = ("look", "backLink")          # settings whose candidates come from the old builder's own output
 NEVER_TIED = ("look", "carried")            # rule J (section 8.1): never judged together; a chosen or all-refused setting has no tie either
+
+
+def chosen_alt_only(rows):
+    """[name] of the alt-only settings (`ALT_ONLY`) the person chose, in the plan's setting `rows` ({name: {"how": ...}})."""
+    return sorted(n for n, r in (rows or {}).items() if r["how"] == "chosen" and setting_family(n) in ALT_ONLY)
 
 
 class Row(object):
@@ -320,9 +327,33 @@ def choose(snap, data, evaluate, local, previous=None, no_local_reason=None, der
     fixed = dict(chosen)
     derived = {}                                    # the derive answers, by the non-look settings they were made under
 
+    found = {}                                      # an alt-only setting the person chose -> the value the measurement finds for it (dev 1095)
+
+    def derive_settings(non_look):
+        """`non_look` as the look derivation reads it (dev 1095, design section 8): each alt-only setting (`ALT_ONLY`) the person CHOSE is
+        read at the value the measurement finds for it, the default where it finds none, so the look is derived the same way whether the
+        setting is measured or chosen, and the choice changes only the alt text the build prints. The measurement is rule M's own (`decide`),
+        made once per setting under the person's other choices and the default look (`under` derives no look without one), never under a
+        look made for it. Every other setting, and a measured one, is read as it is."""
+        mine = [n for n in non_look if n in chosen and setting_family(n) in ALT_ONLY]
+        if local is None or not mine:
+            return non_look
+        out = dict(non_look)
+        for n in mine:
+            if n not in found:
+                others = dict((k, v) for k, v in chosen.items() if k != n and k != "look" and k not in JUDGED_LAST)
+                cands = candidates_for(n, snap, data, local, others)
+                found[n] = decide(judge, n, cands, others).fix if len(cands) > 1 else CLEAR
+            if found[n] is CLEAR or found[n] is None:
+                del out[n]
+            else:
+                out[n] = found[n]
+        return out
+
     def derived_for(non_look, refine=True):
         """(look, status, error): the derived look for the converted tree under `non_look`, asked once per distinct set. A look made
         to SCORE a candidate is read once (`refine` False); the look the plan keeps, and the one `look` is judged on, is read up to four times (`look.derive_look`)."""
+        non_look = derive_settings(non_look)
         key = json.dumps([sorted(non_look.items()), refine], default=repr) if derive_under is not None else ""
         if key not in derived:
             try:
