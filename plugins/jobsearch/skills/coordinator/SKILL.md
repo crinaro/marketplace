@@ -86,10 +86,13 @@ searched for twice the cadence); offer the attended command and the skip, and ru
 search (scheduled <date>): <planned · read · cards · ids · recorded · held · cut short · filters dropped · stopped by>` so the person sees what several
 searches in one run did; several searches in one run are untested, and these lines are how the first ones are watched.
 
-**A `NEW` notice about a job source (0.76.0).** If `coordinator.py` prints a `NEW` block about a source being on for
-the candidate (the Indeed browser sweep, on by an owner carve-out for a new profile), relay it in plain words:
-which site is read, that it takes no action there, and the exact `record.py source off <id>` command it names. The
-script has already marked it shown, so it appears **once**; do not repeat it in later sessions and do not offer to
+**A `NEW` notice about a job source (0.76.0; the Indeed wording changed in 0.96.0).** If `coordinator.py` prints a `NEW` block about a source being on for
+the candidate (Indeed, on by an owner carve-out for a new profile), relay it in plain words: which site is read, that it is searched through its
+official connector and that Claude opens it in the browser only when the connector is missing or fails (ADR-037 D1 as amended in 0.96.0), that it takes no
+action there, and the exact `record.py source off <id>` command it names. The `source-notice:indeed-browser-fallback` block an upgrade writes (id
+`source-notice:indeed-browser-fallback`, only for a profile whose Indeed sweep was on by the default, never for one that turned it on itself) says the
+same and names the one command that keeps the browser sweep every board day: `route.py --browser-always indeed on`; relay that command as printed. The
+script has already marked each shown, so it appears **once**; do not repeat it in later sessions and do not offer to
 turn the source off unless the candidate asks. Every source is listed, and turned on or off, with
 `/jobsearch:sourcing`.
 
@@ -279,7 +282,10 @@ If it prints nothing, say nothing — a quiet queue is normal and does not need 
 Work each one — the tool prints what to do per kind — then `--ack` it. **A finding is something
 the JSON does not know yet;** draining means writing it into `data/*.jsonl`, not just reading it.
 The urgent kinds are `reply` and `meeting`: those are the ones that cost opportunities when they sit.
-
+**A possible reply that `messages.jsonl` already holds is not a finding (jobsearch 0.96.0, dev 1114).** `watch.py` queues none for a message
+whose account and uid a stored row already carries, and `inbox.py` acks a pending one itself and prints one line, `N reply finding(s) already in
+messages.jsonl (acked)`. Say that line in one sentence when it appears and do not work those findings: the reply is recorded, so drafting a
+response to it is the daily run's job (§7b), and a held one is never re-queued.
 ## 3b. DECIDE — ⭐ ACT ON ANYTHING `DUE TODAY OR OVERDUE`
 
 `coordinator.py` now prints open JD-fit questions with the dated ones first. **A question marked

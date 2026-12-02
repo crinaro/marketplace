@@ -14,6 +14,7 @@
     "stage",
     "verdict",
     "jd_url",
+    "req_id",
     "channel_id",
     "sightings",
     "next_action_owner",
@@ -214,7 +215,7 @@
    }
   },
   "messages": {
-   "_note": "dev #83 — declared 2026-08-14. Load-bearing for your_move.derive_channel_last_touch (joins on involvements.person_id, ADR-031 B1), previously invisible to this file even though validate_data.py has enforced it structurally (independently, ~lines 193-252) since 2026-08-02. 'required' here is exactly what that enforcement demands UNCONDITIONALLY; it CANNOT express the anchor rule because 'required' is an AND list — see validate_data.py's own check for that. ANCHOR RULE (widened for dev #686 / public #139, jobsearch 0.62.0; no migration, since every row valid before is valid after): a message must anchor to SOMETHING — `opp_id` (a role), `channel_id` (a relationship: a warm intro, a recruiter thread), OR `person_id` ALONE when that person resolves directly in `people` (a message to a person about no role and no channel — a networking reply, a thank-you). It is refused only when `opp_id` and `channel_id` are both empty AND `person_id` is empty or does not resolve (a merged id is refused like any dangling FK). A person-anchored message opens a person-kind thread (keyed by the person id) in your_move.conversation_axis, so a reply to a stored person-only inbound reads `reply-owed`, never `unverified-cold`. An inbound's id is minted per message (its date is part of the mint, P3), so two inbounds from one thread are two rows. The `answers` rules below are unchanged. Unlike opportunities, nothing yet feeds this entry into the unknown-key guard, so 'fields' is not enforced against messages.jsonl today. `answers` (dev/audit 2026-09-02, Class B) is the reply relation as a key: the id of the message this one replies to — optional, must resolve, must answer a message of the other direction, must not precede it; validate_data.py enforces all four, m_0_36_0_message_answers backfills history where attribution is unambiguous. `resolves`/`resolved_by` (design-inbound-resolution.md §2, ADR-029) are the SAME shape one layer over: `resolves` names the `applications.id` this INBOUND message resolves; `resolved_by` names which of ADR-030's three tiers matched (req-id|url|company-single). Both optional (no migration backfills history — ADR-029's own open question closes as 'no migration'); never set alongside `answers` on the same row (a message either answers a person or resolves an application, never both); validate_data.py enforces the five rules design §2 states.",
+   "_note": "dev #83 — declared 2026-08-14. Load-bearing for your_move.derive_channel_last_touch (joins on involvements.person_id, ADR-031 B1), previously invisible to this file even though validate_data.py has enforced it structurally (independently, ~lines 193-252) since 2026-08-02. 'required' here is exactly what that enforcement demands UNCONDITIONALLY; it CANNOT express the anchor rule because 'required' is an AND list — see validate_data.py's own check for that. ANCHOR RULE (widened for dev #686 / public #139, jobsearch 0.62.0; no migration, since every row valid before is valid after): a message must anchor to SOMETHING — `opp_id` (a role), `channel_id` (a relationship: a warm intro, a recruiter thread), OR `person_id` ALONE when that person resolves directly in `people` (a message to a person about no role and no channel — a networking reply, a thank-you). It is refused only when `opp_id` and `channel_id` are both empty AND `person_id` is empty or does not resolve (a merged id is refused like any dangling FK). A person-anchored message opens a person-kind thread (keyed by the person id) in your_move.conversation_axis, so a reply to a stored person-only inbound reads `reply-owed`, never `unverified-cold`. An inbound's id is minted per message (its date is part of the mint, P3), so two inbounds from one thread are two rows. The `answers` rules below are unchanged. Unlike opportunities, nothing yet feeds this entry into the unknown-key guard, so 'fields' is not enforced against messages.jsonl today. `answers` (dev/audit 2026-09-02, Class B) is the reply relation as a key: the id of the message this one replies to — optional, must resolve, must answer a message of the other direction, must not precede it; validate_data.py enforces all four, m_0_36_0_message_answers backfills history where attribution is unambiguous. `resolves`/`resolved_by` (design-inbound-resolution.md §2, ADR-029) are the SAME shape one layer over: `resolves` names the `applications.id` this INBOUND message resolves; `resolved_by` names which of ADR-030's three tiers matched (req-id|url|company-single). Both optional (no migration backfills history — ADR-029's own open question closes as 'no migration'); never set alongside `answers` on the same row (a message either answers a person or resolves an application, never both); validate_data.py enforces the five rules design §2 states. jobsearch 0.96.0 (design-jobsearch-0.96.0.md 2B, 3) adds three OPTIONAL fields, each absent on every older row and each meaning 'unknown' or 'none' when absent (no migration backfills one): `kind` is `invite` and only on an INBOUND row (a calendar invite the run recorded; it is never reply-owed); `read_depth` is `preview` or `thread` (how much of the message the run read); `attachments` is an array of `{filename, content_type, size, sha256, path, state}` with `state` one of saved|not-fetched|not-fetchable and `path` set (a profile-relative path under `conversations/attachments/`) exactly when `state` is `saved`. The vocabularies live in validation/vocab.py (`MESSAGE_KINDS`, `READ_DEPTHS`, `ATTACHMENT_STATES`, `ATTACHMENT_KEYS`) and are checked by validation/message_parts.py; `arrays.attachments.fields` here is held equal to `ATTACHMENT_KEYS` by a regression test.",
    "id_field": "id",
    "fields": [
     "id",
@@ -232,8 +233,14 @@
     "variant",
     "answers",
     "resolves",
-    "resolved_by"
+    "resolved_by",
+    "kind",
+    "read_depth",
+    "attachments"
    ],
+   "shapes": {
+    "attachments": "array"
+   },
    "required": [
     "direction",
     "sent_on",
@@ -241,7 +248,27 @@
     "body",
     "source"
    ],
-   "arrays": {}
+   "arrays": {
+    "attachments": {
+     "fields": [
+      "filename",
+      "content_type",
+      "size",
+      "sha256",
+      "path",
+      "state"
+     ],
+     "required": [
+      "filename",
+      "content_type",
+      "size",
+      "sha256",
+      "path",
+      "state"
+     ],
+     "id_field": null
+    }
+   }
   },
   "asks": {
    "_note": "dev #93 (public #21) - the hand-authored tail of Your Move and the Process Needs list, cut over from focus.md prose. An ask is OPEN until resolved_on is set; every view filters resolved rows out, so expulsion is structural rather than an editing habit. kind=role renders in the Your Move queue; kind=system renders in the System & tooling group. Not for anything derivable from a record: a role decision belongs on the opportunity (next_action_owner), a relationship touch on the channel (next_touch). resolves_when (dev #133 / public #22, optional) declares the exact recorded action that answers a decision ask - 'application' or 'outreach' on the linked opp_id - so record.py can resolve the ask IN THE SAME LOCKED WRITE that records the action; it requires opp_id (validate_data.py refuses one without the other, because a resolves_when that can never fire looks handled and is not). An ask without it stays on the detection path (check_action_claims.py). trigger_kind/trigger_ref (public #27, 2026-08-25, optional): what CAUSED this ask - same enum and same own-record resolution rule as outreach[] triggers (an 'application' ref resolves against the linked opp_id's applications[] and therefore requires opp_id); an ask generated by an application stays joined to it instead of staying correct only because a human remembered. kind=suggestion (dev #834, design-network-first.md 8.2) is a SUGGESTED row the owner confirms: `suggests` is `{store, op, id, fields, before}` (what would be written, and what the target held when it was suggested). Nothing writes the row before `record.py confirm <ask_id>`, which writes it and resolves the ask in ONE locked write; `record.py decline` resolves it declined. Only `record.py suggest` writes one.",

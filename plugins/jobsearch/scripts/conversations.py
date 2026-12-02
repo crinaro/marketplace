@@ -3,34 +3,25 @@
 
 ⭐ WHY THIS IS A GENERATED VIEW AND NOT A RULE IN PROSE
 -------------------------------------------------------
-`conversations/` was the only phase with real data and no capability at all: the schedule
-lived in `data/commitments.jsonl`, prep notes lived in three durable stores, and the one
-question that joins them — *does this upcoming call have its prep written?* — was answered
-by a prose rule in daily-run ("ask whether one already exists before promising") plus the
-owner remembering to ask the coordinator by hand before each call. A rule in prose is read
-by whoever happens to re-read it; a row in a view is read by every run. So the join is a
-QUERY now (the `precondition.py` shape: a named field, a strict parser that refuses what it
-cannot read, and a resolver against data that already exists), and daily-run's firing rule
-is mechanical: **a `PREP OWED` row inside the horizon is drained this run by invoking the
-`call-prep` skill.** The fact makes the firing inevitable; no memory involved.
+The one question that joins the schedule (`data/commitments.jsonl`) to the prep notes — *does this upcoming call have its prep
+written?* — was a prose rule in daily-run plus the owner remembering to ask by hand. A rule in prose is read by whoever re-reads
+it; a row in a view is read by every run. So the join is a QUERY (the `precondition.py` shape: a named field, a strict parser that
+refuses what it cannot read, a resolver against data that already exists), and daily-run's firing rule is mechanical: **a `PREP
+OWED` row inside the horizon is drained this run by invoking the `call-prep` skill.** The fact makes the firing inevitable.
 
-⭐ ONE EXISTENCE PREDICATE, NEVER TWO (dev #153). "Does prep exist" is answered ONLY by
-`knowledge.prep_hits()` — the same resolver behind `knowledge.py --prep-exists`, covering
-all three stores (promoted `pipeline/kb/<company_id>.md`, live `conversations/`, archived
-`archive/call-preps/`). This module does not grow a second file-existence check; dev #153
-is the drift that caused. A partial prep (a records-only note carrying
-`**Prep status:** incomplete — <reason>`) does NOT satisfy the predicate: it reports as
-`owed-partial`, still owed, so a degraded note can never impersonate a full one.
+⭐ ONE EXISTENCE PREDICATE, NEVER TWO (dev #153). "Does prep exist" is answered ONLY by `knowledge.prep_hits()` (prep/scope.py), the
+resolver behind `knowledge.py --prep-exists`, and a prep counts for ONE call (dev #1120, jobsearch 0.96.0): a note dated for the
+call's own date, in `conversations/` or `archive/call-preps/`. A note dated another day, and `kb/<company>.md` alone, never count
+(the owner's OD-5, reversing dev #153's kb rule); an undated note counts for no call and is named. A partial prep (`**Prep status:**
+incomplete — <reason>`) reports as `owed-partial`, still owed, and so does a call whose attachment the run saw and never fetched
+(dev #1121, `mailparts.prep_inputs`): a degraded note can never impersonate a full one.
 
-⚠️ AN UNPARSEABLE VALUE IS REPORTED, NEVER GUESSED. A commitment whose date is the
-migration marker `unresolved` (or is unreadable), a row naming no counterparty at all, or a
-prep-status field nobody can read — each is a LOUD row in this view and in the counts,
+⚠️ AN UNPARSEABLE VALUE IS REPORTED, NEVER GUESSED. A commitment whose date is the migration marker `unresolved` (or is unreadable),
+a row naming no counterparty at all, or a prep-status field nobody can read — each is a LOUD row in this view and in the counts,
 because a precondition nobody can read is worse than none: it looks handled and is not.
 
-⭐ READ-ONLY BY CONSTRUCTION — regenerate after every recorded change, never edit.
-The write path is the session recording data (record.py, and `call-prep` writing the note);
-the view is where you look. A run that fails to write a prep leaves `PREP OWED` standing
-next run — self-healing loudness; nothing depends on the run remembering.
+⭐ READ-ONLY BY CONSTRUCTION — regenerate after every recorded change, never edit. The write path is the session recording data
+(record.py, and `call-prep` writing the note); a run that fails to write a prep leaves `PREP OWED` standing next run.
 
 Usage:
     python3 conversations.py             # write <profile>/views/conversations.md
@@ -52,6 +43,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 import knowledge
 import trigger
+from mailparts import prep_inputs
 
 HORIZON_DAYS = 7
 
@@ -123,7 +115,7 @@ def report(root, days=HORIZON_DAYS, today=None):
     """One row per commitment that needs placing or prepping. States:
 
         prepped          a complete prep exists — `preps` lists where
-        owed             PREP OWED: nothing in any of the three stores
+        owed             PREP OWED: no note dated for this call
         owed-partial     PREP OWED: only incomplete (records-only) note(s) — finish in place
         unlinked         the row cannot name its counterparty — a data fix, not a note
         unreadable       a prep-status field nobody can read — loud, never a pass
@@ -139,6 +131,7 @@ def report(root, days=HORIZON_DAYS, today=None):
     opps_by_id = {o.get("id"): o for o in trigger.load_jsonl(root, "opportunities.jsonl")}
     channels_by_id = {c.get("id"): c for c in trigger.load_jsonl(root, "channels.jsonl")}
     companies_by_id = {c.get("id"): c for c in trigger.load_jsonl(root, "companies.jsonl")}
+    messages = trigger.load_jsonl(root, "messages.jsonl")
 
     rows = []
     for c in trigger.load_jsonl(root, "commitments.jsonl"):
@@ -172,8 +165,12 @@ def report(root, days=HORIZON_DAYS, today=None):
             rows.append(dict(base, state="unlinked", why=name_or_why))
             continue
         base.update(kind=kind, counterparty=cid, counterparty_name=name_or_why)
-        hits = knowledge.prep_hits(root, cid, kind)
+        hits = knowledge.prep_hits(root, cid, kind, d)
+        undated = [p for p, s in hits if s == "undated"]
+        hits = [h for h in hits if h[1] != "undated"]
         base["preps"] = [p for p, _s in hits]
+        base["attachments"] = prep_inputs.attachments_for(messages, c, today)
+        held = prep_inputs.unfetched_reason(base["attachments"])
         unreadable = [p for p, s in hits if s == "unreadable"]
         if unreadable:
             rows.append(dict(base, state="unreadable",
@@ -182,19 +179,19 @@ def report(root, days=HORIZON_DAYS, today=None):
                                  "<reason>); until then this prep cannot count as written"
                                  % ", ".join(unreadable)))
         elif any(s == "complete" for _p, s in hits):
-            rows.append(dict(base, state="prepped",
-                             why="prep exists: %s" % ", ".join(p for p, _s in hits)))
+            rows.append(dict(base, state="owed-partial", why=held) if held else
+                        dict(base, state="prepped", why="prep exists: %s" % ", ".join(p for p, _s in hits)))
         elif hits:
             rows.append(dict(base, state="owed-partial",
                              why="PREP OWED (partial) — only a records-only incomplete "
                                  "note exists (%s); finish it in place (call-prep), never "
                                  "start a second file" % ", ".join(p for p, _s in hits)))
         else:
+            note = (" (an undated note is no call's prep: %s)" % ", ".join(undated)) if undated else ""
             rows.append(dict(base, state="owed",
-                             why="PREP OWED — nothing for %s in pipeline/kb/, "
-                                 "conversations/, or archive/call-preps/; write "
-                                 "conversations/call_prep_<date>.md this run (call-prep)"
-                                 % cid))
+                             why="PREP OWED — no note dated %s for %s in conversations/ or "
+                                 "archive/call-preps/%s; write conversations/call_prep_%s.md "
+                                 "this run (call-prep)" % (d.isoformat(), cid, note, d.isoformat())))
     rows.sort(key=lambda r: (r["date"], r["time"], str(r["id"])))
     return rows
 
@@ -236,6 +233,8 @@ def render(root, days=HORIZON_DAYS, today=None):
             L.append("  - Link to it — never re-promise a note that exists (dev #153).")
         else:
             L.append("- **Prep:** ⛔ **%s** — %s" % (r["state"].upper(), r["why"]))
+        for a in r.get("attachments") or []:      # dev #1121: what the counterparty sent ahead; the call-prep skill reads each `saved` path
+            L.append("- **Attachment:** %s (%s) — %s%s" % (a["filename"], a["state"], a["sent_on"][:10], (", `%s`" % a["path"]) if a["path"] else ""))
         L.append("- _Meeting time is verified from the invite's `.ics` "
                  "(`parse_ics.py`), never recall._")
         L.append("")

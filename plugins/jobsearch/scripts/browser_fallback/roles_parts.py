@@ -8,7 +8,12 @@ calls that read the journal (`_geos`, `latest_roles_events`, `_sweep_line`, `_bo
 `run_summary.py`: moved whole, the fourteen of them import `journal` and `linkedin_sweep`, entry points, which a package may not
 (G5.L2 +1) and which grew the plugin's largest import cycle from 39 to 40 (G6). The definitions here call nothing but each other.
 
+0.96.0 (dev 784, design-jobsearch-0.96.0.md 2G.6): a `not-attempted` channel whose code is a CONNECTOR code (`searching/connector_preflight.CODES`) is also
+named on its own as `<channel id>: NOT CHECKED (<words>) · <remedy>`, so a board that was not searched never reads as a board that found nothing.
+
 Python 3.9+, standard library only."""
+
+from searching import connector_preflight as _cp
 
 
 def _quarantine_clause(e):
@@ -88,6 +93,11 @@ def _board_attended(recs, run_id):
     return bool(rows) and bool(max(rows, key=lambda t: (t[0], t[1]))[2].get("attended"))
 
 
+def _not_checked(not_attempted):
+    """`<channel id>: NOT CHECKED (<words>) · <remedy>` for each not-attempted channel whose code is a connector code, in id order (0.96.0, dev 784)."""
+    return ["%s: NOT CHECKED (%s) · %s" % ((cid,) + _cp.REMEDY[not_attempted[cid]]) for cid in sorted(not_attempted) if not_attempted[cid] in _cp.REMEDY]
+
+
 def _board_coverage_line(e, label, tail, attended):
     """The `sourcing (board)` line of a 0.82.0+ event: PARTIAL or complete, then the channel
     accounting, then the existing counts. See the design §6 for the five shapes."""
@@ -113,7 +123,7 @@ def _board_coverage_line(e, label, tail, attended):
         # nothing was read: the counts would be a row of zeros. Say what happened, and that the slot
         # is gone (the dispatch row spent it), so the user knows these channels wait.
         parts = [chan] + [x for x, n in ((unr, len(unreachable)), (na, len(not_attempted)),
-                                         (una, len(unaccounted))) if n] + causes
+                                         (una, len(unaccounted))) if n] + causes + _not_checked(not_attempted)
         if not attended:
             if e.get("batch") == 0:
                 # dev #830: only the script's closing event exists, so NO batch came back and the slot is NOT spent
@@ -127,7 +137,7 @@ def _board_coverage_line(e, label, tail, attended):
         parts += [unr, na]
         if unaccounted:
             parts.append(una)
-        parts += causes
+        parts += causes + _not_checked(not_attempted)
     return head + " · " + " · ".join(parts) + " · " + tail
 
 

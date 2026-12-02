@@ -2315,23 +2315,19 @@ def main():
         print("  (re-run with --apply to write these; outcome changes are never auto-applied)\n")
 
     # ---- --harvest: store the ACTUAL conversation, both directions -------------
-    #
-    # design-inbound-resolution.md §2 (ADR-029) — every row lands through
-    # `record.append_message()`, in-process, never a second hand-rolled append+write_jsonl.
-    # Before this fix the whole batch was ONE unlocked, unvalidated write at the end of the
-    # loop; now each message is its own short-held-lock, validator-run, rollback-on-a-new-
-    # problem transaction — the same guarantee `cmd_touched`/`cmd_answered` give their own
-    # writes. `have` is still read once up front (an id-membership check, never a second
-    # source of truth) so a uid already recorded is skipped before the write is even attempted.
+    # design-inbound-resolution.md §2 (ADR-029) — every row lands in-process through `outbound.harvest_write` (an inbound row
+    # through `record.append_message()`, an outbound one through `record_outbound`), never a second hand-rolled append+write_jsonl:
+    # each message is its own short-held-lock, validator-run, rollback-on-a-new-problem transaction, the guarantee `cmd_touched`/
+    # `cmd_answered` give their own writes. `have` is still read once up front (an id-membership check, never a second source of
+    # truth) so a uid already recorded is skipped before the write is even attempted.
     if args.harvest:
         import record as _record
         have = held_source_keys(load("messages.jsonl"))
-        added, refused = 0, 0
+        tally = {"added": [], "placeholder": [], "refused": []}
         print("\n" + "-" * 78)
         print("HARVEST — writing the actual messages into data/messages.jsonl")
         print("-" * 78)
-        print("  Both directions. Until now the store held ZERO bodies and inbound replies")
-        print("  existed only as an `outcome` flag, so 'all communications' was not modelled.\n")
+        print("  Both directions. Until now the store held ZERO bodies and inbound replies existed only as an `outcome` flag.\n")
         for o, idx, r in targets:
             name, terms = person_terms(r.get("to"))
             if not terms:
@@ -2374,18 +2370,20 @@ def main():
                     "source": src, "variant": None, "answers": None,
                     "resolves": None, "resolved_by": None,
                 }
-                rc, out = _record.append_message(row, already_locked=harvest_locked)
+                st, out = _record.harvest_write(row, harvest_locked)   # outbound: `record_outbound` with `answers` resolved (dev #1123)
                 have.add(_vd.normalize_source_tag(src))   # never re-attempt this uid, refused or not
-                if rc == 0:
-                    added += 1
-                else:
-                    refused += 1
-                    print("  ⚠️ %s: %s" % (src, out.strip()))
+                tally[st].append(out)
+                if st == "refused" or out and st == "added":
+                    print("  %s %s: %s" % ("⚠️" if st == "refused" else "·", src, out.strip()))
+        added, refused = len(tally["added"]), len(tally["refused"])
         existing = load("messages.jsonl")
         ins = sum(1 for m in existing if m.get("direction") == "inbound")
         outs = sum(1 for m in existing if m.get("direction") == "outbound")
         print("  harvested %d new message(s)%s. Store now: %d inbound / %d outbound."
               % (added, (" (%d refused)" % refused) if refused else "", ins, outs))
+        if tally["placeholder"]:
+            print("  %d harvested repl(ies) already recorded by a placeholder (body not captured): %s"
+                  % (len(tally["placeholder"]), ", ".join(tally["placeholder"])))
         print("  Every row carries `source` (gmail:<account>:<uid>) so it can be re-verified.")
 
     sess.close()

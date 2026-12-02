@@ -108,6 +108,29 @@ _ROLES_SUM_FIELDS = ("queries", "query_gaps_window", "query_gaps_truncated", "di
                      "q_unread", "q_total_unknown", "q_degraded_queries", "line_faults", "channels_reached")
 
 
+def _last_reached(kept):
+    """`{channel id: index in `kept` of the LAST event whose `channels_reached_ids` holds it}`."""
+    return {c: k for k, e in enumerate(kept) for c in (e.get("channels_reached_ids") or [])}
+
+
+def _listed(e):
+    """The channel ids event `e` lists as unreachable, not attempted or unaccounted."""
+    return set(e.get("channels_unreachable") or {}) | set(e.get("channels_not_attempted") or {}) | set(e.get("channels_unaccounted") or [])
+
+
+def _still_partial(e, k, last_reached):
+    """Is kept event number `k` still `partial` once the channels a later event reached are taken out of what it lists? An event that lists none of
+    those keeps its own `coverage`; one that does is partial only for a reason that is not a channel list (line faults, a query nobody read, a planned
+    query not attempted) or for a channel no later event reached."""
+    if e.get("coverage") != "partial":
+        return False
+    gone = {c for c in _listed(e) if last_reached.get(c, -1) > k}
+    if not gone:
+        return True
+    return bool(e.get("line_faults") or int(e.get("queries") or 0) - int(e.get("q_reached") or 0) > 0 or e.get("q_not_attempted")
+                or _listed(e) - gone)
+
+
 def board_roles_run(recs, run_id):
     """dev #830 / public #180 (design §2.4.3) -- THE ONE FOLD of a run's board `roles` events, or None when it has
     none. Every reader of the board's coverage (run_summary, coverage, check_runs, add_roles) reads the run through it.
@@ -121,7 +144,13 @@ def board_roles_run(recs, run_id):
     (3) `coverage` is `partial` when any kept event is, when `board_batches` has unhanded ids or an open batch, or when
     the terminal state is not `done`. A role listed on two channels in two batches is counted twice in `distinct`
     (named, accepted: `captured` and `known` are resolved per role). A run whose events all lack `batch` returns its
-    latest event UNCHANGED, which is today's latest-wins."""
+    latest event UNCHANGED, which is today's latest-wins.
+
+    jobsearch 0.96.0 (integration fix): a channel a LATER batch REACHED (`channels_reached_ids`) is no longer unreachable,
+    not attempted or unaccounted, whatever an earlier batch said of it: Indeed's connector batch can say `not-attempted
+    reason=connector-unreachable` and the browser fallback batch of the same run then reads it. The earlier entry is
+    dropped from the channel maps and the list, and an event that was `partial` only for such entries no longer makes the
+    run `partial`. A channel an even later batch lists again stays listed."""
     evs = [(i, e) for i, e in enumerate(recs) if e.get("event") == "roles" and e.get("surface") == "board"
            and e.get("run_id") == run_id]
     if not evs:
@@ -144,18 +173,19 @@ def board_roles_run(recs, run_id):
             for code, n in (e.get(f) or {}).items():
                 m[code] = m.get(code, 0) + n
         out[f] = m
+    last_reached = _last_reached(kept)
     for f in ("channels_unreachable", "channels_not_attempted"):
         m = {}
-        for e in kept:
-            m.update(e.get(f) or {})
+        for k, e in enumerate(kept):
+            m.update({c: v for c, v in (e.get(f) or {}).items() if last_reached.get(c, -1) <= k})
         out[f] = m
-    for f in ("channels_unaccounted", "channels_reached_ids"):
-        out[f] = [c for e in kept for c in (e.get(f) or [])]
+    out["channels_unaccounted"] = [c for k, e in enumerate(kept) for c in (e.get("channels_unaccounted") or []) if last_reached.get(c, -1) <= k]
+    out["channels_reached_ids"] = [c for e in kept for c in (e.get("channels_reached_ids") or [])]
     out["batch"] = max(int(e.get("batch") or 0) for e in kept)       # 0 only when NO batch returned (closing event alone)
     out["geos_ok"] = sorted({g for e in kept for g in (e.get("geos_ok") or [])})
     out["at"] = max(str(e.get("at", "")) for e in kept)
     b = board_batches(recs, run_id)
-    partial = any(e.get("coverage") == "partial" for e in kept)
+    partial = any(_still_partial(e, k, last_reached) for k, e in enumerate(kept))
     if b is not None:
         out["channels_worklist"] = len(b["worklist"]) or out["channels_worklist"]
         term = b["terminal"]

@@ -61,6 +61,8 @@ import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 import profile as _profile
+from mailparts import invite as _invite
+import _mailtag as _st
 
 try:
     from mail_client import (
@@ -230,6 +232,11 @@ def _who_line(frm, people):
     return ("      counterparty: %s (an exact match on one person's email)" % pid) if pid else None
 
 
+class _Entry(tuple):
+    """`(dates, tokens)` of one commitment row, carrying the row's id as `.cid` (dev #1122: the id an artifact's RECORD line names)."""
+    cid = None
+
+
 def this_week_entries(default_year):
     """Return (all_dates, per_row, present).
 
@@ -246,19 +253,19 @@ def this_week_entries(default_year):
     known, per_row = set(), []
     with open(COMMITMENTS, encoding="utf-8") as fh:
         for line in fh:
-            line = line.strip()
-            if not line:
-                continue
             try:
-                row = json.loads(line)
+                row = json.loads(line) if line.strip() else None
             except ValueError:
-                continue                     # validate_data.py owns malformed-line errors
+                row = None                   # validate_data.py owns malformed-line errors
+            if row is None:
+                continue
             text = " ".join(str(row.get(k) or "") for k in ("title", "who", "note", "time"))
             d = norm_dates(str(row.get("date") or ""), default_year) | \
                 norm_dates(text, default_year)
             known |= d
             if d:
-                per_row.append((d, tokens(text)))
+                per_row.append(_Entry((d, tokens(text))))      # still unpacks as (dates, tokens)
+                per_row[-1].cid = row.get("id")
     return known, per_row, True
 
 
@@ -300,23 +307,14 @@ def sweep(account, query):
                 # parseable date in the subject OR the body — the time exists only inside the
                 # .ics. Without this flag such an artifact is listed and then silently skipped,
                 # and the script reports "nothing unreconciled" for a meeting it could not read.
-                has_ics = False
                 try:
-                    for part in msg.walk():
-                        ctype = (part.get_content_type() or "").lower()
-                        fname = (part.get_filename() or "").lower()
-                        if ctype == "text/calendar" or fname.endswith(".ics"):
-                            has_ics = True
-                            break
+                    has_ics = any((p.get_content_type() or "").lower() == "text/calendar"
+                                  or (p.get_filename() or "").lower().endswith(".ics") for p in msg.walk())
                 except Exception:
-                    pass
-                rows.append((
-                    decode_header_value(msg.get("Date")),
-                    decode_header_value(msg.get("From")),
-                    decode_header_value(msg.get("Subject")),
-                    body,
-                    has_ics,
-                ))
+                    has_ics = False
+                # dev #1122: the mailbox uid rides out with the row, so the invite can be recorded under its own source tag.
+                rows.append((decode_header_value(msg.get("Date")), decode_header_value(msg.get("From")),
+                             decode_header_value(msg.get("Subject")), body, has_ics, _st.normalize_uid(str(uid))))
         return rows, None
     except CredentialError as exc:
         return [], str(exc)
@@ -332,8 +330,7 @@ def main():
     args = ap.parse_args()
 
     try:
-        today = (datetime.date.fromisoformat(args.today) if args.today
-                 else datetime.date.today())
+        today = datetime.date.fromisoformat(args.today) if args.today else datetime.date.today()
     except ValueError:
         sys.stderr.write("--today must be YYYY-MM-DD\n")
         return 2
@@ -372,7 +369,7 @@ def main():
             print("  (no meeting artifacts in window)")
             continue
         seen += len(rows)
-        for date, frm, subj, body, has_ics in rows:
+        for date, frm, subj, body, has_ics, uid in rows:
             # Subject AND body — see sweep()'s docstring for why body is not optional.
             cand = norm_dates(subj, today.year) | norm_dates(body, today.year)
             future = {d for d in cand if d >= today.isoformat()}
@@ -391,6 +388,9 @@ def main():
                     flag = "‼️"
                     collisions.append((account, date, frm, subj, sorted(future), clash))
             print("  %s %-28s | %s" % (flag, (date or "?")[:28], (subj or "(no subject)")[:78]))
+            if future or has_ics:     # dev #1122: the ready line that records this artifact as an invite message (its commitment, once known)
+                ids = _invite.matched_ids(per_line, future, tokens(subj) | tokens(frm))
+                print("      " + _invite.record_line(ids[0] if len(ids) == 1 else None, "gmail:%s:%s" % (account, uid), date, frm, subj))
 
     # dev #799 — under a connector each account states what its bundle covered (a no-op under
     # gmail-multi). A partial window never ends in an all-clear.

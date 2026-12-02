@@ -94,14 +94,15 @@ ATS_CLOSE_VALUES = ("propose", "auto")
 LINKEDIN_PANE_STALE_MINUTES = "linkedin.pane_stale_minutes"
 LINKEDIN_PANE_STALE_MINUTES_DEFAULT = 90
 
-# public #83 — the run-start "linkless sighting" advisory (doctor.py's
-# `check_linkless_sightings`). A sighting is caught freshly-sighted, not linkless, below this
-# many days old — the grace period a batch research pass gets before a board/aggregator
-# sighting with no jd_url/source_url is named. Home is `sourcing` (about HOW a role was found),
-# the same section `route_preference` already lives in — never `ats` (that section is about the
-# APPLICATION's clock, a different phase).
+# public #83 — the run-start "linkless sighting" advisory (doctor.py's `check_linkless_sightings`): below this many days old a
+# sighting is freshly-sighted, not linkless — the grace a batch research pass gets before a board/aggregator sighting with no
+# jd_url/source_url is named. Home is `sourcing` (HOW a role was found, where `route_preference` lives), never `ats` (the APPLICATION's clock).
 LINKLESS_GRACE_DAYS = "sourcing.linkless_grace_days"
 LINKLESS_GRACE_DAYS_DEFAULT = 3
+# `sourcing.browser_always` (0.96.0, dev 784, CF-3): a LIST of channel ids (`rungs.BROWSER_ALWAYS_KEY`; `test_rungs` pins the two equal) whose
+# browser sweep runs every board day, Indeed being connector first otherwise. Nested, so kept out of READER_KEYS like SEARCH_POSTURES; written
+# only by `route.py --browser-always` and the 0.96.0 migration. Absent means none.
+SOURCING_BROWSER_ALWAYS = "sourcing.browser_always"
 
 # design-inbound-resolution.md §5.2/§5.4 (ADR-029/030 build) — the deterministic ATS sweep's
 # own three owner-facing knobs. Home is the EXISTING `ats` section (about the ATS's clock and
@@ -709,12 +710,11 @@ def feeds_enabled(cfg):
 # `search.intake_per_run` -- was how many ROLES one run ADMITS and finishes, 1..300, default 40 (design-role-pipeline.md §4.5);
 # it REPLACED `search.triage_per_run` ("reads per run"), which `m_0_82_0_role_lifecycle` moves aside.
 #
-# ⚠️ dev #834 (jobsearch 0.86.0, design-network-first.md 3.4 row 10, 3.5): `search.intake_per_run` is RETIRED IN THE READER and
-# UNREGISTERED. Intake is counted in companies now (`search.company_intake_per_run`, below), no 0.86.0 script reads the old
-# key, and `m_0_86_0_network_first` LEAVES IT IN THE PROFILE, byte for byte, because an older engine on a machine that has
-# not updated still reads it. The two constants stay as NAMES only: `m_0_82_0_role_lifecycle` (history, never edited) pins its
-# own default to `SEARCH_INTAKE_PER_RUN_DEFAULT`. They are in neither `READER_KEYS` nor `_METADATA`, so `profile.py --options`
-# and doctor's CONFIG CURRENCY no longer list the key, and `describe()` refuses it like the two triage keys.
+# ⚠️ dev #834 (jobsearch 0.86.0, design-network-first.md 3.4 row 10, 3.5): `search.intake_per_run` is RETIRED IN THE READER and UNREGISTERED.
+# Intake is counted in companies now (`search.company_intake_per_run`, below); `m_0_86_0_network_first` LEAVES the old key in the profile, byte
+# for byte, because an older engine on a machine that has not updated still reads it. The two constants stay as NAMES only
+# (`m_0_82_0_role_lifecycle`, history, pins its default to `SEARCH_INTAKE_PER_RUN_DEFAULT`): in neither `READER_KEYS` nor `_METADATA`, so
+# `profile.py --options` and doctor's CONFIG CURRENCY no longer list the key, and `describe()` refuses it like the two triage keys.
 SEARCH_INTAKE_PER_RUN = "search.intake_per_run"
 SEARCH_INTAKE_PER_RUN_DEFAULT = 40
 # `search.intake_new_percent` -- while the pre-0.82.0 backlog is non-empty, this share of each run's

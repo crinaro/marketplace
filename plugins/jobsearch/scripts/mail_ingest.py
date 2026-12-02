@@ -71,6 +71,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(os.path.realpath(__file__))))
 import _root
 import _atomic
+from _grants import (_default_mode, _edit_rule_matches, _mcp_rule_matches, _read_server_state, _rules,  # noqa: F401
+                     _write_server_state, HostSettingsRefused, default_managed_path, parse_tool_name, read_settings, settings_sources)  # moved unedited, 0.96.0
 import journal as _journal
 import mail_client as _mc
 import mail_query as _mq
@@ -720,106 +722,6 @@ def needs_body(bundle, queries, now=None, cap=CONNECTOR_BODY_FETCH_MAX):
 # preflight (section 7.1, section 14 R2-S0, R2-S1, S2, S3)
 # --------------------------------------------------------------------------
 
-def default_managed_path():
-    if sys.platform == "darwin":
-        return "/Library/Application Support/ClaudeCode/managed-settings.json"
-    if sys.platform.startswith("win"):
-        return r"C:\Program Files\ClaudeCode\managed-settings.json"
-    return "/etc/claude-code/managed-settings.json"
-
-
-def _git_root(start):
-    d = os.path.abspath(start)
-    while True:
-        if os.path.exists(os.path.join(d, ".git")):
-            return d
-        parent = os.path.dirname(d)
-        if parent == d:
-            return None
-        d = parent
-
-
-def settings_sources(cwd=None, home=None, config_dir=None, managed_path=None):
-    """[(label, path)] in precedence order: managed, local, project, user (R2-S1)."""
-    cwd = cwd or os.getcwd()
-    cfg = config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(
-        home or os.path.expanduser("~"), ".claude")
-    git_root = _git_root(cwd) or cwd
-    return [("managed", managed_path or default_managed_path()),
-            ("local", os.path.join(git_root, ".claude", "settings.local.json")),
-            ("project", os.path.join(os.path.abspath(cwd), ".claude", "settings.json")),
-            ("user", os.path.join(cfg, "settings.json"))]
-
-
-def read_settings(sources):
-    """[(label, path, data)] for each source that EXISTS; `data` is None for an unreadable one. A
-    file that is present and cannot be read is never treated as absent."""
-    out = []
-    for label, path in sources:
-        if not os.path.exists(path):
-            continue
-        try:
-            with open(path, encoding="utf-8") as fh:
-                data = json.load(fh)
-            if not isinstance(data, dict):
-                data = None
-        except (OSError, ValueError):
-            data = None
-        out.append((label, path, data))
-    return out
-
-
-def _rules(settings, kind):
-    out = []
-    for _label, _path, data in settings:
-        perms = (data or {}).get("permissions")
-        if isinstance(perms, dict) and isinstance(perms.get(kind), list):
-            out.extend(r.strip() for r in perms[kind] if isinstance(r, str))
-    return out
-
-
-def _mcp_rule_matches(rule, server, tool):
-    return rule in ("mcp__%s" % server, "mcp__%s__*" % server, "mcp__%s__%s" % (server, tool))
-
-
-def _glob_re(pattern):
-    out, i = [], 0
-    while i < len(pattern):
-        c = pattern[i]
-        if pattern.startswith("**", i):
-            out.append(".*")
-            i += 2
-            if pattern.startswith("/", i) and out[-1] == ".*":
-                out[-1] = "(?:.*/)?"
-                i += 1
-            continue
-        out.append("[^/]*" if c == "*" else "[^/]" if c == "?" else re.escape(c))
-        i += 1
-    return re.compile("^" + "".join(out) + "$")
-
-
-def _edit_rule_matches(rule, target):
-    """Does an `Edit(//abs/glob)` rule match `target`? Only the `//`-anchored absolute form counts
-    (section 14 R2-S0): a `Write(...)` rule never matches, and a relative form is not counted."""
-    m = re.match(r"^Edit\((//.+)\)$", rule)
-    if not m:
-        return False
-    return bool(_glob_re(m.group(1)[1:]).match(target))
-
-
-def _default_mode(settings):
-    for _l, _p, data in settings:
-        perms = (data or {}).get("permissions")
-        if isinstance(perms, dict) and isinstance(perms.get("defaultMode"), str):
-            return perms["defaultMode"]
-    return None
-
-
-def parse_tool_name(name):
-    m = re.match(r"^mcp__(.+?)__(.+)$", name or "")
-    return (m.group(1), m.group(2)) if m else (None, None)
-
-
 class Verdict(object):
     def __init__(self, kind, lines=None, server=None):
         self.kind, self.lines, self.server = kind, list(lines or []), server
@@ -877,7 +779,10 @@ def preflight(connector, tools, *, accounts=(), cwd=None, home=None, config_dir=
         cdir = connector_dir(connector, profile)
     except BundleError as exc:
         return Verdict("NOT COVERED: no bundle location", [str(exc)], server)
-    settings = read_settings(settings_sources(cwd, home, config_dir, managed_path))
+    try:
+        settings = read_settings(settings_sources(cwd, home, config_dir, managed_path))
+    except HostSettingsRefused as exc:
+        return Verdict("NOT COVERED: settings location not pinned", [str(exc)], server)
     for lbl, path, data in settings:
         if data is None:
             kind = ("NOT COVERED: managed settings unreadable" if lbl == "managed"
@@ -936,26 +841,6 @@ def preflight(connector, tools, *, accounts=(), cwd=None, home=None, config_dir=
         lines.insert(0, "server name changed (%s -> %s) but this server is already covered"
                      % (prior, server))
     return Verdict("covered", lines, server)
-
-
-def _state_path(cdir):
-    return os.path.join(cdir, "server.json")
-
-
-def _read_server_state(cdir):
-    try:
-        with open(_state_path(cdir), encoding="utf-8") as fh:
-            v = json.load(fh).get("server")
-        return v if isinstance(v, str) else None
-    except (OSError, ValueError, AttributeError):
-        return None
-
-
-def _write_server_state(cdir, server):
-    try:
-        _atomic.write_text(_state_path(cdir), json.dumps({"server": server}) + "\n")
-    except OSError:
-        pass
 
 
 def stale_lines(connector, accounts, now=None, profile=None):

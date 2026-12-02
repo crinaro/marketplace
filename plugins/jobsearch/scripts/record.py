@@ -158,12 +158,12 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root, looks_like_profile as _looks_like_profile
 from recording import profile_paths as _paths
 from recording.profile_paths import ENGINE_SCRIPTS
-# The names other code reaches through `record` (the released, frozen migrations call `record.mint_app_id`,
-# `supersede_listed_pay`, `validate`, `new_problems`; plays.py and reconcile.py the lock, the store I/O and
-# `append_message`). Every other moved name is imported from its own recording/ module (S3).
+# The names other code reaches through `record` (the released frozen migrations: `mint_app_id`, `supersede_listed_pay`, `validate`,
+# `new_problems`; plays.py and reconcile.py: the lock, the store I/O, `append_message`, `harvest_write`). The rest: its own recording/ module (S3).
 from recording.row_checks import validate, new_problems
 from recording.ids import mint_app_id
 from recording.messages import append_message
+from recording.outbound import harvest_write
 from recording.reads import supersede_listed_pay
 from recording.store_files import (
     LockError,

@@ -5,23 +5,15 @@ Capability module of record.py (an entry point over `recording/`)."""
 
 import datetime
 import re
-from recording.row_checks import _diagnostic_lines, new_problems, validate
 from recording.common import _validator_module
-from recording.ids import mint_message_id
+from recording.ids import mint_outbound_id
+from recording.outbound import landed, record_outbound, stored_twin, twin_line
 from recording.persons import _load_involvements, _person_name
-from recording.store_files import (
-    LockError,
-    find,
-    load,
-    lock_is_held,
-    release_lock,
-    restore,
-    save_atomic,
-    snapshot,
-    take_lock,
-)
+from recording.store_files import find, load
 from recording.touched import _propagate_touch
 from reach import follow_stop as _fstop
+
+PLACEHOLDER_BODY = "(recorded by `record.py answered` — no body captured)"
 
 
 def _reply_threads(person_id, involved, messages):
@@ -128,11 +120,30 @@ def cmd_answered(args):
         opp_id, channel_id, person_id = (inbound.get("opp_id"), inbound.get("channel_id"),
                                          inbound.get("person_id"))
 
-    msg_id = mint_message_id(opp_id or channel_id, person_id, date)
-    if any(m.get("id") == msg_id for m in messages0):
-        print("  · message %s already recorded — nothing further to do" % msg_id)
+    # dev #1123 (0.96.0): `--source <tag>` and `--body-file <path>` carry the SENT message's mailbox tag and text; without them the placeholder
+    # body and the literal source stay (an honest "not captured", never refused: a LinkedIn reply has no mail tag).
+    source, body = getattr(args, "source_token", None), PLACEHOLDER_BODY
+    if getattr(args, "body_file", None):
+        if not source:
+            print("⛔ REFUSED — --body-file needs --source: a body with no provenance cannot be re-verified against the mailbox.")
+            return 1
+        try:
+            with open(args.body_file, encoding="utf-8") as fh:
+                body = fh.read()
+        except OSError as e:
+            print("⛔ REFUSED — could not read --body-file %r: %s" % (args.body_file, e))
+            return 1
+    row = {
+        "id": mint_outbound_id(opp_id or channel_id, person_id, date, source, answers, medium), "opp_id": opp_id, "channel_id": channel_id,
+        "person_id": person_id, "direction": "outbound", "medium": medium, "sent_on": date, "from": None,
+        "to": _person_name(person_id) or person_id or "unknown", "subject": None, "body": body,
+        "source": source or "record.py answered", "variant": None, "answers": answers,
+    }
+    msg_id = row["id"]
+    twin, why = stored_twin(row, messages0)
+    if twin is not None:
+        print(twin_line(twin, why, msg_id))
         return 0
-    to_label = _person_name(person_id) or person_id or "unknown"
 
     # ⭐ public #103 — THE FIX. This is the worst shape on record: `answered --dry-run` used to
     # write to `messages`, which is append-only (§15.3) — the resulting row could then never
@@ -145,46 +156,12 @@ def cmd_answered(args):
         print("  --dry-run: nothing written.")
         return 0
 
-    if args.already_locked:
-        if not lock_is_held():
-            print("  REFUSED — --already-locked, but NOBODY holds the run lock.")
-            return 1
-    else:
-        try:
-            take_lock("record.py answered %s" % target, wait=args.wait)
-        except LockError as e:
-            print("  REFUSED — %s" % e)
-            return 1
-    try:
-        messages = load("messages")
-        if any(m.get("id") == msg_id for m in messages):
-            print("  · message %s already recorded — nothing further to do" % msg_id)
-            return 0
-        before = snapshot("messages")
-        pre_rc, _, _, pre_problems = validate()
-        messages.append({
-            "id": msg_id, "opp_id": opp_id, "channel_id": channel_id, "person_id": person_id,
-            "direction": "outbound", "medium": medium, "sent_on": date,
-            "from": None, "to": to_label, "subject": None,
-            "body": "(recorded by `record.py answered` — no body captured)",
-            "source": "record.py answered", "variant": None, "answers": answers,
-        })
-        save_atomic("messages", messages)
-        rc, out, err, problems = validate()
-        if rc != 0:
-            added = new_problems(pre_problems, problems)
-            if not (pre_rc != 0 and added == []):
-                restore("messages", before)
-                print("  ⛔ REFUSED — this reply broke the store; rolled back.")
-                print("  " + "\n  ".join(_diagnostic_lines(rc, out, err)))
-                return 1
-        # dev #479 / public #114 — propagate this reply to involvements/next_action_owner/
-        # next_action_date, still inside this same lock hold.
-        for line in _propagate_touch(opp_id, person_id, date, recipient_role=args.recipient_role):
-            print(line)
-    finally:
-        if not args.already_locked:
-            release_lock()
-    print("answered: %s -> outbound message %s recorded (medium=%s, on=%s) — written "
-         "atomically, validator clean" % (target, msg_id, medium, date))
-    return 0
+    # dev #479 / public #114 — the reply is propagated to involvements/next_action_owner/next_action_date, and (dev #1119) the asks it answers are
+    # resolved, inside the SAME lock hold as the write: `record_outbound` runs both.
+    rc, lines = record_outbound(row, already_locked=args.already_locked, wait=args.wait,
+                                after=lambda: _propagate_touch(opp_id, person_id, date, recipient_role=args.recipient_role))
+    print("\n".join(lines))
+    if rc == 0 and landed(lines):
+        print("answered: %s -> outbound message %s recorded (medium=%s, on=%s) — written "
+              "atomically, validator clean" % (target, msg_id, medium, date))
+    return rc

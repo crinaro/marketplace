@@ -315,7 +315,12 @@ guidance — apply the same discipline here that the outreach playbook applies l
    and remote, or the text contradicts the tag), do NOT pick one — the pick silently selects
    which comp floor applies. Record `location.type: "unresolved"` with the posting's **verbatim**
    work-setting text in `location.declared`; the screen returns `UNRESOLVED-SETTING` and the
-   question goes to the employer. Then: is there a genuine positioning angle (AI/agentic,
+   question goes to the employer. **The screen judges a contested setting once per candidate setting
+   (jobsearch 0.96.0, dev 1118):** every setting the text names is screened as if it were the stated one, and
+   when EVERY candidate fails (the band is under the floor of each setting, or each setting is out of reach) the
+   screen says `BELOW-FLOOR` (the role is removed) with each candidate's reason, whatever the employer would answer; when any one candidate
+   could pass or is held, it stays `UNRESOLVED-SETTING` and the question goes to the employer. Do not reason about
+   the candidates yourself: run the screen and quote what it prints. Then: is there a genuine positioning angle (AI/agentic,
    healthcare, EA/cloud/microservices per configure/strategy.md's proof points) worth flagging for
    whoever drafts outreach later.
 6. **Capture any PUBLISHED direct-contact data from the company's OWN website** (added
@@ -350,6 +355,8 @@ For each role, a compact structured block:
   literally printed) direct email, or the recruiting/TA contact. State the page you found
   it on. "No usable published contact on the site" is a valid, useful answer.
 - Fit note: comp-floor check, location check, positioning angle if one stands out
+- **A play's search step**, only when the dispatch names one (`find insider`, `find recruiter`): one line
+  `FIND <class> found|none — <what you searched>`. You never record it; the dispatching session records the attempt.
 - Anything that couldn't be verified — say so plainly rather than guessing (e.g. "could
   not find the original posting, only the Indeed snippet" or "reporting line not stated
   anywhere")

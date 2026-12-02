@@ -1,10 +1,10 @@
-"""Cross-store link checks: location provenance, sibling links, `passed_from`, feeds, portfolio boards and channel
-catalog fields.
+"""Cross-store link checks: location provenance, sibling links, the requisition id, `passed_from`, feeds, portfolio boards and
+channel catalog fields.
 
 Capability module of `validate_data.py` (S4a, moved unedited)."""
 
 from validation.pay import PROVENANCES, _real_date, _unknown_keys
-from validation.vocab import LOC_TYPES, OPP_STATUS, STAGES, TERMINAL_OPP_STATUSES
+from validation.vocab import LOC_TYPES, OPP_STATUS, REQ_ID_MAX, STAGES, TERMINAL_OPP_STATUSES
 
 
 def check_location_provenance(loc, label, problems):
@@ -129,6 +129,19 @@ def check_sibling_links(r, label, ids, by_id, problems):
             elif st not in ids:
                 problems.append("%s: sighting[%d].split_to %r does not resolve to an opportunity"
                                 % (label, i, st))
+
+
+def check_req_id(r, label, problems):
+    """`req_id` (jobsearch 0.96.0, design-jobsearch-0.96.0.md 2C.3 and 3): the employer's requisition id, optional (absent means no id is
+    known). A PRESENT value is a non-empty string of at most `REQ_ID_MAX` characters; an empty or blank one would equal every other empty
+    one and fold unrelated roles together, so it is refused here rather than stored."""
+    if "req_id" not in r:
+        return
+    v = r["req_id"]
+    if not isinstance(v, str) or not v.strip():
+        problems.append("%s: req_id must be a non-empty string (the employer's requisition id; absent means unknown) -- %r" % (label, v))
+    elif len(v) > REQ_ID_MAX:
+        problems.append("%s: req_id is %d characters; at most %d" % (label, len(v), REQ_ID_MAX))
 
 
 def check_passed_from(r, label, problems):

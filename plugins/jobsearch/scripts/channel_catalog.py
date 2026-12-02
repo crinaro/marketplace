@@ -12,8 +12,8 @@ job search can use, verified once, centrally, so every install does not research
 
     portfolio     an investment firm's portfolio board; a channel row plus the firm's company row
     curated       a startup board with no firm behind it; a channel row
-    swept-board   a board a browser reads (LinkedIn job search, Indeed): a channel row; allowed only where
-                  its `terms.ruling` is `permits`, `owner-carve-out` or `owner-ruled` (ADR-037)
+    swept-board   a board a browser or a connector reads (LinkedIn job search, Indeed, Dice, ZipRecruiter): a channel row;
+                  allowed only where `terms.ruling` is `permits`, `owner-carve-out`, `owner-ruled` or (0.96.0) `official-connector`
     alert-sender  a job-alert email swept from the user's OWN mailbox; a channel row of type alert-email
     feed-policy   the company-feed poller as one switch; NO row, a config key (`sourcing.feeds.enabled`)
 

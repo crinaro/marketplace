@@ -21,11 +21,18 @@ Ask about one channel:
 ~/.claude/jobsearch/run route.py --channel indeed
 ```
 
+Indeed is reached through its connector first (jobsearch 0.96.0, ADR-037 D1 as amended): the browser sweep runs for it only
+when the connector is missing or fails. A profile that turned the Indeed browser sweep on itself keeps it running every board
+day; any other profile can have the same with `route.py --browser-always indeed on` (and `off` takes it back to the fallback
+only). A board's connector, and what it needs, is `route.py --channel <id>`'s and the run summary's `NOT CHECKED` line's to say,
+never a guess.
+
 ## Your sources: see every one, turn any on or off (0.76.0)
 
 Every job source this search uses is listed in one place, from the profile's own stores: LinkedIn job search, the
-boards a browser reads (Indeed), alert emails (LinkedIn, Dice, Indeed), company job-board feeds as a whole, and the
-boards the candidate opens by hand (investment-firm portfolio boards and curated startup boards). For each one:
+boards reached through an official connector (Indeed, with the browser read of Indeed kept as the fallback only when the connector is
+missing or fails; Dice and ZipRecruiter, through their connectors alone), alert emails (LinkedIn, Dice, Indeed), company job-board
+feeds as a whole, and the boards the candidate opens by hand (investment-firm portfolio boards and curated startup boards). For each one:
 its kind, whether it is **on**, where it came from (`yours` or a shipped catalog entry), how it is reached, and
 whether it is covered. A fact the script cannot know prints `NOT CHECKED`, never `0`. The view is read-only:
 

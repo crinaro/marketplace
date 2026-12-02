@@ -79,6 +79,7 @@ from _root import profile_root as _profile_root
 from reach import standing_rows as _rows      # 0.91.0: a person lookup says "(unconfirmed)" / "formerly at" (wording only)
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from pursuits.ruled_out import is_excluded
+from capture_identity.identity import known_active, req_ids, strip_trailing_place      # 0.96.0: the identity rules live there
 
 ROOT = _profile_root()
 DATA = os.path.join(ROOT, "data")
@@ -216,7 +217,7 @@ def resolve_company(name, companies):
     return hits[0] if len(hits) == 1 else None
 
 
-def find_known_match(opps, url=None, company_id=None, title=None, applications=None):
+def find_known_match(opps, url=None, company_id=None, title=None, applications=None, req_id=None):
     """The pipeline row a role seen in a pass duplicates, as `(row, basis, kind)`, or None.
 
     `kind` is `"excluded"` (a passed / declined row -- `find_excluded_match`, unchanged) or
@@ -224,8 +225,9 @@ def find_known_match(opps, url=None, company_id=None, title=None, applications=N
     posting vanished before any decision, so a repost is a second chance that must surface
     (module docstring). URL comparison is canonical (`canonical_job_url`) on the row's `jd_url`
     and every `sightings[].source_url`; the company basis needs a resolved `company_id` and an
-    equal NON-EMPTY normalized title. Pure: it reads only what it is handed."""
-    hit = find_excluded_match(opps, company_id=company_id, title=title, jd_url=url,
+    equal NON-EMPTY normalized title. dev 1117 (0.96.0): the sighting's `req_id` also matches (same company), and on a row that is
+    APPLIED or ACTIVE the title compares by `title_core` (`capture_identity.identity.known_active`). Pure: it reads only what it is handed."""
+    hit = find_excluded_match(opps, company_id=company_id, title=title, jd_url=url, req_id=req_id,
                               applications=applications)
     if hit:
         return hit[0], hit[1], "excluded"
@@ -239,12 +241,8 @@ def find_known_match(opps, url=None, company_id=None, title=None, applications=N
             for s in o.get("sightings") or []:
                 if not s.get("split_to") and _urls_equal(s.get("source_url"), url):
                     return o, "sighting url", "active"
-    want_title = normalize_title(title)
-    if company_id and want_title:
-        for o in active:
-            if o.get("company_id") == company_id and normalize_title(o.get("title")) == want_title:
-                return o, "company + title", "active"
-    return None
+    hit = known_active(active, company_id, title, req_id, applications, normalize_title)
+    return (hit[0], hit[1], "active") if hit else None
 
 
 def find_excluded_match(opps, company_id=None, title=None, jd_url=None, req_id=None,
@@ -258,10 +256,7 @@ def find_excluded_match(opps, company_id=None, title=None, jd_url=None, req_id=N
     (module docstring: a repost of an expired role must surface). `basis` names which test hit,
     so the caller can say why. Pure: it reads only what it is handed.
     """
-    reqs = collections.defaultdict(set)
-    for a in applications or []:
-        if a.get("opp_id") and a.get("req_id"):
-            reqs[a["opp_id"]].add(str(a["req_id"]).strip().casefold())
+    reqs = req_ids(applications, opps)
     want_url = str(jd_url or "").strip()
     want_req = str(req_id or "").strip().casefold()
     want_title = normalize_title(title)
@@ -350,18 +345,6 @@ def earlier_sibling(row, rows):
              and not is_excluded(o) and not is_expired(o) and not is_folded(o) and siblings(row, o)
              and (first_seen(o) or "9999-99-99", str(o.get("id"))) < mine]
     return min(cands, key=lambda o: (first_seen(o) or "9999-99-99", str(o.get("id")))) if cands else None
-
-
-def strip_trailing_place(title):
-    """`title` without a trailing segment `places.parse_place` reads as a place ("Analyst - Austin, TX"
-    -> "Analyst"; "Analyst (Austin, TX)" -> "Analyst"), else the title unchanged."""
-    import places as _places
-    text = str(title or "")
-    for sep in (" - ", " \u2013 ", " \u2014 ", " | ", " ("):
-        i = text.rfind(sep)
-        if i > 0 and _places.parse_place(text[i + len(sep):].rstrip(") ")):
-            return text[:i]
-    return text
 
 
 def possible_sibling(a_title, b_title):

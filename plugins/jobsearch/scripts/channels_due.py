@@ -22,12 +22,9 @@ after reviewing a channel you stamp its last_reviewed so it drops off the queue.
                                                     # or the terminal line. Exit 0 a batch (`  batch: <ids>`),
                                                     # 1 `done` / `budget-spent` / `stopped`, 3 refused.
 
-IMPORTANT — what "review a channel" means (the 2026-07-20 clarification):
-  Active-search channels are reviewed by DIRECT SEARCH on the source's own job
-  pages (LinkedIn Jobs, Dice, Indeed, BuiltIn) plus organizations' own career
-  pages/ATS — NOT by reading the source's algorithmic ALERT EMAILS, which are
-  noise. Recruiters are reviewed on-inbound (a human reached out) and by not
-  letting an open thread go silent.
+IMPORTANT — what "review a channel" means (the 2026-07-20 clarification): active-search channels are reviewed by DIRECT SEARCH on the
+source's own job pages (LinkedIn Jobs, Dice, Indeed, BuiltIn) plus organizations' own career pages/ATS — NOT by reading the source's
+algorithmic ALERT EMAILS, which are noise. Recruiters are reviewed on-inbound and by not letting an open thread go silent.
 
 Date handling: pass --today YYYY-MM-DD (the runtime forbids Date.now-style calls
 being assumed; scripts should be handed the date). Defaults to the system date.
@@ -44,6 +41,7 @@ from _root import profile_root as _profile_root
 from _atomic import write_jsonl, write_json
 from browser_fallback import channel_reach as _channel_reach   # dev #1025: a due channel no agent reaches
 import touches as _touches
+from searching import connector_batches as _cb       # jobsearch 0.96.0 (dev 784): connector boards in the board loop
 # public #98 — your_move.py is the SINGLE OWNER of "which group does a channel plan belong
 # in" (ADR-031 §14, your_move.py's own docstring: "generate_dashboard.py must never
 # re-derive group membership"). This queue used to have zero awareness of `next_touch` at
@@ -343,15 +341,13 @@ SWEEPER_MECHANISMS = ("plugin", "browser")
 
 
 def _capable(mechanism, caps):
-    """Can THIS machine run a `route.route()` mechanism with a tool the board sweeper's allowlist
-    could hold? `plugin:<name>` is taken as runnable (whether the plugin is installed is not probed --
-    UNDETERMINED, as today). `chrome` needs `caps["chrome"]`. `browser` needs `caps["pane"]`, the
-    Browser PANE probe (`whoami.probe_with_pane()`), NOT `caps["browser"]`: `whoami._has_browser()`
-    falls back to `_has_chrome()`, so a machine with only the Claude in Chrome extension reports
-    `browser=True` and would dispatch a sweeper that has no pane tool (dev #811 / public #170, N2).
-    A `caps` without `pane` reads as no pane, loudly (a refused dispatch), never as the fallback.
-    `feed:<vendor>` is not a mechanism the sweeper acts on."""
-    if mechanism.startswith("plugin:"):
+    """Can THIS machine run a `route.route()` mechanism with a tool the board sweeper's allowlist could hold? `plugin:<name>` and
+    `connector` are taken as runnable (whether the plugin is installed, or the connector connected, is not probed here: the
+    connector's is the preflight's, per dispatch). `chrome` needs `caps["chrome"]`. `browser` needs `caps["pane"]`, the Browser
+    PANE probe (`whoami.probe_with_pane()`), NOT `caps["browser"]`: `whoami._has_browser()` falls back to `_has_chrome()`, so a
+    machine with only the Claude in Chrome extension reports `browser=True` and would dispatch a sweeper with no pane tool (dev
+    #811 / public #170, N2). A `caps` without `pane` reads as no pane, loudly. `feed:<vendor>` is not a mechanism the sweeper acts on."""
+    if mechanism.startswith("plugin:") or mechanism == "connector":     # whether a connector is connected is the preflight's, per dispatch (0.96.0)
         return True
     if mechanism == "browser":
         return bool(caps.get("pane"))
@@ -362,7 +358,7 @@ def _runnable(mechanism, caps):
     """Can the BOARD SWEEPER use a `route.route()` mechanism on THIS machine: the machine can run it
     (`_capable`) AND `SWEEPER_MECHANISMS` names it (dev #811 / public #170, N2). A mechanism the
     machine has but the sweeper holds no tool for (`chrome`) is not runnable."""
-    return mechanism.split(":", 1)[0] in SWEEPER_MECHANISMS and _capable(mechanism, caps)
+    return mechanism.split(":", 1)[0] in SWEEPER_MECHANISMS + _cb.DISPATCH_MECHANISMS and _capable(mechanism, caps)
 
 
 def sweeper_filtered(channel, cfg, caps):
@@ -371,16 +367,16 @@ def sweeper_filtered(channel, cfg, caps):
     when there are none. A channel with no runnable mechanism and a non-empty answer here is stuck
     because of `SWEEPER_MECHANISMS`; one with `[]` is stuck because the capability itself is absent.
     `route.RouteError` from an unreadable preference or access propagates, as in `board_worklist`."""
-    import route as _route
+    _route = _route_module()
     requirement, _legacy = _route.parse_access(channel.get("access"))
     mechs = _route.route(requirement, _route.preference(cfg), channel.get("id"), cfg)
     return [m for m in mechs if _capable(m, caps) and not _runnable(m, caps)]
 
 
-# dev #830 / public #180 (C6, owner ruling O2) -- WHO OWNS a channel. The board-sweeper's worklist must not hold a surface
-# another agent owns (LinkedIn saved-jobs and the LinkedIn job search belong to `linkedin-runner`, which has its own quota,
-# pane lock and hidden-mode rules). An "elsewhere" entry is a `swept-board` catalog entry whose `route_by` is not
-# `board-sweeper`.
+# dev #830 / public #180 (C6, owner ruling O2) -- WHO OWNS a channel. The board-sweeper's worklist must not hold a surface another agent owns
+# (LinkedIn saved-jobs and the LinkedIn job search belong to `linkedin-runner`: its own quota, pane lock and hidden-mode rules). An
+# "elsewhere" entry is a `swept-board` catalog entry whose `route_by` is neither `board-sweeper` nor `connector-sweeper` (0.96.0: a
+# connector board IS board-step work, handed out by `searching/connector_batches.py`).
 _ELSEWHERE = {"path": None, "entries": None}
 _TWO_LEVEL_SUFFIX_HEAD = ("co", "com", "org", "net", "gov", "ac", "edu")
 
@@ -411,7 +407,7 @@ def _elsewhere_entries(strict=False):
             raise
         return []
     got = [e for e in doc["entries"] if e.get("kind") == "swept-board"
-           and e.get("route_by") not in (None, "board-sweeper") and not _cc.is_retired(e)]
+           and e.get("route_by") not in (None, "board-sweeper", "connector-sweeper") and not _cc.is_retired(e)]
     _ELSEWHERE.update(path=_cc.CATALOG_PATH, entries=got)
     return got
 
@@ -428,12 +424,11 @@ def owner_elsewhere(channel, entries):
                    `linkedin`).
 
     ⚠️ `host-label` CLASSIFIES BY A NAME, which the rulebook's trap 8 forbids. The OWNER ALLOWED IT on 2026-11-12 (O2,
-    design-coverage-regressions.md section 2.6) as a stated exception, because no host-based form exists: a channel row
-    stores a host only in `board_hosts`, legal only on `manual-candidate` rows, so a user-made LinkedIn saved-jobs row
-    carries no field that names the site. The condition of the exception: every channel excluded this way is printed
-    (`OWNED BY <agent>` with its id and `[host-label]` in the run summary and the listing), so a false match is visible
-    and the user renames or links the row. A LinkedIn row NOT named `linkedin-*` and not linked is still in the board
-    sweep and nothing is printed for it. A hand row's `query_template` is not read for a host."""
+    design-coverage-regressions.md section 2.6) as a stated exception, because no host-based form exists: a channel row stores
+    a host only in `board_hosts`, legal only on `manual-candidate` rows, so a user-made LinkedIn saved-jobs row carries no field
+    that names the site. The condition: every channel excluded this way is printed (`OWNED BY <agent>` with its id and
+    `[host-label]`), so a false match is visible and the user renames or links the row. A LinkedIn row NOT named `linkedin-*`
+    and not linked stays in the board sweep, unprinted. A hand row's `query_template` is not read for a host."""
     cid = str(channel.get("id") or "")
     linked = channel.get("channel_catalog_entry")
     for e in entries:
@@ -452,15 +447,12 @@ def owner_elsewhere(channel, entries):
 
 
 def _board_admissible_base(c):
-    """dev #785 (design-sourcing-schedule.md §5.2) -- the ONE predicate for "is this channel
-    board-sweeper work", by FIELD: `(admitted, warning)`. A channel is admitted exactly when (1) its
-    `type` is `job-board`, `aggregator` or `company-site`; (2) its `relationship_status` is not
-    `retired`; and (3) `route.parse_access(access)` succeeds and is not in `route.NOT_BROWSABLE`
-    (`human`, `n/a`, `manual-candidate`). An UNREADABLE `access` is not admitted and carries a printable
-    `warning` (named, never silently dropped); every other refusal has `warning` None. `board_worklist`
-    (rules 1-3) and `schedule_due` (which channels the sweep schedule gates) both call this, so "what the
-    sweeper is offered" and "what the schedule gates" cannot drift apart; `posture._career_pages` (the
-    share line's population) calls it too, by a lazy import."""
+    """dev #785 (design-sourcing-schedule.md §5.2) -- the ONE predicate for "is this channel board-sweeper work", by FIELD:
+    `(admitted, warning)`. A channel is admitted exactly when (1) its `type` is `job-board`, `aggregator` or `company-site`; (2) its
+    `relationship_status` is not `retired`; and (3) `route.parse_access(access)` succeeds and is not in `route.NOT_BROWSABLE` (`human`,
+    `n/a`, `manual-candidate`). An UNREADABLE `access` is not admitted and carries a printable `warning` (named, never silently
+    dropped); every other refusal has `warning` None. `board_worklist` (rules 1-3) and `schedule_due` both call this, so "what the
+    sweeper is offered" and "what the schedule gates" cannot drift apart; `posture._career_pages` calls it too, by a lazy import."""
     import route as _route
     if c.get("type") not in BOARD_TYPES or c.get("relationship_status") == "retired":
         return False, None
@@ -588,12 +580,11 @@ def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
 
 
 def board_worklist(chans, companies, recs, cfg, today, caps, *, sched, attended=False):
-    """dev #770-4 -- the ONE definition of board-sweeper work, by FIELD. A channel is in it exactly
-    when (1) its `type` is `job-board`, `aggregator` or `company-site`; (2) its `relationship_status`
-    is not `retired`; (3) `route.parse_access(access)` is not in `route.NOT_BROWSABLE` (`human`,
-    `n/a`, `manual-candidate`) -- rules 1-3 are `_board_admissible`; (4) `review_rows()` says `due`,
-    or `feed_review()` says `due` (a board-code feed failure); and (5) `feed_review()` does not say
-    `covered` today. (4) and (5) are `due_state()`'s, shared with the printed queue.
+    """dev #770-4 -- the ONE definition of board-sweeper work, by FIELD. A channel is in it exactly when (1) its `type` is `job-board`,
+    `aggregator` or `company-site`; (2) its `relationship_status` is not `retired`; (3) `route.parse_access(access)` is not in
+    `route.NOT_BROWSABLE` (`human`, `n/a`, `manual-candidate`) -- rules 1-3 are `_board_admissible`; (4) `review_rows()` says `due`, or
+    `feed_review()` says `due` (a board-code feed failure); and (5) `feed_review()` does not say `covered` today. (4) and (5) are
+    `due_state()`'s, shared with the printed queue. A connector board (access `connector`, 0.96.0) is a board: all five rules hold.
 
     dev #785 (design-sourcing-schedule.md §5.2): and (6) its pass is OPEN today -- `schedule_due`
     decides that, from `sched` (`posture.sweep_schedule`'s `{kind: K}`), a REQUIRED keyword argument:
@@ -644,14 +635,11 @@ def sweep_kind(channel):
 
 
 def _agent_budget(p, name, attended=False):
-    """`max_agents_per_run` of posture `p` as `(ok, line)`: the board sweep is up to `max_agents_per_run`
-    `board-sweeper` dispatches of one bounded batch each (dev #830 / public #180, owner ruling O1: each batch counts as
-    ONE agent, so economy's "one agent per run" and ADR-008's bound stay true as written), so on the UNATTENDED path a
-    value below 1 means no sweep (a budget the posture sets for runs nobody is watching). The explicit attended form (dev #770, owner intent: posture levels
-    govern only how often UNATTENDED runs search; `minimal` is the level where the user searches by
-    hand) needs at least one agent whatever the posture caps, so `minimal`'s 0 does not stop
-    `/jobsearch:search attended`. A value that is not an integer is unreadable either way: `ok` is
-    None and the caller refuses, never reads it as a budget."""
+    """`max_agents_per_run` of posture `p` as `(ok, line)`: the board sweep is up to `max_agents_per_run` dispatches of one bounded batch
+    each (dev #830 / public #180, owner ruling O1: each batch counts as ONE agent, so economy's "one agent per run" and ADR-008's bound
+    stay true as written), so on the UNATTENDED path a value below 1 means no sweep. The explicit attended form (dev #770: posture levels
+    govern only how often UNATTENDED runs search) needs at least one agent whatever the posture caps, so `minimal`'s 0 does not stop
+    `/jobsearch:search attended`. A value that is not an integer is unreadable either way: `ok` is None and the caller refuses."""
     mx = p.get("max_agents_per_run") if isinstance(p, dict) else None
     if not isinstance(mx, int) or isinstance(mx, bool):
         return None, "max_agents_per_run unreadable on posture %s (%r)" % (name, mx)
@@ -667,10 +655,9 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
     per dispatched kind (its `sweep` field names the kind) in the same call. Returns
     `(exit_code, lines)`.
 
-    The two kinds are `company` (employer career pages, `company-site`, on `company_days`) and
-    `board` (job boards and aggregators, on `board_days`). Each is decided against its own days and
-    its own last-spent slot (`posture.board_spent_on(recs, kind)`), so a Monday company sweep never
-    spends Tuesday's board slot, or the reverse.
+    The two kinds are `company` (employer career pages, `company-site`, on `company_days`) and `board` (job boards and aggregators,
+    connector boards included, on `board_days`). Each is decided against its own days and its own last-spent slot
+    (`posture.board_spent_on(recs, kind)`), so a Monday company sweep never spends Tuesday's board slot, or the reverse.
 
       0  dispatch: at least one kind's gate holds and its worklist has a channel this machine can
          run. Its row is appended BEFORE this returns; if a row cannot be written the answer is 3
@@ -766,9 +753,8 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
         return 3, ["BOARD DISPATCH refused: %s" % why]
     if budget is False:
         return 1, ["BOARD DISPATCH no %s" % "; ".join("%s: %s" % (k, why) for k, _c, _g, _m in due)]
-    # dev #811 / public #170 (design §5.3): every id of THIS call's combined worklist, in the order it
-    # is printed. Every `dispatched` row the call writes carries the same list, so the sweeper's
-    # hand-back is checked against what it was handed (`journal.board_worklist` reads the latest row's).
+    # dev #811 / public #170 (design §5.3): every id of THIS call's combined worklist, in the order it is printed. Every `dispatched` row the
+    # call writes carries the same list, so the hand-back is checked against what was handed out (`journal.board_worklist` reads the latest row's).
     channels = list(dict.fromkeys(r[0]["id"] for _k, _c, _g, m in due for r in m))
     # dev #830 / public #180 (C6, O2): what the worklist LEFT OUT because another agent owns it, from the same due
     # channels the schedule offered, so the summary can print `OWNED BY <agent>` and a false match is visible.
@@ -809,9 +795,8 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
     return 0, lines
 
 
-# dev #830 / public #180 (C4) -- the board loop's two named constants. BOTH are OURS and UNDETERMINED until the `batch` rows
-# are measured: no probe has timed a sweeper batch, so neither is a measured fact. The batch CAP is not a constant: each
-# batch counts as one agent against the posture's `max_agents_per_run` (owner ruling O1).
+# dev #830 / public #180 (C4) -- the board loop's two named constants, OURS and UNDETERMINED until the `batch` rows are measured. The batch
+# CAP is not a constant: each batch counts as one agent against the posture's `max_agents_per_run` (owner ruling O1).
 BOARD_SWEEP_BUDGET_S = 3600      # UTC seconds from batch 1 to the next call; checked BETWEEN batches, so the loop's wall
                                  # time is at most this plus the longest single batch
 BOARD_BATCH_QUERIES = 24         # searches one sweeper dispatch is sized to (size = this // (titles x postures), min 1)
@@ -842,18 +827,21 @@ def _attempt_ordinals(recs):
     return out
 
 
-def _browser_stop(recs, run_id, batches):
+def _batch_events(recs, run_id):
+    """`{batch: roles event}` of the run's board batches; a re-submission supersedes within its batch."""
+    return {e["batch"]: e for e in recs if e.get("event") == "roles" and e.get("surface") == "board" and e.get("run_id") == run_id
+            and isinstance(e.get("batch"), int) and e["batch"] >= 1}
+
+
+def _browser_stop(recs, run_id, batches, connector_ids=()):
     """True when the TRAILING ids handed out (in hand-out order, only those whose batch has a `roles` event) are at least
     two in a row, each `not-attempted` with `browser-unavailable`: the browser is gone for the whole pass, so the loop
     stops. A reached id, an unreachable id, or an id not attempted for another reason ends the count. Size-1 batches need
-    two such ids, so one id's missing browser never stops a pass."""
-    by_batch = {}
-    for e in recs:
-        if e.get("event") == "roles" and e.get("surface") == "board" and e.get("run_id") == run_id \
-                and isinstance(e.get("batch"), int) and e["batch"] >= 1:
-            by_batch[e["batch"]] = e                       # a re-submission supersedes within its batch
+    two such ids, so one id's missing browser never stops a pass. A CONNECTOR batch (a connector-routed id's first hand-out,
+    or an id with a connector reason code) neither counts nor ends the count (0.96.0, `searching/connector_batches.py`)."""
+    by_batch = _batch_events(recs, run_id)
     trailing = 0
-    for n, chans in reversed(batches):
+    for n, chans in reversed(_cb.browser_stop_batches(batches, connector_ids, by_batch)):
         ev = by_batch.get(n)
         if ev is None:
             break
@@ -861,38 +849,55 @@ def _browser_stop(recs, run_id, batches):
         for cid in reversed(chans):
             if na.get(cid) == "browser-unavailable":
                 trailing += 1
-            else:
+            elif na.get(cid) not in _cb.CONNECTOR_CODES:
                 return trailing >= 2
     return trailing >= 2
 
 
-def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False):
+def _route_module():
+    """`route`, an entry point, imported on first use: ONE import site for the two callers that need it (0.96.0)."""
+    import route
+    return route
+
+
+def _connector_routes(chans, cfg, worklist):
+    """`(ids whose route prints `connector` first, those that also have a browser mechanism)` among the worklist's channels (0.96.0, dev 784);
+    `chans` None is no channel rows, so none is."""
+    _route = _route_module()
+    pref, out, browser = _route.preference(cfg), set(), set()
+    for c in chans or ():
+        if c.get("id") in worklist:
+            mechs = _route.route(_route.parse_access(c.get("access"))[0], pref, c["id"], cfg)
+            if mechs[:1] == ["connector"]:
+                out.add(c["id"])
+                browser.update([c["id"]] if {"browser", "chrome"} & {m.split(":")[0] for m in mechs[1:]} else [])
+    return out, browser
+
+
+def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False, chans=None):
     """dev #830 / public #180 (C4; design-coverage-regressions.md section 2.4) -- `channels_due.py --board-batch`: the
     NEXT bounded slice of the run's stored board worklist, or the loop's end. Returns `(exit_code, lines)` and writes the
     `pass board batch` / `batch-end` rows itself (`dry_run` writes nothing).
 
-    ORDER OF CHECKS (round-2 S2): (1) the worklist on record; (2) a TERMINAL row already written -> its line again,
-    nothing written, exit 1 (every terminal call is idempotent); (3) nothing remains -> `done`; (4) the PASS-WIDE STOP
-    (the browser: at least two trailing ids `not-attempted browser-unavailable`) -> `stopped`; (5) the CAP and the TIME
-    budget -> `budget-spent`; (6) the batch. The pass-wide stop is checked BEFORE the cap, so on economy (cap 1) a batch
-    that came back all `browser-unavailable` reads `stopped: browser-unavailable`, never `budget-spent`. There is no
-    route load and no `route-refused` pass-wide stop (round-2 M6): `--board-decision` already refuses an unreadable route
-    preference before it writes the `dispatched` row this verb reads, so a stop here could only fire if config.json were
-    edited between the two calls. `route-refused` stays the sweeper's per-id reason.
+    ORDER OF CHECKS (round-2 S2): (1) the worklist on record; (2) a TERMINAL row already written -> its line again, nothing
+    written, exit 1 (every terminal call is idempotent); (3) nothing remains -> `done`; (4) the PASS-WIDE STOP (the browser: at
+    least two trailing ids `not-attempted browser-unavailable`) -> `stopped`; (5) the CAP and the TIME budget -> `budget-spent`;
+    (6) the batch. The stop is checked BEFORE the cap, so on economy (cap 1) an all-`browser-unavailable` batch reads `stopped:
+    browser-unavailable`, never `budget-spent`. There is no route load and no `route-refused` pass-wide stop (round-2 M6):
+    `--board-decision` refuses an unreadable route preference before it writes the `dispatched` row this verb reads.
 
-    EXIT 0 prints `BOARD BATCH n of k` and `  batch: <ids>` (plus `BOARD BATCH n-1 has no accepted ROLES block` when the
-    previous batch has none). EXIT 1 prints one of `BOARD BATCH done (...)`, `BOARD BATCH budget-spent remaining=<r>
-    (cap <c> | time <s>s)`, `BOARD BATCH stopped: <code> remaining=<r>`. EXIT 3 prints `BOARD BATCH refused: <why>` and
-    writes nothing: an unreadable journal, titles, posture or `--now`, never read as `done`.
+    EXIT 0 prints `BOARD BATCH n of k` (plus ` route=connector` for a connector board, handed out ALONE, 0.96.0) and `  batch: <ids>`
+    (plus `BOARD BATCH n-1 has no accepted ROLES block` when the previous batch has none). EXIT 1 prints `BOARD BATCH done (...)`,
+    `budget-spent remaining=<r> (cap <c> | time <s>s)` or `stopped: <code> remaining=<r>`. EXIT 3 prints `BOARD BATCH refused: <why>`
+    and writes nothing: an unreadable journal, titles, posture, route or `--now`, never read as `done`.
 
     An id is handed out ONCE per run, whatever its hand-back said, so batches are disjoint and the loop ends within
-    `ceil(len(worklist) / size)` calls. The CAP is `max_agents_per_run` of the run's posture (owner O1: each batch is one
-    agent). The TIME budget `BOARD_SWEEP_BUDGET_S` is measured in UTC from batch 1's `t0_utc` to `now` (an aware
-    datetime), so a DST change cannot make 70 real minutes read as 10. SIZE is `max(1, BOARD_BATCH_QUERIES // (titles x
-    postures))` where `titles` is the profile's `targets.titles` (what `profile.py` prints and the sweeper queries; the
-    sweeper does not read the active search plans) and `postures` is 2 when the profile has commute anchors, else 1 (the
-    geographies `journal.jobsearch_geos` names). With no titles the size is undefined: exit 3 `no titles`.
-    ORDER of the remaining ids: never attempted first, then the oldest attempt (`_attempt_ordinals`), then worklist order."""
+    `ceil(len(worklist) / size)` calls; the one exception is a connector board with a browser access (Indeed): when its connector
+    batch comes back as anything but an accepted block that read it, it is handed out again as a browser batch
+    (`connector_batches.fallback_ids`, within the same cap and time). The CAP is `max_agents_per_run` (owner O1: each batch is one
+    agent). The TIME budget `BOARD_SWEEP_BUDGET_S` runs in UTC from batch 1's `t0_utc` to `now` (an aware datetime). SIZE is
+    `max(1, BOARD_BATCH_QUERIES // (titles x postures))` (`targets.titles`; postures 2 with commute anchors, else 1); no titles:
+    exit 3. ORDER of the remaining ids: never attempted first, then the oldest attempt (`_attempt_ordinals`), then worklist order."""
     import journal as _journal
     if not isinstance(run_id, str) or not run_id:
         return 3, ["BOARD BATCH refused: --run <id> is required"]
@@ -909,7 +914,11 @@ def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False):
     batches, handed, term = b["batches"], b["handed"], b["terminal"]
     if term is not None:
         return 1, [_board_batch_line(term, worklist, handed, len(batches))]
-    remaining = [c for c in worklist if c not in set(handed)]
+    try:
+        cids, bids = _connector_routes(chans, cfg, worklist)
+    except Exception as e:                                       # noqa: BLE001 -- route.RouteError
+        return 3, ["BOARD BATCH refused: the route cannot be read (%s)" % e]
+    remaining = [c for c in worklist if c not in set(handed)] + _cb.fallback_ids(batches, _batch_events(recs, run_id), cids, bids)
 
     def end(state, code, line):
         if not dry_run:
@@ -924,7 +933,7 @@ def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False):
     if not remaining:
         return end("done", None, "BOARD BATCH done (%d of %d handed out in %d batches)"
                    % (len(handed), len(worklist), len(batches)))
-    if _browser_stop(recs, run_id, batches):
+    if _browser_stop(recs, run_id, batches, cids):
         return end("stopped", "browser-unavailable",
                    "BOARD BATCH stopped: browser-unavailable remaining=%d" % len(remaining))
     if p_err or not isinstance(p, dict):
@@ -952,11 +961,11 @@ def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False):
     order = _attempt_ordinals(recs)
     pos = {c: i for i, c in enumerate(worklist)}
     ranked = sorted(remaining, key=lambda c: (c in order, order.get(c, -1), pos[c]))
-    take = ranked[:size]
+    take, alone = _cb.pick(ranked, cids, set(handed), size)
     n = len(batches) + 1
-    planned = n + (len(remaining) - len(take) + size - 1) // size
+    planned = n + _cb.batches_needed([c for c in remaining if c not in take], cids, set(handed), size)
     t0_utc = (t0 if t0 is not None else now).astimezone(datetime.timezone.utc).isoformat()
-    lines = ["BOARD BATCH %d of %d" % (n, planned), "  batch: %s" % ", ".join(take)]
+    lines = ["BOARD BATCH %d of %d%s" % (n, planned, " " + _cb.ROUTE_LABEL if alone else ""), "  batch: %s" % ", ".join(take)]
     if batches and (n - 1) in b["open_batches"]:
         lines.insert(1, "BOARD BATCH %d has no accepted ROLES block" % (n - 1))
     if not dry_run:
@@ -989,7 +998,7 @@ def _board_batch_cli(args):
     else:
         now = datetime.datetime.now(datetime.timezone.utc)
     _name, p, err = _posture.load(ROOT)
-    code, lines = board_batch(recs, args.run, load_cfg(), p, err, now, root=ROOT, dry_run=args.dry_run)
+    code, lines = board_batch(recs, args.run, load_cfg(), p, err, now, root=ROOT, dry_run=args.dry_run, chans=load())
     for line in lines:
         print(line)
     return code
@@ -1051,15 +1060,13 @@ def main():
     ap.add_argument("--yield-since", metavar="YYYY-MM-DD",
                     help="report sightings per channel since this date (trial-yield decision)")
     ap.add_argument("--board-decision", action="store_true",
-                    help="dev #770-4 / O4: decide, per sweep kind (company career pages on "
-                         "company_days, job boards and aggregators on board_days), whether a board "
-                         "sweep starts, and WRITE one `pass board dispatched` row per dispatched "
-                         "kind in the same call. Prints BOARD DISPATCH yes <kinds>|no <reasons> and "
-                         "the worklist ids. Exit 0 dispatch, 1 not today, 3 refused (unreadable "
-                         "posture/company_days/board_days/journal, or no --run).")
+                    help="dev #770-4 / O4: decide, per sweep kind (company career pages on company_days, job boards and aggregators on "
+                         "board_days), whether a board sweep starts, and WRITE one `pass board dispatched` row per dispatched kind in the same "
+                         "call. Prints BOARD DISPATCH yes <kinds>|no <reasons> and the worklist ids. Exit 0 dispatch, 1 not today, 3 refused "
+                         "(unreadable posture/company_days/board_days/journal, or no --run).")
     ap.add_argument("--board-batch", action="store_true",
-                    help="dev #830 / public #180: the next bounded batch of the run's stored board worklist (needs "
-                         "--run), or the loop's end. Exit 0 prints `  batch: <ids>` for ONE board-sweeper dispatch; "
+                    help="dev #830 / public #180: the next bounded batch of the run's stored board worklist (needs --run), or the loop's end. "
+                         "Exit 0 prints `  batch: <ids>` for ONE dispatch (`route=connector` on the header: a connector-sweeper, 0.96.0); "
                          "exit 1 prints `BOARD BATCH done|budget-spent|stopped ...`; exit 3 refuses.")
     ap.add_argument("--now", metavar="ISO",
                     help="with --board-batch: the current time WITH a UTC offset (default: the real UTC clock).")
@@ -1068,14 +1075,11 @@ def main():
     ap.add_argument("--dry-run", action="store_true",
                     help="with --board-decision: print the answer, write nothing.")
     ap.add_argument("--attended", action="store_true",
-                    help="with --board-decision: the run was started with the EXPLICIT attended "
-                         "form (/jobsearch:daily-run attended); lifts the weekday schedule, never "
-                         "the worklist. Never inferred. Its rows carry `attended: true` and spend "
-                         "no scheduled slot.")
+                    help="with --board-decision: the run was started with the EXPLICIT attended form (/jobsearch:daily-run attended); "
+                         "lifts the weekday schedule, never the worklist. Never inferred. Its rows carry `attended: true`, spend no slot.")
     ap.add_argument("--kind", choices=("company", "board"),
-                    help="with --board-decision: decide only this sweep kind (company career pages, "
-                         "or job boards and aggregators); /jobsearch:search companies|boards. "
-                         "Omitted: both.")
+                    help="with --board-decision: decide only this sweep kind (company career pages, or job boards and aggregators); "
+                         "/jobsearch:search companies|boards. Omitted: both.")
     args = ap.parse_args()
 
     if args.board_decision:
@@ -1118,12 +1122,10 @@ def main():
     today = as_date(args.today) or datetime.date.today()
     print("Channel review queue — as of %s\n" % today.isoformat())
 
-    # dev #751 -- company feeds. A channel the feed covered TODAY is not listed for the browser (the
-    # feed is its review); one whose feed failed with a BOARD code is listed DUE whatever its
-    # cadence; a host failure, or a single budget-exhausted, keeps the cadence (dev #820: a budget-exhausted
-    # on two polls running is DUE like a board failure). A `manual-candidate` channel is never in the
-    # board worklist: it is a task for the candidate, printed apart below. dev #770-4: the
-    # classification itself is `due_state()`, the one definition `board_worklist()` shares.
+    # dev #751 -- company feeds. A channel the feed covered TODAY is not listed for the browser (the feed is its review); one whose feed
+    # failed with a BOARD code is DUE whatever its cadence; a host failure, or a single budget-exhausted, keeps the cadence (dev #820: two
+    # in a row is DUE). A `manual-candidate` channel is never in the board worklist: a task for the candidate, printed apart below.
+    # dev #770-4: the classification is `due_state()`, the one definition `board_worklist()` shares.
     import journal as _journal
     _journal_warning = None
     try:
@@ -1134,12 +1136,10 @@ def main():
         _recs = []
     _cfg = load_cfg()
     _companies = load_companies()
-    # dev #785 / public #167 (design-sourcing-schedule.md §5.1, §7): the SWEEP SCHEDULE is read once, here,
-    # and `schedule_due` is the one owner of "due TODAY, given its pass" -- the same answer
-    # `--board-decision` and `board_worklist` take. An unreadable posture, days, `company_split`,
-    # `split_days` or journal is a SCHEDULE UNREADABLE section below, never a non-zero exit: this listing
-    # is advisory (RULEBOOK.md, the daily-run hygiene paragraph) and REPORTS; `--board-decision`
-    # is the gate that refuses (exit 3).
+    # dev #785 / public #167 (design-sourcing-schedule.md §5.1, §7): the SWEEP SCHEDULE is read once, here, and `schedule_due` is the one
+    # owner of "due TODAY, given its pass" -- the answer `--board-decision` and `board_worklist` take. An unreadable posture, days,
+    # `company_split`, `split_days` or journal is a SCHEDULE UNREADABLE section below, never a non-zero exit: this listing is advisory
+    # (RULEBOOK.md, the daily-run hygiene paragraph); `--board-decision` is the gate that refuses (exit 3).
     import posture as _posture
     _pname, _pdict, _perr = _posture.load(ROOT)
     if _journal_warning:

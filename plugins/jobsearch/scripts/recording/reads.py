@@ -6,6 +6,8 @@ Capability module of record.py (an entry point over `recording/`)."""
 
 import json
 import re
+import _setting_words
+from capture_identity import identity as _identity
 from journaling.pins import pin_missing_line
 from recording import profile_paths as _paths
 from recording.body_evidence import body_refusal
@@ -125,11 +127,6 @@ def _default_lean(r, on_iso, profile=None, company=None):
     return {"lean": choice, "line": line.strip(), "on": on_iso, "signals": hits}
 
 
-_SET_REMOTE = ("remote", "telecommut", "work from home", "work-from-home", "wfh", "work from anywhere")
-_SET_HYBRID = ("hybrid",)
-_SET_ONSITE = ("on-site", "onsite", "on site", "in-office", "in office", "in-person", "in person")
-
-
 def type_from_setting(declared, primary):
     """`(location.type | None, inferred)` for a work-setting text read off a JD (OURS; the validator requires a
     `location.type` beside any declared setting except `none stated`).
@@ -144,9 +141,7 @@ def type_from_setting(declared, primary):
     text = str(declared or "").casefold()
     if text.strip() == "none stated":
         return ("onsite", True) if _places.parse_place(primary) else (None, False)
-    remote = any(w in text for w in _SET_REMOTE)
-    hybrid = any(w in text for w in _SET_HYBRID)
-    onsite = any(w in text for w in _SET_ONSITE)
+    remote, hybrid, onsite = _setting_words.carries(text)           # dev 1118: the words live in `_setting_words`, shared with the screen
     if hybrid:
         return ("unresolved" if remote else "hybrid"), False
     if remote and onsite:
@@ -159,10 +154,10 @@ def type_from_setting(declared, primary):
 
 
 def _evidence_names_role(quote, row, company):
-    """N16 (design section 17): a render read must quote its OWN role. True when the normalised quote shares at least
-    one word with the opportunity's title or its company's name. A page of another role (a wrong tab) shares none."""
-    names = _words(row.get("title")) | _words((company or {}).get("name")) | _words(row.get("company_id"))
-    return bool(_words(quote) & names)
+    """N16 (design section 17), tightened by dev 1116 (0.96.0): a read must quote its OWN role. True when the quote names the company
+    AND shares a word with the title (`capture_identity.identity.page_names_role`); it was one word of either, so another company's page
+    for a same-title role passed. A page of another role (a wrong tab) fails on the title, another company's page on the company."""
+    return _identity.page_names_role(quote, row, company)
 
 
 def _closed_status_hit(text, status_text=False):
@@ -566,8 +561,8 @@ def _jd_read_mutation(args, rec):
         failed_evidence.update(_failed_page_evidence(args, via, outcome))
         # (after the page-result requirement, which is the older, more basic refusal)
         if via == "render" and outcome == "closed" and not _evidence_names_role(evidence, rec, company):
-            raise _Usage("a rendered `closed` must name this role: the evidence shares no word of three or more letters "
-                         "with the title %r or the company %r, so it may be another role's page (a wrong tab). Quote this "
+            raise _Usage("a rendered `closed` must name this role: the evidence must share a word of three or more letters "
+                         "with the title %r AND name the company %r, so it may be another role's page (a wrong tab). Quote this "
                          "role's title with the status words, or record `read-failed --via render --outcome render-failed "
                          "--evidence \"quote did not match the role\"`"
                          % (rec.get("title"), (company or {}).get("name") or rec.get("company_id")))
@@ -613,8 +608,8 @@ def _jd_read_mutation(args, rec):
         if status_text is None:
             print("status-text absent: the closed-status check ran on --evidence only")
     if via != "candidate" and not _evidence_names_role(evidence, rec, company):
-        raise _Usage("evidence does not name this role: the quote shares no word of three or more letters with "
-                     "the title %r or the company %r. A wrong tab is not a read -- record `read-failed --outcome "
+        raise _Usage("evidence does not name this role: the quote must share a word of three or more letters with "
+                     "the title %r AND name the company %r. A wrong tab is not a read -- record `read-failed --outcome "
                      "render-failed --evidence \"quote did not match the role\"`"
                      % (rec.get("title"), (company or {}).get("name") or rec.get("company_id")))
     provenance = "candidate" if via == "candidate" else "jd"

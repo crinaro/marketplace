@@ -77,11 +77,12 @@ from migrations import (
     m_0_93_0_word_round_trip,
     m_0_94_0_role_first,
     m_0_95_0_letter_entries,
+    m_0_96_0_records_and_routes,
 )
 from migrations.stamp import engine_version, read_stamp, ver
 from migrations.stores import STORE_INTRODUCED
-from migrations.support_pins import (DECISION_SURFACE_PIN, NETWORK_FIRST_PIN, ROLE_FIRST_PIN, WORD_ROUND_TRIP_PIN, _decision_surface_pin_lost,
-                                     _network_first_pin_needed, _role_first_pin_lost, _word_round_trip_pin_lost)
+from migrations.support_pins import (DECISION_SURFACE_PIN, NETWORK_FIRST_PIN, RECORDS_PIN, ROLE_FIRST_PIN, WORD_ROUND_TRIP_PIN, _decision_surface_pin_lost,
+                                     _network_first_pin_needed, _records_pin_lost, _role_first_pin_lost, _word_round_trip_pin_lost)
 
 
 MIGRATIONS = (("0.4.0", m_0_4_0.m_0_4_0), ("0.13.0", m_0_13_0.m_0_13_0), ("0.14.0", m_0_14_0.m_0_14_0),
@@ -327,7 +328,11 @@ MIGRATIONS = (("0.4.0", m_0_4_0.m_0_4_0), ("0.13.0", m_0_13_0.m_0_13_0), ("0.14.
               # KEYED "0.94.0" (docs/design-role-first.md §11): 0.93.0 is the newest PUBLISHED release at the branch base (`jobsearch--v0.93.0` is tagged), so a
               # profile that installed it is stamped exactly "0.93.0" and pending_for()'s strict `<` fires this one. It runs LAST; its first write is the pin.
               ("0.94.0", m_0_94_0_role_first.m_0_94_0_role_first),
-              ("0.95.0", m_0_95_0_letter_entries.m_0_95_0_letter_entries))
+              ("0.95.0", m_0_95_0_letter_entries.m_0_95_0_letter_entries),
+              # KEYED "0.96.0" (docs/design-jobsearch-0.96.0.md 4): 0.95.4 is the newest PUBLISHED release at the branch base (`jobsearch--v0.95.4` is tagged), so a profile that
+              # installed it is stamped exactly "0.95.4" and pending_for()'s strict `<` fires this one. It runs LAST; its first write is the pin. `pending_for` also re-selects
+              # it for a lost 0.96.0 pin.
+              ("0.96.0", m_0_96_0_records_and_routes.m_0_96_0_records_and_routes))
 
 
 # Every value above must be a version key the MIGRATIONS registry actually knows, so a typo here
@@ -387,7 +392,8 @@ def pending_for(profile, engine=None):
                  and _word_round_trip_pin_lost(profile))
     role_lost = (ver(engine) >= ver(ROLE_FIRST_PIN) and ver(stamp) >= ver(ROLE_FIRST_PIN)
                  and _role_first_pin_lost(profile))
+    records_lost = (ver(engine) >= ver(RECORDS_PIN) and ver(stamp) >= ver(RECORDS_PIN) and _records_pin_lost(profile))
     return [v for v, _fn in MIGRATIONS
             if ver(stamp) < ver(v) <= ver(engine) or (pin_lost and v == NETWORK_FIRST_PIN)
             or (surface_lost and v == DECISION_SURFACE_PIN) or (word_lost and v == WORD_ROUND_TRIP_PIN)
-            or (role_lost and v == ROLE_FIRST_PIN)]
+            or (role_lost and v == ROLE_FIRST_PIN) or (records_lost and v == RECORDS_PIN)]

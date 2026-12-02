@@ -12,6 +12,7 @@ from recording.fit import FIT_USAGE
 from recording.fit_keys import FIT_KEY_USAGE, RETOPIC_USAGE
 from recording.reads import BATCH_OPS, CAPTURE_DEADLINE_S_DEFAULT, FETCH_DEADLINE_S_DEFAULT, JD_READ_OPS
 from recording.store_files import DEFAULT_WAIT, MESSAGES_WRITE_VERBS, PRESENCE_VERBS, STORES
+from validation.vocab import MESSAGE_KINDS
 
 
 # ⭐ public #103 — THE SINGLE SOURCE for every verb this CLI has. main()'s parser is built
@@ -324,13 +325,38 @@ def _core_arguments(ap):
     ap.add_argument("--subject", dest="subject", default=None,
                     help="received: the message's Subject line.")
     ap.add_argument("--body-file", dest="body_file", default=None,
-                    help="received: path to a file holding the body — never argv (an ATS "
+                    help="received / answered / touched (email): path to a file holding the body — never argv (an ATS "
                          "body is thousands of characters); written under the profile's own "
-                         "scratch, never /tmp.")
+                         "scratch, never /tmp. answered and touched need --source with it.")
     ap.add_argument("--source", dest="source_token", default=None,
                     help="received: provenance, e.g. gmail:<account>:<uid> — the id is minted "
                          "from this deterministically, so re-sending the same source is a "
-                         "no-op, never a duplicate.")
+                         "no-op, never a duplicate. answered / touched (email): the SENT message's "
+                         "tag (jobsearch 0.96.0); without it the placeholder row stays.")
+    # jobsearch 0.96.0 (records, design 2B): the parts of a received message beyond its body.
+    ap.add_argument("--commitment", dest="commitment", default=None,
+                    help="received --kind invite: the commitments id the invite became; the anchor is taken from it and its empty "
+                         "`source` is stamped with --source in the same locked write.")
+    ap.add_argument("--read-depth", dest="read_depth", default=None, choices=("preview", "thread"),
+                    help="received: how much of the message you read — `preview` (an inbox excerpt) or `thread` (opened in full).")
+    ap.add_argument("--upgrades", dest="upgrades", default=None, metavar="MESSAGE_ID",
+                    help="received --read-depth thread: replace THIS stored preview row (body and read_depth only) with the same message "
+                         "read in full. Refused, naming the failed check, unless exactly one stored row has that id and it is an inbound "
+                         "preview of the same person, source and date whose text the new body contains. With no --read-depth and one or more "
+                         "--attachment files it instead replaces that message's `not-fetched` attachment of the file's name with the saved "
+                         "file, and nothing else; --person, --source and --on are then optional and, when given, must match the row.")
+    ap.add_argument("--distinct", dest="distinct", action="store_true",
+                    help="received --read-depth thread: this is a DIFFERENT message from the stored previews that share its source, "
+                         "person and date; append it.")
+    ap.add_argument("--attachment", dest="attachments_in", action="append", default=None, metavar="FILE",
+                    help="received: copy a file the mail connector already saved into conversations/attachments/<message-id>/ "
+                         "and record it (repeatable).")
+    ap.add_argument("--as", dest="attachments_as", action="append", default=None, metavar="DECLARED_NAME",
+                    help="received --upgrades <id> --attachment <file>: the filename the message declared, when the saved file's name differs "
+                         "(one per --attachment, in order); without it the file's basename must be the declared name.")
+    ap.add_argument("--attachment-missing", dest="attachments_missing", action="append", default=None, metavar="NAME:TYPE[:STATE]",
+                    help="received: record an attachment that was not saved, as <name>:<content-type>[:not-fetched|not-fetchable]; "
+                         "the state defaults from the configured mail connector (repeatable).")
     ap.add_argument("--resolves", dest="resolves", default=None,
                     help="received: the applications.id this inbound message resolves "
                          "(ADR-029/030). Requires --resolved-by; the opp anchor is then "
@@ -443,8 +469,9 @@ def _sourcing_arguments(ap):
                     help="board-sighting: the ISO date you saw the role (default: today).")
     # jobsearch 0.76.0 (dev #769) channel-catalog flags (`--on` and `--dry-run` are the existing ones).
     ap.add_argument("--kind", dest="cc_kind", default=None,
-                    choices=("portfolio", "curated", "swept-board", "alert-sender"),
-                    help="channel-catalog add: turn on every non-retired entry of one kind in one write.")
+                    choices=("portfolio", "curated", "swept-board", "alert-sender") + MESSAGE_KINDS,
+                    help="channel-catalog add: turn on every non-retired entry of one kind in one write. received: `invite` records a "
+                         "calendar invite (with --commitment); no other kind belongs to received.")
     ap.add_argument("--attach", dest="cc_attach", default=None,
                     help="channel-catalog add <entry>: tie an EXISTING channel you already hold to the entry "
                          "(fills only its absent managed fields) instead of creating a second row for one board.")

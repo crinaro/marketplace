@@ -12,7 +12,9 @@ Two things are answered here and nowhere else:
                       events, a withdrawal) raises this instead of writing, and says which migration is pending. `pin_refusal` (a pin
                       ABOVE this engine) is a different refusal and stays `journal_file`'s.
 
-Nothing here WRITES the pin: that is `m_0_94_0_role_first` (design 11), which does it first.
+Nothing here WRITES the pin: that is `m_0_94_0_role_first` (design 11), which does it first. The same holds for `RECORDS_PIN` (0.96.0), written
+first by `m_0_96_0_records_and_routes`; `require_pin` takes the pin and the migration as arguments, so a 0.96.0 writer passes `RECORDS_PIN` and
+`RECORDS_MIGRATION` and the refusal names the right release.
 
 Capability module of `journal.py`. Python 3.9+, standard library only."""
 
@@ -24,6 +26,20 @@ from journaling.tables import JournalError
 
 ROLE_FIRST_PIN = "0.94.0"
 ROLE_FIRST_MIGRATION = "m_0_94_0_role_first"
+# jobsearch 0.96.0 (design-jobsearch-0.96.0.md 3, 4 step 1): the pin the records-and-routes release writes first. A writer of a 0.96.0 shape
+# (an invite row, an attachment, a `read_depth`) calls `require_pin(root, what, RECORDS_PIN, RECORDS_MIGRATION)` (an `opportunities.req_id` and a
+# `channels` row with `access: connector` are refused by the validator instead, `validation/records_pin.py`, final review F5), and an engine
+# of 0.86.0 to 0.95.4 stops at its first journal read on a profile carrying it. `m_0_96_0_records_and_routes` writes the pin (B6 owns it).
+RECORDS_PIN = "0.96.0"
+RECORDS_MIGRATION = "m_0_96_0_records_and_routes"
+# 0.96.0 final review F5: the journal's 0.96.0-only shapes (a `panel` page, a `retry` row, a connector reason in a `roles` event) are written
+# under RECORDS_PIN; the older shapes beside them keep ROLE_FIRST_PIN. Every connector code is a 0.96.0 word (`journaling/tables.py` REASONS).
+CONNECTOR_REASONS = frozenset({"connector-absent", "connector-elsewhere", "connector-ambiguous", "connector-unreachable", "grant-needed"})
+
+
+def need(new_shape):
+    """`(minimum, migration)` a journal writer passes to `require_pin`: the 0.96.0 pin for a 0.96.0-only shape, else the 0.94.0 one (F5)."""
+    return (RECORDS_PIN, RECORDS_MIGRATION) if new_shape else (ROLE_FIRST_PIN, ROLE_FIRST_MIGRATION)
 
 
 def _at(value):

@@ -5,6 +5,8 @@ Capability module of `validate_data.py` (S4a, moved unedited)."""
 
 import config_keys as _config_keys
 import re
+# The four tuples live in the core `_message_vocab.py` (jobsearch 0.96.0, G6: `mailparts/` reads them without joining the validator's cycle).
+from _message_vocab import ATTACHMENT_KEYS, ATTACHMENT_STATES, MESSAGE_KINDS, READ_DEPTHS
 
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -162,6 +164,9 @@ TRIGGER_KINDS = {"application", "reply", "elapsed", "manual", "introduction"}   
 # three deterministic tiers matched when a message resolves an application. Recorded so the
 # EVIDENCE for a status change is auditable later, not just the fact of the change.
 RESOLVED_BY = {"req-id", "url", "company-single"}
+# The four message-part tuples are the core `_message_vocab.py`'s (jobsearch 0.96.0, G6), imported at the top.
+# `opportunities[].req_id` (0.96.0, 2C.3): the employer's requisition id, a non-empty string of at most this many characters.
+REQ_ID_MAX = 80
 # A multi-step play ("part A sent, part B held until the connection is accepted") was a state
 # machine living in a markdown heading — nothing could query "which sequences are unblocked
 # today". sequence_id groups the steps; sequence_step orders them (int, 1-based). The HOLD on

@@ -27,14 +27,17 @@ the journal is at or after the start of `--run <id>` (`journaling.search_state.w
 import json
 import os
 
+import _root
 from browser_fallback import warning_hold
 
-MECHANISMS = ("plugin", "browser", "chrome")
+# jobsearch 0.96.0 (dev 784, design-jobsearch-0.96.0.md 2G.1): `connector` is a MECHANISM, an official claude.ai connector (Indeed, Dice, ZipRecruiter).
+MECHANISMS = ("connector", "plugin", "browser", "chrome")
 
-# The default order, used when the profile does not state one. In-app pane first because it is
-# in-process and needs no second application running; Chrome last because it depends on a real
-# browser being awake and signed in, which is the most fragile of the three.
-DEFAULT_PREFERENCE = ("plugin", "browser", "chrome")
+# The default order, used when the profile does not state one. The connector first for a board that has one (`order_for_channel`); then the in-app
+# pane, in-process and needing no second application; Chrome last because it depends on a real browser being awake and signed in.
+DEFAULT_PREFERENCE = ("connector", "plugin", "browser", "chrome")
+CONNECTOR = "connector"
+BROWSER_ALWAYS_KEY = "browser_always"       # `config.sourcing.browser_always`: channel ids swept by the browser every board day (CF-3)
 
 # False until P-C2 (design section 11) shows a BOUNDED result on every credential type an unattended
 # extension rung would run under. Flipping it is a release, with that output recorded. It is a module
@@ -84,14 +87,87 @@ def preference(cfg):
     if bad:
         raise RouteError("unknown mechanism(s) %s in config.sourcing.route_preference; "
                          "valid: %s" % (bad, ", ".join(MECHANISMS)))
+    browser_always(cfg)       # 0.96.0: a malformed `sourcing.browser_always` is refused HERE, with the route configuration, not mid-resolution
     return list(raw)
+
+
+_CATALOG_CACHE = {}
+
+
+def catalog_entries():
+    """The shipped channel catalog's entries (`CLAUDESEARCH_CHANNEL_CATALOG` or `<engine>/channel_catalog/channel_catalog.json`, the path
+    `channel_catalog.CATALOG_PATH` resolves), cached per (path, mtime, size). Unreadable is a `RouteError`: a connector route that cannot be
+    resolved must never read as a route that has none."""
+    path = os.environ.get("CLAUDESEARCH_CHANNEL_CATALOG") or os.path.join(_root.engine_root(), "channel_catalog", "channel_catalog.json")
+    try:
+        st = os.stat(path)
+        key = (path, st.st_mtime_ns, st.st_size)
+        if key not in _CATALOG_CACHE:
+            with open(path, encoding="utf-8") as fh:
+                _CATALOG_CACHE[key] = [e for e in json.load(fh)["entries"] if isinstance(e, dict)]
+        return _CATALOG_CACHE[key]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise RouteError("the channel catalog cannot be read (%s): which boards have a connector is unknown" % type(e).__name__)
+
+
+def connector_entry(channel_id):
+    """The `swept-board` catalog entry that has a `connector` block and whose `channel_id` is `channel_id`, else None. A hand row that
+    shares a catalog channel id is the same board (`channels_due.owner_elsewhere` reads it the same way)."""
+    return next((e for e in catalog_entries() if e.get("kind") == "swept-board" and isinstance(e.get("connector"), dict)
+                 and e.get("channel_id") == channel_id and not e.get("retired")), None)
+
+
+def browser_always(cfg):
+    """`config.sourcing.browser_always` as a list of channel ids (CF-3: an install that turned Indeed's browser sweep on keeps it every board
+    day). Absent is `[]`; anything but a list of non-empty strings is refused, never read as empty."""
+    v = (cfg.get("sourcing") or {}).get(BROWSER_ALWAYS_KEY)
+    if v is None:
+        return []
+    if not isinstance(v, list) or not all(isinstance(x, str) and x for x in v):
+        raise RouteError("config.sourcing.%s must be a list of channel ids, got %r" % (BROWSER_ALWAYS_KEY, v))
+    return list(v)
+
+
+def order_for_channel(mechs, requirement, channel_id, cfg):
+    """`route.route`'s mechanisms for one channel, with the connector placed (design 2G.3). Access `connector` is `[connector]` and never a browser
+    (K9 holds the data side). A channel with no connector block never prints `connector`. One with a block (Indeed) prints it FIRST and the
+    browser mechanisms after, in preference order (OD-1; CF-3: the browser sweep is the fallback only); a channel in `config.sourcing.browser_always`
+    prints the browser first and `connector` last, so it is swept by the browser every board day as in 0.95.4. `connector` absent from a stored
+    `route_preference` is honoured: the 0.96.0 migration adds it, so a profile that has not migrated routes as before."""
+    if requirement == CONNECTOR:
+        return [CONNECTOR]
+    if CONNECTOR not in mechs:
+        return mechs
+    rest = [m for m in mechs if m != CONNECTOR]
+    if connector_entry(channel_id) is None:
+        return rest
+    feeds = [m for m in rest if m.startswith("feed:")]
+    others = [m for m in rest if not m.startswith("feed:")]
+    return feeds + (others + [CONNECTOR] if channel_id in browser_always(cfg) else [CONNECTOR] + others)
+
+
+def set_browser_always(cfg, channel_id, state):
+    """`route.py --browser-always <channel> on|off` (CF-3, X9): list or unlist `channel_id` in `cfg`'s `sourcing.browser_always` and return the
+    line to print. Only a channel whose catalog entry has BOTH a connector block and a browser access can be listed (Indeed today); any other id,
+    and a state that is not `on` or `off`, is refused naming why. Validates before it writes; the caller saves."""
+    if state not in ("on", "off"):
+        raise RouteError("the state is `on` or `off`, got %r" % (state,))
+    entry = connector_entry(channel_id)
+    if entry is None:
+        raise RouteError("%r has no connector in the channel catalog, so there is no connector route for a browser sweep to take over from "
+                         "(only a board with a connector block and a browser access can be listed)" % (channel_id,))
+    if entry.get("access") == CONNECTOR:
+        raise RouteError("%r is reached only through its connector (access `connector`): it has no browser access to sweep by" % (channel_id,))
+    ids = [i for i in browser_always(cfg) if i != channel_id] + ([channel_id] if state == "on" else [])
+    cfg.setdefault("sourcing", {})[BROWSER_ALWAYS_KEY] = ids
+    return "%s: browser sweep every board day %s" % (channel_id, state)
 
 
 def fallback_chain(step, cfg):
     """The ordered rungs of one step's fallback chain (design section 4.1), terminal rung included.
 
     `browser` and `chrome` come in the order `config.sourcing.route_preference` gives them (a user who
-    put `chrome` first gets the extension as rung 1); `plugin` is dropped, because a site plugin is not
+    put `chrome` first gets the extension as rung 1); `plugin` and `connector` are dropped, because neither is
     a way to read a rendered page; a mechanism the user removed is not a rung. Then `fetch` for a
     LinkedIn posting read only, then `not-checked`. An unknown step kind or preference is refused, not
     guessed."""

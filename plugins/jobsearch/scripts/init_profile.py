@@ -50,14 +50,9 @@ DATA = os.path.join(ROOT, "data")
 # applied to a store instead of a file). `resume_variants.jsonl` stays deliberately absent here
 # (ADR-028, public #62: "legal-absent" — see design §28.3's corrected count) — this list is not
 # "every store", it is every store a fresh profile is BORN with.
-# ⭐ B2 (ADR-031 §28.1 item 2's own pattern, applied a second time): `applications.jsonl`/
-# `cover_letters.jsonl` join here and make_fixture.PLACEHOLDER_STORES together, same reasoning —
-# a fresh scaffold must be current-shape the moment B2 ships, or a new user's first
-# `applications.py`/`validate_data.py` run reads these as ABSENT and reports it as fact.
-# ⭐ B3 (the same pattern a third time): `touches.jsonl` joins here and
-# make_fixture.PLACEHOLDER_STORES together — a fresh scaffold must be current-shape the
-# moment B3 ships, or a new user's first `touches.py`/`validate_data.py` run reads it as
-# ABSENT and reports it as fact.
+# ⭐ B2 and B3 (the same pattern again): `applications.jsonl`/`cover_letters.jsonl` and `touches.jsonl` join here and
+# make_fixture.PLACEHOLDER_STORES together, same reasoning — a fresh scaffold must be current-shape the moment each ships, or a new
+# user's first `applications.py`/`touches.py`/`validate_data.py` run reads it as ABSENT and reports it as fact.
 # ⭐ B4 (ADR-031 §26.7, the same pattern a fourth time): `plans.jsonl`/`plays.jsonl` join here
 # and make_fixture.PLACEHOLDER_STORES together — a fresh scaffold must be current-shape the
 # moment B4 ships, or a new user's first `plays.py`/`validate_data.py` run reads them as
@@ -316,20 +311,19 @@ def default_sources(catalog, today):
     """dev #774 (design-source-catalog.md section 8; owner decision D1; review R1). What a NEW profile is born with, from
     the shipped catalog: `(channels rows, companies rows, feeds_enabled, lines, notices)`.
 
-    THIS IS THE ONLY READER OF AN ENTRY'S `default_on` (a source scan in test_source_adoption.py holds that), and it
-    runs once, when the profile is created -- the plugin manifest's own `defaultEnabled` rule: a default applies at
-    creation and never again, so a later release that changes a default never changes an existing install.
+    THIS IS THE ONLY READER OF AN ENTRY'S `default_on` (a source scan in test_source_adoption.py holds that), and it runs
+    once, when the profile is created -- the plugin manifest's own `defaultEnabled` rule: a default applies at creation and
+    never again, so a later release that changes a default never changes an existing install.
 
       * each `default_on: true` entry that writes a row is written EXACTLY as `record.py source on <entry>` would
         (the same `channel_catalog.plan_add`), stamped;
-      * `company-feeds` (the feed policy) is written EXPLICITLY as true or false, so a new profile never relies on
-        "absent means on";
-      * R1: a `default_on: false` swept board whose reader treats an ABSENT row as ON (the LinkedIn job search) is
-        written as an explicit RETIRED row, so a new install's search is OFF, not on-by-absence.
-      * D1 follow-through (SC17): a `default_on` swept board that is on by an OWNER CARVE-OUT (the Indeed browser sweep)
-        gets a NOTICE, an ask `source-notice:<entry>` written with the scaffold. Onboarding prints it and the coordinator
-        tells the user once and resolves it, so the user is told in plain words that the sweep is on, what it does, and
-        the exact command that stops it.
+      * `company-feeds` (the feed policy) is written EXPLICITLY as true or false: a new profile never relies on "absent means on";
+      * R1: a `default_on: false` swept board whose reader treats an ABSENT row as ON (the LinkedIn job search) is written as
+        an explicit RETIRED row, so a new install's search is OFF, not on-by-absence.
+      * D1 follow-through (SC17): a `default_on` swept board that is on by an OWNER CARVE-OUT (Indeed) gets a NOTICE, an ask
+        `source-notice:<entry>` written with the scaffold; onboarding prints it and the coordinator tells the user once and resolves
+        it: that the board is on, what it does (0.96.0, CF-3: Indeed through its connector, the browser only as the fallback), and the
+        exact command that stops it.
     Nothing else is written: every other entry is offered later by the view, never added."""
     import channel_catalog as _cc
     channels, companies, lines, notices = [], [], [], []
@@ -353,11 +347,15 @@ def default_sources(catalog, today):
     for e in entries:
         if (e["kind"] == "swept-board" and e.get("default_on") is True and not _cc.is_retired(e)
                 and (e.get("terms") or {}).get("ruling") == "owner-carve-out"):
-            text = ("The %s browser sweep is ON for your search. What it does: Claude opens %s in your signed-in "
-                    "browser pane and reads the job listings that match the titles in your profile. It takes no action "
-                    "on your behalf: it never applies, messages or posts. Turn it off any time with: "
-                    "record.py source off %s" % (e["label"], e["label"], e["channel_id"]))
-            notices.append(_cc._ask_row(e["channel_id"], "the %s browser sweep is on" % e["label"], text,
+            conn = isinstance(e.get("connector"), dict)         # 0.96.0, CF-3: through its official connector; the browser sweep is only the fallback
+            text = (("%s is ON for your search, through its official connector. What it does: Claude searches %s with that connector for the titles in "
+                     "your profile, and opens %s in your signed-in browser pane to read the listings only when the connector is missing or fails. "
+                     "It takes no action on your behalf either way: it never applies, messages or posts. Turn it off any time with: record.py "
+                     "source off %s" % (e["label"], e["label"], e["label"], e["channel_id"])) if conn else
+                    ("The %s browser sweep is ON for your search. What it does: Claude opens %s in your signed-in browser pane and reads the job "
+                     "listings that match the titles in your profile. It takes no action on your behalf: it never applies, messages or posts. "
+                     "Turn it off any time with: record.py source off %s" % (e["label"], e["label"], e["channel_id"])))
+            notices.append(_cc._ask_row(e["channel_id"], ("%s is on, searched through its connector" if conn else "the %s browser sweep is on") % e["label"], text,
                                         "source-notice rev=%d" % catalog["revision"], today,
                                         ask_id="source-notice:" + e["id"]))
             lines.append("  NOTICE      %s" % text)

@@ -1,15 +1,10 @@
 {
   "id": "recruiter-direct",
-  "description": "apply, then go straight to the recruiter — no insider step",
+  "description": "go straight to the recruiter first — no insider step: find the recruiter and ask whether the role is still open, then apply, then pitch once the role is confirmed open",
   "steps": [
     {
-      "id": "apply",
-      "when": ["!application-submitted"],
-      "do": {"kind": "apply"}
-    },
-    {
       "id": "identify-recruiter",
-      "when": ["application-submitted", "!recruiter-known"],
+      "when": ["!recruiter-known", "!search-resolved:recruiter:recruiter_search_days"],
       "do": {"kind": "research", "find": "recruiter"}
     },
     {
@@ -19,6 +14,11 @@
       "say": ["ask-open"]
     },
     {
+      "id": "apply",
+      "when": ["!application-submitted"],
+      "do": {"kind": "apply"}
+    },
+    {
       "id": "contact-recruiter",
       "when": ["recruiter-known", "role-open", "!done:contact-recruiter"],
       "do": {"kind": "touch", "touch_type": "first-touch", "to": "recruiter"},
@@ -26,5 +26,14 @@
     }
   ],
   "goal": "interview-scheduled",
-  "params": {}
+  "params": {
+    "recruiter_search_days": {
+      "days": 2,
+      "min": 1,
+      "max": 14,
+      "anchor": "plan",
+      "set_on": null,
+      "why": "a search that finds no recruiter must not hold the application back for long — the window runs from the first attempt to find one, and the day it closes is the day the application goes out without one"
+    }
+  }
 }

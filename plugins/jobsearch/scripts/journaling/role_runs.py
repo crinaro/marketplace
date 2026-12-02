@@ -7,7 +7,7 @@ import re
 from journaling.board_runs import board_batches
 from journaling.journal_file import append, now_iso, read
 from journaling.passes import _check_ids, _is_count, record_pass
-from journaling.pins import require_pin
+from journaling.pins import CONNECTOR_REASONS, need, require_pin
 from journaling.search_rows import check_roles_new_fields
 from journaling.tables import (
     F_TPR_BUCKETS,
@@ -135,6 +135,9 @@ def record_roles(root, run_id, surface, window, f_tpr, queries, geos_ok, query_g
         rec["channels_reached_ids"] = sorted(channels_reached_ids)
     new = {k: v for k, v in dict(pairs=pairs, q_planned=q_planned, q_not_attempted=q_not_attempted, bounded=bounded, links=links,
                                  pane=pane, mode=mode).items() if v is not None}
+    codes = CONNECTOR_REASONS & set(list((channels_not_attempted or {}).values()) + list((channels_unreachable or {}).values()))
+    if codes:                                                                     # 0.96.0 final review F5: a connector reason is a 0.96.0 word
+        require_pin(root, "a `roles` event's connector reason (%s)" % ", ".join(sorted(codes)), *need(True))
     if new:
         require_pin(root, "a `roles` event's %s" % ", ".join(sorted(new)))
         rec.update(new)

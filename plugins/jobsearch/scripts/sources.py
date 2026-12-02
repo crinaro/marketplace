@@ -48,9 +48,9 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+from reach.first_proposal import BOARD_TYPES as SOURCE_TYPES  # noqa: E402  (the one tuple the networking-first order reads)
 
-KIND_ORDER = ("swept-board", "alert-sender", "feed-policy", "curated", "portfolio")
-SOURCE_TYPES = ("job-board", "aggregator", "alert-email")
+KIND_ORDER = ("feed-policy", "portfolio", "curated", "alert-sender", "swept-board")   # 0.96.0 N2: board volume LAST
 FEEDS_ID = "company-feeds"
 
 

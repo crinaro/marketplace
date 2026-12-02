@@ -101,9 +101,45 @@ def resolve_linked_asks_dated(rid, when, action):
         stamp = "auto-resolved with the write that recorded its %s (record.py, dev #133)" % action
         a["note"] = ("%s · %s" % (a["note"], stamp)) if a.get("note") else stamp
         hit.append((a.get("id"), a.get("title") or ""))
+    return _rewrite_asks(asks, hit)
+
+
+def resolve_reply_asks(inbound_id, when, source):
+    """Resolve every OPEN ask that DECLARED this reply as its trigger: `trigger_kind: "reply"` and `trigger_ref == inbound_id`, created on or
+    before `when` (jobsearch 0.96.0, dev #1119; design 2A.2). Returns `[(id, title)]`. The outbound message just recorded answers `inbound_id`; the
+    ask was raised BECAUSE of that inbound (`reconcile.py` raises it with the trigger), so recording the reply is the thing it waits on. The ask gets
+    `resolved_on: when`, `resolution: "done"` and a note naming the outbound message's `source`.
+
+    DECLARED TRIGGER ONLY. An ask with no trigger (a hand-authored `reply-<person>-<date>`) is not matched: matching an id convention would be
+    narrative standing in for a field (principle 4). The skills raise a reply ask with `trigger_kind reply trigger_ref <inbound-id>`.
+
+    Runs INSIDE the caller's lock hold, after the outbound row landed and validated clean, and shares `_rewrite_asks` with
+    `resolve_linked_asks_dated`: an asks failure rolls back ONLY asks.jsonl and says so (dev #133), and never un-lands the message."""
+    if not inbound_id or not when:
+        return []
+    asks = _load_asks()
+    if asks is None:
+        return []
+    day, hit = str(when)[:10], []
+    for a in asks:
+        if a.get("resolved_on") or a.get("trigger_kind") != "reply" or a.get("trigger_ref") != inbound_id:
+            continue
+        if a.get("created") and day < str(a["created"])[:10]:
+            continue
+        a["resolved_on"] = day
+        a["resolution"] = "done"
+        stamp = "auto-resolved by the reply recorded from %s (record.py, dev #1119)" % (source or "record.py")
+        a["note"] = ("%s · %s" % (a["note"], stamp)) if a.get("note") else stamp
+        hit.append((a.get("id"), a.get("title") or ""))
+    return _rewrite_asks(asks, hit)
+
+
+def _rewrite_asks(asks, hit):
+    """Write `asks` (rows already stamped resolved in place) as the whole asks store, validator-run, rolled back byte-identical when the
+    validator refuses; the shared write of `resolve_linked_asks_dated` and `resolve_reply_asks`. Returns `hit`, or `[]` when there was nothing
+    to write or the write failed (loudly: only `asks.jsonl` is ever touched, so the action that produced `hit` stays landed)."""
     if not hit:
         return []
-
     before = None
     try:
         with open(_asks_path(), "rb") as fh:

@@ -60,6 +60,7 @@ matching](#ats-receipt-matching-configjsonats).)
 | `applying/cover_letters.md` | letters, one anchor per role |
 | `pipeline/kb/<company>.md` | what you have learned about a specific company (older profiles used flat `kb_<company>.md` files at the root; migrations moved them first into a `kb/` directory and then, at 0.32.0, into `pipeline/kb/`) |
 | `conversations/call_prep_<date>.md` | prep notes for a scheduled call, dated rather than named by company; durable content gets promoted into `pipeline/kb/<company>.md`. A note written when full research wasn't available carries a `**Prep status:** incomplete — <reason>` line under its heading rather than being skipped — see [Reading what the search produces](reading-your-files.md) for what that marker means |
+| `conversations/attachments/<message id>/<file>` | since 0.96.0, a file that came attached to a message and was saved into your profile, in a folder named for the message it came with (see *Messages* below). Call prep reads it; nothing else writes here |
 | `archive/retired-trackers/dashboard.html` | retired. The profile root used to carry a generated `dashboard.html` tombstone stub, rewritten every run; the generator no longer writes it and the upgrade **moves** any existing one here. See [Reading what the search produces](reading-your-files.md) for where the dashboard and its URL actually live |
 | `presence/resumes/*.docx` | rendered printed resumes, one per variant you have asked to be rendered. Older profiles wrote these to a bare `resumes/` at the profile root; the upgrade moves them here, and a profile with its own `local_dir` set in `config.json` keeps that |
 | `views/dashboard_artifact.html` | **the one generated, published page** — since 0.71.0 only what is waiting on a decision from you, and since 0.89.0 led by *Today* (at most five things that need you now) with every list in three levels (a few rows open, up to 20 folded, the rest counted): *Drafts to review* (staged messages in full; since 0.88.0 drafts only), *Network* (since 0.88.0 your communication plan: who needs a next step), *Targets to review* (since 0.88.0), *Opportunities to pursue* (a pursue-or-pass decision is owed) and *Applications to finish* (roles you are pursuing, with their cover letters), plus a short summary linking to each. **Every record is shown in full in exactly one list, and appears anywhere else only as a one-line reference linking to it.** Roles in flight, the week, asks, channels and call preps are in the status pane (`/jobsearch:status`), not on the page; what each list holds is in [Reading what the search produces](reading-your-files.md). Generated from your files on every run, so an edit to the page itself never reaches them |
@@ -177,7 +178,8 @@ The main record. Everything about one role hangs off it.
 | `duplicate_of` | since 0.70.0, only on a row you folded into another with `record.py link-sibling` — the id of the row that stands for the same requisition. A folded row carries no decision of its own and leaves the undecided list. Absent on every other role |
 | `distinct_from` | since 0.70.0, optional — ids of rows you recorded as a *different* role (a merge you undid, or a role you created anyway with `--force`), so the matcher never joins that pair again |
 | `engagement_type` | `full-time` · `contract` · `fractional` · `interim` · `advisory` — since 0.45.0 (the last three since 0.73.0); the 0.45.0 upgrade set this to `full-time` on every existing role, since that fact about a role isn't derivable from anything else on the record. Since 0.73.0 the pay screen reads it. **A value you recorded always wins**, `full-time` included: a role titled "Fractional CTO" with `full-time` stored is screened against your annual floors. With no value recorded, a closed list of title words infers one (fractional, vCIO/vCTO and similar, interim, advisor, contract) and the screen line says it was inferred. A value outside the list screens `PAY-UNCOMPARABLE`. Older roles may need it set: `record.py set <id> engagement_type <value>` |
-| `jd_url` | the posting. Required as a URL **or an explicit `null`** — never simply missing |
+| `jd_url` | the posting. Required as a URL **or an explicit `null`** — never simply missing. Since 0.96.0 it must be the address of the **one** posting: a search or listing page (an address that lists many roles, or carries a search query) is refused when you or a run records it, and one posting address is never on two roles. A role that already held such an address before the upgrade is not changed: the upgrade lists it in one ask (see *What the 0.96.0 upgrade writes*) |
+| `req_id` | since 0.96.0, optional — the employer's own requisition id for this role, as a short text (at most 80 characters), where a listing or posting shows one. A sighting of a role you have applied to or are actively pursuing, under a different title (for example the same title with a location added) or carrying the same requisition id, links to that role instead of creating a new one. Absent means no requisition id is known; you record one with `record.py set <id> req_id <value>` |
 | `channel_id` | the channel that *represents* the role as a whole — typically the recruiting firm running the search. `null` when no single channel does. Distinct from a sighting's own `channel_id` below, which records each place the role was merely seen |
 | `sightings` | every time this role was seen, and where: one entry per sighting, `{channel_id, seen_on, snippet, source_url}` — `channel_id` is the source it turned up on, `seen_on` the date, `snippet` a short excerpt of how the listing read at the time, and `source_url` the link to that listing (see *Sourcing* below for when the link becomes mandatory). Since 0.70.0 a sighting may also carry `location` (the place that listing put the role at, as written) and `split_to` (the id of the row that listing was split away to, after an undone merge — a split sighting no longer counts as evidence for this row) |
 | `plan_id`, `plan_assigned_on` | which plan (see *Plans and plays* below) is working this role, and since when — every role has one, since 0.49.0 |
@@ -611,11 +613,17 @@ the record can prove, the migration prints a **demotion** — the gap, and the `
 - `plays.py --show <plan_id>` — the resolved position and *why* each parameter is set where it is.
 - `plays.py --check` — how many pursuits are runnable now, waiting, manual, or stalled.
 - `plays.py --late` — which pursuits are overdue their next step, and by how many days.
-- `plays.py --brief <opp_id>` — what the drafter should say next for one role, and to whom.
+- `plays.py --brief <opp_id>` — what the drafter should say next for one role, and to whom. Since 0.96.0, for a role a job board showed, it lists the networking proposals first (a warm path, a recruiter at the
+  firm, a current employee, a side-door ask) and only then the application, which is yours to make.
 - `plays.py --all` — drafts the due next steps across every confirmed plan in one pass (this is
   what a scheduled run calls); how many it's allowed to draft unattended depends on your posture
   (`posture.py --may drafting`) and the play's own `max_drafts_per_run` setting — 0 below `full`
-  posture, up to 5 at `full`.
+  posture, up to 5 at `full`. **Since 0.96.0 it acts only on a role you have already decided to pursue**: a role
+  whose `verdict` is `undecided`, or whose `status` is `backlog`, gets no research and no draft from it (its networking action is shown first, and drafted when you choose to pursue it).
+
+**Networking comes before applying (since 0.96.0).** The two shipped plays, `referral-first` and `recruiter-direct`, put the networking step before the application: find the insider and ask for a referral, or find the recruiter
+and ask whether the role is still open, then apply. Where a board showed you a role, networking is the first thing proposed whatever play governs it: if it's on a board, a lot of people have already seen it.
+The upgrade rewrites your adopted copies of those two plays to the new order (see *What the 0.96.0 upgrade writes*); a copy you changed yourself is left as it is.
 
 **Adjusting a play:** `record.py --file plays set <play_id> params.<name> <value>` — it refuses a
 value outside the parameter's bound, or a parameter name that doesn't exist, naming the legal set
@@ -970,6 +978,24 @@ never a draft that can drift.
   the same reason, as a touch's `medium`.
 - **`variant`** names the style or approach used, the same slug a touch's `variant` carries, so
   an approach can be scored against outcomes.
+- **`kind`** (since 0.96.0, optional, inbound messages only) is `invite` for a calendar invitation or a booking email that became a commitment. The commitment keeps the meeting and the message keeps the mail, and an
+  invite is never a message you owe an answer to. Absent means an ordinary message.
+- **`read_depth`** (since 0.96.0, optional) says how much of the message was read: `preview` (the excerpt a LinkedIn inbox shows) or `thread` (the thread opened in full). Absent means unknown, which is every message
+  recorded before 0.96.0. A `preview` still counts as a reply you have received, and the dashboard says "preview only". The one change a stored message ever takes is to a preview: when the same message is read in
+  full, a run names that message (`record.py received ... --read-depth thread --upgrades <message id>`) and its `body` and `read_depth` are replaced; nothing else about it changes, and anything that is not
+  provably the same message is stored as a new message instead.
+- **`attachments`** (since 0.96.0, optional) lists the files that came with the message, one entry each:
+
+  | entry key | what it is |
+  |---|---|
+  | `filename` | the file's name as the sender gave it |
+  | `content_type` | its media type, for example `application/pdf` |
+  | `size` | its size in bytes, or `null` when it was not saved |
+  | `sha256` | a fingerprint of the saved file, or `null` when it was not saved |
+  | `path` | where it is in your profile, `conversations/attachments/<message id>/<safe file name>` (the name is cleaned to letters, digits and `._-`, at most 120 characters); `null` unless `state` is `saved` |
+  | `state` | `saved` (the file is in your profile), `not-fetched` (the run saw the attachment and did not fetch it: call prep lists it and the call reads as partly prepared until it is fetched) or `not-fetchable` (this mailbox connection has no way to fetch an attachment) |
+
+  Absent means none were recorded, which is every message before 0.96.0.
 
 How one message points at another — `answers`, and the ATS sweep's `resolves`/`resolved_by` —
 is described under *Touches* and *ATS receipt matching*.
@@ -1881,6 +1907,8 @@ a role was found, rather than the application's own clock.
 | `feeds.enabled` | since 0.76.0, the full path is `sourcing.feeds.enabled`: a boolean, the on/off switch for **all** company feeds at once. **Absent means on**, exactly as in 0.72.0. `false` polls no company feed (every company is then read by the browser as before) and changes nothing else: no company's `ats` slug is touched, so turning it back on resumes where it was. A new profile gets an explicit `true`. Set it with `record.py source off company-feeds` / `source on company-feeds`, not by editing the file |
 | `feeds.deadline_s` | since 0.82.0, the full path is `sourcing.feeds.deadline_s`: how many seconds the company-feed poll may run before it stops and writes down what it reached. A whole number from 60 to 1800; defaults to **240**, and the 0.82.0 upgrade writes 240 where the key is absent. The poll starts from the company covered longest ago, so a poll cut short does not keep skipping the same companies. A company whose feed was cut short by the time limit on two polls in a row is listed as due for a browser review until one is done. If you raise it above 240, the daily run starts the poll in the background and waits for it to finish |
 | `linkless_grace_days` | since 0.48.0 — how many days a board/aggregator sighting with no link gets before it is named in the SOURCING advisory below. Defaults to **3** |
+| `route_preference` | the order the ways of reaching a board are tried. Since 0.96.0 the first is `connector` (a board's own official connector, where it has one: Indeed, Dice, ZipRecruiter), then `plugin`, `browser`, `chrome`. A stored value that lacks `connector` gets it first at the upgrade. Change it with `route.py --set-preference`, never by hand |
+| `browser_always` | since 0.96.0, a list of board ids (today only `indeed`) whose browser read runs every board day, as it did before 0.96.0, instead of only when the board's connector is missing or fails. The upgrade lists `indeed` here if you had turned the Indeed browser sweep on yourself; `route.py --browser-always indeed on` (or `off`) changes it. Absent means none |
 
 **The SOURCING advisory (since 0.48.0).** `doctor.py` now warns, at the start of every run, about
 an opportunity that was sighted on a job board or aggregator but never recorded a link to the
@@ -2490,6 +2518,24 @@ everything else in [the documents table above](#the-documents): `focus.md` →
 automatic, no-action-needed move as the rest of the tree.
 
 ---
+
+### What the 0.96.0 upgrade writes
+
+One automatic step (`m_0_96_0_records_and_routes`). In this order:
+
+1. **It adds a mark to the run history**, `data/runs.jsonl`, saying the profile needs 0.96.0 or later. This comes first. From then on a machine still on 0.95.4 or older stops at its first read of the run history and says "Update the plugin on this
+   machine before running it here". A profile first set up with 0.96.0 carries the mark from the start.
+2. **It puts `connector` first** in `config.json`'s `sourcing.route_preference`, only if you had stored one that lacks it. A key you never set stays absent (the default already puts `connector` first). A value that is not a list stops the step and says so.
+3. **It lists, in one ask, every role whose `jd_url` is the address of a search or listing page** (ask id `jd-url-not-a-posting`). **Nothing is changed or removed**: each line names the role and its address, and `record.py set <id> jd_url <posting address>` fixes one.
+4. **It reorders your adopted `referral-first` and `recruiter-direct` plays** so the networking step comes before applying: the steps and the search window change, and every number you tuned (a wait in days, why you set it) stays. `data/plays.jsonl` is copied to
+   `data/plays.jsonl.pre-0.96.0` first, byte for byte, and never over a copy already there. **A play you changed yourself, one from another version of the plugin, and one that cannot be read are left exactly as they are** and listed in one ask
+   (`plays-not-reordered`), with the command that takes the new order and replaces your changes. One more ask (`plays-reordered`) lists each live role of a confirmed plan whose next step moved, old to new.
+5. **It keeps your Indeed browser sweep if you turned it on yourself**: `indeed` is added to `sourcing.browser_always`, after `config.json` is copied to `config.json.pre-0.96.0` (an empty copy when you had no `config.json`, so a re-run can tell). If Indeed was on only because a new profile has it on by default, nothing changes and one
+   notice (`source-notice:indeed-browser-fallback`) tells you that Indeed is now searched through its connector, that Claude opens it in your browser only when the connector is missing or fails, and the one command that keeps the browser sweep every board day:
+   `route.py --browser-always indeed on`. (A source you turned off and on again cannot be told from the default, so it reads as the default and the notice gives you the command.)
+6. **It checks the result** by reading the files again; if anything is left it says so, and runs again next session. Nothing else is written: no message, role, commitment or company, and no new field is added to what you already have.
+
+**To undo it,** restore `config.json.pre-0.96.0` (if that copy is empty, delete `config.json` instead) and `data/plays.jsonl.pre-0.96.0` and resolve the asks; the mark stays, as every mark does. A step that runs twice writes each ask once.
 
 ### What the 0.94.0 upgrade writes
 

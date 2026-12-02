@@ -1,23 +1,24 @@
 {
   "id": "referral-first",
-  "description": "find roles that meet the criteria, apply, connect with an employee for a referral before contacting the recruiter — if there is no referral, ask the recruiter whether the role is still open",
+  "description": "find roles that meet the criteria, connect with an employee for a referral before applying, then apply once the referral is answered or the search found nobody — after applying, if there is no referral, ask the recruiter whether the role is still open",
   "steps": [
     {
-      "id": "apply",
-      "when": ["!application-submitted"],
-      "do": {"kind": "apply"}
-    },
-    {
       "id": "identify-insider",
-      "when": ["application-submitted", "!insider-known",
+      "when": ["!insider-known",
                "!referral-resolved:referral_wait_days:insider_search_days"],
       "do": {"kind": "research", "find": "insider"}
     },
     {
       "id": "reach-insider",
-      "when": ["application-submitted", "insider-known", "!done:reach-insider"],
+      "when": ["insider-known", "!done:reach-insider"],
       "do": {"kind": "touch", "touch_type": "referral-ask", "to": "insider"},
       "say": ["referral-ask"]
+    },
+    {
+      "id": "apply",
+      "when": ["!application-submitted",
+               "referral-resolved:referral_wait_days:insider_search_days"],
+      "do": {"kind": "apply"}
     },
     {
       "id": "identify-recruiter",
@@ -60,7 +61,7 @@
       "days": 2,
       "min": 1,
       "max": 14,
-      "anchor": "application",
+      "anchor": "plan",
       "set_on": null,
       "why": "the cold path should reach the recruiter no later than the warm path does — the day a silent insider would time out is the day a search that found nobody goes without"
     }

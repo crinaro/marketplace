@@ -129,6 +129,11 @@ LAYOUT = {
     # path for the view, rather than a migration of a file the candidate writes. No legacy
     # spelling: nothing predates the name, so the tree migration moves nothing for it.
     "network_strategy":      ("views/network_strategy.md",        ()),
+    # jobsearch 0.96.0 (design-jobsearch-0.96.0.md 2B.3, 3) — the mail attachments a run saved: `received --attachment` copies each file to
+    # `conversations/attachments/<message-id>/<safe-filename>` and the `messages` row records that path (`validation/message_parts.py` holds a
+    # saved path to this directory). It is a directory INSIDE the conversations phase, so `--audit` sees it as part of a phase directory and
+    # never as UNKNOWN. No legacy spelling: nothing predates it, so the tree migration moves nothing for it.
+    "attachments":           ("conversations/attachments",        ()),
 }
 
 # Root entries that BELONG at root (see the header for why each stays). Everything else a

@@ -4,7 +4,7 @@ Capability module of `journal.py` (S4a, moved unedited)."""
 
 from browser_fallback import page_warning
 from journaling.journal_file import append, now_iso, read
-from journaling.pins import require_pin
+from journaling.pins import need, require_pin
 from journaling.row_shapes import (
     PIN_EVENT,
     _check_companies_raised_row,
@@ -86,7 +86,7 @@ def record_linkedin_warning(root, run_id, kind, attended, n, at=None, reason=Non
     `phrases` (dev 1090, jobsearch 0.95.2), when given and not empty, is what `page_warning.phrases_for` returned for a warning decided by a phrase: `{kind, phrase, in_region}` each, words of the
     judge's list only (refused here when a phrase is not one, whatever the reader accepts); a warning with no phrase to name writes no key.
     It turns the scheduled search off (`search_state.scheduled_search_off`) until the owner turns it on. Needs the 0.94.0 pin. Returns the row."""
-    require_pin(root, "a LinkedIn warning")
+    require_pin(root, "a LinkedIn warning on the search panel" if page == "panel" else "a LinkedIn warning", *need(page == "panel"))   # F5
     rec = {"event": "linkedin-warning", "at": at or now_iso(), "run_id": run_id, "kind": kind, "attended": attended, "n": n}
     rec["at_utc"] = stamp_utc(at)
     if reason:
@@ -126,7 +126,8 @@ def record_search_page(root, run_id, n, step, count, at=None, page=None, reason=
     page of plan entry `n` judged ordinary (`count` its cards); `step: links` is the ids the search printed (`count`). The per-page gate counts these rows, so a page is judged once
     and the caps hold across a crash and a resume. jobsearch 0.95.4 (dev 1103): `step: unread` (with `reason`, and `page`) is a LinkedIn page the check could not read and `step: read` (with `page`)
     an ordinary posting or reply page: what `search_state.unread_streak` folds. Needs the 0.94.0 pin. Returns the row."""
-    require_pin(root, "a LinkedIn search page count")
+    require_pin(root, "a LinkedIn %s row" % ("panel retry" if step == "retry" else "search panel page") if page == "panel" or step == "retry"
+                else "a LinkedIn search page count", *need(page == "panel" or step == "retry"))   # F5: panel and retry rows are 0.96.0 shapes
     rec = {"event": "linkedin-search-page", "at": at or now_iso(), "at_utc": stamp_utc(at), "run_id": run_id, "n": n, "step": step, "count": count}
     if page:
         rec["page"] = page

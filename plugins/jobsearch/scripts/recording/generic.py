@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import tempfile
+from capture_identity import address as _addr
 from recording.boards import sighting_source_url_problem
 from recording.capture import _from_item_resolved_channel, copy_capture_item_facts
 from recording.row_checks import (
@@ -165,7 +166,7 @@ def create_mutation(args, rows, _deferred_mod, _pidx):
         if _link_match[0].get("id") not in _dist:
             _dist.append(_link_match[0].get("id"))
         new_row["distinct_from"] = _dist
-    refused = _create_passed_match(args, rows, new_row, _pidx)
+    refused = _create_passed_match(args, rows, new_row, _pidx) or _addr.write_refusal_code(args.file, new_row.get("jd_url"), rows, args.rid, _pidx)
     if refused is not None:
         return refused
     desc = "create record (%d field(s): %s)" % (len(new_row), ", ".join(sorted(new_row)))
@@ -517,8 +518,8 @@ def set_mutation(args, rec):
         print("  invisible to every query written against the real one.")
         return 1
     try:
-        val = typed(args.file, field, args.rest[1], current=rec.get(field))
-    except _Refused as e:
+        val = _addr.guarded(typed(args.file, field, args.rest[1], current=rec.get(field)), args.file, field, rec, _load_or_empty)
+    except (_Refused, _addr.AddressRefused) as e:
         print("⛔ REFUSED — %s" % e)
         return 1
     desc = "set %s = %r" % (field, val)

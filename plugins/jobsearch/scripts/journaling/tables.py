@@ -241,7 +241,15 @@ REASONS = {"browser-unavailable", "credential-missing", "rate-limited", "timeout
            # because the profile's 0.86.0 migration has not (the pin is absent): scope `jobsearch:network`, the line the script printed is in
            # the summary. Not `version-skew` (the scripts are NOT older than the prose; the profile is behind both) and not `other`: a
            # code exists to be counted, and "how many runs went without the network block, waiting on a migration" is the question.
-           "migration-pending"}
+           "migration-pending",
+           # jobsearch 0.96.0 (design-jobsearch-0.96.0.md 2G.4, 2G.6, 3; dev 784): why a CONNECTOR board was not swept, each its own code because
+           # each has its own remedy and a code exists to be counted. NONE is a BROWSER code (`browser-unavailable` stays the browser's; reusing it
+           # would trip the browser stop). `connector-absent`: no connector-shaped server holds the board's search tool (connect it, `/login`, or
+           # a toggle or organisation block hides it). `connector-elsewhere`: the session is one that never receives claude.ai connectors (an API
+           # key, Bedrock, Vertex or a setup token). `connector-ambiguous`: several servers fit and none is bound (`connector_sweep.py bind`).
+           # `connector-unreachable`: the server is connected but the subagent could not reach its tool (written by the agent). `grant-needed`: the
+           # settings carry no allow rule for the connector's tools, or a deny or ask rule covers them (named by the preflight).
+           "connector-absent", "connector-elsewhere", "connector-ambiguous", "connector-unreachable", "grant-needed"}
 
 # ⭐ dev #321 — a `probe` result is either the literal "empty" or "thread:<ISO timestamp>" (the
 # newest inbound's date/time) — Class C's own vocabulary, settled here since V0 is the first

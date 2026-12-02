@@ -26,7 +26,8 @@
                             `step: unread`; an ordinary page, `step: page` or `read`, resets it), and `ended` the unread row that made it `UNREAD_STOP_AFTER` (3), which ends that
                             run's LinkedIn work and nothing else: the scheduled search stays on (nothing here is read by `scheduled_search_off`). Once ended it stays ended for the run.
   `unread_end_for_run`      that `ended` row, or None: what every page call and opener of the run refuses on, beside `warning_for_run`.
-  `unread_line`             the run summary's words for runs with unread pages, or None.
+  `retry_shortfall`         (jobsearch 0.96.0, dev 1124) the run's `retry` rows (a job view retried in the search panel) minus its panel rows (`page: panel`, read or unread), floored at 0: panels offered and never opened.
+  `unread_line`             the run summary's words for runs with unread pages or panel retries, or None.
   `linkedin_end_for_run`    `(reason, sentence)` when a warning (`linkedin-warning`) or unreadable pages (`linkedin-unread`) ended a run's LinkedIn work, else None: the reply worklist's refusal.
 
 ORDER IS APPEND POSITION, NEVER THE CLOCK (dev 1065, review 2026-11-25). "Newest" is the LAST row in file order: a clock set back, another time zone or a copied profile
@@ -47,7 +48,7 @@ UNJUDGED_NOTE = "The page could not be judged (a tool error or an answer nobody 
 STOP_AFTER = 3                     # scheduled searches in a row that returned `unreachable` (design 19.5)
 UNREAD_STOP_AFTER = 3              # LinkedIn pages in a row of one run the check could not read: the run's LinkedIn work ends (jobsearch 0.95.4, dev 1103; the owner, 2026-11-30)
 PAGE_ROW = "linkedin-search-page"
-UNREAD_STEP, READ_STEPS = "unread", ("page", "read")
+UNREAD_STEP, READ_STEPS, RETRY_STEP = "unread", ("page", "read"), "retry"      # `retry` (0.96.0, dev 1124) is in neither of the first two: it neither counts nor resets the streak
 
 
 def stamp_utc(at=None):
@@ -242,7 +243,8 @@ def _run_page_rows(recs, run_id):
 def unread_streak(recs, run_id, after=UNREAD_STOP_AFTER):
     """`(n, ended)` for run `run_id`, in FILE ORDER: each `step: unread` row adds one, each `step: page` (an ordinary results page) or `step: read` (an ordinary posting or reply page)
     sets it back to zero; `ended` is the unread row at which `n` first reached `after`, and stays the answer for the rest of the run (an end is never undone inside the run). A `links`
-    row, and a page that was removed, refused or no page, are not rows here and change nothing."""
+    row, a `retry` row (0.96.0: a job view retried in the search panel; the panel's own row is the role's one unit) and a page that was removed, refused or no page, are not rows here and change
+    nothing. A REMOVED page is not a row, EXCEPT a removed PANEL, which the check records as a `read` row (LinkedIn answered with a readable page)."""
     n, ended = 0, None
     for r in _run_page_rows(recs, run_id):
         if r.get("step") == UNREAD_STEP:
@@ -265,19 +267,39 @@ def unread_rows(recs, run_ids):
     return [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("step") == UNREAD_STEP and r.get("run_id") in ids]
 
 
+def _retry_counts(recs, run_id):
+    """`(retries offered, panels opened)` of run `run_id`: its `retry` rows, and how many of them a panel row (`page: panel`, `step` read or unread) answers, one for one."""
+    rows = [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("run_id") == run_id]
+    offered = sum(1 for r in rows if r.get("step") == RETRY_STEP)
+    panels = sum(1 for r in rows if r.get("page") == "panel" and (r.get("step") == UNREAD_STEP or r.get("step") in READ_STEPS))
+    return offered, min(offered, panels)
+
+
+def retry_shortfall(recs, run_id):
+    """How many panel retries of run `run_id` were offered (`retry` rows) and never answered by a panel row: `offered - panels`, floored at 0 (0.96.0, dev 1124). A skipped retry is counted, never invisible."""
+    offered, opened = _retry_counts(recs, run_id)
+    return offered - opened
+
+
 def unread_line(recs, run_ids):
     """`linkedin pages unread: <k> (<reason> x<n>, ...); the scheduled search stays on` for the runs in `run_ids`, with `; LinkedIn work ENDED after <N> unreadable pages in a row`
-    when one of them ended on them; None when none of them has an unread page. Words of the judge only, never page text."""
+    when one of them ended on them, and (0.96.0, dev 1124) `; panel retries: <k> offered, <m> opened, <k-m> NOT OPENED` whenever a run offered one; None when none of them has an unread page or
+    a retry. A run with retries and no unread page reads `linkedin pages unread: 0; ...`. Words of the judge only, never page text."""
     rows = unread_rows(recs, run_ids)
-    if not rows:
+    offered = opened = 0
+    for rid in set(run_ids):
+        k, m = _retry_counts(recs, rid)
+        offered, opened = offered + k, opened + m
+    if not rows and not offered:
         return None
     counts = {}
     for r in rows:
         counts[r.get("reason")] = counts.get(r.get("reason"), 0) + 1
     words = ", ".join("%s x%d" % (k, v) for k, v in sorted(counts.items(), key=lambda kv: (-kv[1], str(kv[0]))))
     ended = any(unread_end_for_run(recs, rid) for rid in set(run_ids))
-    return "linkedin pages unread: %d (%s)%s; the scheduled search stays on" % (
-        len(rows), words, ("; LinkedIn work ENDED after %d unreadable pages in a row" % UNREAD_STOP_AFTER) if ended else "")
+    line = "linkedin pages unread: %d%s%s; the scheduled search stays on" % (
+        len(rows), (" (%s)" % words) if words else "", ("; LinkedIn work ENDED after %d unreadable pages in a row" % UNREAD_STOP_AFTER) if ended else "")
+    return line + ("; panel retries: %d offered, %d opened, %d NOT OPENED" % (offered, opened, offered - opened) if offered else "")
 
 
 def linkedin_end_for_run(recs, run_id):

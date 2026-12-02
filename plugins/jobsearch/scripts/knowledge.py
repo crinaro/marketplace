@@ -90,9 +90,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 import _tree
+# The existence predicate lives in prep/scope.py (jobsearch 0.96.0, dev #1120); every name stays importable from here.
+from prep.scope import (  # noqa: F401
+    ARCHIVE_DIRS, PREP_COMPLETE_RE, PREP_DATE_RE, PREP_FIELD_RE, PREP_INCOMPLETE_RE, PREP_STATUS_RE,
+    note_names, prep_date, prep_exists_for, prep_hits, prep_status,
+)
 
 KB_FIELD_RE = re.compile(r"^\*\*Company:\*\*\s*(.+?)\s*$", re.M | re.I)
-PREP_FIELD_RE = re.compile(r"^\*\*Companies:\*\*\s*(.+?)\s*$", re.M | re.I)
 PROMOTED_RE = re.compile(r"^\*\*Promoted:\*\*\s*(.+?)\s*$", re.M | re.I)
 # The id class includes ':' because channel ids really carry one (`firm:<slug>`); a colon that
 # produces a nonexistent id fails resolution loudly rather than being silently truncated.
@@ -112,38 +116,6 @@ LOUD = frozenset({"unreadable", "unresolved"})
 
 # kb/ files exempt from the join requirement: documentation about the folder, not org knowledge.
 KB_EXEMPT = frozenset({"readme.md"})
-
-# Both spellings scanned: the regression suite names archive/call-preps/, older trees may carry
-# the underscore form. Scanning a directory that does not exist is a no-op, not an error.
-ARCHIVE_DIRS = (os.path.join("archive", "call-preps"), os.path.join("archive", "call_preps"))
-
-# ⭐ The degraded-prep marker (deployment.md, "call-prep on the unattended run"). A prep note
-# written without its research half — browser broken, counterparty unresolvable — carries
-#     **Prep status:** incomplete — <reason>
-# so a partial prep cannot silently impersonate a full one. ABSENT field = complete: every
-# note written before this marker existed is a full prep, and an ordinary complete note owes
-# no ceremony. A field that opens with neither word is UNREADABLE — loud, never guessed over
-# (the precondition.py rule: a marker nobody can read looks handled and is not).
-PREP_STATUS_RE = re.compile(r"^\*\*Prep status:\*\*\s*(.+?)\s*$", re.M | re.I)
-# ⭐ The call's date, from the note's own filename — `call_prep_<date>.md` is the naming rule
-# call-prep writes to. ONE parser (dev/audit 2026-09-02, build item 7): the dashboard's prep
-# window, archive_preps.py and check_dashboard_coverage.py all ask this, never a regex of
-# their own. A name that does not carry a date is "undated" — loud in every consumer, never
-# silently treated as current.
-PREP_DATE_RE = re.compile(r"call_prep_(\d{4}-\d{2}-\d{2})")
-
-
-def prep_date(filename):
-    """datetime.date of the call a prep note is for, from its filename, or None."""
-    import datetime as _dt
-    m = PREP_DATE_RE.search(os.path.basename(str(filename)))
-    if not m:
-        return None
-    try:
-        return _dt.date.fromisoformat(m.group(1))
-    except ValueError:
-        return None
-
 
 # ⭐ THE PREP WINDOW, named (public #48, stage 1). The dashboard used to classify preps
 # into four lists with an inline if-chain and three separate index sections; the window
@@ -166,10 +138,6 @@ def prep_window(filename, today, horizon_days):
     if d > today + _dt.timedelta(days=horizon_days):
         return "later"
     return "now"
-
-
-PREP_INCOMPLETE_RE = re.compile(r"^incomplete\b", re.I)
-PREP_COMPLETE_RE = re.compile(r"^complete\b", re.I)
 
 
 class KnowledgeError(ValueError):
@@ -296,10 +264,8 @@ def prep_rows(root, cids, chids):
     rows = []
     d = _tree.path(root, "call_preps")
     d_rel = os.path.relpath(d, root)
-    for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-        if name.endswith(".md"):
-            rows.append(_prep_row("prep", os.path.join(d_rel, name),
-                                  _read(os.path.join(d, name)), cids, chids))
+    for name in note_names(d):             # files only: conversations/attachments/ lives in here too (0.96.0)
+        rows.append(_prep_row("prep", os.path.join(d_rel, name), _read(os.path.join(d, name)), cids, chids))
     return rows
 
 
@@ -308,9 +274,7 @@ def archived_prep_rows(root, cids, chids):
     rows = []
     for sub in ARCHIVE_DIRS:
         d = os.path.join(root, sub)
-        for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not name.endswith(".md"):
-                continue
+        for name in note_names(d):
             rel = os.path.join(sub, name)
             md = _read(os.path.join(d, name))
             rows.append(_prep_row("archived-prep", rel, md, cids, chids))
@@ -357,102 +321,6 @@ def archived_prep_rows(root, cids, chids):
     return rows
 
 
-def prep_exists_for(root, company_id):
-    """⭐ THE FULL SET OF DURABLE STORES PREP MATERIAL CAN LIVE IN (dev #153).
-
-    Before this, the daily-run guard only ran `ls call_preps/` — so prep material that had
-    already been PROMOTED into `kb/<company_id>.md` (this module's own `**Promoted:**` flow,
-    the accumulation `report()` above already tracks) read as "nothing written yet" and got
-    re-promised as owed across multiple runs. There are exactly THREE places prep for one
-    company can be sitting, all of them already known to this module because it resolves
-    joins against every one of them:
-
-      1. `kb/<company_id>.md`     — promoted durable knowledge (kb_rows)
-      2. `call_preps/*.md`        — a live, not-yet-archived dated note (prep_rows)
-      3. `archive/call-preps/*.md` (and the legacy `archive/call_preps/` spelling) — an
-         already-archived dated note (archived_prep_rows / ARCHIVE_DIRS)
-
-    Established by reading this module end to end, not guessed: `report()` already builds
-    rows from all three, and `pursuit_rows()` already leans on `kb_rows`'s `joined` set as
-    the authority for "does this company have somewhere prep accumulates." Adding `kb/` and
-    stopping there would have been the SAME defect one file later — the register's own
-    warning — so this checks all three, and stays the one place that decides "has this
-    company's prep already been written," so a future fourth store only needs adding HERE.
-
-    A kb file counts only non-empty (an empty `kb/<id>.md` was never actually written into).
-    A call-prep note (live or archived) counts if a `company:<company_id>` token appears
-    anywhere in its `**Companies:**` line — deliberately not requiring the WHOLE line to
-    resolve cleanly, so one unreadable id alongside a valid one doesn't hide a real hit.
-
-    Returns the list of relative paths that already carry this company's prep (empty = no
-    existing prep found anywhere; a guard treats that, and only that, as "still owed").
-
-    The scan itself lives in `prep_hits()` below — this stays the compatibility face of the
-    same single predicate (paths only, company kind), so nothing that consumes it re-derives
-    the store list.
-    """
-    return [p for p, _status in prep_hits(root, company_id, "company")]
-
-
-def prep_hits(root, counterparty_id, kind="company"):
-    """The same single existence predicate as `prep_exists_for`, with two additions the
-    unattended call-prep drain needs (deployment.md) — still THE one place, so a future
-    fourth store or third status only ever changes here:
-
-      * each hit carries its **status**: `complete` | `incomplete` (the degraded
-        records-only note, `PREP_STATUS_RE`) | `unreadable` (a status field nobody can
-        parse — loud, and a consumer must treat it as NOT satisfying the prep). A kb hit
-        is always `complete`: promotion is the definition of durable, finished content.
-      * `kind="channel"` resolves a call with a recruiting firm — a `channel:<id>` token
-        on the note's `**Companies:**` line (the form daily-run's join rule already
-        names). kb/ is per COMPANY, so the channel kind consults the dated notes only.
-
-    Returns [(relpath, status)]. Empty means no prep anywhere — still owed. Hits that are
-    all `incomplete` mean a partial prep exists and the work is STILL OWED (owed-partial):
-    a partial prep must never satisfy the predicate.
-    """
-    hits = []
-    if kind == "company":
-        kb_path = os.path.join(_tree.path(root, "kb"), counterparty_id + ".md")
-        if os.path.isfile(kb_path):
-            try:
-                if _read(kb_path).strip():
-                    hits.append((os.path.relpath(kb_path, root), "complete"))
-            except OSError:
-                pass
-
-    needle = re.compile(r"\b" + re.escape(kind) + r"\s*:\s*"
-                        + re.escape(counterparty_id) + r"\b", re.I)
-    prep_dirs = [_tree.path(root, "call_preps")] + [os.path.join(root, d) for d in ARCHIVE_DIRS]
-    for d in prep_dirs:
-        rel_dir = os.path.relpath(d, root)
-        for name in sorted(os.listdir(d)) if os.path.isdir(d) else []:
-            if not name.endswith(".md"):
-                continue
-            try:
-                md = _read(os.path.join(d, name))
-            except OSError:
-                continue
-            m = PREP_FIELD_RE.search(md)
-            if m and needle.search(m.group(1)):
-                hits.append((os.path.join(rel_dir, name), prep_status(md)))
-    return hits
-
-
-def prep_status(md):
-    """complete | incomplete | unreadable, from the note's own `**Prep status:**` line.
-    Absent = complete (see PREP_STATUS_RE's comment); unparseable = loud, never guessed."""
-    m = PREP_STATUS_RE.search(md)
-    if not m:
-        return "complete"
-    raw = m.group(1)
-    if PREP_INCOMPLETE_RE.match(raw):
-        return "incomplete"
-    if PREP_COMPLETE_RE.match(raw):
-        return "complete"
-    return "unreadable"
-
-
 def pursuit_rows(root, joined):
     """An active pursuit in conversation must have a kb file to accumulate into."""
     rows = []
@@ -488,15 +356,21 @@ def main():
                     help="exit 1 if any join or promotion is unreadable or unresolved")
     ap.add_argument("--prep-exists", metavar="COMPANY_ID",
                     help="before promising a call-prep note, ask whether one already exists "
-                         "for this company — checks kb/, call_preps/, and archive/call-preps/ "
-                         "(dev #153). Exit 0 with the hit(s) if any store already carries it; "
-                         "exit 0 with nothing found otherwise — the caller decides what an "
-                         "absence means, this only answers the query.")
+                         "for this company ON THIS CALL'S DATE (--on) — checks call_preps/ and "
+                         "archive/call-preps/ (dev #153, #1120; kb/ never counts). Exit 0 with the "
+                         "hit(s) if one carries it; exit 0 with nothing found otherwise — the "
+                         "caller decides what an absence means, this only answers the query.")
+    ap.add_argument("--on", metavar="YYYY-MM-DD", help="--prep-exists: the call's date; a prep counts only for a call on its own date.")
     args = ap.parse_args()
 
     if args.prep_exists:
         root = profile_root()
-        hits = prep_hits(root, args.prep_exists, "company")
+        try:
+            hits = prep_hits(root, args.prep_exists, "company", args.on)
+        except ValueError:
+            print("--prep-exists needs --on <YYYY-MM-DD>, the call's date: a prep counts only for a call on its own date, and an "
+                  "undated question about a dated fact has no answer (got --on %r)." % args.on)
+            return 2
         if hits and any(s == "complete" for _p, s in hits):
             print("Prep already exists for %s:" % args.prep_exists)
             for h, s in hits:
@@ -512,8 +386,8 @@ def main():
             print("\nFinish the note(s) above in place (call-prep) — do not start a second "
                   "file, and do not report this prep as written.")
         else:
-            print("No existing prep found for %s in kb/, call_preps/, or "
-                  "archive/call-preps/." % args.prep_exists)
+            print("No existing prep found for %s on %s in call_preps/ or "
+                  "archive/call-preps/." % (args.prep_exists, args.on))
             print("A call-prep note is genuinely still owed.")
         return 0
 

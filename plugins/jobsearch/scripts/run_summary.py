@@ -92,6 +92,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 from browser_fallback import run_lines as _fallback_lines
 from searching import query_plan as _qplan
+from pursuits import research_record as _research
 import journal as _journal
 import inbox as _inbox
 from browser_fallback import hidden_passes as _hidden_passes   # dev #1026: hidden-pane LinkedIn passes block
@@ -887,9 +888,8 @@ def render_detail(recs, run_id, fp, root=None, at=None, report=None):
 
     lines = ["  %s" % ln for ln in roles_lines(recs, run_id, root=root, kind=_kind, at=at) + _fallback_lines.browser_fallback_lines(root, run_id)]
     lines[:0] = ["  %s" % ln for ln in _hidden_passes.start_lines(recs) + _hidden_passes.note_lines(recs, run_id)]   # dev #1026: first, it blocks; a hidden pass that read every list is a note (0.94.0)
-    notice = upgrade_notice(recs, run_id, report)          # dev #834 (M5): run summary only, never the page
-    if notice:
-        lines.insert(0, "  %s" % notice)
+    lines[:0] = ["  %s" % n for n in [upgrade_notice(recs, run_id, report)] if n]   # dev #834 (M5): run summary only, never the page
+    lines += ["  %s" % ln for ln in _research.summary_lines(root)]   # 0.96.0 F1: a play waiting on a search nobody recorded
     swept = [r for r in recs if r.get("event") == "swept" and _in_window(r)]
     if swept:
         parts = ["%s ok" % r.get("mailbox") if r.get("ok")

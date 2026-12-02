@@ -13,7 +13,9 @@ docs/design-role-first.md 0, 4.1, 5.3, 8.1, 19.5, 19.6):
   `linkedin-search-page`     `{event, at, at_utc, run_id, n, step, count}`: one results page of a search judged ordinary (`step: page`, `count` its cards) or its links taken
                              (`step: links`, `count` the ids printed): what the per-page gate counts (20 searches a pass, one page a search, 25 links a search, 500 a pass).
                              jobsearch 0.95.4 (dev 1103): `step: unread` is a LinkedIn page of any kind the check could not read (`reason` its word, `page` its kind, `count` 0) and `step: read`
-                             an ordinary posting or reply page (`page`, `count` 0): the two rows `search_state.unread_streak` folds. `page` and `reason` are optional; older rows have neither.
+                             an ordinary posting, reply or panel page (`page`, `count` 0): the two rows `search_state.unread_streak` folds. `page` and `reason` are optional; older rows have neither.
+                             jobsearch 0.96.0 (dev 1124): `step: retry` (`page: posting`, `reason` a word, `count` 0) is a job view that failed or was removed and is retried in the search panel: it neither
+                             counts nor resets the unread streak (the panel's own verdict is the role's one unit); `page: panel` joins the pages a row names. Both are 0.96.0 shapes (an older engine refuses the row).
 
 A LEAF module: it imports only `journaling.tables`, so `row_shapes` (the reader's table) and the writers can both import it. It
 checks SHAPE; whether a `linkedin-search-on` names the newest warning needs the rows around it and is `search_state`'s.
@@ -33,12 +35,12 @@ from journaling.tables import (
 )
 
 WARNING_KINDS = ("sign-in", "challenge", "unusual-activity", "usage-limit", "restricted", "unclear")
-WARNING_PAGES = ("results", "posting", "reply")             # which LinkedIn page a `linkedin-warning` was judged on (absent: a results page)
+WARNING_PAGES = ("results", "posting", "reply", "panel")   # which LinkedIn page a `linkedin-warning` or a `linkedin-search-page` row was judged on (absent: a results page); `panel`: 0.96.0, dev 1124
 PHRASE_KINDS = tuple(k for k in WARNING_KINDS if k != "unclear")      # the kinds a list phrase belongs to (`page_warning.PHRASES`)
 PHRASE_KEYS = ("kind", "phrase", "in_region")
 PHRASES_MAX = 200                                           # more than twice the list: every phrase, matched in and out of a region
-SEARCH_PAGE_STEPS = ("page", "links", "unread", "read")      # `unread` and `read`: jobsearch 0.95.4, dev 1103 (an unreadable LinkedIn page, an ordinary posting or reply page)
-UNREAD_STEPS = ("unread",)                                   # the steps that carry a `reason` (and must)
+SEARCH_PAGE_STEPS = ("page", "links", "unread", "read", "retry")      # `unread` and `read`: 0.95.4, dev 1103 (an unreadable LinkedIn page, an ordinary posting, reply or panel page); `retry`: 0.96.0, dev 1124
+UNREAD_STEPS = ("unread", "retry")                                   # the steps that carry a `reason` (and must): an unreadable page's word, or why the job view is retried in the panel
 SKIP_MAX_DAYS = 30
 PLAN_KEYS = ("n", "geo", "title", "do", "last")
 PLAN_LAST_NOT_RECORDED = "not-recorded"
@@ -339,7 +341,8 @@ def check_search_on_row(rec):
 def check_search_page_row(rec):
     """`linkedin-search-page`: exactly `{event, at, at_utc, run_id, n, step, count}` and, from jobsearch 0.95.4 (dev 1103), optionally `page` (`WARNING_PAGES`) and `reason` (a word). `step` is
     `page` (one results page judged ordinary, `count` its cards), `links` (the ids a search printed, `count` how many), `unread` (a LinkedIn page the check could not read: `reason` required,
-    `count` 0) or `read` (an ordinary posting or reply page: `page` required, `count` 0); `n` the plan entry (1 for a posting or reply page). The per-page gate and the unread count read
+    `count` 0), `read` (an ordinary posting, reply or panel page: `page` required, `count` 0) or `retry` (0.96.0: a posting page that failed or was removed, retried in the panel: `page` posting,
+    `reason` required, `count` 0); `n` the plan entry (1 for a posting, reply or panel page). The per-page gate and the unread count read
     these rows; nothing else does."""
     _exact("linkedin-search-page", rec, ("event", "at", "at_utc", "run_id", "n", "step", "count"), ("page", "reason"))
     _iso_at("linkedin-search-page", rec["at"])
@@ -356,7 +359,9 @@ def check_search_page_row(rec):
         raise JournalError("linkedin-search-page reason=%r is not a lower-case word (a word, never page text)" % (rec["reason"],))
     if (rec["step"] in UNREAD_STEPS) != ("reason" in rec):
         raise JournalError("linkedin-search-page step=%s %s a reason: only an unread page carries one, and it always does" % (rec["step"], "carries" if "reason" in rec else "lacks"))
-    if rec["step"] == "read" and rec.get("page") not in ("posting", "reply"):
-        raise JournalError("linkedin-search-page step=read needs page posting or reply (an ordinary results page is step=page) -- got %r" % (rec.get("page"),))
-    if rec["step"] in ("unread", "read") and rec["count"] != 0:
+    if rec["step"] == "read" and rec.get("page") not in ("posting", "reply", "panel"):
+        raise JournalError("linkedin-search-page step=read needs page posting, reply or panel (an ordinary results page is step=page) -- got %r" % (rec.get("page"),))
+    if rec["step"] == "retry" and rec.get("page") != "posting":
+        raise JournalError("linkedin-search-page step=retry needs page posting (only a job view is retried in the panel) -- got %r" % (rec.get("page"),))
+    if rec["step"] in ("unread", "read", "retry") and rec["count"] != 0:
         raise JournalError("linkedin-search-page step=%s counts nothing: count must be 0 -- got %r" % (rec["step"], rec["count"]))

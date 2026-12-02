@@ -1147,13 +1147,13 @@ def main(argv=None):
     sw = sub.add_parser("search-warning", help="judge one results page of the search by script and record what a warning ends (0.94.0)")
     sw.add_argument("--run", required=True, help="the journal run id")
     sw.add_argument("--n", type=int, required=True, help="the plan entry (SEARCH n=) this page belongs to")
-    sw.add_argument("--result", default="", help="what page_warning's WARN_JS returned (JSON)")
-    sw.add_argument("--tool-error", action="store_true", help="the javascript_tool call itself failed")
-    pw = sub.add_parser("page-warning", help="judge a posting or reply page of any run by script; a warning ends the run's LinkedIn work (0.94.0)")
+    pw = sub.add_parser("page-warning", help="judge a posting, reply or search-panel page of any run by script; a warning ends the run's LinkedIn work (0.94.0; panel 0.96.0)")
     pw.add_argument("--run", required=True, help="the journal run id")
-    pw.add_argument("--kind", required=True, choices=_sw.PAGE_KINDS, help="the page: a posting read or a reply-pass page")
-    pw.add_argument("--result", default="", help="what page_warning's WARN_JS returned (JSON)")
-    pw.add_argument("--tool-error", action="store_true", help="the javascript_tool call itself failed")
+    pw.add_argument("--kind", required=True, choices=_sw.PAGE_KINDS, help="the page: a posting read, a reply-pass page or the search panel")
+    pw.add_argument("--url", default="", help="the address the page was opened from: a posting's job view (a failed one is retried in the panel), a panel's own address (0.96.0)")
+    for one in (sw, pw):
+        one.add_argument("--result", default="", help="what page_warning's WARN_JS returned (JSON)")
+        one.add_argument("--tool-error", action="store_true", help="the javascript_tool call itself failed")
     sl = sub.add_parser("search-links", help="the ids of a judged results page within the owner's limits (what `search_page.py links` runs; 0.94.0)")
     for flag in ("--run", "--match"):
         sl.add_argument(flag, required=True)
@@ -1181,7 +1181,7 @@ def main(argv=None):
             with open(args.match, encoding="utf-8") as fh:
                 return _sl.run(root, args.run, args.n, fh.read(), args.result, args.tool_error)
         if args.cmd == "page-warning":
-            return _sw.run_page(root, args.run, args.kind, args.result, args.tool_error)
+            return _sw.run_page(root, args.run, args.kind, args.result, args.tool_error, url=args.url)
         if args.cmd == "worklist":
             sys.stdout.write(build_worklist(root, args.run, one_off=args.one_off))
             return EXIT_OK

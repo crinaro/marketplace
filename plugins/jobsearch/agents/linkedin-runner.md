@@ -1458,7 +1458,7 @@ CHANNEL <channel_id> <unreachable|not-attempted> reason=<journal.REASONS code>
 SEEN distinct=<n>
 LINKS <matched=<m> unmatched=<k>|NO-IDS cards=<n>|NOT-LOADED|READ-ERROR|PARTIAL cards=<n> ids=<m>>
 PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>
-ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>"
+ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>" [req=<id|?>]
 ROLE nourl title="<t>" company="<c>" reason=<journal.REASONS code>
 --- END ROLES ---
 ```

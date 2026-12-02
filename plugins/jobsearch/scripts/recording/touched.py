@@ -7,7 +7,8 @@ import datetime
 import re
 from recording.row_checks import _diagnostic_lines, new_problems, validate
 from recording.common import _profile_mod, _validator_module
-from recording.ids import mint_message_id, mint_touch_id
+from recording.ids import mint_outbound_id, mint_touch_id
+from recording.outbound import record_outbound, stored_twin
 from recording.persons import _load_involvements, _person_name, _upsert_involvement
 from recording.store_files import (
     LockError,
@@ -79,6 +80,8 @@ TOUCHED_USAGE = ("usage: touched [<opp_id>] --to contact:<person-id> --medium <m
                  "[--on <date>] [--role <role>] [--touch-type <type>]  "
                  "(no <opp_id> = a person-anchored touch: a relationship with no role)")
 # jobsearch 0.92.0 (dev #951): the two follow-control types are not outreach, so `touched` refuses them and names their one writer.
+TOUCHED_SOURCE = "record.py touched"
+PLACEHOLDER_BODY = "(recorded by `record.py touched` — no body captured)"
 STOP_ROUTE = (". Stopping or resuming follow-up with a person is `record.py stop-following <person_id>` (`--undo` resumes), "
               "never a touch you record")
 
@@ -165,8 +168,31 @@ def cmd_touched(args):
         return 1
 
     is_email = medium.startswith("email")
-    msg_id = mint_message_id(opp_id, person_id, date) if is_email else None
     to_label = _person_name(person_id) or person_id
+    # dev #1123 (0.96.0): an email touch takes `--source <tag>` and `--body-file <path>` like `answered`: the sent message's mailbox tag and text.
+    # Without them the placeholder row and its literal source stay (the orphan check in validate_data.py names exactly that source).
+    source, body_file = getattr(args, "source_token", None), getattr(args, "body_file", None)
+    if (source or body_file) and not is_email:
+        print("⛔ REFUSED — --source and --body-file carry an EMAIL message; --medium %s writes no message row." % medium)
+        return 1
+    if body_file and not source:
+        print("⛔ REFUSED — --body-file needs --source: a body with no provenance cannot be re-verified against the mailbox.")
+        return 1
+    body = PLACEHOLDER_BODY
+    if body_file:
+        try:
+            with open(body_file, encoding="utf-8") as fh:
+                body = fh.read()
+        except OSError as e:
+            print("⛔ REFUSED — could not read --body-file %r: %s" % (body_file, e))
+            return 1
+    msg_row, msg_id = None, None
+    if is_email:
+        msg_row = {"id": mint_outbound_id(opp_id, person_id, date, source, None, medium), "opp_id": opp_id, "channel_id": None,
+                   "person_id": person_id, "direction": "outbound", "medium": medium, "sent_on": date, "from": None, "to": to_label,
+                   "subject": None, "body": body, "source": source or TOUCHED_SOURCE, "variant": None, "answers": None}
+        twin, _why = stored_twin(msg_row, _load_or_empty("messages"))
+        msg_id = twin["id"] if twin else msg_row["id"]
 
     # ⭐ public #103 — THE FIX. `touched` used to have no --dry-run gate at all: every check
     # above (opp exists, involvement exists, medium/role valid) already ran, so this is the
@@ -175,7 +201,7 @@ def cmd_touched(args):
     if args.dry_run:
         preview = []
         if is_email:
-            already_msg = any(m.get("id") == msg_id for m in load("messages"))
+            already_msg = twin is not None
             preview.append(("message %s already recorded" % msg_id) if already_msg
                            else ("would record message %s" % msg_id))
         touches_rows = load("touches")
@@ -205,7 +231,19 @@ def cmd_touched(args):
     try:
         if is_email:
             messages = load("messages")
-            if not any(m.get("id") == msg_id for m in messages):
+            twin, _why = stored_twin(msg_row, messages)
+            if twin is not None:
+                msg_id = twin["id"]
+                print("  · message %s already recorded (completing the touch half)"
+                     % msg_id)
+            elif source:
+                # dev #1123: a message that carries a real mailbox tag has no half-written shape to excuse, so it goes through the one outbound
+                # writer with the full validate-and-rollback (the orphan check only names `record.py touched`).
+                rc, lines = record_outbound(msg_row, already_locked=True, wait=args.wait)
+                print("\n".join(lines))
+                if rc != 0:
+                    return rc
+            else:
                 # ⭐ NO validate-and-rollback dance for THIS append. §15.3 point 2 is explicit
                 # that the store may be legitimately, TEMPORARILY invalid between the two
                 # halves — a message with `source: 'record.py touched'` and no completing
@@ -217,18 +255,9 @@ def cmd_touched(args):
                 # a genuine defect in the message's own shape (an unknown medium, a dangling
                 # person_id) is already refused by the checks earlier in this function, before
                 # the lock was even taken.
-                messages.append({
-                    "id": msg_id, "opp_id": opp_id, "channel_id": None,
-                    "person_id": person_id, "direction": "outbound", "medium": medium,
-                    "sent_on": date, "from": None, "to": to_label, "subject": None,
-                    "body": "(recorded by `record.py touched` — no body captured)",
-                    "source": "record.py touched", "variant": None, "answers": None,
-                })
+                messages.append(msg_row)
                 save_atomic("messages", messages)
                 print("  ✦ message %s recorded" % msg_id)
-            else:
-                print("  · message %s already recorded (completing the touch half)"
-                     % msg_id)
 
             if args.inject_fault == "after-message":
                 print("  ⚠️ TEST FAULT INJECTED — stopping before the touch half is "

@@ -1,7 +1,7 @@
 ---
 name: board-sweeper
 color: cyan
-description: 'Sweep the non-LinkedIn sourcing surfaces for new roles — job boards and aggregators, employer career pages, and any board that has a dedicated plugin installed. Reaches each one by its CONFIGURED ROUTE: a site plugin when one is available, otherwise a browser. Use for the breadth pass that finds candidate roles. Not for LinkedIn, whose own surfaces are linkedin-runner; not for reading one posting or company in depth, which is opportunity-researcher; and it never writes the pipeline. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
+description: 'Sweep the non-LinkedIn sourcing surfaces for new roles — job boards and aggregators, employer career pages, and any board that has a dedicated plugin installed. Reaches each one by its CONFIGURED ROUTE: a site plugin when one is available, otherwise a browser. Use for the breadth pass that finds candidate roles. Not for LinkedIn, whose own surfaces are linkedin-runner; not for reading one posting or company in depth, which is opportunity-researcher; and it never writes the pipeline. Not for a board batch marked `route=connector`; that is connector-sweeper. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: sonnet
 effort: low
 disallowedTools: Agent
@@ -356,7 +356,7 @@ CHANNEL <channel_id> <unreachable|not-attempted> reason=<journal.REASONS code>
 SEEN distinct=<n>
 LINKS <matched=<m> unmatched=<k>|NO-IDS cards=<n>|NOT-LOADED|READ-ERROR|PARTIAL cards=<n> ids=<m>>
 PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>
-ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>"
+ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>" [req=<id|?>]
 ROLE nourl title="<t>" company="<c>" reason=<journal.REASONS code>
 --- END ROLES ---
 ```

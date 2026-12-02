@@ -75,6 +75,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import ats_slug
+from capture_identity import identity as _identity
 
 # ---- constants (OURS, named; asserted by TestConstants) ------------------------------------------------
 RECHECK_DAYS = 7                     # a role not checked within a week reads NOT CHECKED
@@ -83,8 +84,7 @@ BROWSER_CHECKS_PER_RUN = 5           # the most posting-check items pending at o
 UNCONFIRMED_SHARE = 2                # the unconfirmed class's slice of those 5 while confirmed roles wait
 FETCH_DEADLINE_S = 90                # Step A's network phase, inside its own 300 s Bash call
 FEED_ABSENT_VENDORS = ("lever", "ashby")   # vendors whose list is DOCUMENTED as published-only
-PATH_TENANT_HOSTS = ("jobs.smartrecruiters.com", "apply.workable.com", "boards.greenhouse.io",
-                     "job-boards.greenhouse.io", "jobs.lever.co", "jobs.ashbyhq.com")
+PATH_TENANT_HOSTS = tuple(h for h, v in ats_slug.VENDOR_HOSTS.items() if v[2] == "path")   # dev 1115: derived, the one vendor table
 
 STATES = ("confirmed", "unconfirmed", "closed")
 VIAS = ("feed", "fetch", "render")
@@ -591,26 +591,22 @@ def _ats_matches(url, ats):
     return vendor != "lever" or region == ats.get("region")
 
 
-def employer_owned(url, company, channels):
+def employer_owned(url, company, channels, quote=None):
     """`(owned, basis)` -- is `url` the employer's own posting? Rule (a): `ats_slug` parses it to the board
     the company's `ats` names. Rule (b): its host equals the host of `companies[].career_url`, or of the page
     URL of the company-site channel linked by `company_id`; case-insensitive, one leading `www.` stripped;
     for a host in PATH_TENANT_HOSTS (a shared host that names the employer in the path) the first path
-    segment must match too. `basis` is a dict `{"rule": "a"|"b"|None, "ats": "<vendor:key>"|None, "host":
-    "<host>"|None}` that a refusal can print. A staffing agency's own board (a different slug, tenant or
-    host) never passes. Vendors outside these rules are UNDETERMINED (design 2)."""
+    segment must match too. Rule (c), dev 1115: a known vendor host (`ats_slug.VENDOR_HOSTS`) whose tenant IS the company
+    (`ats_slug.tenant_is_company`) and a live-line `quote` that names it; `basis` then carries `triple` (`ats_slug.parse`).
+    `basis` is a dict `{"rule": "a"|"b"|"c"|None, "ats": "<vendor:key>"|None, "host": "<host>"|None}` a refusal can print.
+    A staffing agency's own board (a different slug, tenant or host) never passes. Other vendors are UNDETERMINED (design 2)."""
     company = company if isinstance(company, dict) else {}
     ats = company.get("ats")
-    ats_name = None
-    if isinstance(ats, dict):
-        ats_name = "%s:%s" % (ats.get("vendor"), ats_slug.board_key(ats))
-    refs = []
-    if isinstance(company.get("career_url"), str) and company["career_url"].strip():
-        refs.append(company["career_url"])
-    for ch in channels or ():
-        if isinstance(ch, dict) and ch.get("type") == "company-site" and company.get("id") \
-                and ch.get("company_id") == company.get("id"):
-            refs.extend(_channel_urls(ch))
+    ats_name = "%s:%s" % (ats.get("vendor"), ats_slug.board_key(ats)) if isinstance(ats, dict) else None
+    cu = company.get("career_url")
+    refs = [cu] if isinstance(cu, str) and cu.strip() else []
+    refs += [u for ch in channels or () if isinstance(ch, dict) and ch.get("type") == "company-site" and company.get("id")
+             and ch.get("company_id") == company.get("id") for u in _channel_urls(ch)]
     host = _host(url) if isinstance(url, str) else ""
     basis = {"rule": None, "ats": ats_name, "host": (_host(refs[0]) or None) if refs else None}
     if not _valid_url(url):
@@ -625,6 +621,9 @@ def employer_owned(url, company, channels):
             if not seg or seg != _first_segment(url):
                 continue
         return True, {"rule": "b", "ats": ats_name, "host": host}
+    vt = ats_slug.vendor_tenant(url)
+    if vt and ats_slug.tenant_is_company(vt[1], company) and _identity.names_company(quote, company):
+        return True, {"rule": "c", "ats": ats_name, "host": host, "triple": ats_slug.parse(url)}
     return False, basis
 
 

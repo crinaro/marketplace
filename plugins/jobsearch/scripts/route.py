@@ -3,35 +3,24 @@
 
 ⭐ WHY THIS EXISTS
 ------------------
-This plugin was built when Claude had no browser of its own. Every authenticated surface went
-through the Chrome extension, and so the word *chrome* got written into channel records as if it
-were the channel's requirement:
-
-    {"id": "linkedin-jobsearch", "access": "login-chrome"}
-
-**It was never the requirement.** LinkedIn requires a signed-in session; *chrome* was merely the
-only mechanism that existed at the time. The in-app Browser pane arrived later and now holds a
-logged-in session perfectly well, and dedicated site plugins are arriving on top of that. The
-record conflated WHAT A CHANNEL NEEDS with HOW WE HAPPENED TO REACH IT, so the moment the second
-changed, every file naming a mechanism became wrong at once — agent bodies, skill prose, and the
-channel data itself.
+This plugin was built when Claude had no browser of its own, so the word *chrome* got written into
+channel records as if it were the channel's requirement (`"access": "login-chrome"`). **It never was.**
+LinkedIn requires a signed-in session; *chrome* was merely the only mechanism that existed. The record
+conflated WHAT A CHANNEL NEEDS with HOW WE HAPPENED TO REACH IT, so when the second changed, every file
+naming a mechanism became wrong at once — agent bodies, skill prose, and the channel data itself.
 
     The rule: `access` states the REQUIREMENT. The MECHANISM is resolved at run time, from the
     candidate's ordered preference in `config.sourcing.route_preference`.
 
-That separation is what lets the preference change in one place — a config edit — instead of a
-sweep through every agent that browses.
+That separation lets the preference change in one place — a config edit — not in every agent that browses.
 
 ## ⚠️ WHAT THIS SCRIPT DELIBERATELY DOES NOT DO
 
 **It does not claim a mechanism is available.** A shell script cannot see which MCP servers this
 session has, whether the in-app pane holds a live LinkedIn session, or whether the Chrome
-extension's service worker is awake. Asserting any of that would be exactly the confident-wrong
-answer this project is organised against.
-
-So it returns the ORDERED LIST of mechanisms to try, and the caller reports which one worked.
-A router that guesses availability produces a sweep that silently covered less than it claims;
-a router that hands back an ordered list produces a sweep that can say what it could not reach.
+extension's service worker is awake. So it returns the ORDERED LIST of mechanisms to try, and the caller
+reports which one worked: a router that guesses availability produces a sweep that silently covered less
+than it claims; one that hands back a list produces a sweep that can say what it could not reach.
 
 ## The vocabulary
 
@@ -45,11 +34,12 @@ REQUIREMENTS (what the channel needs) — the parseable values of `access`:
     manual-candidate  a site whose terms forbid automated access (Wellfound, YC Work at a Startup,
                   Welcome to the Jungle). The CANDIDATE opens it; the engine never visits it and
                   never hands it to a browser. Its alert email is still swept (`alert_sender`).
-                  dev #751: this value was validated by `validate_data.py` but unknown here, so a
-                  profile carrying it failed `route.py --check`.
+    connector     (0.96.0, dev 784) a board reached only through its claude.ai connector (Dice, ZipRecruiter)
 
 MECHANISMS (how we reach it) — the values of `config.sourcing.route_preference`:
 
+    connector     a claude.ai connector (`connector_sweep.py`); Indeed: connector first, the browser the fallback
+                  (`config.sourcing.browser_always` swaps that, CF-3)
     plugin        a dedicated site plugin, named per channel in `config.sourcing.plugins`
     browser       Claude's in-app Browser pane
     chrome        the Chrome extension
@@ -63,15 +53,13 @@ Usage:
     route.py --check                                # exit 1 on unparseable or legacy access
     route.py --set-preference browser,plugin,chrome # change the order mechanisms are tried
     route.py --set-plugin indeed indeed-jobs        # name the plugin serving one channel
+    route.py --browser-always indeed on|off         # keep that board's browser sweep every board day (CF-3)
     route.py --next --step posting-read-linkedin --attended yes --run <id> [--outcomes '<json>'] [--latch browser|none]   # next rung, or HELD after a LinkedIn warning
     route.py --pick-browser '<list_connected_browsers json>'   # USE|SELECT <deviceId>, or a code
 
-`/jobsearch:sourcing` is the command wrapper. ⚠️ Set these HERE, never by hand-editing
-config.json: the setters validate first, and a typo stored in config falls through to the
-default at run time and looks like it was honoured.
-
-THE FALLBACK CHAIN (dev 858, docs/design-browser-fallback.md section 4): `--next` and `--pick-browser` answer from
-`browser_fallback/rungs.py`, which documents the rungs, `attended` and the latch.
+`/jobsearch:sourcing` is the command wrapper. ⚠️ Set these HERE, never by hand-editing config.json: the setters validate first, and a typo
+stored in config falls through to the default at run time and looks like it was honoured. THE FALLBACK CHAIN (dev 858,
+docs/design-browser-fallback.md section 4): `--next` and `--pick-browser` answer from `browser_fallback/rungs.py`.
 
 Python 3.9+. Standard library only.
 """
@@ -87,7 +75,7 @@ from browser_fallback import rungs as _rungs
 from browser_fallback.rungs import (DEFAULT_PREFERENCE, MECHANISMS, STEP_KINDS, RouteError, fallback_chain,  # noqa: F401
                                     is_attended, next_rung, pick_browser, preference)
 
-REQUIREMENTS = ("public", "bot-limited", "login", "human", "n/a", "manual-candidate")
+REQUIREMENTS = ("public", "bot-limited", "login", "human", "n/a", "manual-candidate", "connector")
 # Requirements with NO mechanism: not a surface the engine reaches (dev #751 adds manual-candidate).
 NOT_BROWSABLE = ("human", "n/a", "manual-candidate")
 
@@ -135,7 +123,7 @@ def route(requirement, pref, channel_id, cfg, feed=None):
                 out.append("plugin:%s" % plugins[channel_id])
             continue
         out.append(mech)
-    return out
+    return _rungs.order_for_channel(out, requirement, channel_id, cfg)
 
 
 def load(root):
@@ -235,6 +223,7 @@ def main():
                     help="Set the ordered mechanism preference.")
     ap.add_argument("--set-plugin", nargs=2, metavar=("CHANNEL", "PLUGIN"),
                     help="Name the plugin serving one channel. Empty PLUGIN clears it.")
+    ap.add_argument("--browser-always", nargs=2, metavar=("CHANNEL", "on|off"), help="List (on) or unlist (off) a board swept by the browser every board day.")
     ap.add_argument("--next", action="store_true", help="Print the next rung of one step's fallback chain (needs --step).")
     ap.add_argument("--step", choices=sorted(STEP_KINDS), help="The step kind, for --next.")
     ap.add_argument("--attended", nargs="?", const="", default=None, help="The brief's attended value, for --next. Only `yes` is attended; anything else reads as no.")
@@ -265,6 +254,16 @@ def main():
             print("!! NOT CHANGED: %s" % e)
             return 1
         print("%s: %s" % (channel, ("plugin -> %s" % plugin) if plugin else "plugin cleared"))
+        return 0
+
+    if args.browser_always:
+        try:
+            cfg, _rows = load(root)
+            print(_rungs.set_browser_always(cfg, *args.browser_always))
+            save(root, cfg)
+        except RouteError as e:
+            print("!! NOT CHANGED: %s" % e)
+            return 1
         return 0
 
     try:

@@ -7,12 +7,13 @@ One module of `migrations/` (design-component-segmentation.md §5); the 0.86.0 h
 (the pin a NEW profile carries) and by `registry.pending_for` (a lost 0.92.0 pin is re-run). The 0.93.0 half
 (docs/design-resume-docx.md §R3 R3-3) is the same pair for `m_0_93_0_word_round_trip` and `registry.pending_for`. The 0.94.0 half
 (docs/design-role-first.md §11) is `journaling.pins.ROLE_FIRST_PIN`, which the journal readers own (two machines: the EARLIEST pin is the release instant); the
-lost-pin question `registry.pending_for` asks is answered here."""
+lost-pin question `registry.pending_for` asks is answered here. The 0.96.0 half (docs/design-jobsearch-0.96.0.md 4) is `journaling.pins.RECORDS_PIN`, read by
+`m_0_96_0_records_and_routes`, by `support_scaffold.stamp_new_profile` and by `registry.pending_for` (a lost 0.96.0 pin is re-run)."""
 
 import json
 import os
 from journaling.journal_file import pin_scan, profile_pin
-from journaling.pins import ROLE_FIRST_PIN
+from journaling.pins import RECORDS_PIN, ROLE_FIRST_PIN
 from migrations.stamp import ver
 
 
@@ -67,6 +68,13 @@ def _role_first_pin_lost(profile):
     `registry.pending_for` asks this as it asks the two before it: it must answer for a journal `journal.read` refuses."""
     pin = pin_scan(profile)
     return pin is None or ver(pin) < ver(ROLE_FIRST_PIN)
+
+
+def _records_pin_lost(profile):
+    """True when the profile's journal, scanned tolerantly (`journal.pin_scan`), carries no pin at or above 0.96.0 (`journaling.pins.RECORDS_PIN`).
+    `registry.pending_for` asks this as it asks the ones before it: it must answer for a journal `journal.read` refuses."""
+    pin = pin_scan(profile)
+    return pin is None or ver(pin) < ver(RECORDS_PIN)
 
 
 def _browser_fallback_asks(profile):

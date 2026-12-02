@@ -1,7 +1,15 @@
 """ids: id minting: an application's `<opp_id>-aN`, a cover letter's `<opp_id>-clN`, a touch's `<person_id>-tN`,
-and a message id deterministic over its own inputs.
+and a message id deterministic over its own inputs (an outbound's `out-<sha1>` or `msg-record-...-<sha1>`, an inbound's
+`in-<sha1>`).
 
 Capability module of record.py (an entry point over `recording/`)."""
+
+import hashlib
+from validation.source_tags import is_mail_tag, normalize_source_tag
+
+
+def _sha1(text, n):
+    return hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:n]
 
 
 def mint_app_id(rid, existing):
@@ -71,3 +79,33 @@ def mint_message_id(anchor_id, person_id, date):
     accepted, stated trade-off, the same shape `mint_app_id`'s own docstring accepts for
     same-day applications sharing a date."""
     return "msg-record-%s-%s-%s" % (anchor_id or "none", person_id or "none", date)
+
+
+def mint_outbound_id(anchor_id, person_id, date, source=None, answers=None, medium=None):
+    """The id of an OUTBOUND message row (jobsearch 0.96.0, dev #1123; design 2A.1): one message, one id, whoever writes it.
+
+    With a mail-tag `source` (`gmail|mail|ats:<account>:<uid>`) it is `out-<sha1(normalized source)[:12]>`, the outbound twin of
+    `received`'s `in-<...>`: the same mailbox message mints the same id from `answered`, `touched` and `reconcile.py --harvest`.
+    With any other source (a LinkedIn thread URL, `record.py answered`, none) it is `mint_message_id(...)` plus
+    `-<sha1(answers or medium)[:6]>`, so two replies to two different inbounds on one day are two rows, where
+    `(anchor, person, date)` alone gave both the same id and swallowed the second. Ids already stored keep their value (ids are
+    opaque, dev #704 R1): nothing here re-mints one."""
+    if is_mail_tag(source):
+        return "out-%s" % _sha1(normalize_source_tag(source), 12)
+    return "%s-%s" % (mint_message_id(anchor_id, person_id, date), _sha1(answers or medium or "", 6))
+
+
+def mint_inbound_id(source, on_date, body, person_only):
+    """The id of an INBOUND message `received` writes (`in-<sha1(seed)[:12]>`; dev #686 P3, and R4 of 0.96.0, the dev #1114 / #1123 class).
+
+    A person-anchored inbound's seed is `<source>|<on>`. A role- or channel-anchored one with a mail-tag `source` keeps the bare
+    source (one mailbox uid is one message, and `reconcile.py --ats` predicts that id). A role- or channel-anchored one with any
+    OTHER source is a LinkedIn thread URL, which repeats across the messages of one thread, so its seed adds the message's
+    `sent_on` and a short body hash: two messages of one thread on one role are two rows, not one swallowed as "already recorded"."""
+    if person_only:
+        seed = "%s|%s" % (source, on_date)
+    elif is_mail_tag(source):
+        seed = source
+    else:
+        seed = "%s|%s|%s" % (source, on_date, _sha1(body, 8))
+    return "in-%s" % _sha1(seed, 12)

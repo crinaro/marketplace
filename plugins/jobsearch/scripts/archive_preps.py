@@ -30,8 +30,9 @@ the migration-marker form `knowledge.py` already reports as "promotion not yet r
 The promotion itself is judgement (which lines of a prep are durable) and stays the run's
 work; what this script guarantees is that skipping it is VISIBLE — `knowledge.py` in HYGIENE
 names every archived prep still carrying the marker — instead of leaving the whole note
-sitting in the live folder looking like an upcoming call. `knowledge.prep_hits` scans the
-archive too, so a commitment's "prepped" state is unchanged by the move.
+sitting in the live folder looking like an upcoming call. `knowledge.prep_hits` (prep/scope.py)
+scans the archive too and counts a note only for the call on its own date (dev #1120, 0.96.0),
+so the move changes nothing for the call it was written for. This script calls neither.
 
 A destination that already exists is never overwritten: the file stays, the collision is
 reported, and the run decides. An unreadable or unwritable file is reported the same way.

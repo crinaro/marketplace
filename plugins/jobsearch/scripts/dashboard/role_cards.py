@@ -5,7 +5,7 @@ import datetime
 import re
 
 from dashboard.markup import _rec_attrs, esc, md_inline, theirs
-from reach import why_here as _why
+from reach import first_proposal as _fp, why_here as _why
 
 
 # The pursuit chip's words, one per `your_move.PURSUIT_STATES` value (moved from the retired filter chips' table,
@@ -334,6 +334,10 @@ def render_opportunity_card(o, comp, f, key, p, dims, waits, role_state, stage, 
     placed first in the title line."""
     # ADR-031 B4 (design §19) — the play position, DERIVED, on the row itself.
     _ns = f["play"]
+    # 0.96.0 (NF1, owner direction): a role a job board found shows its networking line BEFORE the next step, and an `apply` that
+    # follows a networking proposal reads `apply (after the networking ask)`. `props` is `reach/first_proposal`'s one ordering.
+    props = _fp.first_proposal(o, warm_action, _ns, None)
+    warm_first = bool(warm_action) and bool(getattr(_ns, "board", False))
     if _ns.kind == "stalled":
         play_html = '<span class="play-unres">play: stalled — %s</span>' % esc(_ns.why or "")
     elif _ns.kind == "step":
@@ -347,7 +351,7 @@ def render_opportunity_card(o, comp, f, key, p, dims, waits, role_state, stage, 
         esc(str(o.get("channel_id") or "").replace("firm:", "via ")) or "",
         play_html) if x)
     action_full = ""
-    label = _play_step_label(_ns)
+    label = _fp.APPLY_AFTER if any(p.get("after_network") for p in props) else _play_step_label(_ns)
     if label:
         due = _ns.due
         who = "you" if waits else "the run"
@@ -408,6 +412,7 @@ def render_opportunity_card(o, comp, f, key, p, dims, waits, role_state, stage, 
         posting_label = None
     body = (f'<details class="opp-more"><summary>Detail</summary>'
             f'<div class="opp-detail">{detail}</div></details>') if detail else ""
+    lines = (_warm_html(warm_action) + nxt) if warm_first else (nxt + _warm_html(warm_action))
     return (f'<div class="opp"{_rec_attrs(key)}{_dim_attrs(dims)}>'
             f'  <div class="opp-head">'
             f'    <div class="opp-title">{pick_html}{theirs(str(o.get("title") or "Untitled role"), "role-title")}'
@@ -416,7 +421,7 @@ def render_opportunity_card(o, comp, f, key, p, dims, waits, role_state, stage, 
             f'    <div class="opp-rail">{stage_rail(o)}</div>'
             f'  </div>'
             f'  <div class="opp-meta">{meta}</div>'
-            f'  {_lean_html(o, role_state, stage, f["lean"])}{_posting_html(posting_label)}{nxt}{_warm_html(warm_action)}{body}'
+            f'  {_lean_html(o, role_state, stage, f["lean"])}{_posting_html(posting_label)}{lines}{body}'
             f'</div>')
 
 

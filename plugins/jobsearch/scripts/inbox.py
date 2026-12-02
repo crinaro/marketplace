@@ -37,6 +37,7 @@ import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 from _atomic import write_jsonl, write_json
+import _mailtag as _st
 ENGINE_SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 
 ROOT = _profile_root()
@@ -127,6 +128,26 @@ def replay(rows):
     return list(state.values())
 
 
+def ack_held_replies(rows, now):
+    """dev #1114 (a), jobsearch 0.96.0: a pending `reply` finding whose `(account, uid)` a stored message already holds (under any mail tag word, an
+    invite row included) is the message the store has, not a "possible reply": append an `_ack` for each (the existing append-only ack shape), mark the
+    replayed rows handled, and return how many. The default view prints it as one line, so the finding is neither lost nor re-queued."""
+    path = os.path.join(ROOT, "data", "messages.jsonl")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            held = _st.held_mail_uids([json.loads(l) for l in fh if l.strip()])
+    except (OSError, ValueError):
+        return 0
+    hit = [r for r in rows if r.get("status") == "pending" and r.get("kind") == "reply"
+           and _st.mail_key_uid(r.get("key"), ("reply",)) in held]
+    stamp = now.isoformat(timespec="seconds")
+    if hit:
+        append([{"id": r["id"], "kind": "_ack", "acked_at": stamp} for r in hit])
+    for r in hit:
+        r.update(status="handled", acked_at=stamp)
+    return len(hit)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Drain the watcher's finding queue.")
     ap.add_argument("--all", action="store_true")
@@ -185,6 +206,7 @@ def main():
                     capture_output=True)
         return 0
 
+    n_held = ack_held_replies(rows, now)
     pending = [r for r in rows if r["status"] == "pending"]
     show = rows if args.all else pending
 
@@ -192,6 +214,8 @@ def main():
     print("=" * 74)
     print("  %d pending · %d handled · %d total" %
           (len(pending), len(rows) - len(pending), len(rows)))
+    if n_held:
+        print("  %d reply finding(s) already in messages.jsonl (acked)" % n_held)
     if not rows:
         print("\n  Empty. Either the watcher hasn't run, or nothing new has happened.")
         print("  Run it manually: python3 scripts/watch.py")

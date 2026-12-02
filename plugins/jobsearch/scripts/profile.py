@@ -73,6 +73,7 @@ from _root import profile_or_fixture as _profile_or_fixture
 # (place text -> coordinates -> miles, from the shipped table); `commute_outcome` below decides.
 import places as _places
 from letters import guide as _lguide, rules as _lrules   # `--writing` (dev 1072): values in, lines out; no import back here
+from admission import setting_candidates as _sc          # dev 1118 (0.96.0): a contested setting is screened per candidate
 
 # ⭐ FIXTURE FALLBACK, LIKE EVERY OTHER GATE — and NOT a try/except that returns 0.
 #
@@ -904,6 +905,12 @@ def _screen_non_employee(opp, profile, etype, source):
             who, best[2], _amount(floors[best[1]] - best[0]), best[1], _amount(floors[best[1]])))
 
 
+def _geo_module():
+    """`geo_screen`, imported where it is used: it imports this module, so a top-level import here would be a cycle."""
+    import geo_screen
+    return geo_screen
+
+
 def _screen_comp(opp, profile, commute_ok=None, table=None, honour_decision=True):
     """Screen one opportunity's comp against the applicable tier.
 
@@ -933,20 +940,14 @@ def _screen_comp(opp, profile, commute_ok=None, table=None, honour_decision=True
     comp = opp.get("comp")
     loc = opp.get("location") or {}
 
-    # ⭐ A CONTESTED SETTING IS DECLINED, NOT RESOLVED (issue #4). The posting itself declared
-    # more than one setting; whichever one a resolver picked would silently select the comp
-    # floor the role is screened against. This is the third instance of the standing rule that
-    # a fact a run knows goes into the queryable store: the run KNOWS the setting is contested,
-    # and this verdict is where that fact surfaces — loudly, as a question for the EMPLOYER,
-    # never as a silent skip. The role stays in the pipeline until the answer arrives.
+    # ⭐ A CONTESTED SETTING IS DECLINED, NOT RESOLVED (issue #4). The posting itself declared more than one setting; whichever
+    # one a resolver picked would silently select the comp floor. The run KNOWS the setting is contested, and this verdict is
+    # where that fact surfaces: loudly, as a question for the EMPLOYER, never a silent skip. dev 1118 (0.96.0): each candidate
+    # is screened as if it were the stated one (`admission/setting_candidates.py`); only when EVERY one fails is the role BELOW-FLOOR.
     if loc.get("type") == "unresolved":
-        declared = loc.get("declared")
-        return UNRESOLVED, (
-            "the posting declares a contested work setting%s — the answer selects which comp "
-            "floor applies, so NO tier is picked. ASK THE EMPLOYER which setting governs, then "
-            "record the answer in location.type. This role needs an answer; it is NOT screened "
-            "and must not quietly drop out."
-            % (" (verbatim: %r)" % declared if declared else ""))
+        gone = _sc.removal(loc, _geo_module(), profile, table, lambda t: _screen_comp(
+            dict(opp, location=dict(loc, type=t)), profile, commute_ok, table, honour_decision), BELOW, NEEDS_COMMUTE)
+        return (BELOW, gone) if gone else (UNRESOLVED, _sc.unresolved_detail(loc.get("declared")))
 
     # dev #727 / public #159 (LS-B3): the sweep read NO setting and no place could be read from the
     # card, so the capture script had nothing to infer and left `location.type` ABSENT. That is a
@@ -1804,7 +1805,7 @@ def screen_rules(opp, profile, all_opps, applications=None, channels=None, today
     `place-table` / `config`) for an onsite role, else None; the summary line counts it. It is not
     stored (`record.py screened` stores `rules` and `verdict`). `table` is a place table to use
     instead of the shipped one (tests inject a synthesized one)."""
-    import geo_screen as _geo
+    _geo = _geo_module()
     import pipeline_index as _pidx
     oid = opp.get("id")
     removes, reviews = [], []
@@ -1861,11 +1862,9 @@ def screen_rules(opp, profile, all_opps, applications=None, channels=None, today
     # The stated type goes to the geography rule as given, so a `relocation` or `unresolved` role is
     # never taken for an onsite one (the CLI infers onsite only from a bare place, R6); a role with
     # NO type is the CLI's own case, and gets the same inference.
-    gverdict, gline, _d = _geo.screen(loc.get("primary") or "", profile,
-                                      work_type=ltype if ltype in (
-                                          "remote", "hybrid", "onsite", "relocation",
-                                          "unresolved") else None,
-                                      table=table, loc_obj=loc)
+    gverdict, gline, _d = _sc.geo(loc, profile, _geo, table) or _geo.screen(      # dev 1118: a contested type is judged per candidate
+        loc.get("primary") or "", profile, work_type=ltype if ltype in ("remote", "hybrid", "onsite", "relocation", "unresolved") else None,
+        table=table, loc_obj=loc)
     inferred = is_inferred(loc)
     typeless = "type" not in loc and loc.get("declared") == "none stated"
     if inferred:

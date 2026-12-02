@@ -34,12 +34,15 @@ its rows:
 |---|---|
 | `owed` | write the note (steps 2–4) |
 | `owed-partial` | **finish the named note in place** — never start a second file |
-| `prepped` | nothing — link to the listed file(s); re-promising an existing prep is the dev #153 defect |
+| `prepped` | nothing — link to the listed file(s); re-promising a prep that exists FOR THIS CALL'S DATE is the dev #153 defect |
 | `unlinked` / `unreadable` / `*-date` | a **data fix**, not a note: repair the record (link the commitment, fix the `**Prep status:**` or date field), then re-run the script |
 
 The exists-already question is a property of the script (it resolves through
-`knowledge.prep_hits` across `pipeline/kb/`, `conversations/`, and `archive/call-preps/`)
-— do not re-answer it by listing directories.
+`knowledge.prep_hits` across `conversations/` and `archive/call-preps/`, **for the call's own date**)
+— do not re-answer it by listing directories. **A prep counts only for a call on the date it is dated for (jobsearch 0.96.0, dev 1120,
+owner decision OD-5, which REVERSES dev #153):** `pipeline/kb/<company_id>.md` is reference, never a prep, so a company you have a
+promoted knowledge file for still owes a note for every new call, and an undated prep note satisfies no call (the row says `undated`: give
+it its date, or write the dated note). When you write a note, name it for the call's date (`call_prep_<date>.md`).
 
 ## 2. Read before writing — the synthesis inputs
 
@@ -51,7 +54,13 @@ for a call with a recruiting firm):
 - the opportunity record in `data/opportunities.jsonl`: `fit` (aligned/partial/unknown
   rows and their `pitch_line`s), `research_log`, `note` — plus this role's own touches
   (`data/touches.jsonl`, ADR-031 B3) and applications (`data/applications.jsonl`, ADR-031 B2)
-- `data/messages.jsonl` — what has actually been said in both directions
+- `data/messages.jsonl` — what has actually been said in both directions. **Read the counterparty's saved attachments (jobsearch 0.96.0, dev 1121):**
+  `conversations.py` lists, per call, the attachments on that counterparty's messages from the last 30 days (`messages[].attachments`: filename,
+  type, size, and a `path` under `conversations/attachments/<message id>/` when the file is `saved`). Read every `saved` path with the Read tool
+  (a PDF or a Word file included), and cite each one you used in the note by its filename: the file is the evidence, there is no extraction script.
+  An attachment listed `not-fetched` (the run saw it and did not fetch it) makes the row `owed-partial`: fetch it with `record.py received --upgrades <message id> --attachment <file>` (add `--as <the name the message declared>` when the saved file is named differently; the message supplies person, source and date)
+  from the mail connector, or, when this connector has no attachment-read tool (`not-fetchable`), say in the note that the file was not read and ask the
+  candidate for it; never write the note as though a listed attachment did not exist.
 - open asks with `act_by` touching this company (`data/asks.jsonl`) — a call is the
   cheapest place to close an open fit question
 - the commitment row itself: `who`, `time`, `note` — and the time is verified from the

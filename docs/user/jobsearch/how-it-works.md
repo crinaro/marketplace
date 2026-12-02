@@ -476,7 +476,8 @@ it came from the plugin's shipped catalog or is yours, and whether it is covered
 
 | kind | what it is | example |
 |---|---|---|
-| browser-read board | a board Claude reads in your signed-in browser | the Indeed sweep, the LinkedIn job search |
+| connector board | a board Claude searches through the board's own official connector, when you have it connected (since 0.96.0) | Indeed, Dice, ZipRecruiter |
+| browser-read board | a board Claude reads in your signed-in browser | the LinkedIn job search, and Indeed when its connector is missing or fails |
 | alert-email sender | the job-alert emails a board sends you, swept from your mail | LinkedIn, Dice and Indeed alerts |
 | company feeds | the one switch for every company's own job list (see *Company feeds* above) | all of them together |
 | curated board | a board whose terms forbid automated access; **you** open it | see *Curated boards and newsletters* |
@@ -489,15 +490,25 @@ roles already found. A recruiter, a referral or one of your own company careers 
 sense and is refused with the right command to use.
 
 **What is on for a new install.** When a profile is created: company feeds, the LinkedIn, Dice and Indeed alert
-emails, and the Indeed browser sweep are on. The LinkedIn job search, the curated boards and the portfolio
+emails, and Indeed (searched through its connector since 0.96.0, with the browser sweep as the fallback) are on. The
+LinkedIn job search, Dice and ZipRecruiter (each searched only through its connector), the curated boards and the portfolio
 boards are off until you turn them on. **An existing install is never changed**: the 0.76.0 upgrade turns
 nothing on and nothing off. It only recognises hand-made board rows that match a shipped one (see *What the
 0.76.0 upgrade writes* in [Your data](your-data.md)).
 
-**The Indeed browser sweep runs in your browser.** Because it is on for a new install, the first session tells
-you once, in plain words: Claude opens Indeed in your signed-in browser pane and reads the listings that match
-the titles in your profile. It never applies, messages or posts. Turn it off at any time with
-`python3 scripts/record.py source off indeed`; `source on indeed --dry-run` shows the search it would run.
+**Indeed is searched through its connector, and its browser sweep is the fallback (since 0.96.0).** Because it is on for a new install, the first session tells
+you once, in plain words: Claude searches Indeed with Indeed's own connector for the titles in your profile, and opens Indeed in
+your signed-in browser pane and reads the listings only when the connector is missing or fails. It never applies, messages or posts. Turn it off at any time with
+`python3 scripts/record.py source off indeed`; `source on indeed --dry-run` shows the search it would run. **If you had turned the Indeed browser sweep on yourself,
+it keeps running every board day as before**; to keep it running every board day on any other install, run `route.py --browser-always indeed on` (`off` returns it to the fallback only).
+
+**Dice and ZipRecruiter are searched through their connectors only.** Turn one on with `python3 scripts/record.py source on dice-jobs` (or `ziprecruiter-jobs`) once its connector is connected in Claude.
+They are swept on your board days, inside the same step as the other boards, and no browser ever opens either site. **A board that could not be searched is said so**, never reported as "0 roles":
+the run summary reads `<board>: NOT CHECKED (<why>) · <what to do>`, for example that the connector is not connected, that your settings need an allow rule for it, or that two connectors fit and you must choose one.
+
+**A board is where the search learns a role exists, not where it acts on it.** If a role is on a board, many people have already seen it, so for a role a board showed, the first thing proposed is a way in through people: a recruiter at the firm,
+a current employee, someone you know, a side-door ask. The application comes after, and it is always yours to make. A board role is shown with the networking proposal first, drafted when you choose to pursue the role, and boards never change
+the order of a run or how much of it they take: networking is worked first.
 
 **Catalog updates.** A catalog update arrives with a plugin update and applies at the next session start to
 rows you have not edited. One you edited is left alone, and if you and the catalog both changed it you get a
@@ -635,6 +646,9 @@ employer's own posting** (their careers page or applicant-tracking site), with t
   pane and writes down the visible text it saw, such as the Apply button. A plain fetch can say a posting
   is live; it can never say one is gone, because a fetched page from a script-driven site is often an
   empty shell that reads like a closed notice.
+- **A known applicant-tracking vendor's page for the employer counts as the employer's own (since 0.96.0).** A posting on the shared host of a known vendor (Greenhouse, Lever, Ashby, SmartRecruiters, Workable,
+  or a Workday tenant) counts as the employer's own posting when the page is that company's own board on the vendor, and the live page's text names the company. A staffing agency's board on the same vendor never counts, and the first
+  time it is accepted the company's applicant-tracking system is recorded in the same step.
 - **A role seen only on boards stays unconfirmed.** Two job-board copies, or an aggregator and a
   syndication copy, are never enough. Roles you already tracked before this version simply read as not yet
   checked; nothing about your data is rewritten.

@@ -6,6 +6,8 @@ Capability module of record.py (an entry point over `recording/`)."""
 import datetime
 import json
 import re
+import ats_slug as _ats
+from capture_identity import identity as _identity
 from recording import profile_paths as _paths
 from recording.row_checks import (
     _POSTING_FIELD,
@@ -18,15 +20,15 @@ from recording.row_checks import (
     verb_owned_refusal,
 )
 from recording.common import _Refused
+from recording import two_stores
 from recording.store_files import (
+    STORES,
     LockError,
     _load_or_empty,
     find,
     load,
     lock_is_held,
     release_lock,
-    restore,
-    save_atomic,
     snapshot,
     take_lock,
 )
@@ -133,12 +135,47 @@ def _posting_not_owned(pc, url, company, from_file=None):
     return text
 
 
+def _posting_wrong_page(pc, obs, row, company):
+    """dev 1116: the refusal text for a `live` line whose quoted page does not name THIS role (the company AND a word of the title,
+    `capture_identity.identity.page_names_role`), else None. A line via feed has no quote, and a re-check of a posting already
+    confirmed at the same address (T4/T9: the scheduled re-check quotes `JobPosting validThrough=...`, not the page's words) is not
+    a new confirmation: the identity was settled when it was confirmed."""
+    if obs.via == "feed":
+        return None
+    try:
+        was = pc.parse(row.get(_POSTING_FIELD))
+    except _posting_errors(pc):
+        was = None
+    if was is not None and was.state in ("confirmed", "closed") and pc.same_url(was.url, obs.url):
+        return None
+    if _identity.page_names_role(obs.evidence, row, company):
+        return None
+    return ("the quoted page does not name this role: it must name the company (%s) AND share a word with the title (%r). It may "
+            "be another company's role with the same title (a wrong page), so nothing was written."
+            % (company.get("name") or company.get("id"), row.get("title")))
+
+
+def _posting_ats(company, channels, basis, today, ats_set):
+    """dev 1115 (rule c): a posting confirmed on a known vendor's board whose tenant is the company records that board as the
+    company's `ats` (source `posting-url`) in the same write, when the company has NO `ats` key (a stored value, even a declined
+    `null`, is never overwritten) and the vendor is pollable. `ats_slug.apply_discovery` is the one definition of what recording
+    a board changes: the `ats` AND the company's linked company-site channel (the validator requires exactly one beside an `ats`),
+    so `channels` is edited in place and a third store may need saving. `ats_set` gets `(company id, channel how)`. Returns the
+    text to add to the result line."""
+    triple = basis.get("triple") if basis.get("rule") == "c" else None
+    if not triple or "ats" in company:
+        return ""
+    ch_id, how = _ats.apply_discovery(company, channels, triple, "posting-url", today.isoformat())
+    ats_set.append((company.get("id"), how))
+    return "; %s ats recorded from the posting (%s:%s, channel %s [%s])" % (company.get("id"), triple[0], triple[1], ch_id, how)
+
+
 def _posting_plan(pc, lines, opps, companies, channels, today, from_file=None):
     """Apply every parsed line to `opps` IN MEMORY and return `{results, looks, changed}`. A line that cannot be applied is
     a result with `ok` False and the reason in `text`; the others still apply (each line is its own role). Nothing here
     touches disk."""
     errors = _posting_errors(pc)
-    results, looks, changed = [], [], []
+    results, looks, changed, ats_set = [], [], [], []
     for n, line in lines:
         res = {"n": n, "opp_id": None, "ok": False, "text": ""}
         results.append(res)
@@ -165,7 +202,12 @@ def _posting_plan(pc, lines, opps, companies, channels, today, from_file=None):
                 res["text"] = ("⛔ REFUSED line %d — %s names company %r, which is not in companies; nothing written."
                                % (n, oid, row.get("company_id")))
                 continue
-            owned, _basis = pc.employer_owned(obs.url, company, channels)
+            why = _posting_wrong_page(pc, obs, row, company)
+            if why:
+                looks.append((oid, "refused-not-owned"))
+                res["text"] = "⛔ REFUSED line %d — %s: %s" % (n, oid, why)
+                continue
+            owned, basis = pc.employer_owned(obs.url, company, channels, quote=obs.evidence)
             if not owned:
                 looks.append((oid, "refused-not-owned"))
                 res["text"] = _posting_not_owned(pc, obs.url, company, from_file)
@@ -182,8 +224,9 @@ def _posting_plan(pc, lines, opps, companies, channels, today, from_file=None):
         res["ok"] = True
         res["text"] = "%s: %s → %s" % (oid, kind, (new or {}).get("state") if isinstance(new, dict) else new)
         if kind == "live" and isinstance(new, dict) and new.get("state") == "confirmed":
-            res["text"] += _posting_jd_url(row, new.get("url"))
-    return {"results": results, "looks": looks, "changed": changed}
+            res["text"] += _posting_jd_url(row, new.get("url")) + _posting_ats(company, channels, basis, today, ats_set)
+    return {"results": results, "looks": looks, "changed": changed, "companies": [c for c, _h in ats_set],
+            "channels": any(h != "exists" for _c, h in ats_set)}
 
 
 def _posting_row_checks(opps_before, opps_after, changed):
@@ -233,6 +276,31 @@ def _print_posting_results(plan, ignored):
         print("  " + r["text"])
 
 
+def _posting_save(opps, companies, channels, plan):
+    """The ONE write of `posting`: validated and rollback-verified, `opportunities` alone, or (dev 1115, rule c recorded an `ats`)
+    `companies`, then the `channels` it linked or created (when that changed), then `opportunities` LAST, the order
+    `recording/two_stores.py` explains. Every store saved is put back, byte for byte, when the write left the stores invalid or a
+    save raised. Returns True after printing a refusal, else None."""
+    saves = ([("companies", companies)] if plan["companies"] else []) + ([("channels", channels)] if plan["channels"] else [])
+    saves.append(("opportunities", opps))
+    before = {store: snapshot(store) for store, _rows in saves}
+    pre_problems = validate()[3]
+    failed = two_stores.save_in_order(saves, before)
+    if failed:
+        print("\n".join(failed))
+        return True
+    rc, out, err, post_problems = validate()
+    added = new_problems(pre_problems, post_problems)
+    if rc != 0 and (added is None or added):
+        ok = two_stores.restore_all(before)
+        print("⛔ the write left the store invalid and was %s."
+              % ("ROLLED BACK (byte-identical)" if ok else
+                 "NOT VERIFIABLY ROLLED BACK — restore %s from git" % " and ".join(STORES[s] for s in before)))
+        print("  " + "\n  ".join(added if added else _diagnostic_lines(rc, out, err)))
+        return True
+    return None
+
+
 def cmd_posting(args):
     """`record.py posting --from-file <file>` -- dev #776 / public #166 (design section 6.1, 15 N1/N9/N10). Record what
     research or the scheduled re-check saw on the employer's OWN posting, from the EMPLOYER-POSTING lines in a file.
@@ -277,7 +345,7 @@ def cmd_posting(args):
                 print("  " + "\n  ".join("- " + m for m in introduced))
                 return 1
             pre_rc, _, _, pre_problems = validate()
-            rc, out, err, problems = dry_run_validate("opportunities", shadow)
+            rc, out, err, problems = dry_run_validate("opportunities", shadow, extra={"companies": companies, "channels": channels} if plan["companies"] else None)
             added = new_problems(pre_problems, problems) if rc != 0 else []
             if rc != 0 and (added is None or added):
                 print("  ⛔ a REAL (non-dry-run) write of this would be REFUSED and rolled back.")
@@ -308,17 +376,7 @@ def cmd_posting(args):
                 if introduced:
                     print("⛔ REFUSED — " + "; ".join(introduced))
                     return 1
-                snap = snapshot("opportunities")
-                pre_problems = validate()[3]
-                save_atomic("opportunities", opps)
-                rc, out, err, post_problems = validate()
-                added = new_problems(pre_problems, post_problems)
-                if rc != 0 and (added is None or added):
-                    ok = restore("opportunities", snap)
-                    print("⛔ the write left the store invalid and was %s."
-                          % ("ROLLED BACK (byte-identical)" if ok else
-                             "NOT VERIFIABLY ROLLED BACK — restore opportunities.jsonl from git"))
-                    print("  " + "\n  ".join(added if added else _diagnostic_lines(rc, out, err)))
+                if _posting_save(opps, companies, channels, plan):
                     return 1
         finally:
             if not args.already_locked:

@@ -107,7 +107,10 @@ on, and how it is reached. **Shows** the list. Naming something changes it, so t
 
 - `/jobsearch:sourcing on <source>` and `/jobsearch:sourcing off <source>` turn a source on or off.
 - `/jobsearch:sourcing browser,plugin,chrome` sets the order the search tries to reach a board: a site
-  plugin, Claude's built-in browser, or the Chrome extension.
+  plugin, Claude's built-in browser, or the Chrome extension. A board with an official connector
+  (Indeed, Dice, ZipRecruiter) is read through that connector first; Dice and ZipRecruiter are read only that
+  way. Indeed's browser read is the fallback when its connector is not there, unless you keep it
+  running with `route.py --browser-always indeed on`.
 - `/jobsearch:sourcing <channel> <plugin-name>` points one board at one plugin.
 
 **`/jobsearch:mailboxes`**. Listed above; it is also where you check mail access.

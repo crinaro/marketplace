@@ -116,7 +116,7 @@ import jd_read as _jd                                                # noqa: E40
 from reach import held_roles as _held, follow_facts as _ffacts, follow_rows as _frows, follow_stop as _fstop, staffing as _staff, standing_rows as _rows, why_here as _why  # noqa: E402
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from pursuits.app_endings import ended_because
-# Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
+from mailparts import depth as _depth       # dev #1122: `conversation_messages` drops a `kind: invite` row, which is no one waiting for an answer
 from reach.look_into import (
     _parse_date,
     _load_jsonl,
@@ -315,7 +315,7 @@ def _thread_events(graph, person_id, kind, thread_id):
     events = []
     message_ids = set()
     inbound_dates = set()
-    for m in graph.stores["messages"]:
+    for m in _depth.conversation_messages(graph.stores["messages"]):
         if kind == "person":
             if m.get("opp_id") or m.get("channel_id") or thread_id != person_id:
                 continue

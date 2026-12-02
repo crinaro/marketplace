@@ -196,6 +196,7 @@ import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 import handback as _handback        # handback.py: the hand-back contract (dev #811 / #812)
+from capture_identity import identity as _ident
 from searching import card_evidence as _evidence, company_slot as _cslot, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan
 
 ROOT = _profile_root()
@@ -298,7 +299,7 @@ CHANNEL <channel_id> <unreachable|not-attempted> reason=<journal.REASONS code>
 SEEN distinct=<n>
 LINKS <matched=<m> unmatched=<k>|NO-IDS cards=<n>|NOT-LOADED|READ-ERROR|PARTIAL cards=<n> ids=<m>>
 PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>
-ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>"
+ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>" [req=<id|?>]
 ROLE nourl title="<t>" company="<c>" reason=<journal.REASONS code>
 --- END ROLES ---"""
 
@@ -1068,7 +1069,7 @@ _CHANNEL_LINE = re.compile(
 _ROLE_URL = re.compile(
     r'^ROLE url=(?P<url>\S+)(?: q=(?P<q>\S+))? title="(?P<title>[^"]*)" company="(?P<company>[^"]*)" '
     r'location="(?P<location>[^"]*)" posted=(?P<posted>\S+)'
-    r'(?: pay=(?P<pay>\S+))?(?: setting="(?P<setting>[^"]*)")?$')
+    r'(?: pay=(?P<pay>\S+))?(?: setting="(?P<setting>[^"]*)")?(?: req=(?P<req>\S+))?$')
 _PAY_RANGE = re.compile(
     r'^(?P<min>\d+)(?:-(?P<max>\d+)|(?P<open>\+))/(?P<unit>[a-z]+)/(?P<cur>[A-Za-z]{3})$')
 _POSTED_AGE = re.compile(r'^(?P<n>\d{1,4})d$')
@@ -1331,7 +1332,7 @@ def _role_slots(rm):
     """`(slots, None)` or `(None, why)` for a ROLE url line that matched `_ROLE_URL`: `slots` is the parsed `pay`, `posted`, `setting`
     and the three verbatim, or `why` names the first rule broken. The two new slots are REQUIRED (dev #715 / public #143): a line without
     them is a line fault, never a role with the slot defaulted. A company slot that names no employer is one too (dev 1083)."""
-    why = _cslot.fault(rm.group("company"), "url")
+    why = _cslot.fault(rm.group("company"), "url") or _ident.req_fault(rm.group("req"))    # dev 1117: the optional `req=<id>` slot
     if why:
         return None, why
     if rm.group("q") is None:
@@ -1353,7 +1354,7 @@ def _role_slots(rm):
     setting = _clip(rm.group("setting"))
     if not setting:
         return None, "setting=\"\" is empty: write the posting's own text, `none stated` when it states none, or `?` when you did not read it"
-    return {"pay": pay, "posted": (kind, value), "setting": setting, "q": qs,
+    return {"pay": pay, "posted": (kind, value), "setting": setting, "q": qs, "req_id": _ident.req_value(rm.group("req")),
             "slots": {"pay": rm.group("pay"), "posted": rm.group("posted"),
                       "setting": rm.group("setting")}}, None
 
@@ -1397,7 +1398,7 @@ def role_payload(r, run_date):
             "location_declared": None if setting in (None, "?") else setting,
             "location_listed": None if listed in ("", "?") else listed,
             "role_key": _role_key(_clip(r.get("company")), _clip(r.get("title"))),
-            "slots": r.get("slots") or {}}
+            "slots": r.get("slots") or {}, **_ident.req_field(r)}
 
 
 def parse_roles(text, run_id, surface, worklist=None, evidence=None):
@@ -1598,7 +1599,7 @@ def parse_roles(text, run_id, surface, worklist=None, evidence=None):
                           "posted": rm.group("posted"), "line": n,
                           "pay": slots["pay"], "posted_parsed": slots["posted"],
                           "setting": slots["setting"], "slots": slots["slots"],
-                          "q": slots["q"]})
+                          "q": slots["q"], "req_id": slots["req_id"]})
             continue
         rm = _ROLE_NOURL.match(raw)
         if rm:
@@ -1618,7 +1619,7 @@ def parse_roles(text, run_id, surface, worklist=None, evidence=None):
 
     canon_seen, kept = {}, []
     for r in roles:
-        c = canonical_job_url(r["url"]) if r["url"] else None
+        c = _ident.canonical_posting(r, canonical_job_url)       # dev 1116: a search or listing page is no posting address
         r["canonical"] = c
         if c and c in canon_seen:
             fault(r["line"], lines[r["line"] - 1], "the same posting as line %d (%s): list a role "
@@ -1766,9 +1767,7 @@ def _resolve_roles(roles, run_id, surface, queries, run_date, pass_label, opps, 
             reason = r.get("reason") or "partial-results"
             scope = "jobsearch:role:%s" % key
             counts["role_gaps"] += 1
-            out("ROLE GAP    %s at %s -- %s (%s)" % (title, company,
-                                                      "no URL" if not r["url"] else
-                                                      "no job id in the URL", reason))
+            out("ROLE GAP    %s at %s -- %s (%s)" % (title, company, _ident.gap_words(r), r.get("gap") or reason))
             if not any(g.get("scope") == scope for g in _journal.open_gaps(recs)):
                 try:
                     _journal.record_gap(ROOT, run_id, scope, reason, closes_when="captured")
@@ -1789,7 +1788,7 @@ def _resolve_roles(roles, run_id, surface, queries, run_date, pass_label, opps, 
                         or ROLES_SURFACE_CHANNEL.get(surface))
         company_id = resolve_company(company, companies)
         hit = find_known_match(opps, url=canon, company_id=company_id, title=title,
-                               applications=apps)
+                               applications=apps, req_id=r.get("req_id"))      # dev 1117: the sighting's `req=`
         resolved_keys.add(key)
         # ⭐ dev #728 / public #158 -- ONE REQUISITION LISTED AT SEVERAL PLACES IS ONE DECISION. A
         # role that matches an existing row on company + title (its URL is not on the row) is another
@@ -1797,7 +1796,7 @@ def _resolve_roles(roles, run_id, surface, queries, run_date, pass_label, opps, 
         # row is active or passed -- unless it is strictly NEARER than every place a PASSED row was
         # listed at (R8), which is printed and carried as a fresh capture item instead.
         listing_note = ""
-        if hit and hit[1] == "company + title":
+        if hit and hit[1] in ("company + title", "req_id"):
             lrow, _lb, lkind = hit
             nearer = False
             if lkind == "excluded" and loc not in ("", "?"):

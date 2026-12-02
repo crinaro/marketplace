@@ -7,6 +7,7 @@ Capability module of record.py (an entry point over `recording/`)."""
 import datetime
 import json
 import re
+from capture_identity import identity as _ident
 from recording import profile_paths as _paths
 from recording.row_checks import (
     _POSTING_FIELD,
@@ -605,7 +606,7 @@ def _capture_batch_locked(args, run, phase, deadline_s, check, t0, stores):
                    "verdict": "undecided", "jd_url": listings[0][0], "location": {}, "sightings": sightings,
                    "next_action_owner": owner, "plan_id": plan_id, "plan_assigned_on": on.isoformat()}
         _copied, err = copy_capture_item_facts(new_row, item["id"], rid=opp_id, item=item, profile=profile)
-        if err:
+        if err := err or _ident.on_create(new_row, item, opps, _pidx.canonical_job_url):      # dev 1116 / 1117
             raise _ItemRefused(err)
         loc = new_row.get("location") if isinstance(new_row.get("location"), dict) else {}
         loc = dict(loc)

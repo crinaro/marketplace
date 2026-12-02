@@ -15,12 +15,12 @@ imports it rather than re-reading them. `plays.py --brief` COMPOSES from `brief.
 (ADR-032's correction to ADR-031's own B4 row) — it never recomputes a register or a silence
 window; `check_ledger_reads.py` stays green because nothing here opens `briefs.jsonl` by name.
 
-THE VOCABULARY (design §18, §24, §25; design-build-reach.md 6.3) — 17 tokens, every one `as_of`-dated
+THE VOCABULARY (design §18, §24, §25; design-build-reach.md 6.3) — 18 tokens, every one `as_of`-dated
 ------------------------------------------------------------------------------
 application-submitted · insider-known · recruiter-known · decider-known · has-referral ·
 referral-declined · done:<step> · replied:<step> · silent:<step>:<param> · role-open ·
 pitch-ready · referral-resolved:<wait>:<search> · interview-scheduled · pursuit-closed ·
-recruiter-first · side-contact-known · referrer-named (0.91.0: `reach/sidedoor.py` answers it)
+recruiter-first · side-contact-known · referrer-named (0.91.0) · search-resolved:<find>:<param> (0.96.0)
 
 Parsing is strict (§18): an unknown token, an undeclared `<param>`, a `<step>` not in the play,
 or a `:` argument on a token that takes none, fails loudly — `validate_when()` is the one
@@ -46,6 +46,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -53,7 +54,7 @@ from _root import profile_root                                     # noqa: E402
 import plans as _plans                                             # noqa: E402
 import validate_data as _vd                                        # noqa: E402
 import posture as _posture                                         # noqa: E402
-import config_keys as _ck                                          # noqa: E402
+from pursuits import search_window as _sw, research_record as _rr  # noqa: E402
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from reach.recipients import (
     PATH_TYPE_CLASS,
@@ -62,7 +63,7 @@ from reach.recipients import (
     touch_class,
     class_known,
 )
-from reach import sidedoor as _sd                                  # noqa: E402
+from reach import first_proposal as _fp, sidedoor as _sd          # noqa: E402
 
 ENGINE_PLAYS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                                 "plays")
@@ -74,19 +75,19 @@ TOKEN_ARITY = {
     "application-submitted": 0, "insider-known": 0, "recruiter-known": 0, "decider-known": 0,
     "has-referral": 0, "referral-declined": 0, "done": 1, "replied": 1, "silent": 2,
     "role-open": 0, "pitch-ready": 0, "referral-resolved": 2, "interview-scheduled": 0,
-    "pursuit-closed": 0, "recruiter-first": 0, "side-contact-known": 0, "referrer-named": 0,
+    "pursuit-closed": 0, "recruiter-first": 0, "side-contact-known": 0, "referrer-named": 0, "search-resolved": 2,
 }
 # Tokens whose argument is a STEP id (declared in the play's own steps).
 STEP_ARG_TOKENS = {"done": (0,), "replied": (0,), "silent": (0,)}
 # Tokens whose argument is a PARAMETER name (declared in the play's own params).
-PARAM_ARG_TOKENS = {"silent": (1,), "referral-resolved": (0, 1)}
+PARAM_ARG_TOKENS = {"silent": (1,), "referral-resolved": (0, 1), "search-resolved": (1,)}
 
 DO_TO_CLASSES = {"insider", "recruiter", "decider", "side-contact"}
 
 # §18 — the closed `say` slug vocabulary (0.91.0 adds ask-advice, ask-who, named-referral).
 SAY_SLUGS = {"referral", "fit", "ask-conversation", "ask-open", "referral-ask", "reconnect", "ask-advice", "ask-who", "named-referral"}
 DO_KINDS = {"apply", "research", "touch"}
-RESEARCH_FINDS = {"insider", "recruiter", "decider", "side-contact"}
+RESEARCH_FINDS = _rr.RESEARCH_FINDS       # 0.96.0 (F1): one vocabulary, `pursuits/research_record.py`, read by the research_log check too
 
 # §26.4 — the closed, `\b`-anchored, case-insensitive pronoun list a shipped pattern's `why`
 # may never contain (a possessive NOUN is legal; only these are refused).
@@ -139,6 +140,9 @@ def validate_when(tokens, play, problems, label):
                 problems.append("%s: token %r names parameter %r, not declared in this play's "
                                 "params" % (label, tok, args[idx]))
                 ok = False
+        if name == "search-resolved" and args[0] not in RESEARCH_FINDS:
+            problems.append("%s: token %r names find %r, not one of %s" % (label, tok, args[0], sorted(RESEARCH_FINDS)))
+            ok = False
     return ok
 
 
@@ -157,6 +161,7 @@ class Context:
         self.opps = self.graph.stores["opportunities"]
         self.opps_by_id = {o.get("id"): o for o in self.opps if o.get("id")}
         self.people = self.graph.stores["people"]                  # `referrer-named` reads the candidate's own ties
+        self.channels = self.graph.stores["channels"]              # `first_proposal.board_sourced` reads their types
         touch_rows, _e, _p = _touches.load(root)
         self.touches_by_opp = _touches.group_by_opp(touch_rows)
         app_rows, _e2, _p2 = _apps.load(root)
@@ -259,24 +264,16 @@ def _referral_resolved(opp, wait_name, search_name, play, ctx, as_of):
             return False, close, "response window (%s)" % wait_name
         # replied but not accepted/declined -> ambiguous outcome; not yet resolved either way
         return False, close, "response window (%s)" % wait_name
-    # No ask exists yet — the search clause, evidence-gated (§26.3): a research_log entry
-    # naming `find: insider`, dated on or after the anchor, is required before the window can
-    # be read as having elapsed at all.
+    # No ask exists yet — the search clause, evidence-gated (§26.3, `pursuits/search_window.py`).
     if evaluate("insider-known", opp, play, ctx, as_of):
         return False, None, "insider known, ask not yet sent"
-    anchor = anchor_date(opp, ctx, as_of)
-    if not anchor:
-        return False, None, "no application yet"
-    attempts = [e for e in (opp.get("research_log") or [])
-               if e.get("find") == "insider" and (e.get("date") or "") >= anchor
-               and (e.get("date") or "") <= as_of]
-    if not attempts:
-        return False, None, "search window (%s) — no research_log attempt recorded yet" % search_name
-    search_days = _resolve_param_days(play, search_name, opp, ctx, as_of)
-    close = _add_days(anchor, search_days)
-    if close and close <= as_of:
-        return True, close, "nobody-found:%s" % search_name
-    return False, close, "search window (%s)" % search_name
+    return _search(opp, "insider", search_name, play, ctx, as_of)
+
+
+def _search(opp, find, name, play, ctx, as_of):
+    """`(resolved, close, why)` of the search for `find` under parameter `name`, by `search_window` (its `anchor`: `plan` or the old clock)."""
+    anchor = ((play.get("params") or {}).get(name) or {}).get("anchor")
+    return _sw.search_resolved(opp, find, _resolve_param_days(play, name, opp, ctx, as_of), anchor, as_of, name, application_date(opp.get("id"), ctx, as_of))
 
 
 def _add_days(iso_date, n):
@@ -356,6 +353,9 @@ def _evaluate_body(name, args, opp, play, ctx, as_of, _stack):
     if name == "referral-resolved":
         resolved, _close, _why = _referral_resolved(opp, args[0], args[1], play, ctx, as_of)
         return resolved
+    if name == "search-resolved":           # 0.96.0 (X3): ends the search BEFORE an application; an applied role keeps looking
+        return class_known(opp_id, args[0], ctx) or (not _submitted_apps(opp_id, ctx, as_of)
+                                                     and _search(opp, args[0], args[1], play, ctx, as_of)[0])
     if name == "interview-scheduled":
         return opp.get("stage") in ("screening", "interviewing", "offer")
     if name == "pursuit-closed":
@@ -379,32 +379,18 @@ def _evaluate_body(name, args, opp, play, ctx, as_of, _stack):
 # ---- next_step() — "the answer is a date, not silence" (§18) -------------------------------
 
 class NextStep:
-    """§18: "while waiting, the answer is a date." `due` is a `step`'s own anchor (when its
-    entry condition became true — usually in the past, the date the step has been actionable
-    SINCE); `until` is a `waiting` step's own clock (when the wait itself ends — always in the
-    future or today, the date nothing changes before). Two different questions, two fields —
-    never one field wearing two meanings.
+    """§18: "while waiting, the answer is a date." `due` is a `step`'s own anchor (when its entry condition became true, usually
+    in the past); `until` is a `waiting` step's own clock (when the wait ends, today or later): two questions, two fields. `board`
+    (0.96.0): the role's earliest sighting is a job board, set by `next_step()`. (dev #369: `until` was added; every waiting pursuit had raised TypeError.)"""
+    __slots__ = ("kind", "step", "due", "until", "why", "detail", "board")
 
-    ⭐ dev #369-follow-up — `until` was ADDED here (was: a same-shaped but unused `expires`
-    slot, never read by any caller, never passed by `next_step()`'s own `waiting` branch,
-    which called `NextStep("waiting", until=close, ...)` regardless — an argument no
-    `__init__` param or `__slots__` entry existed for, so EVERY waiting-state pursuit raised
-    `TypeError` on construction. `generate_dashboard.py`'s renderer already read `_ns.until`
-    (unchanged here) — the caller and the renderer had already agreed on the name; only the
-    constructor in between never caught up."""
-    __slots__ = ("kind", "step", "due", "until", "why", "detail")
-
-    def __init__(self, kind, step=None, due=None, until=None, why=None, detail=None):
-        self.kind = kind
-        self.step = step
-        self.due = due
-        self.until = until
-        self.why = why
-        self.detail = detail
+    def __init__(self, kind, step=None, due=None, until=None, why=None, detail=None, board=False):
+        self.kind, self.step, self.due, self.until, self.why, self.detail = kind, step, due, until, why, detail
+        self.board = board              # 0.96.0: the role's earliest sighting is a board (`reach/first_proposal.py`), set by next_step()
 
     def as_dict(self):
         return {"kind": self.kind, "step": self.step, "due": self.due, "until": self.until,
-               "why": self.why, "detail": self.detail}
+               "why": self.why, "detail": self.detail, "board": self.board}
 
 
 def _step_due(step, opp, play, ctx, as_of):
@@ -426,8 +412,14 @@ def _step_due(step, opp, play, ctx, as_of):
 
 
 def next_step(plan, play, opp, ctx, as_of):
-    """The single answer §18 defines: `step` (carrying `due`), `waiting(until)`, `goal-reached`,
-    `closed`, `manual`, `no-play`, or `stalled(why)` — never a quiet empty return."""
+    """The single answer §18 defines: `step` (carrying `due`), `waiting(until)`, `goal-reached`, `closed`, `manual`, `no-play`, or
+    `stalled(why)` — never a quiet empty return. Every answer carries `board`."""
+    ns = _next_step(plan, play, opp, ctx, as_of)
+    ns.board = _fp.board_sourced(opp, getattr(ctx, "channels", None))
+    return ns
+
+
+def _next_step(plan, play, opp, ctx, as_of):
     if opp.get("status") in _vd.TERMINAL_OPP_STATUSES:
         return NextStep("closed")
     if plan is None:
@@ -559,6 +551,15 @@ def adopt(root, pattern_id, plan_id, replace=False):
 
 # ---- --brief — composes from brief.py, NEVER recomputes (ADR-032's correction) -------------
 
+def _warm(root, as_of):
+    """{opp_id: warm-path action} (dev #751) from `warm_path.py --json` as a child (it reaches this file by import); a failure is said on stderr."""
+    argv = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "warm_path.py"), "--json", "--today", as_of]
+    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root))) if root else None
+    if r is not None and r.returncode:
+        print("NOT CHECKED: the warm-path action could not be derived (%s)" % r.stdout.strip()[:100], file=sys.stderr)
+    return {i: a for a in json.loads(r.stdout) for i in a["opp_ids"]} if r is not None and not r.returncode else {}
+
+
 def compose_brief(root, opp_id, plan, play, ctx, as_of):
     """The current step's `say` resolved against predicates, plus `brief.py --json`'s own
     register for this pursuit's people — a COMPOSITION, never a second computation of what
@@ -586,8 +587,8 @@ def compose_brief(root, opp_id, plan, play, ctx, as_of):
         except Exception as e:                                    # noqa: BLE001 — advisory only
             b = {"error": str(e)}
         registers.append({"person_id": pid, "brief": b})
-    return {"opp_id": opp_id, "next_step": ns.as_dict(), "say": say,
-           "approach": (plan or {}).get("approach"), "registers": registers}
+    return {"opp_id": opp_id, "next_step": ns.as_dict(), "proposals": _fp.for_context(opp, ns, _warm(root, as_of), ctx), "say": say,
+           "approach": (plan or {}).get("approach"), "registers": registers, "research": _rr.brief(opp, ns, as_of)}   # F1: record, waiting
 
 
 # ---- --confirm / --unconfirm / --manual — the write itself, through record.py's own atomic
@@ -670,8 +671,7 @@ def cmd_confirm(root, plan_id, confirmed):
     print("%s: play_confirmed = %s" % (plan_id, confirmed))
     if not confirmed:
         return 0
-    # What this unleashes — the position `next_step` now computes for every pursuit this plan
-    # governs, the same read `--check` gives (§26.1's migration-report line, per plan).
+    # What this unleashes: the position `next_step` computes for every pursuit this plan governs (§26.1).
     ctx = Context(root)                             # re-read after the write
     play = ctx.plays_by_id.get(play_id)
     as_of = _today()
@@ -681,11 +681,11 @@ def cmd_confirm(root, plan_id, confirmed):
         print("  (this plan governs no non-terminal pursuit yet)")
         return 0
     print("  now runnable/waiting under %s:" % plan_id)
+    warm = _warm(root, as_of)
     for o in sorted(governed, key=lambda x: x.get("id") or ""):
         ns = next_step(plan, play, o, ctx, as_of)
         if ns.kind == "step":
-            print("    %s — %s %s, due %s" % (o.get("id"), (ns.detail or {}).get("kind"),
-                                              ns.step, ns.due))
+            print("\n".join(_fp.play_lines(o, ns, warm, ctx, prefix="    %s — " % o.get("id")) + _rr.lines(o, ns, as_of, " " * 6)))
         elif ns.kind == "waiting":
             print("    %s — waiting until %s (%s)" % (o.get("id"), ns.until, ns.why))
         elif ns.kind == "stalled":
@@ -847,6 +847,7 @@ def cmd_late(root, as_of=None):
     ctx = Context(root)
     as_of = as_of or _today()
     n = 0
+    warm = _warm(root, as_of)
     for o in ctx.opps:
         if o.get("status") in _vd.TERMINAL_OPP_STATUSES:
             continue
@@ -854,10 +855,18 @@ def cmd_late(root, as_of=None):
         play = ctx.plays_by_id.get((plan or {}).get("play_id"))
         ns = next_step(plan, play, o, ctx, as_of)
         if ns.kind == "step" and ns.due and ns.due < as_of:
-            days = _elapsed_days(ns.due, as_of)
-            print("%s — step %s, due %s (%s day(s) late)" % (o.get("id"), ns.step, ns.due, days))
+            print("\n".join(_fp.play_lines(o, ns, warm, ctx, prefix="%s — " % o.get("id"), what="step {step}",
+                                            tail=" (%s day(s) late)" % _elapsed_days(ns.due, as_of)) + _rr.lines(o, ns, as_of)))
             n += 1
     print("\n%d pursuit(s) late" % n)
+    return 0
+
+
+def cmd_research_owed(root, as_of=None):
+    """F1 (0.96.0 final review): the WAITING line of every pursued role whose play's research step has no recorded attempt (`run_summary.py`)."""
+    ctx, as_of = Context(root), as_of or _today()
+    plans = [(o, ctx.plans_by_id.get(o.get("plan_id")) or {}) for o in ctx.opps if o.get("status") not in _vd.TERMINAL_OPP_STATUSES and _rr.past_pursue(o)]
+    print("\n".join(_rr.owed_lines([(o, next_step(p, ctx.plays_by_id.get(p.get("play_id")), o, ctx, as_of)) for o, p in plans if p.get("play_confirmed")], as_of)))
     return 0
 
 
@@ -871,11 +880,10 @@ def cmd_all(root, dry_run=False):
     max_drafts = (posture_cfg or {}).get("max_drafts_per_run", 0)
     research_done = drafts_done = 0
     deferred_research = deferred_drafts = 0
-    acted = []
-    candidates = []
+    acted, candidates = [], []
     for o in sorted(ctx.opps, key=lambda x: x.get("id") or ""):
-        if o.get("status") in _vd.TERMINAL_OPP_STATUSES:
-            continue
+        if o.get("status") in _vd.TERMINAL_OPP_STATUSES or o.get("verdict") == "undecided" or o.get("status") == "backlog":
+            continue                    # 0.96.0 (X1): nothing is researched or drafted before the pursue decision (CF-2, Q1)
         plan = ctx.plans_by_id.get(o.get("plan_id"))
         if not plan or not plan.get("play_confirmed") or plan.get("play_id") in (None, "manual"):
             continue
@@ -889,7 +897,6 @@ def cmd_all(root, dry_run=False):
     candidates.sort(key=lambda t: t[0])
     for _due, o, ns in candidates:
         kind = (ns.detail or {}).get("kind")
-        cap_name = None
         if kind in ("apply",):
             continue           # the owner's own act — never automated
         if kind == "research":
@@ -902,7 +909,7 @@ def cmd_all(root, dry_run=False):
                 deferred_research += 1
                 continue
             research_done += 1
-            acted.append((o.get("id"), ns.step, "research"))
+            acted.append((o.get("id"), "\n".join([ns.step] + _rr.lines(o, ns, as_of)), "research"))   # F1: the class and its record
         elif kind == "touch":
             if not _posture.may("drafting"):
                 deferred_drafts += 1
@@ -923,13 +930,11 @@ def cmd_all(root, dry_run=False):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--options", action="store_true")
     ap.add_argument("--show", metavar="PLAN_ID")
     ap.add_argument("--adopt", metavar="PATTERN_ID")
-    ap.add_argument("--plan", metavar="PLAN_ID", help="the plan --adopt/--confirm/--unconfirm/"
-                    "--manual targets")
+    ap.add_argument("--plan", metavar="PLAN_ID", help="the plan --adopt/--confirm/--unconfirm/--manual targets")
     ap.add_argument("--replace", action="store_true")
     ap.add_argument("--confirm", metavar="PLAN_ID")
     ap.add_argument("--unconfirm", metavar="PLAN_ID")
@@ -938,36 +943,31 @@ def main():
     ap.add_argument("--late", action="store_true")
     ap.add_argument("--brief", metavar="OPP_ID")
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--research-owed", action="store_true", help="0.96.0: every pursued role whose search window never opened")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--as-of", default=None, help="test seam — ISO date to evaluate as of")
     args = ap.parse_args()
 
     root = profile_root()
 
-    if args.options:
-        return cmd_options(root)
-    if args.show:
-        return cmd_show(root, args.show)
-    if args.check:
-        return cmd_check(root, args.as_of)
-    if args.late:
-        return cmd_late(root, args.as_of)
+    for flag, run in (("options", lambda: cmd_options(root)), ("show", lambda: cmd_show(root, args.show)),
+                      ("check", lambda: cmd_check(root, args.as_of)), ("late", lambda: cmd_late(root, args.as_of)),
+                      ("research_owed", lambda: cmd_research_owed(root, args.as_of))):
+        if getattr(args, flag):
+            return run()
     if args.brief:
         ctx = Context(root)
         opp = ctx.opps_by_id.get(args.brief)
         plan = ctx.plans_by_id.get((opp or {}).get("plan_id"))
         play = ctx.plays_by_id.get((plan or {}).get("play_id"))
-        print(json.dumps(compose_brief(root, args.brief, plan, play, ctx,
-                                       args.as_of or _today()), indent=2, default=str))
+        print(json.dumps(compose_brief(root, args.brief, plan, play, ctx, args.as_of or _today()), indent=2, default=str))
         return 0
     if args.all:
         return cmd_all(root, dry_run=args.dry_run)
-    if args.confirm:
-        return cmd_confirm(root, args.confirm, True)
-    if args.unconfirm:
-        return cmd_confirm(root, args.unconfirm, False)
-    if args.manual:
-        return cmd_manual(root, args.manual)
+    for flag, run in (("confirm", lambda: cmd_confirm(root, args.confirm, True)), ("unconfirm", lambda: cmd_confirm(root, args.unconfirm, False)),
+                      ("manual", lambda: cmd_manual(root, args.manual))):
+        if getattr(args, flag):
+            return run()
     if args.adopt:
         ok, result = adopt(root, args.adopt, args.plan, replace=args.replace)
         if not ok:

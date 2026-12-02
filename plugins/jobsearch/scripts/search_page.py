@@ -10,9 +10,9 @@
       N14: prints `ADDRESS dropped=<none|a,b> added=<none|a,b>[ unapplied]`, the slots of this search's QUERY line: a location or filter the pass sent that the page's settled address lacks. When the
       settled address names other `keywords` than the pass sent, or another `start` than its first page, it prints `ADDRESS REFUSED reason=other-search|not-first-page ...` and exits 3: a stale or
       reused tab, or another page of results; take nothing from it.
-  search_page.py print links|warning|warning-posting|warning-reply
+  search_page.py print links|warning|warning-posting|warning-reply|warning-panel
       The shipped constant verbatim: `warning` is the results page's, `warning-posting` a LinkedIn posting page's (`agents/jd-reader.md` takes its copy from here, once a dispatch) and `warning-reply`
-      a reply-pass page's. The runner fences each of the first, third and fourth byte-equal (`<!-- page-warning:begin -->`, `-posting`, `-reply`) and a test holds the fence to this output.
+      a reply-pass page's; `warning-panel` (jobsearch 0.96.0, dev 1124) the logged-in search panel's, which `jd-reader` runs on a `RETRY PANEL` address (no fence: the runner never opens one). The runner fences each of the first, third and fourth byte-equal (`<!-- page-warning:begin -->`, `-posting`, `-reply`) and a test holds the fence to this output.
 
 The page-warning verdict is NOT here: `linkedin_sweep.py search-warning` judges the results script's result and records what a warning ends; `linkedin_sweep.py page-warning --kind posting|reply` judges the other two.
 
@@ -49,7 +49,7 @@ def main(argv=None):
     ad.add_argument("--sent", required=True, help="the query string the pass sent")
     ad.add_argument("--settled", required=True, help="the query string of the page's settled address")
     pr = sub.add_parser("print", help="emit a shipped constant verbatim")
-    pr.add_argument("which", choices=("links", "warning", "warning-posting", "warning-reply"))
+    pr.add_argument("which", choices=("links", "warning", "warning-posting", "warning-reply", "warning-panel"))
     args = ap.parse_args(argv)
     if args.cmd == "links":
         text = _roles_text(args.match)
@@ -66,7 +66,7 @@ def main(argv=None):
         print(line)
         return 3 if line.startswith("ADDRESS REFUSED") else 0
     else:
-        print(link_read.LINKS_JS if args.which == "links" else page_warning.script({"warning": "results", "warning-posting": "posting", "warning-reply": "reply"}[args.which]))
+        print(link_read.LINKS_JS if args.which == "links" else page_warning.script({"warning": "results", "warning-posting": "posting", "warning-reply": "reply", "warning-panel": "panel"}[args.which]))
     return 0
 
 

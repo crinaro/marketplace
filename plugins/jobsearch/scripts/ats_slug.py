@@ -58,14 +58,21 @@ WD_SITE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$")
 WD_LOCALE_RE = re.compile(r"^[a-z]{2}-[A-Z]{2}$")
 WD_SUFFIX = ".myworkdayjobs.com"
 
-# host -> (vendor, region)
-_HOSTS = {
-    "jobs.lever.co": ("lever", "global"),
-    "jobs.eu.lever.co": ("lever", "eu"),
-    "jobs.ashbyhq.com": ("ashby", None),
-    "boards.greenhouse.io": ("greenhouse", None),
-    "job-boards.greenhouse.io": ("greenhouse", None),
+# dev 1115 (jobsearch 0.96.0): THE ONE vendor-host table. host -> (vendor, region, tenant_in). `tenant_in` is `path` (the first
+# path segment names the employer on a shared host) or `host` (Workday: the tenant is a host label, matched by suffix, below).
+# A vendor OUTSIDE `VENDORS` (smartrecruiters, workable) is known here so an ownership rule can read its tenant, and is never
+# parsed to a pollable board: `parse` answers None for it, as before.
+VENDOR_HOSTS = {
+    "jobs.lever.co": ("lever", "global", "path"),
+    "jobs.eu.lever.co": ("lever", "eu", "path"),
+    "jobs.ashbyhq.com": ("ashby", None, "path"),
+    "boards.greenhouse.io": ("greenhouse", None, "path"),
+    "job-boards.greenhouse.io": ("greenhouse", None, "path"),
+    "jobs.smartrecruiters.com": ("smartrecruiters", None, "path"),
+    "apply.workable.com": ("workable", None, "path"),
 }
+# the pollable hosts, host -> (vendor, region): what `parse` and `ats_finder` (G4) have always meant by `_HOSTS`
+_HOSTS = {h: (v, r) for h, (v, r, _t) in VENDOR_HOSTS.items() if v in VENDORS}
 _GREENHOUSE_EMBED = ("job_board", "job_app")
 
 
@@ -180,6 +187,36 @@ def parse(url):
         token = vals[0] if len(vals) == 1 else None
         return (vendor, token, None) if token and SLUG_RE.match(token) else None
     return (vendor, first, region) if SLUG_RE.match(first) else None
+
+
+def vendor_tenant(url):
+    """`(vendor, tenant)` for a URL on ANY known vendor of `VENDOR_HOSTS` (or Workday by suffix), else None: the employer's key as
+    the URL carries it (the first path segment on a shared host, the tenant label on Workday), never a fetch. dev 1115: the
+    table `employer_owned` rule (c) reads; `parse` is the narrower question "which POLLABLE board is this?"."""
+    hit = parse(url)
+    if hit is not None:
+        return hit[0], (_workday_parts(url)[0] if hit[0] == "workday" else hit[1])
+    try:
+        parts = urllib.parse.urlsplit(str(url or "").strip())
+        vendor = VENDOR_HOSTS.get((parts.hostname or "").lower())
+    except ValueError:
+        return None
+    segs = [s for s in parts.path.split("/") if s]
+    if parts.scheme.lower() not in ("http", "https") or vendor is None or vendor[0] in VENDORS or not segs:
+        return None                           # a pollable vendor `parse` refused (no slug) stays refused
+    return (vendor[0], segs[0]) if SLUG_RE.match(segs[0]) else None
+
+
+def _squash(text):
+    return re.sub(r"[^a-z0-9]", "", str(text or "").casefold())
+
+
+def tenant_is_company(tenant, company):
+    """True when `tenant` is the company's `id` or its `name`, compared case-insensitively with every character that is not a letter
+    or digit removed (`quill-moor` and `Quillmoor` agree). Never a prefix and never a word match: a staffing agency's own tenant
+    is a different string, so `employer_owned` rule (c) never passes it (dev 1115)."""
+    t = _squash(tenant)
+    return bool(t) and t in ({_squash((company or {}).get("id")), _squash((company or {}).get("name"))} - {""})
 
 
 Discovery = collections.namedtuple("Discovery", "found source ambiguous")

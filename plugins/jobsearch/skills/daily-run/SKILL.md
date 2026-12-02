@@ -410,6 +410,25 @@ subject, or `in:sent`/`in:anywhere`). Two outcomes:
 Without this check, a scan that sees only the inbound drafts a response to a thread the candidate already
 closed.
 
+**⭐ WHAT IS RECORDED IS WHAT HAPPENED: sent text with its source, a reply from the open thread, an ask that names its trigger (jobsearch 0.96.0, dev 1114, 1119, 1123).**
+- **Record an outbound email WITH its source and its text.** When the thread shows the candidate's own reply, or the outbox found it in Sent, record it as
+  `record.py answered <inbound message id> --on <date> --via email-reply --source <the SENT message's mail tag, e.g. gmail:<account>:<uid>> --body-file <file holding its text>`
+  (and `record.py touched ... --medium email-cold|email-reply ... --source <tag> --body-file <file>` for a touch). `--body-file` needs `--source`: a body with no
+  provenance cannot be re-checked against the mailbox. The id comes from the source, so a second reply the same day (another `--source`) is a second row and a
+  later reply in an already-answered thread is recorded, never swallowed. Without the two flags the row is a placeholder (`record.py answered`, no body): say in
+  the summary that the body was not captured, and never present a placeholder as the message.
+- **A reply ask carries its trigger.** An ask a run raises by hand because someone replied is created with `trigger_kind reply` and `trigger_ref <the inbound
+  message's id>` (`record.py create <id> '<json>' --file asks`, the two fields in the JSON). The `record.py answered` that records the outbound then resolves it in the
+  same locked write, with a note naming the sent message's source. An ask with no trigger is never matched: it stays open until someone resolves it.
+- **Open a LinkedIn thread BEFORE recording a reply from it.** The inbox shows a preview. Open the thread (the in-app Browser pane, read-only) and record the
+  message you read there with `record.py received ... --read-depth thread`; pass `--read-depth preview` only when you could not open it. A preview row still counts as
+  an inbound reply, and the dashboard says "preview only". **A preview is completed, never silently replaced:** when `received --read-depth thread` finds stored preview
+  rows with the same source, person and date it appends NOTHING and prints each candidate with two commands. Run `--upgrades <message id>` when it is the SAME
+  message (the one in-place change a message row ever takes: its body and `read_depth`, refused unless the new text contains the preview's), or `--distinct` when it is
+  another message in that thread. Never guess which.
+- **A held message is not a finding.** `watch.py` queues no possible-reply finding for a message `messages.jsonl` already holds (any mail tag word for the same
+  account and uid), and `inbox.py` prints `N reply finding(s) already in messages.jsonl (acked)`: say that count as printed, do not re-draft those.
+
 **c. HUMAN/MEETING PASS — delegate to `inbox-scan`.** (Under a claude.ai connector this dispatch is the
 fetch above, and it runs ahead of pass a.) New recruiter/human inbound, thread replies,
 and — swept FIRST per the hard rule — meeting artifacts. **It is NOT trusted for the digests**
@@ -660,6 +679,12 @@ by you, once, **after `linkedin-runner` has handed back the reply pass and relea
   `NEXT held ... REASON linkedin-unread` only for a run whose own count ended. Check and accept the block
   (`deferred.py --add-roles <hand-back file> --run <the search run's id> --surface linkedin-jobsearch --check`, then the same call without
   `--check`, the same exit codes), let the drain (§4b) take the roles it carries, and end the search run with `journal.py --run <the search run's id> --end`.
+- **A failed or "removed" LinkedIn job view is retried once in the logged-in search panel before any outcome (jobsearch 0.96.0, dev 1124; ADR-045 amendment).**
+  The page check of such a posting prints `RETRY PANEL <panel address>. ...` instead of an outcome and writes a `retry` row; `jd-reader` opens that address, runs the
+  panel's own script and records what the panel says (a role LinkedIn shows as "No longer accepting applications" is `closed`; a panel that shows another role is
+  `wrong-job`, never this role's read). The panel's verdict is the role's ONE stop unit toward the three-unread stop, so a role whose two pages both fail
+  costs one, never two. The guest fetch stays closed to such a role. When a retry was offered and not opened, the report line says it
+  (`panel retries: <k> offered, <m> opened, <k-m> NOT OPENED`): quote it as printed, and hold that role for the next run rather than recording a failure for it.
 - The person's own command, `/jobsearch:search linkedin attended`, is the attended form: the summary's due line names it when scheduled searching cannot read
   or has stopped, and a warning's line says how to turn scheduled searching back on. Never run either from here.
 
@@ -774,7 +799,8 @@ drive it one bounded batch at a time. Repeat:
 
 ```
 ~/.claude/jobsearch/run channels_due.py --board-batch --run <id>
-  exit 0 -> dispatch board-sweeper with exactly the ids on its `  batch:` line (n is on its `BOARD BATCH n of k` line);
+  exit 0 -> a header ending `route=connector` is a CONNECTOR board: do "A connector batch" below, not this line;
+            any other header: dispatch board-sweeper with exactly the ids on its `  batch:` line (n is on its `BOARD BATCH n of k` line);
             on hand-back run deferred.py --add-roles <file> --run <id> --surface board --batch <n> --check,
             then without --check
   exit 1 -> quote its BOARD BATCH line in the summary and stop
@@ -789,6 +815,36 @@ lock (the sweeper has never taken one); it runs sequentially in this session. `r
 `BOARD BATCHES ...` and `OWNED BY ...` lines: quote them, never compose them. A loop you leave open is closed by
 `journal.py --end` and reads PARTIAL, never complete. The unattended path only: `/jobsearch:search` still hands the
 sweeper the `  worklist:` line in one dispatch.
+
+**A connector batch (jobsearch 0.96.0, dev 784; ADR-046): `BOARD BATCH n of k route=connector`.** Indeed, Dice and ZipRecruiter are searched
+through their official claude.ai connectors, one board alone per batch, inside this same loop: the same cap, the same time budget, the same
+`board_days`, and no change to the run's order (the network block comes first and a board only tells the search a role exists, ADR-046).
+A connector call can be made only by a model, so this session checks it first and the agent only searches. Run, with the id on the `  batch:` line
+and every `mcp__...` tool name this session holds after `--tools`:
+
+```
+~/.claude/jobsearch/run connector_sweep.py preflight --entry <id> --run <id> --tools <every mcp__ tool name this session holds>
+  exit 0, `CONNECTOR <id> covered server=<s>` -> dispatch connector-sweeper once, with the entry id, the run id, the batch number and the tool name
+            `mcp__<s>__search_jobs`; it hands back one `HANDBACK <path>` line, and you run deferred.py --add-roles <path> --run <id> --surface board
+            --batch <n> --check, then without --check, as for any board
+  exit 1, `CONNECTOR <id> NOT CHECKED reason=<code>` and its remedy
+            Dice, ZipRecruiter: the preflight printed a ROLES block after the remedy (`CHANNEL <id> not-attempted reason=<code>`): save it VERBATIM to a file
+            and submit it as this batch's hand-back with the same two deferred.py --add-roles calls. The journal then holds a not-attempted channel and a
+            partial run, and the summary says `<id>: NOT CHECKED (<words>) · <remedy>` (run_summary.py prints it): quote it, and never write "0 roles" for
+            a board that was not searched
+            Indeed: it printed `FALLBACK browser · connector NOT CHECKED reason=<code> (<words>) · <remedy>` instead of a block: dispatch board-sweeper
+            for the same batch, as for any browser board, and quote that line in the run summary (the batch's one stored block is the browser's, so the
+            summary does not print the connector's reason itself)
+            `connector-ambiguous` also printed one `connector_sweep.py bind --entry <id> --server <s>` line per server: the candidate chooses, you never do
+```
+
+An Indeed connector batch that comes back with no accepted ROLES block, or a block whose channel is `not-attempted`, is handed out AGAIN by the next
+`--board-batch` as a browser batch in the same run (within the cap and the budget): the script decides that, never you. A batch board-sweeper already
+swept as the fallback (`FALLBACK browser`) is never handed out again, and its `browser-unavailable` counts toward the browser stop. An install that lists `indeed` in
+`sourcing.browser_always` (`route.py --browser-always indeed on`) gets its browser batch first. A connector batch neither counts toward nor resets the
+loop's browser stop. Dice's and ZipRecruiter's roles enter the pipeline as any board role does (ROLES v1, `surface=board`): networking leads (§4a), and
+a role found on a board gets a networking route first (a recruiter, a current employee, a side-door ask), never "apply cold".
+
 **`channels_due.py` and `--board-decision` give one answer:** a channel waiting for its sweep day is listed
 under WAITING FOR ITS SWEEP DAY, never DUE NOW. Do not re-add a retired channel.
 
@@ -1124,6 +1180,11 @@ and the safe reading of an unmarked run is that nobody is watching. `--attended`
 briefed `attended: no` on every run of this skill, the scheduled search's runner included: an attended drain is the coordinator's § Drain, and an
 attended search is the person's own command.
 
+**⭐ A PLAY'S RESEARCH STEP RECORDS ITS CLASS (jobsearch 0.96.0).** When this delegation runs a play's research step (`plays.py`
+printed `find insider` or `find recruiter` for the role), the dispatch says so, and the researcher's hand-back carries one
+`FIND <class> found|none — <what was searched>` line. The agent never writes it: this run records the attempt with the command
+`plays.py` printed (`"find":"<class>","result":"found|none"`), found or not, and records a person it found as usual.
+
 The researcher finds the posting on the company's own site or ATS, reads the full JD for the fit analysis,
 and researches the company. Fold its findings into the role's record — comp, scope, reporting line,
 company snapshot, and any discrepancy versus the card.
@@ -1293,7 +1354,14 @@ sighting, or one on a role an application already backs, is unaffected.)
 ~/.claude/jobsearch/run record.py set-in <opp_id> outreach contact_id=<cid> outcome replied --already-locked
 ~/.claude/jobsearch/run record.py append <opp_id> sightings '{"channel_id":"...","seen_on":"..."}' --source-url "..." --already-locked
 ~/.claude/jobsearch/run record.py append <opp_id> research_log '{"date":"...","note":"..."}' --already-locked
+~/.claude/jobsearch/run record.py append <opp_id> research_log '{"date":"...","note":"...","find":"insider","result":"none"}' --already-locked
 ```
+
+**⭐ A play's research step records `find` and `result` (jobsearch 0.96.0).** The second form is the search a play's research step ran:
+`find` is the class searched for (`insider`, `recruiter`, `decider`, `side-contact`) and `result` is `found` or `none`. The
+reordered plays wait on these entries: an entry without `find` is not an attempt, so the role never leaves its research step. Use the
+exact command `plays.py` prints for the step (plus `--already-locked`, as for every write in this phase), and record every attempt, found or not; the validator refuses any other `find` or
+`result` value.
 
 It re-reads inside the lock, writes **atomically** (`os.replace` — a partial write would
 destroy every record in the file), and validates. **A full cycle is ~0.2s.** Ad-hoc
@@ -1335,7 +1403,9 @@ codes in the summary (`run_summary.py` prints them).
 
 **⭐ `plays.py --all` (ADR-031 B4, design §26.8) — the due play step across every confirmed plan,
 in this same write phase.** It is a **pure selector, not a writer** — it prints which pursuits
-are due a research or a draft step (capped by `posture.py --may` and the plan's own
+are due a research or a draft step, **only for a role the candidate has already decided to pursue (jobsearch 0.96.0, dev 784: a role whose `verdict` is `undecided`
+or whose `status` is `backlog`, a board sighting included, gets no research and no draft from `--all`: networking is shown first and drafted only when the candidate
+chooses to pursue)** (capped by `posture.py --may` and the plan's own
 `max_drafts_per_run`, 0 unattended below `full` posture, and skipping `apply` steps, the owner's
 own act, always); the actual write is the ordinary `research`-step delegation (§5) or
 `outreach-drafter` dispatch (§7b) recording via `record.py touched`/`answered` — so one step
@@ -1346,7 +1416,11 @@ stays one transaction by construction, never a batch this run holds the lock acr
 ```
 
 Run it once, after the incremental per-role writes above, to catch any due play step this run's
-own event-driven passes (reply arrived, meeting confirmed, …) did not already surface.
+own event-driven passes (reply arrived, meeting confirmed, …) did not already surface. **Under every research step it prints the
+class searched for and the exact `record.py append <opp> research_log '{"date":…,"note":…,"find":"<class>","result":"found|none"}'`
+command (jobsearch 0.96.0).** When the search has run, record it with that command (plus `--already-locked` in this write phase), `result` `found` or `none`, filling in only the
+note: the play's search window opens on that entry and closes on its own clock, so a role whose search found nobody moves on to
+`apply`. A `WAITING` line names a role whose window never opened; the run summary repeats it (`research:` lines) until it is recorded.
 
 Then: remaining edits to `outreach/network.md`; record any new cross-cutting ask in `data/asks.jsonl`
 (kind: role|system — an ask leaves by setting `resolved_on`+`resolution`, never by rewriting
@@ -1399,6 +1473,12 @@ UNKNOWN, never a pass**, and two artifacts sharing an iCalendar UID are ONE meet
 highest `SEQUENCE` wins. Anything it surfaces goes into `data/commitments.jsonl` (the store
 behind the This Week tab) before the dashboard.
 
+**For every artifact it reconciles, it prints one ready line (jobsearch 0.96.0, dev 1122):**
+`RECORD record.py received --kind invite --commitment <cid> --source <mail tag> --on <ts> --from <addr> --subject <s> --body-file <path>`.
+Save the invite's text to the file, fill `<path>`, and run it (when the line names `<cid>` because no commitment is recorded yet, record the commitment first, then
+put its id there). The invite becomes a message row marked `kind: invite`: the commitment keeps the meeting, the message keeps the mail, the commitment's empty `source`
+is stamped with the mail tag in the same write, and an invite never makes a thread read as "reply owed" (it is not a person waiting for an answer).
+
 **⭐ THEN ASK WHAT EACH UPCOMING CALL STILL NEEDS — AND DRAIN EVERY `PREP OWED` ROW THIS
 RUN.** After anything new is recorded into `data/commitments.jsonl`:
 
@@ -1407,17 +1487,20 @@ RUN.** After anything new is recorded into `data/commitments.jsonl`:
 ```
 
 It regenerates `views/conversations.md` and prints one row per commitment in the horizon
-(default 7 days), each resolved against the three durable prep stores through
-`knowledge.prep_hits` — the single existence predicate (dev #153: checking `conversations/`
-alone once missed prep already promoted to `pipeline/kb/<company_id>.md` and re-promised it
-as owed across multiple runs; this script asks the same resolver `knowledge.py` uses, never
-a narrower re-implementation). The old rule — *ask whether one already exists before
-promising* — is now a property of the script, not something a run must remember.
+(default 7 days), resolved against the prep stores through `knowledge.prep_hits` — the single existence predicate, which takes the CALL'S OWN DATE
+(jobsearch 0.96.0, dev 1120, owner decision OD-5: this REVERSES dev #153). **A prep note counts only for a call on the date it is dated for.** A company's
+knowledge file, `pipeline/kb/<company_id>.md`, is reference and no longer marks a call prepped on its own (a new call is owed its own prep), an undated prep
+note counts for no call and is shown as `undated`, and an id never matches a longer id it prefixes (`firm:ashgrove` is not `firm:ashgrove-search`).
+Run `knowledge.py --prep-exists <id> --on <call date>` only with the date: without `--on` it exits 2 naming the flag. The old rule — *ask whether one already
+exists before promising* — is still a property of the script, not something a run must remember.
 
 **For every row it prints as `⛔ PREP OWED` (`owed` or `owed-partial`): invoke the
 `call-prep` skill NOW, in this run's write phase** — the same way `trigger.py`'s
 sendable-now rows are worked when they surface, the fact makes the firing inevitable. On a
-`prepped` row, **link to the file(s) it names, never re-promise a note that exists.** A
+`prepped` row, **link to the file(s) it names, never re-promise a note that exists.** A row whose counterparty sent an attachment in the last 30 days lists it
+(`conversations.py` reads `messages[].attachments`): a saved file is read by `call-prep`, and an attachment the run saw and did not fetch makes the row
+`owed-partial` with the reason named, so fetch it (`record.py received --upgrades <message id> --attachment <file> [--as <the name the message declared>]`, which takes the person, source and date from that message, or `--attachment-missing <name>:<type>:not-fetched|not-fetchable`
+when the connector cannot) rather than leave it listed. A
 `unlinked`/`unreadable`/unplaceable-date row is a data fix this run makes before anything
 else. If the note cannot be finished here (research unavailable), `call-prep` writes the
 records-only note marked `**Prep status:** incomplete — <reason>` and the row stays

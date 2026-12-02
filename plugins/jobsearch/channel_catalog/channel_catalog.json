@@ -279,8 +279,25 @@
       "access": "bot-limited",
       "added_in": "0.76.0",
       "channel_id": "indeed",
+      "connector": {
+        "address": "https://mcp.indeed.com/claude/mcp",
+        "operator": "Indeed",
+        "results": "indeed",
+        "server_hints": [
+          "Indeed"
+        ],
+        "terms": {
+          "read_on": "2026-12-01",
+          "ruling": "official-connector",
+          "url": "https://docs.indeed.com/mcp"
+        },
+        "tools": {
+          "details": "get_job_details",
+          "search": "search_jobs"
+        }
+      },
       "default_on": true,
-      "default_on_ruling": "owner decision D1, 2026-10-24 (#774): the Indeed browser sweep is on for a new install; a profile that already holds an indeed row keeps it as it is (D2)",
+      "default_on_ruling": "owner decision D1, 2026-10-24 (#774), as amended by CF-3, 2026-12-01 (ADR-037 D1): Indeed is on for a new install and is searched through its official connector; the browser sweep runs for it only when the connector is missing or fails. A profile that already holds an indeed row keeps it as it is (D2)",
       "evidence": "DOCUMENTED",
       "id": "indeed",
       "kind": "swept-board",
@@ -290,7 +307,7 @@
       "retired": null,
       "review_cadence": "daily",
       "route_by": "board-sweeper",
-      "scope_notes": "board-sweeper reads Indeed in your signed-in browser for your titles; it takes no action there. Stop it with: record.py source off indeed",
+      "scope_notes": "Indeed is searched through its official connector for your titles; Claude opens it in your signed-in browser only when the connector is missing or fails, and takes no action there. Stop it with: record.py source off indeed",
       "sighting_hosts": [
         "indeed.com"
       ],
@@ -302,7 +319,7 @@
       },
       "type": "job-board",
       "verified_by": "https://www.indeed.com/legal",
-      "verified_note": "The browser sweep of Indeed, as board-sweeper already runs it for a profile that holds an indeed row. Indeed's site rules (indeed.com/legal, updated 2026-09-29, section D.21) forbid automated systems including AI or Agentic AI from accessing the Site, and conditionally permit crawling as outlined in its robots.txt; whether that allowance covers an assistant reading on a job seeker's behalf is UNDETERMINED. The owner carved the sweep out of ADR-037 on 2026-10-24 (D1 on #774; the dated line is in ADR-037). The alert sender is a SEPARATE entry (indeed-alerts), so turning the sweep off never stops the alert emails. No Indeed page was opened by a maintenance agent; the terms address is the one the design's prior art already read.",
+      "verified_note": "The browser sweep of Indeed, as board-sweeper already runs it for a profile that holds an indeed row. Indeed's site rules (indeed.com/legal, updated 2026-09-29, section D.21) forbid automated systems including AI or Agentic AI from accessing the Site, and conditionally permit crawling as outlined in its robots.txt; whether that allowance covers an assistant reading on a job seeker's behalf is UNDETERMINED. The owner carved the sweep out of ADR-037 on 2026-10-24 (D1 on #774; the dated line is in ADR-037). The alert sender is a SEPARATE entry (indeed-alerts), so turning the sweep off never stops the alert emails. No Indeed page was opened by a maintenance agent; the terms address is the one the design's prior art already read. Since 0.96.0 (dev 784, CF-3) the connector block names Indeed's own connector, published by the operator (docs.indeed.com/mcp, read 2026-12-01: search_jobs and get_job_details; field names, URL form and paging are not published, so the result adapter is UNDETERMINED until an owner-run session saves one).",
       "verified_on": "2026-10-24"
     },
     {
@@ -346,7 +363,96 @@
       "verified_by": "https://docs.greenhouse.io/job-board.html",
       "verified_note": "The 0.72.0 poller as one switch: GET on the vendors' documented public job-board APIs (Greenhouse, Lever, Ashby), for companies the profile already tracks. Workday (dev #775, 0.76.0) is NOT a documented API: it is read from the sitemap its tenant's robots.txt advertises plus the employer's own JobPosting JSON-LD, under the five conditions of ADR-037's 2026-10-24 line (OBSERVED; Workday documents only the JSON-LD syndication). Read for 0.72.0 (docs/design-sourcing-feeds.md section 1) and for Workday on 2026-10-24 (docs/design-workday-feed.md); not re-read for the other three vendors for 0.76.0.",
       "verified_on": "2026-10-24"
+    },
+    {
+      "access": "connector",
+      "added_in": "0.96.0",
+      "channel_id": "dice-jobs",
+      "connector": {
+        "address": "https://mcp.dice.com/mcp",
+        "operator": "Dice",
+        "page_size": 50,
+        "results": "dice",
+        "server_hints": [
+          "Dice"
+        ],
+        "terms": {
+          "read_on": "2026-12-01",
+          "ruling": "official-connector",
+          "url": "https://www.dice.com/about/mcp"
+        },
+        "tools": {
+          "search": "search_jobs"
+        }
+      },
+      "default_on": false,
+      "evidence": "DOCUMENTED",
+      "id": "dice-jobs",
+      "kind": "swept-board",
+      "label": "Dice job search",
+      "query_by": "connector_sweep.py plan (searching.query_plan)",
+      "query_template": null,
+      "retired": null,
+      "review_cadence": "daily",
+      "route_by": "connector-sweeper",
+      "scope_notes": "Dice is searched through its official connector for your titles; nothing is applied, sent or changed on Dice. Turn it on with: record.py source on dice-jobs",
+      "sighting_hosts": [
+        "dice.com"
+      ],
+      "terms": {
+        "read_on": "2026-12-01",
+        "ruling": "official-connector",
+        "url": "https://www.dice.com/about/mcp"
+      },
+      "type": "job-board",
+      "verified_by": "https://www.dice.com/about/mcp",
+      "verified_note": "The connector Dice publishes for job search (dice.com/about/mcp, read 2026-12-01): one tool, search_jobs, no sign-in; required keyword; optional location, radius, jobs_per_page (1-100), page_number, posted_date, workplace_types, employment_types, fields; each result carries id, title, summary, companyName, jobLocation.displayName, detailsPageUrl, salary, workplaceTypes, postedDate, with currentPage, pageCount and totalResults. That page has no terms section for the job-search server; it advises backing off on HTTP 429. Off by default: the owner turns it on once the connector is connected (OD-2, 2026-12-01, dev 784).",
+      "verified_on": "2026-12-01"
+    },
+    {
+      "access": "connector",
+      "added_in": "0.96.0",
+      "channel_id": "ziprecruiter-jobs",
+      "connector": {
+        "address": "https://api.ziprecruiter.com/mcp",
+        "operator": "ZipRecruiter",
+        "results": "ziprecruiter",
+        "server_hints": [
+          "ZipRecruiter"
+        ],
+        "terms": {
+          "read_on": "2026-12-01",
+          "ruling": "official-connector",
+          "url": "https://api.ziprecruiter.com/mcp"
+        },
+        "tools": {
+          "search": "search_jobs"
+        }
+      },
+      "default_on": false,
+      "evidence": "OWNER-DIRECTED",
+      "id": "ziprecruiter-jobs",
+      "kind": "swept-board",
+      "label": "ZipRecruiter job search",
+      "query_by": "connector_sweep.py plan (searching.query_plan)",
+      "query_template": null,
+      "retired": null,
+      "review_cadence": "daily",
+      "route_by": "connector-sweeper",
+      "scope_notes": "ZipRecruiter is searched through its official connector for your titles; nothing is applied, sent or changed on ZipRecruiter. Turn it on with: record.py source on ziprecruiter-jobs",
+      "sighting_hosts": [
+        "ziprecruiter.com"
+      ],
+      "terms": {
+        "read_on": "2026-12-01",
+        "ruling": "official-connector",
+        "url": "https://api.ziprecruiter.com/mcp"
+      },
+      "type": "job-board",
+      "verified_by": "https://api.ziprecruiter.com/mcp",
+      "verified_note": "OD-2, 2026-12-01 (dev 784): 'Dice and ZipRecruiter are added as new boards, reached only through their connectors.' The connector is listed in the connector registry at this address (searched 2026-12-01) with one tool, search_jobs. The operator's documentation page returned 403 to our fetch, so its parameters, result fields, sign-in and terms are UNDETERMINED (P-G1, P-G2): the result adapter maps nothing until an owner-run session saves a result, and every result reads as a ROLE GAP adapter-unverified. The terms url is the connector's own address, not a terms page: no ZipRecruiter terms were read.",
+      "verified_on": "2026-12-01"
     }
   ],
-  "revision": 3
+  "revision": 4
 }

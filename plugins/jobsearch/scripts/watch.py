@@ -54,6 +54,7 @@ import sys
 import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
+import _mailtag as _st
 
 try:
     from mail_client import (
@@ -86,8 +87,7 @@ KEY_KINDS = ("alert", "meet", "reply")
 
 
 def normalize_key(key):
-    import validate_data as _vd
-    return _vd.normalize_source_tag(key, prefixes=KEY_KINDS)
+    return _st.normalize_source_tag(key, prefixes=KEY_KINDS)
 
 
 def existing_keys():
@@ -178,12 +178,12 @@ def main():
     opps = load("opportunities.jsonl")
     import touches as _touches                  # ADR-031 B3 — o["_touches"], never nested
     _touches.enrich_opportunities(ROOT, opps)
-    seen = existing_keys()
-    findings = []
+    seen, findings = existing_keys(), []
+    held = _st.held_mail_uids(load("messages.jsonl"))       # dev #1114 (a): a message the store already holds is no "possible reply"
 
     def add(kind, key, summary, detail=None, opp_id=None, urgency="normal"):
         key = normalize_key(key)
-        if key in seen:
+        if key in seen or (kind == "reply" and _st.mail_key_uid(key, KEY_KINDS) in held):
             return
         seen.add(key)
         findings.append({

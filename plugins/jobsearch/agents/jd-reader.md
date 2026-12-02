@@ -84,9 +84,9 @@ fresh tab · a saved posting body (a file the fallback wrote), when the fallback
 `read-failed …` or `not-attempted …`. No page text and no file crosses the command line. Besides those, once
 per dispatch, for each kind you meet: `~/.claude/jobsearch/run page_ready.py --print posting-read-linkedin` (a LinkedIn posting) and `... --print posting-read` (any other: the wait-for-content code, run after every page load),
 `~/.claude/jobsearch/run pane_probe.py --print` (the frame probe, to run on a page whose content did not come), `~/.claude/jobsearch/run search_page.py print warning-posting` (a LinkedIn posting page's
-read-only warning script, once, on the first LinkedIn role) and, after
+read-only warning script, once, on the first LinkedIn role), `~/.claude/jobsearch/run search_page.py print warning-panel` (the search panel's, once, the first time a `RETRY PANEL` line sends you there) and, after
 your last browser read, `~/.claude/jobsearch/run record.py read-batch --fallback …` (the order section below). Per role, the
-scripts that read a result for you: `page_ready.py --decide`, `linkedin_sweep.py page-warning --kind posting` (a LinkedIn role only), `pane_probe.py --gate` and, when the pane cannot paint,
+scripts that read a result for you: `page_ready.py --decide`, `linkedin_sweep.py page-warning --kind posting|panel` (a LinkedIn role only), `pane_probe.py --gate` and, when the pane cannot paint,
 `route.py --next` and `route.py --pick-browser` (§"The ladder"). You never judge those results yourself.
 
 **DOES NOT READ** `presence/claims.md` · `presence/projects.md` · `configure/strategy.md` · `outreach/drafts.md` ·
@@ -187,12 +187,16 @@ is never judged), once its page has loaded, is sized and its wait has answered (
    **Only the printed script is judged (jobsearch 0.95.2, dev 1082): never copy, trim, edit, shorten or re-type it, and never write, re-type or assemble a result.** The script reports a fingerprint of its own
    source, and a result that is not its own is refused (step 4).
 2. **Run it** with that browser's `javascript_tool` (`mcp__Claude_Browser__javascript_tool` or `mcp__claude-in-chrome__javascript_tool`, always with your own `tabId`), once for the page.
-3. **Hand its whole result to** `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <run id> --kind posting --result '<that result>'` (`--tool-error` instead of `--result` when the call itself failed).
+3. **Hand its whole result to** `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <run id> --kind posting --url <the address you tried> --result '<that result>'` (`--tool-error` instead of `--result` when the call itself failed).
+   **Always give `--url`** (jobsearch 0.96.0): it is what lets the check send a failed page to the search panel (below).
    **A tool error, a timeout, an empty or unreadable result and a judge that fails are unread pages** (`PAGE UNREAD reason=tool-error|empty-result|unparsable-verdict|judge-error`): never a reason to
    run the script again or to read the page yourself. Only the browser's own page is `PAGE NO-PAGE`.
 4. **Obey its first words, never your own reading of the page:**
    - `PAGE ORDINARY` (exit 0): go on, and read the page as the sections around this one say.
-   - **`PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)` (exit 0): not a warning.** LinkedIn's own page says the posting is gone, and nothing was written by the check. Record the role
+   - **`RETRY PANEL <panel address>. ...` (exit 0; jobsearch 0.96.0, dev 1124): this job view could not be read, or LinkedIn shows it as removed, and that is NOT yet a failure of the role.** The check wrote
+     a `retry` row and NOTHING ELSE: record nothing for the role. Do what §"A failed job view is retried in the search panel" below says, with that address, once.
+   - **`PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)` (exit 0): not a warning.** (Only a call with no `--url`, or on a profile the 0.96.0 migration has not pinned, gets this line; with the
+     `--url` of step 3 a removed job view prints `RETRY PANEL` instead and this line is the PANEL's, below.) LinkedIn's own page says the posting is gone, and nothing was written by the check. Record the role
      `~/.claude/jobsearch/run record.py read-failed <opp_id> --run <run id> --url <the address you tried> --via render --outcome dead-link --evidence "PAGE REMOVED (the page check)" --page-result "chars=0"`
      (the table below: a not-found or removed page; the check read the page, you did not, so the evidence is its line and the count is 0), and go on to the next role. A dead link settles the role
      `gone` until a later read reopens it. Do not read the page for a description.
@@ -200,7 +204,8 @@ is never judged), once its page has loaded, is sized and its wait has answered (
      not affected. Take nothing from the page and **record nothing for this role** (no `read-jd`, no `read-failed`, no `not-attempted` call); you may run the printed script once more on the same page,
      exactly as printed, and hand over its whole result. **If that is refused too, stop the LinkedIn work of this dispatch:** close your tab, open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), record nothing more for it, hand back what you already recorded (every role or search you did not reach is held for the next run) and return. Never retry more than once.
    - `PAGE NO-PAGE: no LinkedIn page was shown (nothing recorded)` (exit 0): the browser showed a page of its own. Nothing was written. Go on as the wait and the gate say for a page that did not come.
-   - **`PAGE UNREAD reason=<word>. ...` (exit 3; jobsearch 0.95.4, dev 1103): this posting could not be read, and it is NOT a LinkedIn warning.** The script has counted it; the scheduled search
+   - **`PAGE UNREAD reason=<word>. ...` (exit 3; jobsearch 0.95.4, dev 1103): this posting could not be read, and it is NOT a LinkedIn warning.** (With `--url` a job view prints `RETRY PANEL` instead; this
+     line is the PANEL's page, or a call with no `--url`.) The script has counted it; the scheduled search
      is not affected. Take nothing from the page and do not retry, reopen or read it yourself. Record the role exactly as the line says, `~/.claude/jobsearch/run record.py read-failed <opp_id> --run
      <run id> --url <the address you tried> --via render --outcome surface-cannot-read --evidence "PAGE UNREAD reason=<word> (the page check)" --page-result chars=0` (the check read the page, you did
      not: a `surface-cannot-read` attempt, which the run's report counts against the role and retries first next run), close your tab, and go on to the next role. Never take the next rung (Chrome, the scripted fetch) for it: the page loaded, the check could not read it.
@@ -215,6 +220,32 @@ is never judged), once its page has loaded, is sized and its wait has answered (
      What you already recorded stays recorded, and roles of other hosts go on as before. A page judged after a warning prints the same STOP whatever it shows, so never call the script again to see.
 
 Nothing mechanical makes you call the script for a page: it judges what it is shown. The call is yours, for every LinkedIn page, and a page you took text from without it is a page this rule was not kept for.
+
+## ⭐ A failed job view is retried in the search panel (`RETRY PANEL`; jobsearch 0.96.0, dev 1124; OD-4; design-jobsearch-0.96.0.md 2F)
+
+The job view `/jobs/view/<id>` that fails (a tool error, a timeout, a page the check cannot read) or says removed is often live, or plainly closed, in the logged-in search panel
+`https://www.linkedin.com/jobs/search-results/?currentJobId=<id>` (OBSERVED by a reporter's attended drain, never a LinkedIn contract). So the check does not record that failure yet: it prints
+**`RETRY PANEL <panel address>. ...`** (exit 0) and wrote a `retry` row, which does not count against the three-in-a-row stop. **The panel's own verdict is the role's one stop unit**, so a role whose two pages
+both fail costs one, never two. Your part, ONCE per role (never a second retry, never the panel of another role, never a click or a scroll in the list):
+
+1. **Close the job view's tab and open the printed address in a fresh tab** (§"One fresh tab per page"), size it, run the wait of a LinkedIn posting (`page_ready.py --print posting-read-linkedin`) and the gate as for any page.
+2. **Get the panel script once per dispatch:** `~/.claude/jobsearch/run search_page.py print warning-panel`. It is read-only, like the posting's. Run it exactly as printed, never copy, trim, edit or re-type it, and never
+   write or assemble a result (a result that is not its own is `PAGE REFUSED reason=not-the-script`, as for the posting).
+3. **Hand its whole result to** `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <run id> --kind panel --url <the printed panel address> --result '<that result>'` (`--tool-error` instead of `--result`
+   when the call itself failed). The check judges that the panel shows THE JOB you asked for (`PAGE UNREAD reason=wrong-job` when it shows another role, which is never this role's read).
+4. **Obey its first words**, and record the role with the panel's address as the `--url`:
+   - `PAGE ORDINARY` (exit 0): the panel is a readable page of this role, and this was the role's reset. Read it with `get_page_text` like any posting (§"Per role" steps 3 and 4, with the PANEL address as the
+     address you read). **When the words where the Apply control is carry "No longer accepting applications", the role is closed:** record `~/.claude/jobsearch/run record.py read-failed <opp_id> --run <run id> --url <the panel address> --via render --outcome closed --evidence "<the words, verbatim>" --page-result "chars=<n>"`.
+     Otherwise record the read with `read-jd` as step 3 of "Per role" says (`--via render`, the panel address, `--status-text`, `--body`); a panel with no description you can quote is a `read-failed`, never a guess.
+   - **`PAGE REMOVED: ... --outcome dead-link ...` (exit 0): LinkedIn shows the posting as removed in the panel too.** Record exactly the call the line prints (`dead-link`) and go on.
+   - **`PAGE UNREAD reason=<word>. ...` (exit 3), `wrong-job` included:** the panel could not be read. Record exactly the call the line prints (`surface-cannot-read`, the panel address), close your tab and go on. **The guest
+     fetch stays closed to this role** (jobsearch 0.95.4 D4, OD-4): never take the Chrome rung or the scripted fetch for it, and never open the job view again.
+   - **`STOP LINKEDIN UNREAD pages=3 ...` and `STOP LINKEDIN WARNING ...` (exit 3):** as for a posting above, in every word (the role's record if the line says so, every LinkedIn role you have not read held, no other page).
+   - **`PAGE REFUSED (<the journal's error>)` (exit 2): the journal refused the row the check tried to write, and nothing was counted.** Take nothing from the page, record nothing for this role, open no other
+     LinkedIn page in this run, hand back what you already hold with that line as your first line, and return. (It is not "not pinned": the profile is pinned.)
+   - **`PAGE REFUSED reason=not-the-script. ...` (exit 2):** as for a posting.
+5. **A `RETRY PANEL` you did not follow is counted and shown** in the run's report (`panel retries: <k> offered, <m> opened, <k-m> NOT OPENED`): never skip one quietly. If you cannot open the panel (the pane refuses
+   it, or you are at your limit), say so in your hand-back and record nothing for the role: it is held for the next run.
 
 ## ⭐ The ladder: a role the pane cannot read (dev #858, jobsearch 0.90.0)
 
@@ -366,8 +397,9 @@ A brief that does not say which is unattended.
      `--body`: then the output says the two disagree and names `record.py read-withdraw <opp_id> --at <the read's at> --why "<what was wrong>"`,
      which you run only when the page was not the posting.
    - **`--evidence` quotes the rendered posting's own title or Apply text, and the quote must name this role
-     (N16):** it must share a word with the role's title or company. A quote from some other page is refused
-     with exit 2 and `evidence does not name this role`. Then do not retry with an edited quote: record
+     (N16; jobsearch 0.96.0, dev 1116):** it must name the role's COMPANY **and** share a word of three or more letters with the
+     role's title, both, where it used to be either (another company's page for a same-title role passed). A quote from some other
+     page is refused with exit 2 and `evidence does not name this role`. Then do not retry with an edited quote: record
      `read-failed --outcome render-failed --evidence "quote did not match the role"` (with the page, pane and
      gate flags of the render-failed form below) and move on. A wrong-tab read must fail loudly, never settle
      a role.
@@ -389,7 +421,7 @@ A brief that does not say which is unattended.
    ~/.claude/jobsearch/run record.py read-failed <opp_id> --run <run id> --url <the address you read> --via render --outcome closed --page-result "chars=<N>" --evidence "<the title> - <the status words>"
    ```
 
-   The quote must name this role (it shares a word with the title or company), or the call is refused and you record
+   The quote must name this role (it names the company AND shares a word of the title with it), or the call is refused and you record
    `render-failed --evidence "quote did not match the role"` instead. A closed status makes the role `gone`; if the
    page is later read as open, a later `read-jd` reopens it. **A page that did not load, a fetch, a redirect to a
    search or job-list page, or a page that names another role is never `closed`.** It says nothing about this role's

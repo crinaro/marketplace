@@ -127,9 +127,11 @@ from validation.email_rules import (
     row_rule_violations,
 )
 from validation.hygiene import hygiene_lines
+from validation.message_parts import check_message_row
 from validation.links import (
     check_location_provenance,
     check_sibling_links,
+    check_req_id,
     check_passed_from,
     WARM_LOOKUP_RESULT,
     check_feed_links,
@@ -226,6 +228,8 @@ from validation.outbox_rules import check_outbox
 from validation.priors import check_opportunity_priors
 from validation.requirement_rules import check_requirement
 from presence.store_rules import check_presence_changes
+from pursuits.research_record import check_entries as _research_entries
+from validation.records_pin import problems as _records_shape_problems
 from validation.vocab import (
     DATE_RE,
     VERTICALS,
@@ -611,13 +615,7 @@ def _main():
         if m.get("sent_on") and not is_when(m["sent_on"]):
             problems.append("%s: sent_on is neither an ISO date nor 'YYYY-MM-DD HH:MM' — %r"
                             % (ml, m.get("sent_on")))
-        # MEDIA is the OUTREACH taxonomy — it exists to answer "which of the candidate's own
-        # channels works". A third-party message is not their outreach, so a plain generic is
-        # correct for it and forcing e.g. 'email-cold' would corrupt the funnel denominators.
-        msg_media = MEDIA | {"email"} if m.get("direction") == "third-party" else MEDIA
-        if m.get("medium") and m["medium"] not in msg_media:
-            problems.append("%s: medium %r not in {%s}"
-                            % (ml, m["medium"], ", ".join(sorted(msg_media))))
+        check_message_row(m, ml, problems)       # medium (MEDIA, plus `email` for a third-party row) and the 0.96.0 kind/read_depth/attachments
 
     # ---- messages[].answers — the reply relation as a KEY (dev/audit 2026-09-02, Class B) ----
     # "Which message is this a reply to" lived in prose and in the reader's memory; the
@@ -1189,9 +1187,7 @@ def _main():
         company_ids.add(r.get("id"))
         enum(r, "vertical", VERTICALS, label, problems)
         enum(r, "status", COMPANY_STATUS, label, problems)
-        for entry in r.get("research_log", []):
-            if not is_date(entry.get("date", "")):
-                problems.append("%s: research_log date not ISO — %r" % (label, entry.get("date")))
+        problems += _research_entries(r.get("research_log"), label)       # 0.96.0 F1: date, and `find`/`result` when present
         # dev #751 -- `ats`: absent = not discovered; null = the candidate declined a feed; an object
         # = poll this company's public board. A malformed object is refused here and at the write.
         if r.get("ats") is not None:
@@ -1204,7 +1200,7 @@ def _main():
                 problems.append("%s: warm_lookup must be {on: <ISO date>, result: %r}, got %r"
                                 % (label, WARM_LOOKUP_RESULT, _wl))
 
-    # ---- channels ----
+    problems += _records_shape_problems(_data_root.ROOT, opps, channels)   # F5: req_id, access connector need the 0.96.0 pin. ---- channels ----
     for r in channels:
         chid = r.get("id", "?")
         label = "channels[%s]" % chid
@@ -1296,7 +1292,7 @@ def _main():
         if r.get("id") in opp_ids:
             problems.append("%s: duplicate id" % label)
         opp_ids.add(r.get("id"))
-
+        problems += _research_entries(r.get("research_log"), label)       # 0.96.0 F1: a play's search attempt names its class
         enum(r, "status", OPP_STATUS, label, problems)
         enum(r, "stage", STAGES, label, problems)
         enum(r, "verdict", VERDICTS, label, problems)
@@ -1467,6 +1463,7 @@ def _main():
         if "passed_from" in r:
             check_passed_from(r, label, problems)
         check_sibling_links(r, label, _all_opp_ids, _opp_by_id, problems)
+        check_req_id(r, label, problems)
         if "lean" in r:
             check_lean(r["lean"], label, problems)
 
