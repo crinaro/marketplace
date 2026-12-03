@@ -1149,7 +1149,7 @@ def main(argv=None):
     sw.add_argument("--n", type=int, required=True, help="the plan entry (SEARCH n=) this page belongs to")
     pw = sub.add_parser("page-warning", help="judge a posting, reply or search-panel page of any run by script; a warning ends the run's LinkedIn work (0.94.0; panel 0.96.0)")
     pw.add_argument("--run", required=True, help="the journal run id")
-    pw.add_argument("--kind", required=True, choices=_sw.PAGE_KINDS, help="the page: a posting read, a reply-pass page or the search panel")
+    pw.add_argument("--kind", required=True, help="posting, reply, panel or people (a contact-path lookup page); another word prints what is supported, exit 2")   # no `choices` (dev 1128)
     pw.add_argument("--url", default="", help="the address the page was opened from: a posting's job view (a failed one is retried in the panel), a panel's own address (0.96.0)")
     for one in (sw, pw):
         one.add_argument("--result", default="", help="what page_warning's WARN_JS returned (JSON)")

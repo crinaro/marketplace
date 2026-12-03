@@ -14,7 +14,7 @@
       The shipped constant verbatim: `warning` is the results page's, `warning-posting` a LinkedIn posting page's (`agents/jd-reader.md` takes its copy from here, once a dispatch) and `warning-reply`
       a reply-pass page's; `warning-panel` (jobsearch 0.96.0, dev 1124) the logged-in search panel's, which `jd-reader` runs on a `RETRY PANEL` address (no fence: the runner never opens one). The runner fences each of the first, third and fourth byte-equal (`<!-- page-warning:begin -->`, `-posting`, `-reply`) and a test holds the fence to this output.
 
-The page-warning verdict is NOT here: `linkedin_sweep.py search-warning` judges the results script's result and records what a warning ends; `linkedin_sweep.py page-warning --kind posting|reply` judges the other two.
+The page-warning verdict is NOT here: `linkedin_sweep.py search-warning` judges the results script's result and records what a warning ends; `linkedin_sweep.py page-warning --kind posting|reply|panel|people` judges the others (`people`, 0.96.1, dev 1128, is judged on the reply script's result).
 
 Python 3.9+. Standard library only."""
 

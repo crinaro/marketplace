@@ -2,7 +2,7 @@
 criteria WN1, WN2, WN3; owner review 2026-11-25).
 
   linkedin_sweep.py search-warning --run <id> --n <plan n> (--result '<WARN_JS json>' | --tool-error)         a results page of a search
-  linkedin_sweep.py page-warning   --run <id> --kind posting|reply|panel [--url <address>] (--result '<json>' | --tool-error)    a posting, reply or search-panel page of any run
+  linkedin_sweep.py page-warning   --run <id> --kind posting|reply|panel|people [--url <address>] (--result '<json>' | --tool-error)    a posting, reply or search-panel page of any run
 
 The runner calls this ONCE for each LinkedIn page it loads, with what `WARN_JS` returned (`browser_fallback/page_warning.py`), BEFORE it takes anything from the page. The word comes from
 `page_warning`'s judge, never from the agent. THE OWNER'S RULE, AS AMENDED IN 0.95.4 (dev 1103; ADR-045 row 9 amendment): AN ACCOUNT SIGNAL IS A WARNING, DOUBT IS AN UNREAD PAGE. A tool
@@ -61,6 +61,7 @@ either appends (the journal is an append-only file with no lock here).
 Python 3.9+, standard library only."""
 
 import inspect
+import json
 import re
 
 from browser_fallback import page_warning, panel_retry
@@ -74,7 +75,11 @@ from journaling.tables import JournalError
 EXIT_OK, EXIT_USAGE, EXIT_STOP = 0, 2, 3
 EXIT_REFUSED_SCRIPT = EXIT_USAGE    # a result that did not come from the shipped script is refused with exit 2 (nothing recorded, the search stays on)
 MAX_SEARCHES = 20                   # results pages (one a search) in one pass (design 19.5; the owner's limit, held in code whatever the plan says)
-PAGE_KINDS = ("posting", "reply", "panel")       # `panel`: 0.96.0, dev 1124
+PAGE_KINDS = ("posting", "reply", "panel", "people")       # `panel`: 0.96.0, dev 1124; `people`: a contact-path lookup page, 0.96.1, dev 1128
+UNSUPPORTED_KIND = ("page-warning: --kind %r is not supported: the kinds are %s. Nothing was recorded, and this is NOT a LinkedIn warning. Judge a people search, a company page or "
+                    "People tab, a profile or the feed a contact-path lookup starts from with --kind people (the reply script); a reply-pass page with --kind reply.")
+WRONG_KIND = ("page-warning: this page (%s) is a %s page, not a %s page. Nothing was recorded or counted, and this is NOT a LinkedIn warning: judge it again with the same result "
+              "and --kind %s.")
 STOP_TAIL = ("The pass ends here: open no other LinkedIn page in this run, do not retry or reopen this page, do not wait on it, do not sign in, do not answer it. "
              "File the ROLES block for the pairs you had already read (the rest are NOT-ATTEMPTED), then return.")
 STOP_TAIL_PAGE = ("This run opens no other LinkedIn page: do not retry or reopen this page, do not wait on it, do not sign in, do not answer it. "
@@ -92,7 +97,8 @@ UNREAD_NEXT = {"results": "Write no QUERY or ROLE line from it (the pair is NOT-
                            "reason=%s (the page check)\" --page-result chars=0`, close your tab and go on to the next role."),
                "reply": "Leave this surface for the next run, close your tab and go on to the next surface.",
                "panel": ("Record this role `record.py read-failed <opp_id> --run <run id> --url <the panel address> --via render --outcome surface-cannot-read --evidence \"PAGE UNREAD "
-                         "reason=%s (the page check, panel)\" --page-result chars=0`, close your tab and go on to the next role. The job view was retried here already: open no other page for this role.")}
+                         "reason=%s (the page check, panel)\" --page-result chars=0`, close your tab and go on to the next role. The job view was retried here already: open no other page for this role."),
+               "people": "Report this lookup page as not read (it waits for the next lookup, never a \"no one found\"), close your tab and go on to the next page of the lookup."}
 UNREAD_STOP_TAIL = {"results": STOP_TAIL,
                     "posting": ("This run opens no other LinkedIn page: record THIS role `record.py read-failed <opp_id> --run <run id> --url <the address> --via render --outcome "
                                 "surface-cannot-read --evidence \"PAGE UNREAD reason=<the reason word above> (the page check)\" --page-result chars=0`, close your tab, then hand back what "
@@ -100,7 +106,8 @@ UNREAD_STOP_TAIL = {"results": STOP_TAIL,
                     "reply": STOP_TAIL_PAGE,
                     "panel": ("This run opens no other LinkedIn page: record THIS role `record.py read-failed <opp_id> --run <run id> --url <the panel address> --via render --outcome "
                               "surface-cannot-read --evidence \"PAGE UNREAD reason=<the reason word above> (the page check, panel)\" --page-result chars=0`, close your tab, then hand back what "
-                              "you already hold (every LinkedIn role you did not reach is held for the next run) and return.")}
+                              "you already hold (every LinkedIn role you did not reach is held for the next run) and return."),
+                    "people": STOP_TAIL_PAGE}
 RETRY_LINE = ("RETRY PANEL %s. The job view %s, so nothing is recorded for this role yet. Open that address in a fresh tab (the size and the wait of your other pages), run the panel script "
               "(`search_page.py print warning-panel`) once, and hand its whole result to `page-warning --run <run id> --kind panel --url %s --result '<that result>'`. Read the role from "
               "the panel only if it answers `PAGE ORDINARY`, and never retry it twice.")
@@ -350,13 +357,24 @@ def _unread_page(root, recs, run_id, kind, reason, now, out):
     return EXIT_STOP
 
 
+def _other_kind(raw, kind):
+    """`(path, kind)` when the page's first read is at a path of another page kind than `kind` (and of none of `kind`'s own), else None. Read tolerantly: anything it cannot read is None."""
+    try:
+        value = json.loads(raw) if isinstance(raw, (str, bytes, bytearray)) else raw
+        path = value["first"]["path"]
+    except (TypeError, ValueError, KeyError):
+        return None
+    kinds = [k for k in page_warning.kinds_of_path(path) if k in PAGE_KINDS]
+    return (path, kinds[0]) if kinds and kind not in kinds else None
+
+
 def run_page(root, run_id, kind, raw, tool_error=False, now=None, out=print, url=None):
     """Judge one posting, reply or panel page (`kind`) of run `run_id` (the owner's condition covers any LinkedIn page, 19.6). A warning is recorded exactly as a search's is (the scheduled search goes off,
     every opener refuses in this run) and ends the run's LinkedIn work; a page after a warning is not let through. `url` is the address the page was opened from: a posting's is the job view's (a failed
     or removed one is retried in the panel, `_offer_retry`), a panel's names the job the page must show (`wrong-job`). Returns 0 (ordinary, removed, a retry offered, or no page was shown), 3 (stop),
     or 2 (a result that is not the shipped script's, a panel call with no job address, or a write the journal refused: nothing counted)."""
     if kind not in PAGE_KINDS:
-        out("page-warning: --kind %r is not one of %s (nothing recorded)" % (kind, ", ".join(PAGE_KINDS)))
+        out(UNSUPPORTED_KIND % (kind, ", ".join(PAGE_KINDS)))
         return EXIT_USAGE
     job = panel_retry.job_id(url) if kind == "panel" else None
     if kind == "panel" and not job:
@@ -372,6 +390,11 @@ def run_page(root, run_id, kind, raw, tool_error=False, now=None, out=print, url
         return _not_the_script(out)
     if word == "ordinary":
         return _read_page(root, recs, run_id, kind, now, out, "PAGE ORDINARY")
+    if word == "unread" and reason == "wrong-path":
+        other = _other_kind(raw, kind)
+        if other:                       # the caller judged a page of another kind (no account signal: those are judged first): a usage error, never an unread page (dev 1128)
+            out(WRONG_KIND % (other[0], other[1], kind, other[1]))
+            return EXIT_USAGE
     if word == "unread":
         retried = _offer_retry(root, recs, run_id, url, reason, now, out) if kind == "posting" else None
         return retried if retried is not None else _unread_page(root, recs, run_id, kind, reason, now, out)

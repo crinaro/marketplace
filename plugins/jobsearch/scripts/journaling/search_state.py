@@ -40,6 +40,7 @@ import datetime
 
 WARNING = "linkedin-warning"
 SEARCH_ON = "linkedin-search-on"
+LEGACY_UNCLEAR = "unclear"          # a warning kind only a judge older than 0.95.4 wrote: doubt, not an account signal; ends no run (0.96.1, dev 1128)
 SKIP = "linkedin-search-skip"
 LAYOUT_REASONS = ("no-cards", "cards-without-text", "no-dismiss", "no-about", "no-main", "shape", "language")          # the judge's words for an `unclear` page that may be LinkedIn's layout, not a warning
 UNJUDGED_REASONS = ("tool-error", "empty-result", "unparsable-verdict", "judge-error")      # the page could not be judged at all
@@ -148,12 +149,14 @@ def search_on_problems(recs):
 def warning_for_run(recs, run_id):
     """The warning row that applies to run `run_id`, or None: the newest `linkedin-warning`, by ANY run, appended AFTER the run's earliest `start` row. A run that began after the
     newest warning is not affected (the scheduled SEARCH is what stays off, `scheduled_search_off`). A run with no `start` row on record is treated as started before the warning,
-    so the newest warning applies. Position in the file decides, never a stamp."""
+    so the newest warning applies. Position in the file decides, never a stamp. Only an ACCOUNT warning ends a run (jobsearch 0.96.1, dev 1128): a row of kind `unclear` (written by a
+    judge older than 0.95.4, which then took doubt for a warning) is skipped here, so an old doubt row never ends a run begun later or a run with no `start` row (an ad-hoc lookup). It
+    still holds the scheduled search off until the owner turns it on (`scheduled_search_off`, unchanged)."""
     last_warning, first_start = None, None
     for i, r in enumerate(recs or ()):
         if not isinstance(r, dict):
             continue
-        if r.get("event") == WARNING:
+        if r.get("event") == WARNING and r.get("kind") != LEGACY_UNCLEAR:
             last_warning = (i, r)
         elif r.get("event") == "start" and r.get("run_id") == run_id and first_start is None:
             first_start = i

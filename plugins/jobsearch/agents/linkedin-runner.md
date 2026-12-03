@@ -1205,6 +1205,12 @@ record above, and still report the SURFACE line as UNREACHABLE.
    against the pipeline (that judgement moved into `deferred.py --add-roles`).
 
 **4. CONTACT PATH** — for a company, find a Talent/Recruiting/People person via people search.
+**Every page of the lookup is judged with `--kind people` (jobsearch 0.96.1, dev 1128):** the feed you start from, the people-search results (`/search/results/people/`), the company page
+and its People tab (`/company/`), and each profile (`/in/`). Before you read each one, run the fenced reply script (`<!-- page-warning-reply:begin -->`, the same script: the people kind has no
+script of its own) and hand its whole result to `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <id> --kind people --result '<that result>'`. Obey its first words exactly as
+§"THE REPLY PAGE IS JUDGED BEFORE YOU TAKE ANYTHING FROM IT" says (a `STOP LINKEDIN WARNING` is a real account signal: stop). A line that begins `page-warning:` (exit 2) is a wrong call, not a
+warning and not an unread page: nothing was recorded, so do what it says (a page of another kind names the `--kind` to use) and judge the page once more. Never use `--kind reply` or
+`--kind posting` for a lookup page.
 Prefer current employees, and **report each person's standing as the page shows it: `current` (the company is their present
 role), `former` (it is a past role) or `not shown`** (the page does not say). Never guess one from a title or a date; a `former` or
 `not shown` person is never reported as a way into the company, and the standing is recorded only through `record.py employment`.

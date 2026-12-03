@@ -45,10 +45,10 @@ def _rows(root):
 def warning_applies(recs, run):
     """The `linkedin-warning` row that applies to run `run` in `recs`, or None: the LAST warning in the file (by ANY run), when it was appended AFTER the run's earliest `start` row. A run whose
     start is not on record is treated as begun before every warning. Position in the file decides, never a stamp (a clock set back stamps a later row earlier). The same answer as
-    `journaling.search_state.warning_for_run`."""
+    `journaling.search_state.warning_for_run`, which skips a legacy `unclear` row the same way (0.96.1, dev 1128: doubt written before 0.95.4 ends no run)."""
     last, first_start = None, None
     for i, r in enumerate(recs):
-        if r.get("event") == "linkedin-warning":
+        if r.get("event") == "linkedin-warning" and r.get("kind") != "unclear":
             last = (i, r)
         elif r.get("event") == "start" and r.get("run_id") == run and first_start is None:
             first_start = i

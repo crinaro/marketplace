@@ -27,6 +27,12 @@ retried (`browser_fallback/panel_retry.py`). Its script is the posting kind's wi
 `currentJobId=<digits>` equal to the id of the address the judge was GIVEN (`job=`): any other answer, including no address, is `UNREAD reason=wrong-job`, so a panel that shows another role is never
 read as this one's. A panel LinkedIn shows as removed is `REMOVED` as a posting is. Its script is printed by `search_page.py print warning-panel` (it has no fence in the runner: the runner never opens a
 panel). INFERRED, not seen on a live page (P-F1): that the panel's details pane carries the "About the job" block the `about` expression reads; a panel whose block is not found is `UNREAD reason=no-about`.
+
+THE FIFTH KIND, `people` (jobsearch 0.96.1, dev 1128). A contact-path lookup (`linkedin-runner` §4) opens a people-search results page (`/search/results/people/`, `/search/results/all/`), a
+company page and its People tab (`/company/`), a profile (`/in/`) and the feed it starts from (`/feed/`). Before 0.96.1 no kind covered them: judged as `reply` they were `wrong-path`, so the
+advertised lookup could not run. Its script IS the reply script (`_EXTRA["people"]` is `_EXTRA["reply"]`: same source, same fingerprint, no new fence), and its evidence is the reply kind's
+(`main` holds `REPLY_MIN` characters). Every account signal is judged on it as on every kind, before any page rule. A page rule belongs to its kind (`KIND_REASONS`): `no-about` and `wrong-job`
+are reached only for a posting or a panel, the card reasons only for a results page, and a kind with no rule of its own raises rather than borrowing another's.
   `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply, panel), `REMOVED` (posting and panel; the panel only for the job it was given), `WARNING <kind>` (an account
                        signal, `SEVERITY`), `UNREAD reason=<word>` (`REASONS`: this page could not be read; 0.95.4), `REFUSED reason=not-the-script` or `NO-PAGE`. Before 0.95.4 every `UNREAD` was
                        `WARNING unclear reason=<word>`; the judge no longer says that.
@@ -145,7 +151,7 @@ from browser_fallback.ready_content import ABOUT_MIN
 
 GAP_MS = 2500                       # between the two reads (timers only; a chain of 3 timers at most, well under 4)
 WAIT_POLLS = 2                      # at most this many extra waits for `readyState` to be complete before the first read
-KINDS = ("results", "posting", "reply", "panel")      # `panel`: jobsearch 0.96.0, dev 1124
+KINDS = ("results", "posting", "reply", "panel", "people")      # `panel`: jobsearch 0.96.0, dev 1124; `people`: 0.96.1, dev 1128
 REPLY_MIN = 20                      # characters of the `main` landmark a reply page must hold
 PROSE_WORDS = 5                     # words of a block of prose the `banner` rule reads
 FN_NAME = "pageWarning"             # the name of the script's one async function expression (`fp` is a fingerprint of its own source)
@@ -180,7 +186,8 @@ ORDINARY_PHRASES = ["security check", "security verification", "captcha", "verif
 REMOVED_PHRASES = ["may not be valid or the posting has been removed", "this job is no longer available"]
 SEVERITY = ("challenge", "unusual-activity", "usage-limit", "restricted", "sign-in")      # the most severe kind the evidence names is the verdict's
 PATH_KINDS = (("/checkpoint", "challenge"), ("/authwall", "sign-in"), ("/uas/", "sign-in"), ("/login", "sign-in"), ("/signup", "sign-in"))
-KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/"), "panel": ("/jobs/search-results/",)}
+KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/"), "panel": ("/jobs/search-results/",),
+              "people": ("/search/results/people/", "/search/results/all/", "/company/", "/in/", "/feed/")}      # `people`: a contact-path lookup (0.96.1, dev 1128)
 RESULTS_PATH = KIND_PATHS["results"][0]
 CARD_IDS = '[componentkey^="job-card-component-ref-"], [data-occludable-job-id], [data-job-id]'     # `ready_content.CARD_ID_SELECTOR`, held equal by a test
 DISMISS = 'button[aria-label^="Dismiss"]'
@@ -201,7 +208,7 @@ BLOCKS = 'div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5,
 NOISE = 'script, style, noscript, template, code, svg'
 BROWSER_PROTOS = ("", "about:", "chrome-error:", "chrome:", "edge:", "data:", "blob:")
 COMMON_KEYS = ("proto", "host", "path", "ready", "password", "challenge", "modal", "notice", "banner", "lang", "kinds", "phrases", "fp")
-KIND_KEYS = {"results": ("cards", "text", "dismiss"), "posting": ("about", "removed"), "reply": ("region",), "panel": ("about", "removed", "search")}
+KIND_KEYS = {"results": ("cards", "text", "dismiss"), "posting": ("about", "removed"), "reply": ("region",), "panel": ("about", "removed", "search"), "people": ("region",)}
 STR_KEYS = ("proto", "host", "path", "lang", "fp", "search")      # `search`: the panel kind's own key (a read holds only its kind's keys)
 INT_KEYS = ("password", "challenge", "modal", "notice", "banner", "cards", "text", "dismiss", "about", "region")
 PHRASE_KEYS = ("kind", "phrase", "in_region")
@@ -209,6 +216,9 @@ READ_KEYS = {kind: COMMON_KEYS + KIND_KEYS[kind] for kind in KINDS}
 # Every `reason=` word that can follow `UNREAD` (jobsearch 0.95.4, dev 1103; before it, `WARNING unclear`): this page could not be read as an ordinary page of its kind. Never an account warning.
 REASONS = ("shape", "changing", "not-linkedin", "loading", "wrong-path", "language", "modal", "notice", "banner", "no-cards", "cards-without-text", "no-dismiss", "no-about", "no-main", "wrong-job")      # `wrong-job`: a panel whose `currentJobId` is not the address it was judged against (0.96.0, dev 1124)
 POSTINGS = ("posting", "panel")      # the kinds that read an "About the job" block and may be `REMOVED`
+REGION_KINDS = ("reply", "people")   # the kinds whose evidence is the `main` landmark (`no-main`)
+# A page rule belongs to its kind (0.96.1, dev 1128; owner: a layout rule of one page kind never fires on another): these words are reached only for these kinds, held by a test.
+KIND_REASONS = {"results": ("no-cards", "cards-without-text", "no-dismiss"), "posting": ("no-about",), "panel": ("no-about", "wrong-job"), "reply": ("no-main",), "people": ("no-main",)}
 REFUSED_REASON = "not-the-script"   # `REFUSED reason=...`: the result did not come from the shipped script (its `fp` differs or is absent)
 
 # The only identifiers the scripts may reference: documentation the test's own failure points back to. The test derives what each constant really contains and holds it to this list.
@@ -327,6 +337,7 @@ _EXTRA = {
     "reply": "region: Array.from(document.querySelectorAll(MAIN)).reduce((m, e) => Math.max(m, text(e).length), 0)",
     "panel": "about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p))), search: location.search",
 }
+_EXTRA["people"] = _EXTRA["reply"]      # 0.96.1, dev 1128: the people kind runs the reply script byte for byte (same fingerprint, no new fence); only the judge's paths differ
 
 
 def _consts():
@@ -528,7 +539,15 @@ def _unclear_reason(read, kind, job=None):
         if read["about"] >= ABOUT_MIN:
             return None
         return "removed" if read["about"] == 0 and read["removed"] else "no-about"
-    return "no-main" if read["region"] < REPLY_MIN else None
+    if kind in REGION_KINDS:
+        return "no-main" if read["region"] < REPLY_MIN else None
+    raise ValueError("no page rule for kind %r" % (kind,))      # a kind added to KINDS without its own rule is loud, never another kind's rule
+
+
+def kinds_of_path(path):
+    """The page kinds whose paths `path` is under, in `KINDS` order (0.96.1, dev 1128): what a caller that judged a page as the wrong kind is told to use. `()` for a path of no kind."""
+    path = path if isinstance(path, str) else ""
+    return tuple(k for k in KINDS if path.startswith(KIND_PATHS[k]))
 
 
 def _decisive(read, warn):

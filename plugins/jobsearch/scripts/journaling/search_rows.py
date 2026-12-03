@@ -35,7 +35,7 @@ from journaling.tables import (
 )
 
 WARNING_KINDS = ("sign-in", "challenge", "unusual-activity", "usage-limit", "restricted", "unclear")
-WARNING_PAGES = ("results", "posting", "reply", "panel")   # which LinkedIn page a `linkedin-warning` or a `linkedin-search-page` row was judged on (absent: a results page); `panel`: 0.96.0, dev 1124
+WARNING_PAGES = ("results", "posting", "reply", "panel", "people")   # which LinkedIn page a `linkedin-warning` or a `linkedin-search-page` row was judged on (absent: a results page); `panel`: 0.96.0, dev 1124
 PHRASE_KINDS = tuple(k for k in WARNING_KINDS if k != "unclear")      # the kinds a list phrase belongs to (`page_warning.PHRASES`)
 PHRASE_KEYS = ("kind", "phrase", "in_region")
 PHRASES_MAX = 200                                           # more than twice the list: every phrase, matched in and out of a region
@@ -359,7 +359,7 @@ def check_search_page_row(rec):
         raise JournalError("linkedin-search-page reason=%r is not a lower-case word (a word, never page text)" % (rec["reason"],))
     if (rec["step"] in UNREAD_STEPS) != ("reason" in rec):
         raise JournalError("linkedin-search-page step=%s %s a reason: only an unread page carries one, and it always does" % (rec["step"], "carries" if "reason" in rec else "lacks"))
-    if rec["step"] == "read" and rec.get("page") not in ("posting", "reply", "panel"):
+    if rec["step"] == "read" and rec.get("page") not in ("posting", "reply", "panel", "people"):
         raise JournalError("linkedin-search-page step=read needs page posting, reply or panel (an ordinary results page is step=page) -- got %r" % (rec.get("page"),))
     if rec["step"] == "retry" and rec.get("page") != "posting":
         raise JournalError("linkedin-search-page step=retry needs page posting (only a job view is retried in the panel) -- got %r" % (rec.get("page"),))
