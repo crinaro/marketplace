@@ -273,6 +273,7 @@ STOPS = {
     "adoption/parity.py::parity_basis": (1, ("named",), ("basis",)),
     "adoption/parity.py::parse_parity_record": (12, ("named",), ("plan",)),
     "adoption/parity.py::preconditions": (5, ("named",), ("basis",)),
+    "adoption/plan.py::_basis": (2, ("named",), ("plan",)),   # 0.12.0, dev 913: plan schema 8's hand-made `basis`, read by `check` first like every other plan member
     "adoption/plan.py::_parity_v3": (6, ("named",), ("plan",)),
     "adoption/plan.py::_person_row": (2, ("named",), ("plan",)),
     "adoption/plan.py::parse_plan": (31, ("named",), ("plan",)),
@@ -292,7 +293,7 @@ STOPS = {
     "adoption/publish.py::publish": (4, ("review", "moved"), ("build", "gate", "address", "staging", "public-target")),
     "deploying/addressguard.py::check_pages_source": (2, ("moved", "notchecked"), ("pages-source",)),
     "deploying/addressguard.py::committed_record": (1, ("moved",), ("address",)),
-    "deploying/addressguard.py::guard_addresses": (2, ("moved", "ask"), ("address",)),   # 0.11.0: + the ReleaseAsk, the person's answer (dev 1101)
+    "deploying/addressguard.py::guard_addresses": (3, ("moved", "ask"), ("address",)),   # 0.11.0: + the ReleaseAsk, the person's answer (dev 1101); 0.12.0: + the ReserveAsk, a release the build serves again (dev 1107)
     "deploying/addressguard.py::read_pages": (5, ("notchecked", "moved"), ("pages-source",)),
     "deploying/adoptgate.py::check_adopt_record": (2, ("changed",), ()),
     "deploying/adoptgate.py::recheck_markup_only": (2, ("changed",), ("markup",)),

@@ -53,6 +53,19 @@ scanned recursively. `--dry-run` and everything else: no decision. RESIDUAL, sta
 `$VAR` holding the name, or a hand `git push` are not matched; no mechanism here contains a model
 set on routing around a hook, and none is claimed.
 
+THE POWERSHELL TOOL (0.12.0, dev #843, dev #1113). A second PreToolUse entry sends the PowerShell tool's command here (`tool_input.command`, DOCUMENTED;
+that the harness delivers a PowerShell call is UNVERIFIED until a session with the tool on runs `deploy.py --confirm` through it). When the payload's
+`tool_name` is `PowerShell`, `guarding.matching.powershell_text` takes PowerShell's backtick escapes out BEFORE the text is read (`--con`firm` is `--confirm`; a
+backtick ending a line continues the command), so the lexer sees the command PowerShell runs. RESIDUAL for PowerShell, in addition to the list above, stated plainly:
+  - a backtick inside the NAME (`depl`oy.py`): the hooks.json shell prefix starts this script only when `deploy.py` appears in the payload text, so the prefix never
+    calls it (pinned by `PowerShellEscapes.test_residual_a_backtick_inside_the_name_is_not_reached_by_the_hook_command`);
+  - a variable or expression that builds the flag or the name (`$f = '--confirm'`, `"--con" + "firm"`, `-join`, `-f` format strings, `Invoke-Expression`, `iex`,
+    `& $cmd`, `Start-Process -ArgumentList`);
+  - quoting tricks the POSIX lexer reads differently (`--con""firm`, `'--con''firm'`, here-strings `@' ... '@`, whose body is read as text, not as a command);
+  - `python -m deploy`, a copy under another name, and a script that runs deploy.py (as for Bash).
+No mechanism here contains a model set on routing around a hook, and none is claimed. The PowerShell entry carries no `onFailure` on purpose (a shell that cannot
+parse the POSIX hook command, Windows without Git Bash, must not deny an ordinary PowerShell call: deployment.md, `test_hooks.PowerShellEntry`).
+
 HEREDOC BODIES ARE DATA, NOT COMMANDS (dev #875, 0.3.1). `shlex` has no here-document handling
 (DOCUMENTED, Python docs: "short of a full parser for shells"), so a heredoc body holding an
 apostrophe (a commit message: `git commit -F - <<'EOF' ... don't ... EOF`) used to raise `No

@@ -156,10 +156,15 @@ def namesake_text(info):
 
 
 def shadow_suffix(info):
-    """What the commit's Kept list adds after a kept file's reason when it shares a plugin agent's name."""
+    """What the commit's Kept list adds after a kept file's reason when it shares a plugin agent's name.
+
+    dev #1010 (0.12.0, ruling X1.3): it names `.site-studio/agents/<name>.md`, the site's addendum to the plugin agent, as the way to
+    extend the agent instead of replacing it. Adopt only SAYS this: it never writes, moves or deletes the local agent file and never
+    creates the addendum (`tests/test_agent_addendum.py`, `ShadowNamesAddendum`)."""
     if not info.get("shadows"):
         return ""
-    return " (SHADOWS the plugin's %s agent: rename it to %s-local, or remove it)" % (info["shadows"], info["shadows"])
+    return (" (SHADOWS the plugin's %s agent: to extend it instead, move your additions to .site-studio/agents/%s.md and remove "
+            "this file, or rename it to %s-local)" % (info["shadows"], info["shadows"], info["shadows"]))
 
 
 def _fmt_pct(x):

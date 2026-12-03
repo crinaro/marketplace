@@ -32,6 +32,23 @@ To set one, put that one key in the site's `resume` object at the value the pers
 these keys (`needs "schema": 4`): raise it first with `build.py raise-schema --to 4`, show its report and
 wait for the person's yes, as `/site-studio:add-work` does. Raising changes no page.
 
+### Work that belongs to an entry (schema 12; offer, never assume)
+
+On a site at schema 12 a piece may name the resume entry it belongs to, with `resume: <id>` in its front matter. The resume page then
+prints, under that entry, a line listing the pieces that name it ("Projects: ..."), and each piece's page prints a line linking back
+("Part of ..."). The words are the person's choice: `resume.piecesLabel` and `resume.pieceLabel` in `site/site.json`.
+
+- **An entry is a heading.** Its id is the `{#id}` the person writes at the end of the heading (`## Studio II {#t-studio-2}`; the
+  `{#id}` is not printed), or, with none, the id the heading's own words give (lower case, hyphens: `Studio II` is `studio-ii`). Offer
+  an explicit `{#id}` to any heading a piece will name: it stays the same when the person rewords the heading.
+- **When a heading changes**, ask which pieces belong to that entry (`grep "resume:" content/*/*/index.md`). A heading with no `{#id}`
+  that the person rewords gets a new id, and a piece naming the old one is then refused by the build ("`resume: ... names no resume
+  entry`", with the resume's entries listed), before anything is published. Fix it by giving the heading its old id as an explicit
+  `{#id}`, or by changing the piece's `resume:`. The same id on two headings is refused too.
+- **Ask, never guess:** which entry a piece belongs to is the person's answer. Do not write `resume:` on a piece they did not name.
+- A site below schema 12 refuses none of this (the key is free text there and nothing prints). Raise it first with
+  `build.py raise-schema --to 12`, show its report and wait for the person's yes, as above.
+
 ## 2. Make the PDF
 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/resume_pdf.py"` builds the resume page with drafts and
@@ -41,7 +58,12 @@ committed and never published.
 
 - **It needs Chrome.** With no Chrome it refuses and names the install step.
 - **The build refuses a stale PDF:** if the source changed and the PDF was not remade, the next
-  build says so. Remake it here.
+  build says so. Remake it here. At schema 12 the resume page also holds the lists of pieces under its entries, so adding or
+  removing a `resume:` on a piece changes the page's text. **The build does not notice that**: it compares only the resume file's own
+  bytes and the PDF's, so an older PDF is still accepted, it simply lacks the new titles (and the privacy gate refuses it only when
+  its text falls under 95% of the page's words). Remake the PDF after such a change, and say so; do not tell the person the build
+  will catch it. The PDF holds the titles of those pieces; whether its links stay clickable depends on the PDF the browser prints
+  (the plugin has not measured it), so say "titles, links where the PDF keeps them" and never promise the links.
 - **The sidecar is the PDF's proof.** The build refuses a resume PDF with no sidecar beside it, and the gate accepts the PDF only when
   its own text holds at least 95% of the words of the resume page. `resume_pdf.py` checks exactly that on the PDF it prints.
   A site that comes from another builder has a PDF and no sidecar: `/site-studio:adopt` reads the existing PDF with the plugin's

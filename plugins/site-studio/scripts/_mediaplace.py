@@ -6,8 +6,11 @@ home or about file is placed by its folder's pattern. The build asks this for ev
 gate asks it where a file `publishMedia` lists is published (`sitechecks.refs`), so a listed repo path and the address the gate exempts cannot
 disagree. A core file: standard library only (segmentation G5), so `building` and `sitechecks` both import it and neither imports the other.
 """
+import posixpath
 
 FOLDER_MEDIA = (("home", "content/home/media/"), ("about", "content/about/media/"))
+
+CARD_EXTS = (".jpg", ".jpeg", ".png", ".webp")       # the kinds of picture a reference's card may be (`contentmodel.keytables.CARD_EXTS` is this tuple), in either case
 
 
 def patterns(cfg):
@@ -31,4 +34,8 @@ def address(repo_path, cfg):
     parts = repo_path.split("/")
     if "references" in pats and len(parts) >= 5 and parts[:2] == ["content", "references"] and parts[3] == "media":
         return place(pats["references"], "/".join(parts[4:]), parts[2])       # a reference's media file, placed as its card is
+    if len(parts) == 4 and parts[:2] == ["content", "references"] and parts[3].startswith("card."):
+        ext = posixpath.splitext(parts[3])[1].lower()
+        if ext in CARD_EXTS:                # 0.12.0 (dev 1108): the `card.<ext>` beside reference.json is published as `card` plus the extension in LOWER case (`references.card_out`)
+            return "references/%s/card%s" % (parts[2], ext)
     return repo_path[len("content/"):] if repo_path.startswith("content/") else repo_path

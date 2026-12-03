@@ -239,6 +239,14 @@ than 0.6.0 then says "update site-studio". Plugin styles a page links for these
 person put in layers of their own they win on the plugin's own markup unless the person's stylesheet
 starts with `@layer site-studio;`, which declares the plugin's layer first and so lowest.
 
+## When the question is colours, fonts or brand direction (dev #1010)
+
+That is `brand-advisor`'s, not this skill's: call it as `site-studio:brand-advisor` (see `/site-studio:ideas`). It has no
+shell, so you run its addendum for it first: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/addendum.py" brand-advisor` from the
+dev repo, and paste what it printed, verbatim, into its brief under the heading `## Site addendum (addendum.py
+brand-advisor)`. If it printed nothing, write `nothing printed` under the heading. If it printed one line starting
+`site-studio: addendum`, paste that line the same way and tell the person.
+
 ## Offer an addition back
 
 When something the person added to their look would help other sites, site-studio can draft a suggestion to its
@@ -287,7 +295,7 @@ the moment to offer this section; nothing else prompts it.
 
 ## Where it runs
 
-On the person's own computer: the desktop app or a terminal, macOS or Linux. Windows is refused in
-one sentence. In a cloud session the plugin is usually absent; where it is present, `derive` may not
+On the person's own computer: the desktop app or a terminal, macOS or Linux. On Windows (UNVERIFIED) a look is built,
+previewed and checked, but a step that starts Chrome is refused with one line. In a cloud session the plugin is usually absent; where it is present, `derive` may not
 reach GitHub or the site, and its refusals say so. `adopt.py suggest` lists there too, and printing or recording a
 suggestion is refused. A look that holds no literal words and no live player changes nothing a visitor reads or loads.

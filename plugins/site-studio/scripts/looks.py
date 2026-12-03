@@ -73,6 +73,7 @@ from lookgrammar.constructs import (
     ALLOWED_ELEMENTS,
     VOID_ELEMENTS,
     IFRAME_PARTS,
+    VIDEO_PARTS,
     ELEMENT_REFUSALS,
     GLOBAL_ATTRS,
     ELEMENT_ATTRS,
@@ -214,10 +215,11 @@ class _PartParser(html.parser.HTMLParser):
             self.bad("%s: a slot inside a tag name" % self.ctx, "a slot may stand in text or in an attribute value only")
             return
         self.elements.append(tag)
-        if tag in ELEMENT_REFUSALS and not (tag == "iframe" and (self.construct, self.part) in IFRAME_PARTS):
+        here = (self.construct, self.part)
+        if tag in ELEMENT_REFUSALS and not (tag == "iframe" and here in IFRAME_PARTS) and not (tag == "video" and here in VIDEO_PARTS):
             self.bad("%s: <%s> is not allowed: %s" % (self.ctx, tag, ELEMENT_REFUSALS[tag]),
                      "remove the <%s>; allowed elements are listed in the content model" % tag)
-        elif tag not in ALLOWED_ELEMENTS and tag != "iframe":
+        elif tag not in ALLOWED_ELEMENTS and tag not in ("iframe", "video"):
             self.bad("%s: <%s> is not an allowed element" % (self.ctx, tag),
                      "use one of the elements the content model lists")
         self.seen_attrs.extend(attrs)
@@ -293,7 +295,7 @@ class _PartParser(html.parser.HTMLParser):
         if name.startswith("on"):
             self.bad(where + " is refused: an event handler is code", "remove it")
             return
-        if name in NAMED_REFUSED_ATTRS:
+        if name in NAMED_REFUSED_ATTRS and not (name == "poster" and tag == "video"):
             self.bad(where + " is refused: " + NAMED_REFUSED_ATTRS[name], "remove it")
             return
         if not self._allowed_pair(tag, name):
@@ -302,8 +304,8 @@ class _PartParser(html.parser.HTMLParser):
         if tag == "iframe" and name not in ELEMENT_ATTRS["iframe"]:
             self.bad(where + " is not allowed on an iframe", "an iframe carries only src, title, loading, allow, allowfullscreen, referrerpolicy")
             return
-        if name == "allowfullscreen":
-            if value not in (None, "", "allowfullscreen"):
+        if name in ("allowfullscreen", "controls"):
+            if value not in (None, "", name):
                 self.bad(where + " takes no value", "write it bare")
             return
         if name == "hidden":

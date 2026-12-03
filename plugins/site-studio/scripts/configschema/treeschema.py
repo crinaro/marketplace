@@ -1,4 +1,4 @@
-"""treeschema: which schema a site needs. The schema-2, 3, 4, 5, 6, 7, 8, 9, 10 and 11 reasons a tree can hold, `required_schema` (the one
+"""treeschema: which schema a site needs. The schema-2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 12 reasons a tree can hold, `required_schema` (the one
 place that says), `tree_schema_problems` and `check_tree_schema` (the build's refusal of a file whose schema is
 below what its tree needs) and `kind_conflicts`. K reasons are keys older plugins refused; I reasons are new
 readings of text they accepted (see the `siteconfig.py` docstring)."""
@@ -36,6 +36,10 @@ from configschema.configkeys import (
     V10_TOP_KEYS,
     V10_WORK_KEYS,
     V11_TOP_KEYS,
+    V12_PAGE_KEYS,
+    V12_REFERENCE_KEYS,
+    V12_RESUME_KEYS,
+    V12_TOP_KEYS,
 )
 from configschema.diagnostics import SiteConfigError, make_problem
 from configschema.frontmatter import (
@@ -526,6 +530,42 @@ def schema_11_reasons(cfg, files=None):
     return out
 
 
+_EFFECT_K12 = "site-studio 0.11 would refuse the key as unknown"
+
+
+def schema_12_reasons(cfg, files=None):
+    """Every reason this site needs schema 12 (design-site-studio-details-import-windows section 1; dev 886, 878, 910), as [Reason(..., "K")]: a
+    key 0.11.0 refuses as unknown, so no tree 0.11.0 accepted holds one and raising a tree from 11 to 12 changes no output. The rows: the top-level key
+    `portfolioAttribute` (`V12_TOP_KEYS`; a parsed config holds it only when true), `resume.piecesLabel` and `resume.pieceLabel` (`V12_RESUME_KEYS`; each
+    stored only when it is not its default word), `pieceView` in a portfolio's page.md (`V12_PAGE_KEYS`) and `supplied` in a reference.json
+    (`V12_REFERENCE_KEYS`; by presence). NOT a reason, by design: a piece's `details` and `resume` keys, a sub-folder of a piece and a heading's `{#id}`,
+    which a 0.11.0 tree may hold as free text and which stay what they were below schema 12 (an I reading, never raised silently)."""
+    out = []
+    here = "site/site.json"
+    for k in V12_TOP_KEYS:
+        if k in cfg.to_dict():
+            out.append(Reason(here, "sets %s" % k, _EFFECT_K12, None, "K"))
+    for k in V12_RESUME_KEYS:
+        if cfg.resume is not None and k in cfg.resume:
+            out.append(Reason(here, "sets resume.%s" % k, _EFFECT_K12, None, "K"))
+    for path in sorted(files or ()):
+        parts = path.split("/")
+        if path.startswith("content/") and path.endswith("/page.md") and len(parts) == 3:
+            for key, _val, n in front_matter_pairs(files[path]):
+                if key in V12_PAGE_KEYS:
+                    out.append(Reason(path, "sets %s" % key, _EFFECT_K12, n, "K"))
+        elif len(parts) == 4 and parts[0] == "content" and parts[1] == "references" and parts[3] == "reference.json":
+            try:
+                data = json.loads(_text_of(files[path]))
+            except ValueError:
+                data = None
+            if isinstance(data, dict):
+                for key in V12_REFERENCE_KEYS:
+                    if key in data:
+                        out.append(Reason(path, "sets %s" % key, _EFFECT_K12, None, "K"))
+    return out
+
+
 def publish_media_problems(cfg, files, committed=None):
     """One Problem for each `publishMedia` entry that is not a file of the build input `files` (design-site-studio-adopt-friction section 3.1):
     a path that does not exist cannot be published on purpose, and refusing it names the entry. `committed` says which input the caller holds:
@@ -576,6 +616,8 @@ def required_schema(cfg, files=None, interpretations=None, look_needs=None):
     if files is not None and interpretations is None:
         raise ValueError("required_schema(cfg, files) needs interpretations= (content.interpretation_reasons"
                          "(files)); pass [] only when you know the tree holds none")
+    if schema_12_reasons(cfg, files):
+        return 12
     if schema_11_reasons(cfg, files):
         return 11
     if schema_10_reasons(cfg, files, _looks_read(files, look_needs)):
@@ -674,6 +716,12 @@ def tree_schema_problems(cfg, files, look_needs=None):
             out.append(make_problem("%s %s, which needs \"schema\": 11 in site/site.json (run `build.py raise-schema --to 11`)"
                                     % (r.where, r.what), r.where, "schema %d" % cfg.schema, "schema 11",
                                     "set \"schema\": 11 in site/site.json (a save by site-studio does this)", False, r.lineno))
+    if cfg.schema < 12:
+        for r in schema_12_reasons(cfg, files):
+            at = "%s:%d:" % (r.where, r.lineno) if r.lineno else r.where
+            out.append(make_problem("%s %s, which needs \"schema\": 12 in site/site.json (run `build.py raise-schema --to 12`)"
+                                    % (at, r.what), r.where, "schema %d" % cfg.schema, "schema 12",
+                                    "set \"schema\": 12 in site/site.json (a save by site-studio does this)", False, r.lineno))
     return out
 
 

@@ -9,7 +9,7 @@ from configschema import configkeys
 
 import looks
 
-from building import grouping, piecehead, pictures, readsources, stepsview
+from building import detailpages, grouping, piecehead, pictures, readsources, stepsview
 from building.outcomes import BuildError
 from building.tokens import rel_link
 
@@ -206,13 +206,19 @@ class _Portfolios(object):
             grammar.plain_excerpt(piece.body, grammar=self.grammar) or "%s: %s" % (piece.title, self.cfg.siteTitle)
         cover = self.cover_of(piece)
         group = piece.meta.get(pf.settings["groupBy"]) if pf.settings["groupBy"] else None
-        self.emit_page(out, "piece", piece.source, self.full_title(piece.title), piece.title, desc,
-                       self.r("piece", "wrap", {"title": piece.title, "meta": dl, "body": body,
-                                                "back": self.back_link(pf, piece, out), "slug": piece.slug,
-                                                "portfolio": pf.slug,
-                                                "group": group if isinstance(group, str) else "",
-                                                "teaser": self.piece_teaser(piece, out),     # first: it prints first
-                                                "link": self.piece_link(piece, out),
-                                                "roles": piecehead.roles_slot(self, piece, out)}, piece.source),
+        part, more, body, tail = detailpages.piece_part(self, pf, piece, out, body)       # schema 12: the portfolio's `pieceView`, its details and resume entry
+        html = self.r("piece", part, dict(more, **{"title": piece.title, "meta": dl, "body": body,
+                                                   "back": self.back_link(pf, piece, out), "slug": piece.slug,
+                                                   "portfolio": pf.slug,
+                                                   "group": group if isinstance(group, str) else "",
+                                                   "teaser": self.piece_teaser(piece, out),     # first: it prints first
+                                                   "link": self.piece_link(piece, out),
+                                                   "roles": piecehead.roles_slot(self, piece, out)}), piece.source)
+        if tail:
+            html = detailpages.inside_end(html, tail)
+        if self.grammar >= 12 and self.cfg.portfolioAttribute:        # D3: the hook that says which portfolio a piece page belongs to
+            html = detailpages.with_portfolio(self, html, pf.slug, "piece.%s" % part)
+        self.emit_page(out, "piece", piece.source, self.full_title(piece.title), piece.title, desc, html,
                        image_out=cover[1] if cover else None, og_type="article",
                        lastmod_src=piece.folder)
+        detailpages.build_details(self, pf, piece)

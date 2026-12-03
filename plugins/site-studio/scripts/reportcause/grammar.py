@@ -32,11 +32,37 @@ ENV_CAUSES = ("no-node", "builder-fails", "builder-nondeterministic", "pages-unr
 # Where `adopt.py apply` can end after its checks (steps 3 to 5): `adoption.publish.Stop` and `adoption.finish` name one of these.
 APPLY_STOPS = ("run-in-progress", "publish-refused", "no-review", "not-publishable", "archive-refused", "push-refused")
 PERSON_CAUSES = (("publish", "other-publisher"), ("publish", "pages-workflow"), ("publish", "serves-dev-repo"), ("publish", "release"),
+                 ("publish", "reserve"),
                  ("refusal", "unknown-piece-key"), ("apply", "run-in-progress"), ("apply", "no-review"),
                  ("apply", "push-refused"))
 VERDICTS = ("EQUAL", "MARKUP-ONLY", "DIFFERENT", "ACCEPTED", "UNVERIFIED", "NOT APPLICABLE")
 UNATTRIBUTED = "unattributed"
 STATES = ("pending", "filed", "existing", "declined", "resolved", "regressed", "upgrade")
+
+# The Windows probe's closed report (design-site-studio-details-import-windows 8.3, R2-2; dev #843). A probe result is
+# `<row>:<result>:<reason>`, each part a member below and nothing else: no path, user name or free text can cross, so the
+# redaction the probe script also does is a defence in depth and this grammar is the guarantee. A person supplies the
+# `p-7w-session-*` rows by hand; the script prints the steps and reports them NOT CHECKED.
+PROBE_RESULTS = ("pass", "fail", "not-checked")
+PROBE_REASONS_BY_ROW = {
+    "w-1": ("ok", "no-chrome", "launch-failed", "no-version", "timeout", "other"),
+    "w-2": ("ok", "none-found", "too-old", "store-stub", "other"),
+    "git-bash": ("ok", "not-found", "does-not-run", "other"),
+    "w-4": ("ok", "none", "other"),
+    "line-endings": ("ok", "crlf", "other"),
+    "hooks": ("ok", "wrong-decision", "no-python", "other"),
+    "refusal": ("ok", "not-refused", "other"),
+    "p-7w-direct": ("ok", "allowed", "denied", "other"),
+    "p-7w-session-bash": ("asked", "not-asked", "refused", "other"),
+    "p-7w-session-ps": ("asked", "not-asked", "refused", "other"),
+}
+# Literals, not computed, because a package module's import runs no code (G3); tests/reportcause/test_grammar.py asserts
+# `PROBE_ROWS` is the dict's keys in order and `PROBE_REASONS` the sorted union of its values.
+PROBE_ROWS = ("w-1", "w-2", "git-bash", "w-4", "line-endings", "hooks", "refusal", "p-7w-direct", "p-7w-session-bash",
+              "p-7w-session-ps")                    # the report's canonical order
+PROBE_REASONS = ("allowed", "asked", "crlf", "denied", "does-not-run", "launch-failed", "no-chrome", "no-python", "no-version",
+                 "none", "none-found", "not-asked", "not-found", "not-refused", "ok", "other", "refused", "store-stub", "timeout",
+                 "too-old", "wrong-decision")
 
 # `Unmapped is counted, never echoed` (Q1.8): the member an out-of-enumeration value becomes, per slot. None means
 # the slot has no such member and a value outside it is refused (a construct id comes from the shipped table, so a
@@ -92,12 +118,14 @@ SHAPES = (
     ("publish", "gate", "<gate>"),
     ("publish", "address"),
     ("publish", "release"),
+    ("publish", "reserve"),
     ("publish", "pages-workflow"),
     ("publish", "other-publisher"),
     ("publish", "serves-dev-repo"),
     ("apply", "<apply-stop>"),
     ("look", "unmapped", "<construct>"),
     ("look", "ambiguous", "<construct>"),
+    ("probe", "windows"),
 )
 
 # The shape of an id, nothing more; `parse_cause` is the check against the enumerations.
@@ -241,6 +269,27 @@ def cause_id(*segments, **kw):
         parse_cause(cid)
         return cid
     raise CauseError("no cause shape matches %s; this is a fault in site-studio: update the plugin, and report it on the plugin's GitHub issues page if it persists" % "/".join(segs[:1]))
+
+
+def parse_probe_token(token):
+    """`(row, result, reason)` of one `<row>:<result>:<reason>` token, or CauseError. Nothing outside the enumerations is read,
+    and a refused token is never echoed (a path-shaped one is the likeliest to hold something of the machine)."""
+    parts = token.split(":") if isinstance(token, str) else []
+    if len(parts) != 3 or parts[0] not in PROBE_ROWS or parts[1] not in PROBE_RESULTS \
+            or parts[2] not in PROBE_REASONS_BY_ROW[parts[0]]:
+        raise CauseError("a probe result is <row>:<result>:<reason>, each from the probe's own names (rows %s; results %s); copy the "
+                         "command the Windows probe prints" % (", ".join(PROBE_ROWS), ", ".join(PROBE_RESULTS)))
+    return tuple(parts)
+
+
+def probe_results(tokens):
+    """The canonical results of `tokens`: parsed strictly, one per row, in `PROBE_ROWS` order, so two orderings of the same
+    answers are one report. Empty, or a row twice, is CauseError."""
+    got = [parse_probe_token(t) for t in tokens]
+    rows = [r[0] for r in got]
+    if not got or len(rows) != len(set(rows)):
+        raise CauseError("a probe report holds at least one result and one per row; copy the command the Windows probe prints")
+    return tuple(sorted(got, key=lambda r: PROBE_ROWS.index(r[0])))
 
 
 def cause_kind(cid):

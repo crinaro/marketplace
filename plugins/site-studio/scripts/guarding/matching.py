@@ -4,6 +4,7 @@ the kind `suggestion`, 0.7.0), `adopt.py apply` (no
 (`sh -c '...'`). Also the hooks.json early-gate patterns in Python (`_mentions_*`) and the `cd`/`pushd` the target follows.
 """
 import os
+import re
 from guarding.lexing import split_subcommands
 
 
@@ -123,12 +124,25 @@ def scan(cmd, cwd, depth=0):
     return found
 
 
+_PS_CONTINUE = re.compile(r"`[ \t]*\r?\n")
+_PS_ESCAPE = re.compile(r"`(.?)", re.DOTALL)
+
+
+def powershell_text(text):
+    """`text` with PowerShell's backtick escapes taken out (0.12.0, dev 1113): a backtick before a character is that character (`--con`firm` is
+    `--confirm`), and a backtick ending a line continues the command on the next. The text the lexer sees is then the one PowerShell runs. Over-reading
+    is the conservative direction (a backtick is literal inside single quotes: removing it can only make a name match, never hide one). The forms this
+    does NOT read are listed in `publish_guard.py` (RESIDUAL)."""
+    return _PS_ESCAPE.sub(r"\1", _PS_CONTINUE.sub(" ", text))
+
+
 def command_text(payload):
     """The text to scan: tool_input.command when there is one, else every string in tool_input
-    (Monitor and terminal-panel tools carry the command under other keys)."""
+    (Monitor and terminal-panel tools carry the command under other keys). For the PowerShell tool the backtick escapes are
+    taken out first (`powershell_text`)."""
     ti = payload.get("tool_input")
     if isinstance(ti, dict) and isinstance(ti.get("command"), str):
-        return ti["command"]
+        return powershell_text(ti["command"]) if payload.get("tool_name") == "PowerShell" else ti["command"]
     parts = []
 
     def walk(v):

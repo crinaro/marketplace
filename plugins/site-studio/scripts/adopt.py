@@ -20,6 +20,8 @@ design 6.4; named changes S2, S8, S9, S10 (round 1), M9, M13). Python 3.9, stand
     adopt.py [--repo R] parity [--accept] [--keep DIR] [--json]
     adopt.py [--repo R] remeasure [--accept]
     adopt.py [--repo R] apply [--date YYYY-MM-DD] [--dry-run]
+    adopt.py [--repo R] hand-made OWNER/NAME
+    adopt.py [--repo R] preview [--seconds N] [--port N]
     adopt.py [--repo R] report [--file | --decline]
     adopt.py [--repo R] report --suggestion ID [--file --digest D | --decline]
     adopt.py [--repo R] suggest [--offer ID]
@@ -36,6 +38,11 @@ process (owner rulings 26 and 27) and ends COMPLETED or BLOCKED, never in betwee
 A run that stops leaves the dev repo's main unchanged and the old builder as the publisher; the conversion is on the branch
 `site-studio/adopt-<date>`, made with git plumbing, so the person's own checkout, index and branch never move. `apply --dry-run`
 writes, publishes and pushes nothing.
+
+THE LADDER (G1, dev 1013) AND A HAND-MADE SITE (H1, dev 913). Publishing is the last rung: `preview` (the converted site on 127.0.0.1, from a scratch folder; the repo is not
+written), then `setting` and `parity`, then `check`, then `apply`. `hand-made OWNER/NAME` is the way in for a GitHub Pages repo with no builder: it copies what a visitor is served
+into this new repo's `site/src/` (`adoption/handmade.py`), pushes nothing, and `parity` then compares the plugin's build with the LIVE site, address by address. On Windows
+`apply`, `report --file` and `parity --accept` print one refusal line and exit 1 (`_windows.py`; UNVERIFIED).
 
 THE PUBLIC REPO IS TOUCHED ONLY BY STEP 3, AND ONLY THROUGH `deploy.py`. `adopt.py` never imports it (an entry point): `apply` runs
 it as a subprocess (`adoption/publish.py`). Steps 1 and 2 read the public repo (one clone, `gh` GETs) and write nothing to it.
@@ -75,6 +82,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _windows  # noqa: E402
 import platform_check  # noqa: E402
 from configschema import configkeys  # noqa: E402
 from adoption.base import FACT_KINDS, FOLDER_CHOICES, UNIT_DISPOSITIONS, NeedsAnswer, PlanError, Refused  # noqa: E402
@@ -162,6 +170,11 @@ def _build_parser():
     s = sub.add_parser("apply", allow_abbrev=False)     # the guard reads `--dry-run` literally: no abbreviation may mean it
     s.add_argument("--date", default=time.strftime("%Y-%m-%d"))
     s.add_argument("--dry-run", action="store_true")
+    s = sub.add_parser("hand-made", allow_abbrev=False)
+    s.add_argument("public", metavar="OWNER/NAME", help="the public repo of a hand-made GitHub Pages site (`repos.py existing-site` printed it)")
+    s = sub.add_parser("preview", allow_abbrev=False)
+    s.add_argument("--seconds", type=float, default=0, help="stop after this many seconds (default: until interrupted)")
+    s.add_argument("--port", type=int, default=0, help="a port on 127.0.0.1 (default: any free port)")
     return ap
 
 
@@ -176,6 +189,22 @@ def _unit_args(ap, args):
         ap.error("unit takes PATH UNIT_ID DISPOSITION (%s), or PATH --rest covered" % ", ".join(UNIT_DISPOSITIONS))
 
 
+# What Windows refuses (design-site-studio-details-import-windows 8.2): (verb, flag, wanted value, the line's `what`, family). A refusal prints its one line to stderr and exits 1.
+WINDOWS_REFUSED = (("apply", "dry_run", False, "adopting the site (adopt.py apply)", "publish"),
+                   ("report", "file", True, "filing a report (adopt.py report --file)", "publish"),
+                   ("parity", "accept", True, "accepting parity (adopt.py parity --accept)", "browser"))
+
+
+def _windows_rc(args):
+    """1 after printing the one refusal line when this verb is refused on Windows, else None."""
+    for verb, flag, wanted, what, family in WINDOWS_REFUSED:
+        if _windows.is_windows() and args.cmd == verb and bool(getattr(args, flag)) == wanted:
+            _windows.mark_refused()
+            print(_windows.refusal_line(what, family), file=sys.stderr)
+            return 1
+    return None
+
+
 def main(argv=None, hooks=None):
     """`hooks` is the tests' seam for `apply` (`deploy`, `gh`, `dev_slug`: adoption/publish.py); the command line has none."""
     rc = platform_check.windows_refusal_rc("adopt.py")
@@ -185,11 +214,22 @@ def main(argv=None, hooks=None):
     args = ap.parse_args(argv)
     if args.cmd == "unit":
         _unit_args(ap, args)
+    rc = _windows_rc(args)
+    if rc is not None:
+        return rc
     repo = os.path.abspath(args.repo)
     try:
         if args.cmd is None:
             ap.print_usage()
             return 2
+        if args.cmd == "preview":
+            from adoption import previewing
+            return previewing.serve(repo, args.seconds, args.port)
+        if args.cmd in ("hand-made", "check", "parity", "apply"):
+            from adoption import handmade
+            rc = handmade.dispatch(repo, args)
+            if rc is not None:
+                return rc
         if args.cmd == "apply":
             from adoption.apply import do_apply
             text, _tip, outcome = do_apply(repo, args.date, args.dry_run, hooks)

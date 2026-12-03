@@ -3,8 +3,9 @@ at each schema."""
 
 import re
 
+from _mediaplace import CARD_EXTS  # noqa: F401  (the one tuple of card picture kinds, shared with the shape test of publishMedia; dev 1108)
 from configschema.configkeys import (
-    V4_HOME_PAGE_KEYS, V4_REFERENCE_KEYS, V4_RESUME_PAGE_KEYS, V5_REFERENCE_KEYS, V9_REFERENCE_KEYS,
+    V4_HOME_PAGE_KEYS, V4_REFERENCE_KEYS, V4_RESUME_PAGE_KEYS, V5_REFERENCE_KEYS, V9_REFERENCE_KEYS, V12_PIECE_KEYS, V12_REFERENCE_KEYS,
 )
 
 
@@ -20,8 +21,6 @@ SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
 RESERVED_PORTFOLIO_NAMES = ("media", "resume", "references", "about", "home")
 
-CARD_EXTS = (".jpg", ".jpeg", ".png", ".webp")
-
 REFERENCE_KEYS = ("url", "title", "description", "site", "published", "kind", "captured")
 
 # Schema 4 (template-fidelity 1.3, design section 3.2). The 0.3.x tuples above are NOT extended: a key a tuple
@@ -34,6 +33,9 @@ REFERENCE_KEYS_V5 = V5_REFERENCE_KEYS
 # Schema 9 (design-reference-layout section 1.1): `project`, `type`, `channel`. Accepted from schema 9, each by presence, a blank
 # value included (0.8.0 refuses the key itself); what a value must be is `referencelayout.py`'s (S1), and a blank one reads as absent.
 REFERENCE_KEYS_V9 = V9_REFERENCE_KEYS
+
+# Schema 12 (design-site-studio-details-import-windows I3): `supplied`, a K reason by presence (0.11.0 refuses the key as unknown).
+REFERENCE_KEYS_V12 = V12_REFERENCE_KEYS
 
 TEXT_EXTS = (".html", ".htm", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".xml", ".svg",
              ".webmanifest")
@@ -150,4 +152,14 @@ def resume_page_keys(schema):
 def reference_keys(schema):
     """The `reference.json` keys read at `schema` (`imageAlt` and `imagePosition` from 5, `project`, `type` and `channel` from 9)."""
     return (REFERENCE_KEYS + (REFERENCE_KEYS_V4 if schema >= 4 else ()) + (REFERENCE_KEYS_V5 if schema >= 5 else ())
-            + (REFERENCE_KEYS_V9 if schema >= 9 else ()))
+            + (REFERENCE_KEYS_V9 if schema >= 9 else ()) + (REFERENCE_KEYS_V12 if schema >= 12 else ()))
+
+
+# Schema 12 (design-site-studio-details-import-windows D1, R1): the two piece keys a schema-12 build READS. Unlike the K keys above they are I readings:
+# a 0.11.0 tree may hold `details` or `resume` as free text, which stays a free key (a stray warning, no output) at every schema below 12. Read at 12 only.
+PIECE_KEYS_V12 = V12_PIECE_KEYS
+
+
+def piece_keys_v12(schema):
+    """The piece front matter keys a build reads only at `schema` 12 and above (`details`, `resume`); () below."""
+    return PIECE_KEYS_V12 if schema >= 12 else ()

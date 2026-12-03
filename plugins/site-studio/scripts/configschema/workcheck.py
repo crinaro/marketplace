@@ -26,6 +26,9 @@ from configschema.configkeys import (
     V6_LABEL_PARTS,
     V6_WORK_KEYS,
     V8_RESUME_KEYS,
+    V12_RESUME_KEYS,
+    RESUME_LABEL_DEFAULTS,
+    RESUME_LABEL_MAX,
     WORK_KEYS,
     _KEY_RE,
 )
@@ -42,6 +45,15 @@ from configschema.valuecheck import (
     _str,
     _text,
 )
+
+
+def needs_schema_12(where, have):
+    """A schema-12 key under a lower declared schema: 0.11.0 refuses it as an unknown key, and 0.12.0 refuses it naming the schema
+    (design-site-studio-details-import-windows section 1; dev 886). The key's own line is already written, so the only thing left is the
+    schema number. Here, beside the first check that needs it (`_resume_check`); `model` imports it."""
+    return SiteConfigError("site.json: '%s' needs \"schema\": 12" % where, path=where,
+                           found="schema %d" % have, expected="schema 12",
+                           fix="set \"schema\": 12 in site/site.json (a save by site-studio does this)")
 
 
 def _pair_key(item):
@@ -409,6 +421,16 @@ def _resume_check(raw, col, schema=SCHEMA_MAX):
                     names, "set resume.%s to %s" % (k, names))
         elif raw[k] != RESUME_TITLE_FORMS[0]:
             extra[k] = raw[k]
+    for k in V12_RESUME_KEYS:       # `piecesLabel`, `pieceLabel` (schema 12): one line of text; the default word is written away
+        if k not in raw:
+            continue
+        if schema < 12:
+            col.problems.append(needs_schema_12("resume." + k, schema).problem)
+        elif not isinstance(raw[k], str) or not raw[k].strip() or "\n" in raw[k] or len(raw[k].strip()) > RESUME_LABEL_MAX:
+            col.add("site.json: 'resume.%s' must be one line of text (at most %d characters)" % (k, RESUME_LABEL_MAX),
+                    "resume." + k, _shown(repr(raw[k])), "one line of text", "set resume.%s to a short word or phrase" % k)
+        elif raw[k].strip() != RESUME_LABEL_DEFAULTS[k]:
+            extra[k] = raw[k].strip()
     paper = None
     # K-1 (schema 3): a resume with no PDF has no paper size to ask about. Below schema 3 the answer is
     # always required, exactly as 0.2.0 reads it.

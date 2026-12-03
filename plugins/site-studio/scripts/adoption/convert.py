@@ -492,6 +492,31 @@ def layout_changes(tree, choices, kind="portfolio"):
     return writes, removed, listed
 
 
+def _prune_archived_publish_media(d, notes):
+    """dev 1111 (A5): a file the person lists in `publishMedia` and then archives is not in the converted tree, and the build refuses a `publishMedia` entry
+    that names a missing file (UNVERIFIED parity, a refused apply). The later, more specific word (archive) wins: the entry is not written into the converted
+    site.json and `notes["settings"]` says so. The stored setting is untouched, so un-archiving the file restores the entry."""
+    listed = d.get("publishMedia")
+    if not isinstance(listed, list):
+        return
+    archived = set()
+    for p, _dest in notes["archived"]:
+        archived.add(p)                       # `notes["archived"]` holds BASIS paths; an entry may name the file by the name the converted tree gives it (dev 1111)
+        archived.add(conv_name(p, notes))
+    gone = [p for p in listed if p in archived]
+    if not gone:
+        return
+    kept = [p for p in listed if p not in archived]
+    notes["settings"] = [s for s in notes["settings"] if not s.startswith("publishMedia: %d media file(s) published" % len(listed))]    # `settings11.apply_site`'s line counted the entries now removed
+    if kept:
+        d["publishMedia"] = kept
+        notes["settings"].append("publishMedia: %d media file(s) published though no page uses them (%s)" % (len(kept), ", ".join(sorted(kept))))
+    else:
+        del d["publishMedia"]
+    notes["settings"].extend("publishMedia: %s archived, entry removed (the file is not in the converted tree; un-archive it, `adopt.py file <path> keep`, to list it again)" % p
+                             for p in gone)
+
+
 def converted_site_files(tree, data, paper, folders=None, kind=None, only=None, strict=True, settings=None, hints=None,
                          dispositions=None, persons=None):
     """{path: bytes} of site.json and the token-rewritten pages that the adopt transform produces;
@@ -585,6 +610,7 @@ def converted_site_files(tree, data, paper, folders=None, kind=None, only=None, 
         chosen_d = dict((p, v) for p, v in dispositions.items()
                         if (v[0] == "archived" and want("archive")) or (v[0] == "draft" and want("draft")))
         apply_dispositions(view, files, gone, notes, chosen_d, persons, lambda p: conv_name(p, notes))
+        _prune_archived_publish_media(d, notes)
     try:
         cfg = model.parse_data(d)
     except diagnostics.SiteConfigError as e:

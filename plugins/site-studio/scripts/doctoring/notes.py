@@ -151,6 +151,15 @@ def sitemap_lines(repo):
             % (len(found), ", ".join(found[:FIRST]), " and %d more" % (len(found) - FIRST) if len(found) > FIRST else "")]
 
 
+GITATTRIBUTES_NOTE = (".gitattributes is missing: on Windows, git may check files out with CRLF line endings, which can make the "
+                      "preview differ from what is published by line endings only; /site-studio:setup writes one for a new dev repo")
+
+
+def gitattributes_lines(repo):
+    """[the one line] on Windows (0.12.0, dev #843; UNVERIFIED) for a dev repo with no `.gitattributes`, else []. Read at call time, so a test may patch `os.name`."""
+    return [GITATTRIBUTES_NOTE] if os.name == "nt" and not os.path.isfile(os.path.join(repo, ".gitattributes")) else []
+
+
 def lines(repo):
     """The lines of both notes, in that order. Never raises."""
     out = []

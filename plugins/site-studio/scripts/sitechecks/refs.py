@@ -16,7 +16,9 @@ reference may land on (`files`) from its caller (the built tree's file names, or
                `links` family sees no new finding and `reachable` can only accept more (a loosening `test_gate_only_looser` pins).
   MAYBE USED (the final review of 0.11.0, finding 1): withholding is the dangerous direction, so `referenced` also counts, toward this set
                only, every `src`, `srcset`, `poster`, `data`, `data-*` (a lazy loader's `data-src`) and `href` attribute of ANY element of a page (`<video>`, `<source>` in a
-               `<picture>`, `<audio>`, `<track>`, `<object>`, `<embed>`, which the gate's `links` family does not read), and every output
+               `<picture>`, `<audio>`, `<track>`, `<object>`, `<embed>`, which the gate's `links` family does not read), and, since 0.12.0 (dev 1109), six forms more
+               that a browser or a visitor follows: a form's `action`, a button's `formaction`, a `<blockquote>` or `<q>` `cite`, the obsolete `background` of `<body>` and `<table>`, a
+               `<link>`'s `imagesrcset` and the `xlink:href` of an inline `<svg>` (0.11.0 withheld a file a page named only through one of them), and every output
                file whose name a script, JSON, XML or web manifest output (or a page's inline `<script>`) writes. Like an svg's references,
                these only ever ADD to `referenced`: no finding comes from them, so the gate can only accept more.
   exempt       the `reachable` exemptions that do not depend on a reference: a page, a root file the site is served with, and a
@@ -38,7 +40,7 @@ from sitechecks.tree import classify, site_base
 SKIP = "skip"        # `read_ref`'s kind for an address on a carried file that the site's own path does not own: `links` leaves it to `basepath`
 
 _SVG_HREF = re.compile(r"""(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
-_ANY_ATTR = re.compile(r"""\s(src|srcset|poster|data|href|data-[\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))""", re.I)
+_ANY_ATTR = re.compile(r"""\s(src|srcset|imagesrcset|poster|data|href|xlink:href|action|formaction|cite|background|data-[\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))""", re.I)
 _INLINE_SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.I | re.S)
 NAMED_EXTS = (".js", ".mjs", ".json", ".xml", ".webmanifest")     # outputs whose text is read for file names (MAYBE USED)
 
@@ -106,8 +108,8 @@ def svg_refs(rel, text):
 
 
 def attr_refs(rel, text):
-    """Every `src`, `srcset`, `poster`, `data` and `href` attribute of any element of the page text `text`, as (rel, "attr", url): read ONLY
-    toward `referenced` (MAYBE USED in the module docstring)."""
+    """Every `src`, `srcset`, `imagesrcset`, `poster`, `data`, `href`, `xlink:href`, `action`, `formaction`, `cite`, `background` and `data-*` attribute of any element
+    of the page text `text`, as (rel, "attr", url): read ONLY toward `referenced` (MAYBE USED in the module docstring)."""
     refs = []
     for m in _ANY_ATTR.finditer(text):
         value = next(g for g in m.groups()[1:] if g is not None)

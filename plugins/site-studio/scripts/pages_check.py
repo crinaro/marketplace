@@ -17,10 +17,17 @@ EXIT CODES (OURS, following deploy.py):
      line, "site.json has no publicRepo ..."), or `GET repos/<o>/<r>` failed
 NOT CHECKED is never a pass: it is amber, and the line says why.
 
+A SECOND BLOCK, "your private dev repo" (dev #1011), follows the public repo's: the repo `git remote get-url
+origin` names, read by GETs only through the same `_get` (still-private, Pages on by mistake, other writers and write
+keys, the token's scopes, secret scanning). It is report-only like the rest: it adds lines, the exit code is computed
+over both blocks as above, and it never makes the check exit 1 (a dev repo it cannot read is NOT CHECKED, amber). A
+folder with no `origin` gets one `info` line. With --json its items are in the same `items` list under keys D0 to D8.
+
 The code is the package `pagesaudit/`; each module's docstring carries what it reads and says:
   ghget.py       the ONE process start, `gh api` GET only (READ-ONLY BY CONSTRUCTION, AM10), and the order of reads
   pagesitems.py  Pages source, domain, DNS health, certificate; STATE PRECEDENCE (AM11)
   protection.py  protection on `main`, writers (guard c)
+  devrepo.py     the private dev repo block (dev #1011)
   reporting.py   counts, exit code, summary line, the --json object
   keys.py        the documented key set (AM7)
   values.py      Resp, Item, the errors, exit codes, states
@@ -33,7 +40,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import platform_check  # noqa: E402
+from adoption.base import gitt  # noqa: E402
 from configschema import diagnostics, model  # noqa: E402
+from pagesaudit import devrepo  # noqa: E402
 from pagesaudit.ghget import _get  # noqa: E402
 from pagesaudit.reporting import as_json, exit_code, summary_line  # noqa: E402
 from pagesaudit.runcheck import check  # noqa: E402
@@ -68,25 +77,36 @@ def main(argv=None):
         return fail("NOT CHECKED: %s" % e)
     public_repo = cfg.publicRepo
 
-    def recording_get(path, paginate=False):
-        r = _get(path, paginate)
+    def recording_get(path, paginate=False, headers=False):
+        r = _get(path, paginate, headers)
         if raw is not None:
             raw[path] = {"status": r.status, "data": r.data}
+            if headers:     # the scope lists are what the owed fine-grained-token probe (P-1) needs
+                raw[path]["headers"] = devrepo.raw_headers(r.headers)
         return r
 
     try:
         items = check(public_repo, cfg, get=recording_get)
     except PagesCheckError as e:
         return fail(str(e) if str(e).startswith("site.json") else "NOT CHECKED: %s" % e)
+    dev, dev_items = devrepo.audit(devrepo.origin_url(args.repo, gitt), public_repo, recording_get)
     if args.json:
-        print(json.dumps(as_json(public_repo, items, raw), indent=2))
+        print(json.dumps(as_json(public_repo, items + dev_items, raw), indent=2))
     else:
         for it in items:
-            if it.state == "ok":
-                continue
-            print("[%s] %s%s" % (LABEL[it.state], it.line, " (Who: %s)" % it.who if it.who else ""))
+            if it.state != "ok":
+                print(_fmt(it))
         print(summary_line(public_repo, items))
-    return exit_code(items)
+        out, err = devrepo.lines(dev, dev_items, _fmt)
+        for line in out:
+            print(line)
+        for line in err:
+            print(line, file=sys.stderr)
+    return exit_code(items + dev_items)
+
+
+def _fmt(it):
+    return "[%s] %s%s" % (LABEL[it.state], it.line, " (Who: %s)" % it.who if it.who else "")
 
 
 if __name__ == "__main__":

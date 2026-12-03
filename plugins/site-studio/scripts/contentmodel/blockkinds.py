@@ -8,6 +8,9 @@ from contentmodel.errors import ContentError
 from contentmodel.grammar import Fragment, _GALLERY_ROW_TRAIL, _HEADING, _IMGLINE3
 from contentmodel.links import _URL_SCHEME_OR_PROTOREL
 
+# schema 12 (I4): a `:::videos` row whose address is `media/<name>.mp4` or `.webm`, the one shape of a committed video file
+_VIDEO_FILE = re.compile(r"^media/[^/\s]+\.(?:mp4|webm)$", re.I)
+
 
 class _BlockKinds(object):
     def block_tiles(self, inner, label, n):
@@ -119,7 +122,24 @@ class _BlockKinds(object):
         return self.r("gallery-video", "item", {"url": url, "embed": embed, "image": self.block_image(src, alt),
                                                 "title": title, "caption": caption}, ln)
 
+    def block_timeline(self, inner, n):
+        """A detail page's `layout: timeline` (schema 12, D2): the `:::gallery` rows as one ordered sequence through the `timeline` construct,
+        each step an image line and its caption. Row order is sequence order. A row that is not an image line is refused: a step is a picture."""
+        items = []
+        rows = self.rows(inner, n, "gallery")
+        for ln, row in rows:
+            m = _IMGLINE3.match(row)
+            if not m:
+                raise ContentError("%s: a timeline's steps are image lines, and this is not one" % self._at(ln), path=self.where, lineno=ln,
+                                   fix="write each step as ![alt](media/file.jpg \"what this step shows\"), one per line")
+            cap = self.r("timeline", "caption", {"text": m.group(3)}, ln) if m.group(3) else ""
+            items.append(self.r("timeline", "item", {"image": self.block_image(m.group(2), m.group(1)), "caption": cap}, ln))
+        tags = "".join(self.asset(k) for k in looks.assets_for("timeline", self.look))
+        return tags + self.r("timeline", "wrap", {"items": "".join(items), "count": len(items)}, n)
+
     def block_gallery(self, inner, label, n):
+        if self.grammar >= 12 and getattr(self.env, "gallery_timeline", False):
+            return self.block_timeline(inner, n)
         items, has_video = [], False
         for ln, row in self.rows(inner, n, "gallery"):
             m = _IMGLINE3.match(row)
@@ -149,8 +169,25 @@ class _BlockKinds(object):
             values["label"] = label
         return tags + self.r("gallery", "wrap-labelled" if label else "wrap", values, n)
 
+    def video_file_item(self, title, src, poster, ln):
+        """A `:::videos` row naming a committed file (schema 12, I4), through the look part `videos.item-file` (`item-file-poster` with a poster): the file and
+        its poster are resolved by the env (`media_file`: a file of the page's own media/ folder, 50 MiB at most, never a Git LFS pointer; `media_url`: the
+        poster, an image there). The default look's markup is `<video controls preload="metadata" src poster aria-label>` with no class; a look may restyle
+        it, and `<video>` is allowed in a look in these two parts only (`lookgrammar.constructs.VIDEO_PARTS`)."""
+        if getattr(self.env, "media_file", None) is None:
+            raise ContentError("%s: a video file needs a site build to resolve it" % self._at(ln), path=self.where, lineno=ln,
+                               fix="build the site to use a video file")
+        url = self.env.media_file(src, ln)
+        if not poster:
+            return self.r("videos", "item-file", {"src": url, "title": title}, ln)
+        if _URL_SCHEME_OR_PROTOREL.match(poster):
+            raise ContentError("%s: the poster %r is a remote address; a video file's poster is a committed image" % (self._at(ln), poster),
+                               path=self.where, lineno=ln, fix="commit the image under media/ and name it as media/poster.jpg")
+        return self.r("videos", "item-file-poster", {"src": url, "poster": self.env.media_poster(poster, ln), "title": title}, ln)
+
     def block_videos(self, inner, label, n):
         items = []
+        files_only = True
         for ln, row in self.rows(inner, n, "videos"):
             cols = [c.strip() for c in row.split("|")]
             if len(cols) not in (2, 3) or not cols[0] or not cols[1]:
@@ -159,6 +196,10 @@ class _BlockKinds(object):
                                    fix="write the row as title | url, and add | media/poster.jpg for a photo "
                                        "that plays the video")
             title, url = cols[0], cols[1]
+            if self.grammar >= 12 and _VIDEO_FILE.match(url):            # schema 12: a committed file of the page's own media/ folder
+                items.append(self.video_file_item(title, url, cols[2] if len(cols) == 3 else "", ln))
+                continue
+            files_only = False
             embed = self.embed_for(url, ln)
             if len(cols) == 3 and cols[2]:
                 poster = cols[2]
@@ -177,7 +218,9 @@ class _BlockKinds(object):
         values = {"items": "".join(items)}
         if label:
             values["label"] = label
-        return self.assets("videos") + self.r("videos", "wrap-labelled" if label else "wrap", values, n)
+        # a block of video FILES only needs no player script (`data-embed` is the facade's): it links the look's other `videos` files
+        tags = "".join(self.asset(k) for k in looks.assets_for("videos", self.look) if not (files_only and k == "js"))
+        return tags + self.r("videos", "wrap-labelled" if label else "wrap", values, n)
 
     def block_carousel(self, inner, label, n):
         self.rows(inner, n, "carousel")

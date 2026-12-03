@@ -216,17 +216,17 @@ def _run(repo, out_dir, drafts):
     files_out = sorted(acc.output, key=lambda p: p.encode("utf-8"))
     pages = sorted((p, acc.pages[p]["kind"]) for p in acc.pages)
     return (out_dir, files_out, pages, acc.cfg.site_url() or PREVIEW_SITE_URL, acc.notes, acc.cfg.siteKind,
-            acc.warnings, acc.left_out_media)
+            acc.warnings, acc.left_out_media, tuple(acc.cfg.publishMedia or ()))
 
 
 def publish_build(repo, out_dir):
     """The one digested build: committed tree at HEAD, no drafts. Returns a PublishResult."""
-    out_dir, files, pages, site_url, notes, site_kind, warnings, left_out = _run(repo, out_dir, drafts=False)
+    out_dir, files, pages, site_url, notes, site_kind, warnings, left_out, kept = _run(repo, out_dir, drafts=False)
     return PublishResult(out_dir, files, pages, site_url, False, notes, _digest_tree(out_dir, site_kind),
-                         site_kind, warnings, left_out)
+                         site_kind, warnings, left_out, kept)
 
 
 def preview_build(repo, out_dir):
     """A drafts-included build of the working tree. Returns a BuildResult with NO digest."""
-    out_dir, files, pages, site_url, notes, _kind, warnings, left_out = _run(repo, out_dir, drafts=True)
-    return BuildResult(out_dir, files, pages, site_url, True, notes, warnings, left_out)
+    out_dir, files, pages, site_url, notes, _kind, warnings, left_out, kept = _run(repo, out_dir, drafts=True)
+    return BuildResult(out_dir, files, pages, site_url, True, notes, warnings, left_out, kept)

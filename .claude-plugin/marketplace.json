@@ -29,7 +29,7 @@
     },
     {
       "name": "site-studio",
-      "description": "Reusable tools, patterns and templates for your own portfolio, resume or link-hub site (one page of your links) on GitHub Pages; you and your session shape its look. Needs a Mac or Linux computer (not Windows) and a GitHub account with gh. Only the built site goes public, when you type /site-studio:publish and approve a dry run. Start a site, add work, keep your resume and PDF current, preview, and review privacy and quality. Not for job applications, outreach or tracking a search (jobsearch).",
+      "description": "Reusable tools, patterns and templates for your own portfolio, resume or link-hub site (one page of your links) on GitHub Pages; you and your session shape its look. Needs a GitHub account with gh. On Windows: builds, previews, checks, imports (UNVERIFIED); publishing and Chrome need a Mac or Linux. Only the built site goes public, when you type /site-studio:publish and approve a dry run. Start a site, add work, update your resume, preview. Not for job applications or outreach (jobsearch).",
       "author": {
         "name": "Crinaro",
         "email": "marketplace@crinaro.ai"

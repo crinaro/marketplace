@@ -24,6 +24,11 @@ message, which holds `CHROME_PATH`'s value (a path on the person's machine): the
     every view of a page failed                                   that side's map is stored EMPTY, its line printed and in
                                                                   report.json, and `--accept` refuses on it (never an empty list)
 
+WINDOWS (0.12.0, dev #843, R2-3; UNVERIFIED): `find_chrome` has a third state, `(None, line)`: `render.py --chrome` exited 3 because starting
+Chrome is refused on this OS. `make_pictures` then stores no `shots` and returns the line as its refusal (never `none: chrome-not-found`),
+and `check_accept` and `for_remeasure` refuse with it. `NONE_CODES` stays `("chrome-not-found",)`: the refusal is NOT a member, so a plan
+stored elsewhere with `none` is not honoured on Windows until dev #1112 lifts it.
+
 `--accept` (`check_accept`) records ACCEPTED only when, beside 0.5.0's rule (the stored differences equal the new measure), the
 stored `open` rows equal the new ones and, for every `page` row and each build that has the page, the stored `shots` names at least
 one picture and each named file is in `--shots DIR/shots` with its stored sha256. A stored `none` is honoured only where the browser
@@ -51,6 +56,7 @@ import os
 import subprocess
 import sys
 
+import _windows
 from adoption.accepts import page_paths, sides_of
 from adoption.base import Refused
 from adoption.parity import served_at, stale_parity
@@ -87,11 +93,20 @@ def run_render(site, base, pages, out):
         return None, last[len("render refused: "):] if last.startswith("render refused: ") else last
 
 
+REFUSED_RC = 3                              # `render.py --chrome` exits 3 when starting Chrome is refused on this OS (Windows; dev #843)
+
+
 def find_chrome():
-    """(True, the path) or (False, why): `render.py --chrome`, which looks Chrome up (`browser.lookup_chrome`) and starts nothing."""
+    """(True, the path), (False, why) or (None, the refusal line): `render.py --chrome`, which looks Chrome up
+    (`browser.lookup_chrome`) and starts nothing. The first member is three-valued (dev #843, R2-3): `None` is "refused on this
+    OS" (exit 3), which is neither found nor "not found", so a caller that only tests truthiness reads it as not found and a caller
+    that asks `is None` never stores `none: chrome-not-found` for a machine whose browser was never looked for."""
     p = subprocess.run([sys.executable, "-B", RENDER, "--chrome"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
     said = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.strip()]
-    return p.returncode == 0, (said[-1] if said else "render.py --chrome printed nothing (exit %d)" % p.returncode)
+    line = said[-1] if said else "render.py --chrome printed nothing (exit %d)" % p.returncode
+    if p.returncode == REFUSED_RC:
+        return None, line
+    return p.returncode == 0, line
 
 
 def _walk(root):
@@ -166,6 +181,9 @@ def make_pictures(keep, rows, differences, log=print, runner=None, finder=None):
     if not pages:
         return {"pages": {}}, None
     found, where = (finder or find_chrome)()
+    if found is None:                         # refused on this OS (Windows): no `shots` stored, never `none: chrome-not-found`
+        _windows.mark_refused()
+        return None, where
     if not found:
         log("  pictures: none were made: %s" % where)
         return {"none": NONE_CODES[0]}, None
@@ -235,7 +253,11 @@ def _verify(pages, differences, member, shots_dir, verb):
 
 def _no_browser(code, finder, verb):
     """The code of a stored `none`, honoured only where the browser is still not found; else Refused."""
-    if (finder or find_chrome)()[0]:
+    found, where = (finder or find_chrome)()
+    if found is None:                         # refused on this OS: a stored `none` is not honoured here (dev #1112 lifts it)
+        _windows.mark_refused()
+        raise Refused(where)
+    if found:
         raise Refused("this machine has a browser: run `adopt.py %s --keep <dir>` to make the pictures" % verb)
     return code
 

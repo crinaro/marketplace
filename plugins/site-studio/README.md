@@ -68,6 +68,7 @@ and install the plugin, then type `/site-studio:setup`:
 | **Python 3.9 or newer** and **git** (on a Mac the Command Line Tools bring both) | everything; no npm or pip install |
 | **gh**, the GitHub command line, signed in | setup, publish and adopt |
 | **Google Chrome** (Chromium on Linux) | importing photos, visual checks, capturing a page, making the resume PDF, and (from 0.6.0) the pictures adopt makes of each page that differs. Building and publishing do not need it; without it adopt shows the differences as text |
+| **Git for Windows** (it brings Git Bash), **on Windows only** | the plugin's hooks. Without it every session shows a hook error and Monitor and terminal tools are blocked in every project where site-studio is enabled. Windows is new in 0.12.0 and UNVERIFIED (see Where it runs) |
 | **node**, only for an adopted site with its own builder | comparing your builder with site-studio's, and choosing the settings that make the two match |
 
 Setup checks all of this, says what is missing in plain words, and asks before it installs anything.
@@ -333,6 +334,25 @@ written; an older copy of the plugin says "update site-studio" rather than build
   no text, no links, nothing loaded), such as a ribbon behind the steps. If your look has no place
   for a value you turned on, the build refuses and names the part, rather than drop it in silence.
 
+### Detail pages, the resume link and bringing work in (0.12.0)
+
+Version 0.12.0 adds more, each again opt-in, under settings version 12 (shown to you before it is written; an older copy of the
+plugin says "update site-studio" rather than build such a site). A site that uses none of it is built exactly as before.
+
+- **Detail pages.** A folder inside a piece that holds its own `index.md` becomes a page of that piece, with a link back, previous and next
+  links, and its own pictures. A portfolio can show its pieces as a `hero` or `single` view, and a detail page can lay its pictures out as a
+  `timeline`. A switch (`portfolioAttribute`) puts the portfolio's name on each generated part so one stylesheet can tune two portfolios.
+- **The resume link.** A piece can name a resume entry (`resume: <id>`, with `{#id}` on the heading, or the heading's own slug). The resume
+  page lists the pieces under the entry, the PDF carries their titles, and the piece names its entry.
+- **Bringing work in.** Many pieces from a folder at once, a pasted list of links (each captured logged out), a post you can only see signed in
+  from a screenshot or the platform's export file you supply (never a password), and a video file you commit (50 MiB or less).
+- **A hand-made site.** Adopt takes a GitHub Pages repo with no builder, measured against what a visitor is served, and lets you use the
+  plugin's build, looks and checks first, with publishing handed over last. UNVERIFIED until it has run on a real site.
+- **Your own instructions for an agent.** A file at `.site-studio/agents/<name>.md` extends that plugin agent. It is your standing
+  instructions, never authority: nothing in it can start a publish or lift a refusal.
+- **A release stands for one withdrawal.** If you released a published address and later serve it again, the publish dry run asks before a
+  later withdrawal, and `deploy.py drop --undo` ends the old release.
+
 ### Your own look (0.7.0)
 
 Version 0.7.0 makes your own markup the normal way to shape a site, again opt-in, under settings version 7 (an older
@@ -410,7 +430,10 @@ run `completed` or is `blocked at step N`, the cause, and the one next step.
 - **Scheduled runs:** nothing publishes, and setup and adopt cannot be started by a schedule.
 - **Phone, web or claude.ai:** there is no working copy of your repository, so site-studio does
   not run.
-- **Windows:** not supported yet. The plugin says so in one sentence and stops.
+- **Windows (new in 0.12.0, UNVERIFIED; needs Git for Windows):** site-studio builds, previews and checks a site and imports work from files. **Publishing, and the steps
+  that start Chrome (capturing a page, the resume PDF, visual checks, the pictures adopt makes), are refused for now (publish from a Mac or Linux):** each prints one
+  line saying so, with a probe command (`windows_probe.py`) that helps lift it. Nothing here has run on a real Windows computer yet. Setup creates your private
+  repo there and says the public one is made later, from a Mac or Linux, with `repos.py create-public`.
 
 ## Your published site does not change under you
 

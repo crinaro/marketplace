@@ -25,7 +25,7 @@ from adoption.tokens import detect_resume
 from adoption.parity import parity_basis, stale_parity
 
 PLAN_SCHEMA = 1                    # what an empty plan, and a plan with nothing that needs 2, is written at
-PLAN_SCHEMA_MAX = 7                # schema 2 adds `settings`, `files[path].disposition` and the verdict MARKUP-ONLY; 3 the parity's
+PLAN_SCHEMA_MAX = 8                # schema 2 adds `settings`, `files[path].disposition` and the verdict MARKUP-ONLY; 3 the parity's
 #                                    `plugin`, `open` and `shots` (design-adopt-parity-2 3.2), and a setting 0.5.x has no name for
 PARITY_V3 = ("plugin", "open", "shots")
 # Plan schema 4 (design-adopt-ownership-line 2.7): the measured rows of the person's look entries, named `look.<construct>` and
@@ -50,6 +50,11 @@ V10_SETTING_PREFIX = "blankMeta."
 # WITHOUT refusing it (TESTED against the tag: a half-read), so a plan holding either is written at 7, which 0.10.0 refuses ("schema 7 is not
 # understood ... update site-studio", or "unknown key 'settings'"); a plan with neither stays at the schema it had.
 V11_SETTINGS = ("publishMedia",)
+# Plan schema 8 (design-site-studio-details-import-windows 5.1, dev 913, 0.12.0): the key `basis`, present only when the site adopted is a hand-made GitHub Pages repo
+# (`adoption.handmade`): {"kind": "hand-made", "public": "O/N", "commit": the public main's 40-hex commit, "pagesUrl": the https address Pages serves, "notCopied":
+# [the files Jekyll never served, left out of the copy; optional, sorted]}. 0.11.0 refuses the plan at schema 8 with its own "schema 8 is not understood" line.
+BASIS_KEYS, BASIS_REQUIRED = ("kind", "public", "commit", "pagesUrl", "notCopied"), ("kind", "public", "commit", "pagesUrl")
+_PUBLIC = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/[A-Za-z0-9_.-]{1,100}$")
 PARITY_V7 = ("release",)
 _WORKFLOW = re.compile(r"^\.github/workflows/[^/]+\.ya?ml$")      # `accounting.is_workflow`'s (that module imports this one; a test says they agree)
 PERSON_VALUE_KEYS = ("file", "sha256", "pages", "yours", "derived", "status")
@@ -87,17 +92,17 @@ def parse_plan(text):
                         "again), then run `adopt.py check`" % e)
     if not isinstance(d, dict):
         raise PlanError("adopt plan: the top level must be an object")
-    two = d.get("schema") in (2, 3, 4, 5, 6, 7) and not isinstance(d.get("schema"), bool)
+    two = d.get("schema") in (2, 3, 4, 5, 6, 7, 8) and not isinstance(d.get("schema"), bool)
     # an empty `settings` is what an in-memory plan carries (save_plan does not write it at schema 1); a schema-1 file
     # that holds a setting is refused as an unknown key, as an older install refuses it
-    allowed = ("schema", "base", "files", "facts", "paper", "parity", "folders", "siteKind", "convert", "resumeProof") + (
+    allowed = ("schema", "base", "files", "facts", "paper", "parity", "folders", "siteKind", "convert", "resumeProof", "basis") + (
         ("settings",) if two or d.get("settings") == {} else ())
     for k in d:
         if k not in allowed:
             raise PlanError("adopt plan: unknown key '%s'; edit or delete .site-studio/adopt-plan.json (deleted, it starts "
                             "again), then run `adopt.py check`" % k)
     for k in allowed:
-        if k not in d and k not in ("folders", "siteKind", "convert", "settings", "resumeProof"):
+        if k not in d and k not in ("folders", "siteKind", "convert", "settings", "resumeProof", "basis"):
             raise PlanError("adopt plan: '%s' is missing; edit or delete .site-studio/adopt-plan.json (deleted, it starts "
                             "again), then run `adopt.py check`" % k)
     d.setdefault("folders", {})
@@ -119,6 +124,8 @@ def parse_plan(text):
         raise PlanError("adopt plan: schema %r is not understood (this adopt reads 1 to %d); update site-studio if the "
                         "plan came from a newer one, or delete .site-studio/adopt-plan.json and run `adopt.py check`"
                         % (d["schema"], PLAN_SCHEMA_MAX))
+    if "basis" in d:
+        _basis(d["basis"], d["schema"])
     if "resumeProof" in d:
         row = d["resumeProof"]
         if d["schema"] < 6:
@@ -192,6 +199,18 @@ def parse_plan(text):
                             "`adopt.py parity` to measure again")
         _parity_v3(d["parity"], d["schema"])
     return d
+
+
+def _basis(b, schema):
+    """Plan schema 8's `basis` (a hand-made site), strict: exactly the keys of `BASIS_KEYS`, `notCopied` optional and a sorted list of repo paths, each once."""
+    again = "; delete .site-studio/adopt-plan.json and run `adopt.py hand-made O/N` again"
+    if schema < 8:
+        raise PlanError("adopt plan: 'basis' needs plan schema 8 (this plan says %r)%s" % (schema, again))
+    if not (isinstance(b, dict) and set(BASIS_REQUIRED) <= set(b) <= set(BASIS_KEYS) and b["kind"] == "hand-made"
+            and isinstance(b["public"], str) and _PUBLIC.match(b["public"]) and isinstance(b["commit"], str) and re.match(r"^[0-9a-f]{40}$", b["commit"])
+            and isinstance(b["pagesUrl"], str) and re.match(r"^https://[^\s/]+(/\S*)?$", b["pagesUrl"]) and ("notCopied" not in b or _repo_paths(b["notCopied"]))):
+        raise PlanError("adopt plan: 'basis' must be {\"kind\": \"hand-made\", \"public\": O/N, \"commit\": 40 hex, \"pagesUrl\": an https address, and optionally "
+                        "\"notCopied\": a sorted list of repo paths}%s" % again)
 
 
 def _repo_path(v):
@@ -295,8 +314,10 @@ def lowest_schema(plan):
     `PARITY_V3` (every parity this site-studio measures names its `plugin`) or a setting is one 0.5.x has no name for; schema 4 for a
     row of the person's look entries; schema 5 for a `keep` on a file that is not a workflow, or a `V9_SETTINGS` row; schema 6 for a
     setting only 0.10.0 writes (`is_v10_setting`), a `resumeProof`, or a `covered` answer (a unit's or a whole file's); schema 7 for a `publishMedia`
-    setting or a parity `release` (0.11.0: `V11_SETTINGS`, `PARITY_V7`)."""
+    setting or a parity `release` (0.11.0: `V11_SETTINGS`, `PARITY_V7`); schema 8 for a hand-made `basis` (0.12.0)."""
     parity = plan.get("parity") or {}
+    if plan.get("basis"):
+        return 8                  # a hand-made basis (0.12.0): 0.11.0 refuses the plan ("schema 8 is not understood")
     if any(k in parity for k in PARITY_V7) or any(n in V11_SETTINGS for n in plan.get("settings") or {}):
         return 7                  # 0.10.0 half-reads `publishMedia` at schema 6 (TESTED), so only schema 7 makes it refuse the plan
     if plan.get("resumeProof") or any(is_v10_setting(n) for n in plan.get("settings") or {}) or any(
@@ -323,6 +344,8 @@ def save_plan(repo, plan):
         plan.pop("settings", None)
     if not plan.get("resumeProof"):
         plan.pop("resumeProof", None)
+    if not plan.get("basis"):
+        plan.pop("basis", None)
     parse_plan(json.dumps(plan))
     p = plan_path(repo)
     os.makedirs(os.path.dirname(p), exist_ok=True)
@@ -343,6 +366,8 @@ def carry_plan(repo, old, base):
     decision is cleared and said to be. The stored shape is the same: only values move between the same keys."""
     new = empty_plan(base)
     new["convert"], new["siteKind"] = list(old.get("convert") or []), old.get("siteKind")
+    if old.get("basis"):
+        new["basis"] = old["basis"]           # what a hand-made site was read from is about the repo, not a path
     cleared = []
     # a setting the person CHOSE is about the whole repo and no path, so it is kept like `convert`; a measured one (or one
     # that was not measured) described the tree on the old basis, so it is cleared with the parity result and named (R4 row 19)

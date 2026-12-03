@@ -1,6 +1,6 @@
 ---
 name: add-work
-description: 'Add or update one piece of work on the site: gather the files, prepare the images, get the story from the person, preview it, save it. Use whenever the person has new work to show. Not for the resume (resume) or for a captured post alone (capture).'
+description: 'Add or update a piece of work on the site, one piece or many at once from a folder or a downloaded export: gather the files, prepare the images, get the story from the person, preview it, save it. Use whenever the person has new work to show. Not for the resume (resume) or for captured posts and links (capture).'
 ---
 
 # Add work
@@ -18,6 +18,32 @@ Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
 - `build.py --list` shows the existing pieces, so an update goes to the right folder and a new
   piece does not duplicate one.
 - Ask for the fields `site/site.json`'s `work` section marks as required for a piece.
+
+### Many at once: a folder, or a downloaded export (0.12.0)
+
+When the person has a folder of work, or an export they downloaded and unzipped (a folder of pictures and PDFs), do not add the pieces one
+by one by hand. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bulk.py" propose <folder>` reads the folder and prints numbered rows: one piece per
+sub-folder, loose files grouped by the start of their names (`harbor-01.jpg`, `harbor-02.jpg` are one piece), a PDF as a piece's download or
+a piece of its own, and a gallery suggested for a piece of more than three pictures (it needs the site at schema 3). It writes nothing, and
+no browser starts to read the folder. A file it will not take is listed with the reason (a link out of the folder, over 50 MiB, not a picture
+or PDF, a HEIC or TIFF where there is no converter, a size-copy name), and so are the hidden files it ignored.
+
+1. **Show the person the rows and ask which they want**, and for each: the portfolio it goes in (the site's own, `--portfolio`), the folder
+   name (the proposed slug is only a proposal) and the title (the proposed title is a guess from the file names). Never choose for them.
+2. **A row whose name looks like a person's** (two or three capitalised words) is marked: send that piece to `privacy-guard` before it is
+   saved. Never guess who it is.
+3. **Ask for each key the portfolio requires** (`site/site.json`'s `work`, or the portfolio's `page.md`: for example a year, or the group it is
+   in), and pass it as `--set year=2025`. Without a required key the run refuses before writing, since the build would refuse the piece.
+4. **Then one row at a time:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bulk.py" add <folder> --row N --portfolio <P> --slug <S> --title "<T>" --set <key>=<value> --repo <dev repo>`.
+   It writes `content/<P>/<S>/` through the same import as one piece (metadata stripped, location included; the originals kept apart and
+   ignored by git) and leaves nothing behind when any file fails. It writes the title, the cover (the first picture) and the pictures, and
+   **no alt text, no caption and no date**: none was given. Ask for each picture's alt text, as for one piece, and write only what they say.
+5. Run `propose` again before each later row: it keeps nothing between turns, so the row numbers are the folder's own, and a piece already
+   added is refused by its slug.
+
+A picture that needs the resize step (over 2000 px, rotated, over the size budget) starts Chrome for that picture only. **Where Chrome
+cannot start (Windows, in 0.12.0)** that row is refused with one line saying so, and nothing is written for it; the other rows
+are unaffected. Say that, and offer to add that picture from a Mac or Linux computer.
 
 ## 2. Prepare the images
 
@@ -111,6 +137,16 @@ offer to say which piece it is for: `"project": "<the piece's folder name>"` in 
 itself; where the look has a "used by" line, the reference names this piece even when no `ref:` line does, and **it follows the
 piece if it is moved** to another portfolio. It needs schema 9 (raise the site as above, with the same warning about
 older copies). `/site-studio:capture` asks the same question for each page it saves.
+
+### Is this from a resume entry? (schema 12; ask, never assume)
+
+When a piece is added, or its title changes, ask once: **"is this from a resume entry?"** On a site at schema 12 with a resume, a piece may
+say which entry it belongs to with `resume: <id>` in its front matter, and the resume page then lists the piece under that entry (and the
+piece's page links back). List the entry ids to choose from: an id is the `{#id}` at the end of a resume heading (`## Studio II {#t-studio-2}`),
+or the words of the heading in lower case with hyphens when it has none. Write the id only if the person names one; "none" or "not sure" leaves
+the key out. An id that names no entry is refused by the build, with the list of ids the resume does have. Below
+schema 12 the key is refused: say so, and offer to raise the site first as `/site-studio:resume` does. `/site-studio:resume` owns the
+resume's own headings.
 
 ### Moving a piece to another portfolio
 

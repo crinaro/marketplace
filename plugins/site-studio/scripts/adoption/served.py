@@ -22,9 +22,17 @@ Part of the `adoption` package behind the entry point `adopt.py`. `adoption.usag
       The template's stamp (`<resume pdf>.sha256` beside a PDF the plugin writes its own sidecar for) is builder state
       without a run, but only where `parity.template_fingerprint` holds (`template_stamp`).
   S4  every reason says what was served from the file: the output path that holds its bytes or its text.
+
+The last section is the same word for another reader (0.12.0, dev 913): a hand-made GitHub Pages repo has no builder, so `compare` reads what the LIVE site serves, URL by
+URL (`fetch_url`, GET only, no redirect, no cache), after `latest_build` has tied the live site to the commit the copy was read from.
 """
 
+import difflib
 import posixpath
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
 
 from adoption.accepts import linking_pages
 from adoption.parity import template_fingerprint
@@ -176,3 +184,133 @@ def unused_lines(dispositions):
         return []
     return ["unused source: %d file(s) in %d folder(s) no page shows, archived and never a blocker: %s"
             % (sum(len(v) for v in by.values()), len(by), ", ".join("%s (%d)" % (u or "/", len(v)) for u, v in sorted(by.items())))]
+
+
+# ---- Reference: what a visitor is SERVED today (hand-made site, design-site-studio-details-import-windows 5.1, dev 913) --------------------------------------------
+# Rule S above is about a local old builder's files. A hand-made GitHub Pages repo has no builder, so what it served is read from the live site itself, URL by URL, and
+# compared with the plugin's build of the copy (`handmade.converted_files`). The copy is never printed as EQUAL: the plugin adds three files of its own.
+
+GENERATED = (".nojekyll", "robots.txt", "sitemap.xml")        # the build always makes these; a visitor was not served them unless the copy holds them
+SAME_PLUS, DIFFERENT_V, NOT_CHECKED_V = "SAME WITH ADDITIONS", "DIFFERENT", "NOT CHECKED"
+MAX_LISTED = 10
+_MARKDOWN = ("md", "markdown", "mkdown", "mkdn", "mkd")
+# The tags the build injects before `</head>` of every page that has one and lacks them (`building/builder.py presence`): the canonical link, the og: metas and twitter:card, each
+# on its own line indented two spaces. Invisible to a visitor, so a page that differs from the live one ONLY by them is an addition the person is told about, not a difference.
+_HEAD_TAGS = re.compile(rb'(?:  <(?:link rel="canonical"|meta property="og:|meta name="twitter:card")[^\n]*>\n)+</head>')
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kw):
+        return None
+
+
+def fetch_url(url, timeout=20):
+    """`(status, body)` of a GET, or `(None, reason)` when the server could not be asked. Reads one address, follows no redirect and keeps no cache (a stale answer is
+    a wrong reference); `https` for the web, plain `http` only for a loopback address (the tests' stand-in for Pages)."""
+    host = urllib.parse.urlsplit(url)
+    if host.scheme != "https" and not (host.scheme == "http" and host.hostname in ("127.0.0.1", "localhost", "::1")):
+        return None, "%s is not an https address" % url
+    req = urllib.request.Request(url, headers={"Cache-Control": "no-cache", "User-Agent": "site-studio-adopt"})
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=timeout) as r:
+            return r.status, r.read()
+    except urllib.error.HTTPError as e:
+        with e:
+            return e.code, e.read()
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return None, str(getattr(e, "reason", e) or e)
+
+
+def rendered_address(path):
+    """The address a Markdown file would be served at if Jekyll rendered it (`docs/a.md` -> `docs/a.html`), or None for any other file."""
+    stem, _, ext = path.rpartition(".")
+    return stem + ".html" if stem and ext.lower() in _MARKDOWN else None
+
+
+def expected_missing(copied, not_copied):
+    """The addresses the old site must NOT have served for the converted site to be the same one: each rendered Markdown address of a copied file (the file is
+    served raw), and each file Jekyll never served."""
+    return sorted(set([rendered_address(p) for p in copied if rendered_address(p)] + list(not_copied)) - set(copied))
+
+
+def without_head_tags(blob):
+    """`blob` less the tags the build injected before its first `</head>` (exactly the lines `_HEAD_TAGS` names), else `blob` itself."""
+    return _HEAD_TAGS.sub(b"</head>", blob, count=1)
+
+
+def first_hunk(old, new, width=60):
+    """One line naming the first place `old` (the live site's bytes) and `new` (the build's) differ: its line number and the two texts, each cut to `width`."""
+    a, b = old.decode("utf-8", "replace").splitlines(), new.decode("utf-8", "replace").splitlines()
+    clip = lambda ls: (" ".join(ls).strip()[:width] or "(nothing)")  # noqa: E731
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag != "equal":
+            return "line %d: your live site has \"%s\" and the build has \"%s\"" % (i1 + 1, clip(a[i1:i2]), clip(b[j1:j2]))
+    return "the bytes differ"
+
+
+def compare(built, copied, not_copied, base_url, fetch=None):
+    """Rows `(kind, path, text)` for the plugin's build `built` ({path: bytes}) against the live site at `base_url`: `same`, `added` (a file the plugin makes that the old site
+    did not serve), `different` (the old site's answer is another status or other bytes), `unchecked` (it could not be asked) and `absent` (an address that must be
+    missing was missing: the Markdown render, a never-served file). `copied` are the paths copied from the old repo and `not_copied` the ones Jekyll never served."""
+    get = fetch or fetch_url
+    root = base_url.rstrip("/") + "/"
+    rows, copied = [], set(copied)
+    for path in sorted(built):
+        if path in GENERATED and path not in copied:
+            rows.append(("added", path, "the plugin adds it (your site was not served it)"))
+            continue
+        status, body = get(root + urllib.parse.quote(path))
+        if status is None:
+            rows.append(("unchecked", path, "could not be fetched: %s" % body))
+        elif status != 200:
+            rows.append(("different", path, "your live site answers %s for it, and the build would publish it" % status))
+        elif body == built[path]:
+            rows.append(("same", path, ""))
+        elif body == without_head_tags(built[path]):
+            rows.append(("added", path, "the build adds canonical and social tags to its head (a visitor sees nothing different)"))
+        else:
+            rows.append(("different", path, "your live site serves other bytes: %s" % first_hunk(body, without_head_tags(built[path]))))        # the build's own head tags are named above, never the hunk
+    for path in expected_missing(copied, not_copied):
+        status, body = get(root + urllib.parse.quote(path))
+        if status is None:
+            rows.append(("unchecked", path, "could not be fetched: %s" % body))
+        elif status == 404:
+            rows.append(("absent", path, ""))
+        else:
+            rows.append(("different", path, "your live site serves this address (%s) and the converted site does not" % status))
+    return rows
+
+
+def verdict(rows):
+    """`NOT CHECKED` when any address could not be asked (or none was), `DIFFERENT` when any answer differs, else `SAME WITH ADDITIONS` (never a bare EQUAL: the build adds files)."""
+    kinds = set(k for k, _p, _t in rows)
+    return NOT_CHECKED_V if "unchecked" in kinds or not rows else DIFFERENT_V if "different" in kinds else SAME_PLUS
+
+
+def lines(rows):
+    """The report: the verdict line, what was compared, then the first `MAX_LISTED` rows that are not `same`/`absent` (and how many more)."""
+    n = dict((k, 0) for k in ("same", "added", "different", "unchecked", "absent"))
+    for k, _p, _t in rows:
+        n[k] += 1
+    out = ["served parity: %s: %d address%s compared with your live site: %d same, %d different, %d not asked, %d the plugin adds, %d correctly absent"
+           % (verdict(rows), len(rows), "" if len(rows) == 1 else "es", n["same"], n["different"], n["unchecked"], n["added"], n["absent"])]
+    shown = sorted((r for r in rows if r[0] in ("different", "unchecked", "added")), key=lambda r: ("different", "unchecked", "added").index(r[0]))
+    out += ["  %s: %s: %s" % (k, p, t) for k, p, t in shown[:MAX_LISTED]]
+    if len(shown) > MAX_LISTED:
+        out.append("  ... and %d more" % (len(shown) - MAX_LISTED))
+    return out
+
+
+def latest_build(get, public, commit):
+    """None when GitHub's latest Pages build is `built` and is of `commit` (the live site is what the copy was read from), else the one line saying why it is not a reference.
+    `get` is `pagesaudit.ghget._get`; the answer is read, nothing is written."""
+    try:
+        r = get("repos/%s/pages/builds/latest" % public)
+    except Exception as e:                                           # a missing or logged-out gh is the one cause, whatever the class
+        return "could not ask GitHub for %s's latest Pages build (%s); run `gh auth status`" % (public, e)
+    if r.status != 200 or not isinstance(r.data, dict):
+        return "GET repos/%s/pages/builds/latest answered %s, so the live site cannot be tied to main's commit" % (public, r.status)
+    if r.data.get("status") != "built" or r.data.get("commit") != commit:
+        return ("the live site is not main's %s: GitHub's latest Pages build is %s of %s; wait for it, or run `adopt.py hand-made` again to read main as it is now"
+                % (commit[:7], r.data.get("status"), str(r.data.get("commit"))[:7]))
+    return None

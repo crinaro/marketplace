@@ -39,7 +39,12 @@ the count of the cause says how many there were; the value is never echoed (Q1.8
     publish/address
     publish/release                      the build no longer makes an address the public site serves, because no page uses the file (0.11.0):
                                          the person releases it (`deploy.py drop`) or keeps it (`publishMedia`)
-    apply/<stop>                         `APPLY_STOPS`: where the one-process `apply` ended at step 3, 4 or 5 (the publish, the
+    publish/reserve                      a path released once (`deploy.py drop`) is served again by this build, so a later withdrawal
+                                         would publish with no ask (0.12.0): the person ends the release (`deploy.py drop --undo`)
+    probe/windows                        the Windows probe's closed results (`PROBE_ROWS` x `PROBE_RESULTS` x `PROBE_REASONS`), filed
+                                         by `report_probe.py` through `report` with a `probe` key; its body is one `probe <row>:
+                                         <result> <reason>` line per row, built by `_probe_body` and checked by `_probe_line_problems`
+    apply/<stop>                        `APPLY_STOPS`: where the one-process `apply` ended at step 3, 4 or 5 (the publish, the
                                          wait for Pages, the retirement of the old builder); a stop only Pages answers is an
                                          `env/pages-*` cause
     look/unmapped/<construct>            `looks.CONSTRUCTS` (R5.8: the shipped enumeration)
@@ -48,7 +53,7 @@ the count of the cause says how many there were; the value is never echoed (Q1.8
 EVERY CAUSE HAS A KIND, and only a PLUGIN cause is ever filed (R3N-13 amends decision 17):
     plugin       a release of the plugin can resolve it. Filed on the person's yes, one issue per cause id.
     person       only the person can resolve it: `publish/other-publisher`, `publish/pages-workflow`,
-                 `publish/serves-dev-repo`, `publish/release`, `refusal/unknown-piece-key`, `apply/run-in-progress`, `apply/no-review`,
+                 `publish/serves-dev-repo`, `publish/release`, `publish/reserve`, `refusal/unknown-piece-key`, `apply/run-in-progress`, `apply/no-review`,
                  `apply/push-refused`. Printed with its fix by the caller, never filed.
     environment  `env/*`. Printed with its fix by the caller, never filed.
 
@@ -68,6 +73,7 @@ must file):
                               -> NOT CHECKED: state unchanged, nothing filed, the reason printed
 This module never calls the network on its own: `file=False` runs no subprocess at all.
 """
+import hashlib
 import json
 import os
 import re
@@ -77,8 +83,8 @@ import sys
 import parity_classes
 from reportcause.grammar import (
     APPLY_STOPS, AREAS, CONVERSION_CLASS_IDS, CauseError, ENV_CAUSES, GATE_FAMILIES, LANGUAGES, PREFIX,
-    REFUSAL_CODE_IDS, SHAPES, STATES, UNATTRIBUTED, UNITS, VERDICTS, cause_kind, constructs, kind_labels_ok,
-    parse_cause,
+    PROBE_REASONS, PROBE_RESULTS, PROBE_ROWS, REFUSAL_CODE_IDS, SHAPES, STATES, UNATTRIBUTED, UNITS, VERDICTS,
+    cause_kind, constructs, kind_labels_ok, parse_cause, probe_results,
 )
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -106,6 +112,7 @@ EXPLAIN = {
     ("apply",): "The one-process apply stopped after its checks, at a step the plugin could not finish.",
     ("look", "unmapped"): "A construct in the template's markup has no entry the plugin's look grammar can express.",
     ("look", "ambiguous"): "A construct in the template's markup matches more than one entry of the plugin's look grammar.",
+    ("probe",): "A person ran the plugin's Windows probe and reports what each row measured.",
 }
 
 FOOTER = ("_Filed by `site-studio` from an installed plugin. It carries structure and version only: "
@@ -186,6 +193,8 @@ def build_report(cause, prov):
     cid = cause["id"]
     if cause_kind(cid) != "plugin":
         raise CauseError("a %s cause is printed with its fix and never filed" % cause_kind(cid))
+    if "probe" in cause:
+        return build_probe_report(cause, prov)
     c = dict(cause)
     c["explain"] = explain_for(cid)
     if not isinstance(c.get("count"), int) or isinstance(c.get("count"), bool) or c["count"] < 1:
@@ -200,6 +209,57 @@ def build_report(cause, prov):
     if c.get("kind") is not None and not kind_labels_ok(c["kind"]):
         raise CauseError("a difference kind outside the closed labels; this is a fault in site-studio: update the plugin, and report it on the plugin's GitHub issues page if it persists")
     return TITLE_PREFIX + cid, _format_body(c, prov)
+
+
+# ------------------------------------------------------------------------------------------- the Windows probe's report
+# One line per probe row, so the body is not the fixed `BODY` template; `_probe_line_problems` is its grammar layer (the
+# `lines=` of `leak_problems`). Every value is a member of an enumeration, a version, or `major.minor`.
+PROBE_CAUSE = PREFIX + "/probe/windows"
+PROBE_TITLE = "site-studio probe: "
+PROBE_FOOTER = ("_Filed by `site-studio` from an installed plugin. It carries closed probe results and version numbers only: "
+                "no path, user name or text from the machine._")
+_PROBE_LINE = re.compile(r"\Aprobe ([a-z0-9-]+): ([a-z-]+) ([a-z-]+)\Z")
+_PYVER = re.compile(r"\A\d+\.\d+\Z")
+
+
+def probe_cause(tokens):
+    """The cause `report` takes for `<row>:<result>:<reason>` tokens (strict: `CauseError` on anything else)."""
+    return {"id": PROBE_CAUSE, "count": 1, "rows": [], "probe": probe_results(tokens)}
+
+
+def probe_title(results):
+    """`site-studio probe: <cause id> h<8 hex>`: the digest is of the results, so an identical report is the same issue."""
+    sha = hashlib.sha256("\n".join("%s %s %s" % r for r in results).encode("utf-8")).hexdigest()[:8]
+    return "%s%s h%s" % (PROBE_TITLE, PROBE_CAUSE, sha)
+
+
+def _probe_body(results, version, python):
+    head = ["**Cause:** `%s`" % PROBE_CAUSE, EXPLAIN[("probe",)], ""] + ["probe %s: %s %s" % r for r in results]
+    tail = ["", "**Plugin version:** `%s`" % version, "**Python version:** `%s`" % python, "", "---", PROBE_FOOTER]
+    return "\n".join(head + tail) + "\n"
+
+
+def build_probe_report(cause, prov):
+    """`(title, body)` of a probe cause; refuses a result outside the grammar (never echoing it)."""
+    if cause["id"] != PROBE_CAUSE:
+        raise CauseError("only the Windows probe's cause carries probe results; this is a fault in site-studio: update the plugin, and report it on the plugin's GitHub issues page if it persists")
+    results = probe_results(":".join(str(p) for p in r) for r in cause["probe"])
+    return probe_title(results), _probe_body(results, prov.get("version") or "unknown", prov.get("python") or "%d.%d" % sys.version_info[:2])
+
+
+def _probe_line_problems(title, body):
+    """Grammar layer for a probe body: it must equal what `_probe_body` builds from the results, versions and title it carries."""
+    ver, py = (re.search(r"^\*\*%s version:\*\* `([^`\n]*)`$" % n, body, re.M) for n in ("Plugin", "Python"))
+    try:
+        results = probe_results(":".join(m.groups()) for m in map(_PROBE_LINE.match, body.split("\n")) if m)
+    except CauseError as e:
+        return [("grammar", "the probe results: %s" % e, "")]
+    v, p = (ver.group(1) if ver else ""), (py.group(1) if py else "")
+    if not (_VERSION.match(v) or v == "unknown") or not _PYVER.match(p):
+        return [("grammar", "a version is not a version", (v + " " + p)[:60])]
+    if title != probe_title(results) or body != _probe_body(results, v, p):
+        return [("grammar", "the body is not the probe template", body[:60])]
+    return []
 
 
 # ------------------------------------------------------------------------------------------- the leak refusal
@@ -264,10 +324,12 @@ def vocabulary():
         return _VOCAB[0]
     words = set()
     texts = [t for _f, t in BODY] + list(EXPLAIN.values()) + [TITLE_PREFIX, PREFIX, UNATTRIBUTED, "none", "yes", "no",
-                                                                "unknown", "combined", "other", "unclassified"]
+                                                                "unknown", "combined", "other", "unclassified", PROBE_TITLE, PROBE_FOOTER,
+                                                                "probe", "Plugin version", "Python version"]
     pc = parity_classes
     members = (list(REFUSAL_CODE_IDS) + list(AREAS) + list(CONVERSION_CLASS_IDS) + list(LANGUAGES) + list(UNITS)
                + list(GATE_FAMILIES) + list(APPLY_STOPS) + list(ENV_CAUSES) + list(VERDICTS) + list(pc.FAMILIES) + list(constructs())
+               + list(PROBE_ROWS) + list(PROBE_RESULTS) + list(PROBE_REASONS)
                + sorted(pc.STANDARD_ELEMENTS) + sorted(pc.STANDARD_ATTRIBUTES)
                + ["head-only", "text", "element", "attribute", "file", "only-local", "only-plugin"]
                + [p for s in SHAPES for p in s if not p.startswith("<")])
@@ -665,7 +727,7 @@ def report(causes, prov, terms=(), file=False, previous=(), repo=None, runner=No
     built = []
     for c in plugin_causes:
         title, body = build_report(c, prov)
-        problems = leak_problems(title, body, terms, grammar=grammar)
+        problems = leak_problems(title, body, terms, grammar=grammar, lines=_probe_line_problems if "probe" in c else None)
         if problems:
             err.write("Nothing was filed: a report carries something of the site, or is outside the plugin's "
                       "own grammar.\n\n")
@@ -691,7 +753,11 @@ def report(causes, prov, terms=(), file=False, previous=(), repo=None, runner=No
         if row["state"] not in ("pending", "regressed"):
             outcomes[c["id"]] = "skipped-" + row["state"]
             continue
-        found = dedupe(c["id"], repo, installed, runner)
+        if "probe" in c:                                   # the suggestion pattern: the title carries the digest, a closed fix is never filed again
+            found = dedupe(title[len(PROBE_TITLE):], repo, installed, runner, title_prefix=PROBE_TITLE, refile=False,
+                           search="h%s in:title" % title[-8:])
+        else:
+            found = dedupe(c["id"], repo, installed, runner)
         if found.state == "not-checked":
             code = 1
             outcomes[c["id"]] = "NOT CHECKED"

@@ -142,6 +142,9 @@ def _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out, left_ou
             except addresses.AddressError as e:
                 cause("publish/address", "blocks", str(e))
             else:
+                again = addresses.reserved(build_paths, record)       # 0.12.0 (dev 1107): the guard's first question, a release the build serves again
+                if again:
+                    cause("publish/reserve", "blocks", addresses.reserve_text(again, record))
                 other, unused = addresses.split_dropped(addresses.dropped(public_paths(clone), build_paths, record), left_out)
                 if other:
                     cause("publish/address", "blocks", addresses.refusal(other, sorted(cfg.redirects)))

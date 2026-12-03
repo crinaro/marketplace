@@ -66,6 +66,12 @@ with its own fix:
   (as below), or **keep it** by adding its repo path to `publishMedia` in `site/site.json` and setting
   `"schema": 11`. The person decides each one; then commit, push that commit to `origin/main`, and run the
   dry run again. This is a stop for the person, not a fault to report.
+- **`publish/reserve` (0.12.0): the build serves again an address the person released earlier** (a page
+  names the file again, or `publishMedia` lists it). A release stands for one withdrawal, so the publish
+  stops and names each address rather than let a later withdrawal go out unasked. The way out is the
+  person's: **end the release** with `deploy.py drop --undo <output path>` (it removes that entry from
+  `.site-studio/addresses.json` and changes nothing else), then commit, push that commit to `origin/main`,
+  and run the dry run again. This is a stop for the person, not a fault to report.
 - **To release addresses on purpose:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy.py" drop <path>...
   --reason "<why>"`. It writes the record `.site-studio/addresses.json` and `site/site.json`, commits
   exactly those two paths, and publishes nothing. The person decides each release; never drop an

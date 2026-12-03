@@ -45,7 +45,7 @@ class Acceptance(object):
 class BuildResult(object):
     """What a build produced. `preview_build` returns exactly this: it has no digest."""
 
-    def __init__(self, out_dir, files, pages, site_url, drafts, notes, warnings=None, left_out_media=None):
+    def __init__(self, out_dir, files, pages, site_url, drafts, notes, warnings=None, left_out_media=None, publish_media=None):
         self.out_dir = out_dir
         self.files = files          # sorted output paths (NFC, relative)
         self.pages = pages          # sorted [(output path, kind)]
@@ -54,13 +54,14 @@ class BuildResult(object):
         self.notes = notes
         self.warnings = list(warnings or [])      # `Acceptance.warnings` of this build (dev #885, dev #882)
         self.left_out_media = dict(left_out_media or {})     # `Acceptance.left_out_media`: what this build withheld (0.11.0, dev 1101)
+        self.publish_media = tuple(sorted(publish_media or ()))     # the repo paths `site.json` `publishMedia` keeps; empty when the key is absent (0.12.0, dev 1110; read-only, no stored shape)
 
 
 class PublishResult(BuildResult):
     """What `publish_build` returns: a BuildResult plus the digest and the site kind it covers."""
 
     def __init__(self, out_dir, files, pages, site_url, drafts, notes, digest, site_kind="portfolio",
-                 warnings=None, left_out_media=None):
-        BuildResult.__init__(self, out_dir, files, pages, site_url, drafts, notes, warnings, left_out_media)
+                 warnings=None, left_out_media=None, publish_media=None):
+        BuildResult.__init__(self, out_dir, files, pages, site_url, drafts, notes, warnings, left_out_media, publish_media)
         self.digest = digest
         self.site_kind = site_kind

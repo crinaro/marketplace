@@ -2,7 +2,7 @@
 
 <!-- GENERATED from the tables in scripts/content.py, scripts/siteconfig.py and scripts/build.py. Do not edit by hand: the plugin's maintainers regenerate it, and their tests fail when it and the code disagree. -->
 
-What your site's files may hold, and what the build reads. This page is written from the build's own tables, so it names exactly the keys, tokens, blocks and settings this version knows. Where this page and the build disagree, the build is right, and that is a bug in the plugin to report. A site is schema 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 or 11 (this version reads up to 11); the plugin writes the lowest schema that holds your site, and nothing here changes a site that does not use it.
+What your site's files may hold, and what the build reads. This page is written from the build's own tables, so it names exactly the keys, tokens, blocks and settings this version knows. Where this page and the build disagree, the build is right, and that is a bug in the plugin to report. A site is schema 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 or 12 (this version reads up to 12); the plugin writes the lowest schema that holds your site, and nothing here changes a site that does not use it.
 
 ## Where things live
 
@@ -26,7 +26,7 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 
 | key | schema | meaning |
 | --- | --- | --- |
-| `schema` | 1 | which reading of the tree this site uses (1 to 11); the plugin writes the lowest one that holds the site. |
+| `schema` | 1 | which reading of the tree this site uses (1 to 12); the plugin writes the lowest one that holds the site. |
 | `engine` | 1 | the marker that says this file is site-studio's; written for you. |
 | `name` | 1 | your name, as printed on the site. |
 | `siteTitle` | 1 | the site's title, used in page titles. |
@@ -52,11 +52,12 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 | `images` | 10 | how the publish check treats a picture written without its size (schema 10; keys below): `{"sizes": "as-written"}` leaves the pictures of every page as the old site had them, and the check does not ask for `width` and `height` (or `sizes` beside a `srcset`) on any page, a written value still having to be true; `{"sizes": "held"}` has the generated pages print each picture with its size and link one small stylesheet, `site-studio/held.css`, that keeps the layout. Without this key the check asks as before, and `{}` is never written. |
 | `sitemap` | 10 | `indexable` (schema 10; the only value): the sitemap leaves out a page that is a redirect or asks not to be indexed (`noindex`), and the publish check lets a deliberate `noindex` page through; without it the sitemap lists them as before. |
 | `publishMedia` | 11 | committed media files published on purpose (schema 11): a list of repo paths, each a file in a media folder (`content/<portfolio>/<piece>/media/`, `content/home/media/`, `content/about/media/`, `content/references/<name>/media/` or `content/media/`). A media file no page, stylesheet or carried page uses is not published, and each build says which; listing one here publishes it, and its size copies, though no page links it, and the publish check does not ask that it be linked. A path that is not a committed file is refused, and removing an entry later releases the address the same way `deploy.py drop` does. Without this key, and as `[]`, nothing is listed and it is never written. |
+| `portfolioAttribute` | 12 | `true` (schema 12; the only value): the root element of a piece's page and of a detail page carries `data-portfolio="<folder>"`, the folder of the portfolio it belongs to, so your look's stylesheet can address one portfolio. Without this key the attribute is not printed; `false` is refused, because the key is left out rather than written off. |
 | `redirects` | 1 | old address to new page, one redirect page each. |
 | `resume` | 1 | the resume's source and PDF, or null for none (keys below). |
 | `budgets` | 1 | overrides for the performance limits (keys below). |
 
-`resume` holds `path`, `pdf`, `paper`, `headings`, `layout`, `titleForm`; `paper` is one of `Letter`, `A4`.
+`resume` holds `path`, `pdf`, `paper`, `headings`, `layout`, `titleForm`, `piecesLabel`, `pieceLabel`; `paper` is one of `Letter`, `A4`.
 
 `headings` and `layout` need schema 4, and `titleForm` needs schema 8; written at their default they are accepted and dropped.
 
@@ -68,6 +69,8 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 | `resume.headings` | `shift` (the default: a `#` is printed as h2) or `as-written` (a `#` is h1) for the resume's body headings (schema 4). |
 | `resume.layout` | `plain` (the default) or `cards` (each role a card) for the resume's body (schema 4). |
 | `resume.titleForm` | `title` (the default: the resume page's `<title>` leads with the resume's own `title`) or `page` (it leads with the word the menu prints for the resume page, `nav.labels.resume`, else `Resume`; the heading stays the resume's `title`) (schema 8). |
+| `resume.piecesLabel` | the word printed before the pieces listed under a resume entry (schema 12): one line of text, at most 80 characters; the default `Projects` is never written. |
+| `resume.pieceLabel` | the word printed before the resume entry a piece belongs to (schema 12): one line of text, at most 80 characters; the default `Part of` is never written. |
 
 `blocks` holds `headingLevel`, `loneReferenceGrid`, `videoEmbed`, `unlistedVideos`, `headings`; it needs schema 4, and a file below schema 4 that holds it is refused with `needs "schema": 4`. `headings` needs schema 6 and `unlistedVideos` schema 9, refused below them the same way.
 

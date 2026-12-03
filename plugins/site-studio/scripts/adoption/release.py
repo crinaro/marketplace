@@ -20,19 +20,27 @@ above) with `deploying.drop.record`, the function `deploy.py drop` uses, over th
 publish checks read and the files `apply` commits are the same bytes (`wouldwrite.unlisted` compares them). A file the person keeps (`publishMedia`) is not in it.
 Raising the converted tree to schema 4 changes no page: the conversion writes the lowest schema that holds the tree, which already counts every line that reads
 differently from schema 3 (`interpretation_reasons`), and the one schema-4 refusal that remains (a `:::part` named for a home key) refuses here, naming the part.
+
+0.12.0 (dev 1107, dev 913; design-site-studio-details-import-windows 2.1 and 5.1) adds two things to the record, and nothing to its shape:
+  A1  a release stands for one withdrawal. `record_files(..., produced=)` takes the output paths the converted build makes, and a `dropped` entry of the basis
+      record that the build serves again is pruned (`addresses.merge(undo=)`), so `apply` never commits a stale entry. A basis with no `schema` carries no record
+      (INFERRED from the input domain, `adoption.base`), so for the adopt the record is empty and this prunes nothing; the rule is here so a record that does exist
+      is never committed stale. The callers that pass no `produced` are unchanged.
+  H1  a hand-made basis (plan schema 8, `adoption.handmade`) records each file Jekyll never served (`plan["basis"]["notCopied"]`) as `dropped` with `NEVER_SERVED_WHY`, so
+      the address guard does not ask about a path no visitor could reach. A path that is a private file (`addresses.private_path`) is never published, so it is not recorded.
 """
 
 from collections import namedtuple
 
 import addresses
 from configschema import model, partblocks
-from deploying import drop
 
 from adoption import accepts
 from adoption.base import Refused
 from adoption.parity import current_parity
 
 REASON = "not used by any page of the converted site (site-studio 0.11.0 publishes only the media pages use)"
+NEVER_SERVED_WHY = "never served: GitHub Pages' Jekyll excluded it"
 LIST_CAP = 12
 WHAT_TAIL = " (released at apply unless kept)"
 Measured = namedtuple("Measured", "local rows")
@@ -105,33 +113,54 @@ def rows_for(plan):
     return [r for r in parity.get("release") or () if r["source"] not in held]
 
 
-def record_files(tree, files, plan):
+def never_served(plan):
+    """[output path] a hand-made basis (plan schema 8) holds that Jekyll never served and the copy left out, less the private files, which no build publishes."""
+    return [p for p in ((plan.get("basis") or {}).get("notCopied") or ()) if not addresses.private_path(p)]
+
+
+def record_files(tree, files, plan, produced=()):
     """`{path: bytes}` of the two files the release changes in the converted tree `files` ({path: bytes}): `.site-studio/addresses.json` (the BASIS record `tree` holds plus
-    one row per address `rows_for(plan)` names) and `site/site.json` (written at the schema that record needs). `{}` when there is nothing to record. The one function
-    `wouldwrite.snapshot` and `apply.stage` both call. Raises Refused for a tree whose record cannot be written, naming why and the ways out."""
+    one row per address `rows_for(plan)` names, and one per `never_served(plan)`, less the entries of the basis record that `produced` (the output paths the converted build
+    makes) serves again) and `site/site.json` (written at the schema that record needs). `{}` when there is nothing to record. The one function `wouldwrite.snapshot` and
+    `apply.stage` both call. Raises Refused for a tree whose record cannot be written, naming why and the ways out."""
     rows = rows_for(plan)
-    if not rows:
+    drops = [(r["path"], REASON) for r in rows] + [(p, NEVER_SERVED_WHY) for p in never_served(plan)]
+    try:
+        before = addresses.parse(tree.read(addresses.RECORD_REL).decode("utf-8")) if tree.exists(addresses.RECORD_REL) else addresses.empty()
+    except addresses.AddressError as e:
+        raise Refused(str(e))
+    again = set(produced or ())
+    ending = sorted(d["path"] for d in before["dropped"] if d["path"] in again)
+    if not drops and not ending:
         return {}
     raw = files.get("site/site.json")
     if raw is None:
         raise Refused("the converted tree has no site/site.json, so the released addresses cannot be recorded; run `adopt.py check`")
     try:
-        before = addresses.parse(tree.read(addresses.RECORD_REL).decode("utf-8")) if tree.exists(addresses.RECORD_REL) else addresses.empty()
         probs = partblocks.part_collision_problems(files)
-        if probs:
+        if probs and drops:
             raise Refused("%d address(es) are released and recording them needs site.json at schema 4, where %s; rename that part, or keep the files with "
-                          "`adopt.py setting publishMedia <repo path>`" % (len(rows), probs[0].line()))
-        text, site_json = drop.record(files, model.parse_text(raw.decode("utf-8")), [r["path"] for r in rows], REASON, before, verify=False)
+                          "`adopt.py setting publishMedia <repo path>`" % (len(drops), probs[0].line()))
+        after = addresses.merge(before, dropped=drops, undo=ending)
+        if after == before:
+            return {}
+        text = addresses.dump(after)
+        site_json = addresses.site_json_text(model.parse_text(raw.decode("utf-8")), files, text)
     except addresses.AddressError as e:
         raise Refused(str(e))
-    return {} if text is None else {addresses.RECORD_REL: text.encode("utf-8"), "site/site.json": site_json.encode("utf-8")}
+    return {addresses.RECORD_REL: text.encode("utf-8"), "site/site.json": site_json.encode("utf-8")}
 
 
 def change_lines(released, plan):
-    """The line `apply` adds to the commit message and the change list when `record_files` returned something (`released`): how many addresses the record now releases, and
-    the way to keep one. [] when there is nothing to record."""
+    """The lines `apply` adds to the commit message and the change list when `record_files` returned something (`released`): how many addresses the record now releases, and
+    the way to keep one; and, for a hand-made basis, how many it records as never served. [] when there is nothing to record."""
     if not released:
         return []
-    n = len(rows_for(plan))
-    return ["%s: %d published address%s released, because no page of the converted site uses the file (the publish ask lists each one; to keep one: `adopt.py setting publishMedia "
-            "<repo path>`)" % (addresses.RECORD_REL, n, "" if n == 1 else "es")]
+    out, n, m = [], len(rows_for(plan)), len(never_served(plan))
+    if n:
+        out.append("%s: %d published address%s released, because no page of the converted site uses the file (the publish ask lists each one; to keep one: `adopt.py setting "
+                   "publishMedia <repo path>`)" % (addresses.RECORD_REL, n, "" if n == 1 else "es"))
+    if m:
+        out.append("%s: %d address%s recorded as never served (GitHub Pages' Jekyll excluded them, so no visitor could reach them and the publish asks about none)"
+                   % (addresses.RECORD_REL, m, "" if m == 1 else "es"))
+    return out

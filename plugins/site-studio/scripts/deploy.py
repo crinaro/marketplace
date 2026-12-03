@@ -117,6 +117,11 @@ THE ADDRESS GUARD (template-fidelity step 1.6, design section 8 A1; `addresses.p
   (a person's cause, `publish/release`), naming every address, the `deploy.py drop` line in full and `publishMedia` as the way to keep one; one message holds
   it and any other missing path, which refuses as before. `--preflight OUT --left-out FILE` is adopt's input (a JSON object {output path: repo path}): with it the
   same address is the cause `publish/release`, in adopt's words, and without it every missing path is `publish/address` as in 0.10.0.
+  0.12.0 (dev 1107): a release stands for ONE withdrawal. `guard_addresses` first asks `addresses.reserved(build, record)`: a recorded release the build SERVES
+  AGAIN (a page names the file, or `publishMedia` lists it) stops the publish with a `ReserveAsk` (a person's cause, `publish/reserve`, rc 1, nothing staged)
+  naming each address and `deploy.py drop --undo <path>...`, which removes the entries and commits the record (no `site.json` rewrite, no `--reason`). Without it a
+  later withdrawal of that file would publish with no ask. `--preflight` raises the same row as `publish/reserve`. `--confirm` is refused on Windows with the
+  one line of `_windows.publish_refusal_rc` (UNVERIFIED there until probe `windows_probe.py` runs on a real machine).
   THE MARKUP-ONLY RE-CHECK (R2-12). `check_adopt_record` hands back a MARKUP-ONLY record, and `prepare` re-runs
   `parity_classes.recheck` for its tokens against the build it has just made (so it needs `out_dir`): any token a
   stylesheet or script now names, any attribute selector or `attr(` now present, any off-origin stylesheet or script
@@ -133,7 +138,8 @@ easy to mistake for one never asked prints `{"v": 1, "ran": "staging"}`; the las
 repo and with no git hook run, the build is staged with `git add` and the index written as a tree (no commit, so no identity), and a tree that
 is not the build (a global ignore rule, a clean filter, a line-ending setting) is the `publish/staging` cause, a person's and never filed. A
 reader that stops waiting keeps the rows already printed. The causes, each from a plugin enumeration and never the site's text:
-`publish/gate/<family>` (check_site's findings), `publish/address` (the guard), `publish/pages-workflow` (C4/C5, a
+`publish/gate/<family>` (check_site's findings), `publish/address` (the guard), `publish/reserve` (a release the build serves again, a person's
+cause), `publish/pages-workflow` (C4/C5, a
 person cause), `publish/serves-dev-repo` (the DEV repo itself serves Pages, a person cause) and `env/public-target`
 (no publicRepo, V1, V3, a V2 refusal: blocking, never filed). `state` is `blocks` or `not-checked`; ONLY a network
 or `gh` that cannot answer (gh missing or not logged in, a timeout, an unreachable public repo) reads
@@ -154,10 +160,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
+import _windows  # noqa: E402
 import platform_check  # noqa: E402
 from deploying.confirm import run_confirm  # noqa: E402
 from deploying.constants import EXIT_RED  # noqa: E402
-from deploying.drop import run_drop  # noqa: E402
+from deploying.drop import run_drop, run_undo  # noqa: E402
 from deploying.dryrun import run_dry  # noqa: E402
 from deploying.gitrun import DeployError  # noqa: E402
 from deploying.preflight import read_left_out, run_preflight  # noqa: E402
@@ -167,11 +174,18 @@ from reviews.basics import ReviewError  # noqa: E402
 def drop_main(argv):
     ap = argparse.ArgumentParser(prog="deploy.py drop", allow_abbrev=False,
                                  description="Release published addresses on purpose; publishes nothing.")
-    ap.add_argument("paths", nargs="+", metavar="PATH", help="an output path the live site serves today")
-    ap.add_argument("--reason", required=True, help="one line: why the address is released")
+    ap.add_argument("paths", nargs="+", metavar="PATH", help="an output path the live site serves today (with --undo: one a release names)")
+    ap.add_argument("--reason", default=None, help="one line: why the address is released (required, and not allowed with --undo)")
+    ap.add_argument("--undo", action="store_true", help="end the release of each PATH, because the build serves it again (publish/reserve)")
     ap.add_argument("--repo", default=".", help="the dev repo (default: the current folder)")
     args = ap.parse_args(argv)
+    if args.undo and args.reason is not None:
+        ap.error("--undo takes no --reason: it ends a release, it does not state one")
+    if not args.undo and args.reason is None:
+        ap.error("the following arguments are required: --reason")
     try:
+        if args.undo:
+            return run_undo(args.repo, args.paths)
         return run_drop(args.repo, args.paths, args.reason)
     except DeployError as e:
         print("drop refused: %s" % e)
@@ -217,6 +231,10 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
         ap.error("--confirm needs the commit message as the last argument")
     if args.dry_run and args.message:
         ap.error("--dry-run takes no message")
+    if args.confirm is not None:                 # a public write: refused on Windows with the one line (dev 843, ruling W2 a.1), before anything is read
+        rc = _windows.publish_refusal_rc("publishing (deploy.py --confirm)")
+        if rc is not None:
+            return rc
     try:
         if args.preflight is not None:
             return run_preflight(args.preflight, args.repo, args.tree, public_url, dev_origin,

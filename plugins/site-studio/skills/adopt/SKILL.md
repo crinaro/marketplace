@@ -97,7 +97,54 @@ it found in what it would write, all at once, each marked `apply fixes this` or 
 - **The repo must be one adopt can read:** `site/site.json` exists and carries `name`,
   `siteTitle` and `publicRepo`. Anything else (another site generator, no `site/site.json`, a
   `site.json` without those keys) is refused with a pointer to `/site-studio:setup`; say so and
-  stop. A `site.json` that already has `schema` and `engine` is refused as already converted.
+  stop. A hand-made GitHub Pages repo with no builder is not that case: it is taken by
+  `adopt.py hand-made` (the next section). A `site.json` that already has `schema` and `engine` is
+  refused as already converted.
+
+## 0. The ladder, and a hand-made GitHub Pages site (0.12.0)
+
+**Publishing is the last rung.** The person climbs: `adopt.py preview` (the converted site on this
+computer's `127.0.0.1`, from a scratch folder; it writes nothing in the repo and publishes nothing),
+then the looks (`adopt.py setting`, measured by `parity`), then `adopt.py check`, and only then `apply`.
+Until `apply`, the person's own builder, or their own hand pushes, stays the publisher, because nothing
+is converted. `preview` takes `--seconds N` (stop after N seconds; without it, until interrupted). Tell
+the person which rung they are on and that the next one is theirs to take.
+
+**A hand-made site.** A site that is plain files on GitHub Pages has no `site/site.json` and no builder.
+`/site-studio:setup`'s Step 0 sends the person here when `repos.py existing-site` exits 5. This is new in
+0.12.0 and checked here only against a stand-in server for GitHub Pages: say so, and ask the person to
+read the parity result, not take it on trust.
+
+1. **A new private dev repo.** The person makes an empty private repo named `<name>-dev` and opens this
+   session in it. Setup does not make it, because setup would also make the public repo, which exists.
+   Give them the one line to run themselves: `gh repo create <owner>/<name>-dev --private --clone`.
+   Adopt runs in that new, empty repo, never in the public one; the public repo is not written to.
+2. `adopt.py hand-made <owner>/<name>` reads the Pages configuration and the public repo's `main`
+   (reads only), refuses what site-studio cannot reproduce, copies what a visitor is served into
+   `site/src/`, commits that, and writes the plan at schema 8 with a `basis`. It pushes nothing and
+   writes no `site.json`. **A refusal lists every reason, each naming the file and what to do**: read
+   them all to the person; they fix them in their own repo, push, and run it again in a new dev repo.
+   It names each file it did not copy because GitHub Pages never served it (`_drafts/`, `.github/`).
+   A site published from a workflow, or from a branch other than `main` at the root, is refused with why.
+3. `adopt.py preview`, then `adopt.py parity`. For this repo `parity` fetches the LIVE site, address by
+   address, and compares it with the plugin's build of the copy. Read the first line to the person:
+   - `SAME WITH ADDITIONS`: every address is the same, plus what the plugin adds. It is **never
+     EQUAL**: say what it adds (`.nojekyll`, `robots.txt`, `sitemap.xml`, and canonical and social tags
+     in a page's head, which a visitor does not see).
+   - `DIFFERENT`: the live site and the build disagree. Read each row (the first differing line). `apply`
+     is refused until they agree; the fix is in the person's source, not a decision to accept.
+   - `NOT CHECKED`: an address could not be asked, or GitHub's latest Pages build is not the commit the
+     copy was read from. Wait for the build, or run `hand-made` again in a new repo to read `main` as it is.
+     It is never a pass. `parity --accept` does not apply to a hand-made site.
+4. `adopt.py check` runs the plugin's own publish checks over the converted files; the person fixes what
+   it lists in `site/src/`, commits, and runs `parity` again.
+5. `adopt.py apply --dry-run`, then `adopt.py apply` once `parity` is green. `apply` refuses while it is
+   not. It commits `site/site.json` and the record of the addresses no visitor could reach, **publishes
+   nothing**, and prints `adopt completed (hand-made)`. Tell the person plainly: **their own pushes to
+   the public repo still publish it until they run `/site-studio:publish`**, which asks first.
+
+On Windows `apply` (without `--dry-run`), `report --file` and `parity --accept` print one refusal line and
+exit 1 (publishing and the browser are UNVERIFIED there); `preview`, `check` and `hand-made` work.
 
 ## 1. Inventory: match by what each file does
 

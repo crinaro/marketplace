@@ -45,6 +45,7 @@ import tarfile
 from collections import namedtuple
 from urllib.parse import urlsplit
 
+import _windows  # noqa: E402
 import report_issue  # noqa: E402
 
 from adoption.base import PARITY_RECORD_REL, PLAN_REL, PlanError, RECORD_SCHEMA, Refused, git, gitt  # noqa: F401 (PLAN_REL: read here by name)
@@ -214,8 +215,16 @@ for (const k of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFile
 """
 
 
+def system_dirs():
+    """The system folders the local builder's scrubbed PATH keeps after node's own: `/usr/bin` and `/bin`, and on Windows `%SystemRoot%\\System32` (dev 843, W2;
+    UNVERIFIED there: `_windows.py` says why). Read at call time, so a test that patches `_windows.is_windows` is seen."""
+    if _windows.is_windows():
+        return [os.path.join(os.environ.get("SystemRoot") or "C:\\Windows", "System32")]
+    return ["/usr/bin", "/bin"]
+
+
 def scrubbed_env(scratch, node_path):
-    return {"PATH": os.path.dirname(node_path) + os.pathsep + "/usr/bin" + os.pathsep + "/bin",
+    return {"PATH": os.pathsep.join([os.path.dirname(node_path)] + system_dirs()),
             "HOME": scratch, "TMPDIR": scratch, "TZ": "UTC", "LC_ALL": "C", "LANG": "C",
             "NODE_OPTIONS": "", "NO_COLOR": "1"}
 

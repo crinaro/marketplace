@@ -4,6 +4,8 @@ they cannot drift."""
 
 import json
 import urllib.parse
+
+from _mediaplace import CARD_EXTS
 from configschema.configkeys import (
     BUDGET_DEFAULTS,
     CANON_ORDER,
@@ -20,6 +22,7 @@ from configschema.configkeys import (
     V7_TOP_KEYS,
     V10_TOP_KEYS,
     V11_TOP_KEYS,
+    V12_TOP_KEYS,
     V9_TOP_KEYS,
     _DOMAIN_RE,
     _REPO_RE,
@@ -50,7 +53,7 @@ from configschema.valuecheck import (
     _str,
     _str_list,
 )
-from configschema.workcheck import _portfolio_check, _resume_check, labels_nonempty
+from configschema.workcheck import _portfolio_check, _resume_check, labels_nonempty, needs_schema_12
 import github_url
 
 
@@ -87,6 +90,7 @@ class SiteConfig(object):
         self.images = d.get("images", {})
         self.sitemap = d.get("sitemap")
         self.publishMedia = d.get("publishMedia", [])
+        self.portfolioAttribute = d.get("portfolioAttribute", False)
 
     def to_dict(self):
         """The config as a plain dict that `parse_data` reads back. A schema-2 key appears only when
@@ -133,6 +137,8 @@ class SiteConfig(object):
             d["sitemap"] = self.sitemap
         if self.publishMedia:
             d["publishMedia"] = list(self.publishMedia)
+        if self.portfolioAttribute:
+            d["portfolioAttribute"] = True
         return d
 
     def effective_budgets(self):
@@ -182,15 +188,26 @@ def needs_schema_11(where, have):
                            fix="set \"schema\": 11 in site/site.json (a save by site-studio does this)")
 
 
+def _portfolio_attribute_check(raw, col):
+    """`portfolioAttribute` (schema 12): `true`, or absent. `false` is refused: the key is never written off (the default is no key)."""
+    if raw is True:
+        return True
+    col.add("site.json: 'portfolioAttribute' must be true (leave the key out to leave the attribute off), got %s" % _shown(repr(raw)),
+            "portfolioAttribute", _shown(repr(raw)), "true", "set portfolioAttribute to true, or remove the key")
+    return False
+
+
 def publish_media_shape(path):
     """True when `path` is a file of one of the media folders `publishMedia` may name (`configkeys.PUBLISH_MEDIA_FOLDERS`): a piece's,
-    the home page's, the about page's, a reference's (a piece-shaped path under `content/references/`) or the shared `content/media/`.
+    the home page's, the about page's, a reference's (a piece-shaped path under `content/references/`, or any picture of a card's kind in a reference's folder) or the shared `content/media/`.
     Every segment is a name: no empty segment, no `.` or `..`."""
     parts = path.split("/")
     if len(parts) < 3 or parts[0] != "content" or any(seg in ("", ".", "..") for seg in parts):
         return False
     if parts[1] == "media":
         return True
+    if parts[1] == "references" and len(parts) >= 4 and parts[-1].lower().endswith(CARD_EXTS):
+        return True       # 0.12.0 (dev 1108): every card `ref.card_path` can resolve (the `card.<ext>` beside reference.json in any case, an `image` file of the folder or a sub-folder), so a withheld card can always be kept
     if parts[1] in ("home", "about") and parts[2] == "media":
         return len(parts) >= 4
     return len(parts) >= 5 and parts[3] == "media"
@@ -257,9 +274,12 @@ def _check(data):
         return col.problems, None
     for k in data:
         if (k not in KEY_ORDER and k not in V2_TOP_KEYS and k not in V4_TOP_KEYS and k not in V6_TOP_KEYS
-                and k not in V7_TOP_KEYS and k not in V9_TOP_KEYS and k not in V10_TOP_KEYS and k not in V11_TOP_KEYS):
+                and k not in V7_TOP_KEYS and k not in V9_TOP_KEYS and k not in V10_TOP_KEYS and k not in V11_TOP_KEYS
+                and k not in V12_TOP_KEYS):
             col.add("site.json: unknown key '%s'" % k, k, "unknown key", "one of: " + ", ".join(CANON_ORDER),
                     "remove '%s'" % k)
+        elif k in V12_TOP_KEYS and schema < 12:
+            col.problems.append(needs_schema_12(k, schema).problem)
         elif k in V11_TOP_KEYS and schema < 11:
             col.problems.append(needs_schema_11(k, schema).problem)
         elif k in V10_TOP_KEYS and schema < 10:
@@ -353,6 +373,8 @@ def _check(data):
         listed = _publish_media_check(data["publishMedia"], col)
         if listed:
             d["publishMedia"] = listed
+    if schema >= 12 and "portfolioAttribute" in data and _portfolio_attribute_check(data["portfolioAttribute"], col):
+        d["portfolioAttribute"] = True
     d["resume"] = _resume_check(data.get("resume"), col, schema)
     d["budgets"] = _budgets_check(data.get("budgets", {}), col, schema)
     if col.problems:

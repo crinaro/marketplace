@@ -65,7 +65,8 @@ import re
 import looks
 from lookgrammar import named as looknamed
 from lookgrammar.errors import LookError
-from configschema.configkeys import WORK_KEYS, V3_PAGE_KEYS, V4_PAGE_KEYS, V9_REFERENCE_KEYS
+from configschema.configkeys import (WORK_KEYS, V3_PAGE_KEYS, V4_PAGE_KEYS, V9_REFERENCE_KEYS, V12_PAGE_KEYS, PIECE_VIEWS,
+                                      SUPPLIED_VALUES)
 from configschema.diagnostics import SiteConfigError
 from configschema.pagesettings import page_settings_problems
 from configschema.workcheck import validate_portfolio_settings, labels_nonempty
@@ -82,6 +83,7 @@ from contentmodel.grammar import _INLINE, _HEADING, _ULI, _OLI, _REFLINE, _IMGLI
 from contentmodel.blockbase import _BlockBase
 from contentmodel.blockkinds import _BlockKinds
 from contentmodel import referencelayout
+from contentmodel import details as detailmodel
 
 # The value of `video-embed.wrap`'s open slot `title` (design-adopt-parity-2 section 4.8): a bare video line's caption
 # when it has one, else this word. Probe P-V (where a video's caption is written) was answered `default`, so 0.6.0 reads
@@ -120,10 +122,11 @@ def _load_portfolio_head(name, files, cfg, folder, page_path):
         # The page keys this schema reads: schema 3's, and at schema 4 `mapMask`. Below 4 a `mapMask` is an unknown key (refused
         # by `_check_keys`), so a tree an earlier release accepted reads exactly as it did (design-template-fidelity 3.2).
         page_keys = V3_PAGE_KEYS + (V4_PAGE_KEYS if cfg.schema >= 4 else ())
-        _check_keys(meta, PORTFOLIO_PAGE_KEYS + WORK_KEYS + (page_keys if cfg.schema >= 3 else ()), page_path)
+        v12_keys = V12_PAGE_KEYS if cfg.schema >= 12 else ()          # `pieceView` (D2): read here, never by `page_settings_problems`
+        _check_keys(meta, PORTFOLIO_PAGE_KEYS + WORK_KEYS + (page_keys if cfg.schema >= 3 else ()) + v12_keys, page_path)
         if "title" in meta:
             title = _need_str(meta, "title", page_path)
-        overrides = dict((k, v) for k, v in meta.items() if k != "title" and k not in page_keys)
+        overrides = dict((k, v) for k, v in meta.items() if k != "title" and k not in page_keys and k not in v12_keys)
         v3 = dict((k, meta[k]) for k in page_keys if k in meta)
         try:
             if name == "work":
@@ -147,6 +150,12 @@ def _load_portfolio_head(name, files, cfg, folder, page_path):
         raise ContentError("; ".join(p.message for p in probs), path=page_path, lineno=_key_line(page_text, v3, probs),
                            fix="fix the key named above: %s" % probs[0].fix)
     settings.update(page_settings)
+    if "pieceView" in meta and cfg.schema >= 12:
+        if meta["pieceView"] not in PIECE_VIEWS:
+            raise ContentError("%s: 'pieceView' must be %s" % (page_path, " or ".join('"%s"' % v for v in PIECE_VIEWS)), path=page_path,
+                               lineno=_key_line(page_text, {"pieceView": 0}, None, "pieceView"),
+                               fix="set pieceView to \"hero\" or \"single\", or remove it for the plain piece page")
+        settings["pieceView"] = meta["pieceView"]            # stored only when the person set it, so a schema-11 settings dict is what it was
     if settings["view"] == "page" and "site/src/%s/index.html" % name not in files:
         raise ContentError("%s: view is \"page\", so the portfolio's index is your own page, and "
                            "site/src/%s/index.html is not there" % (page_path, name), path=page_path,
@@ -201,6 +210,9 @@ def _load_reference(name, files, paths, schema=3):
         if k in data and not isinstance(data[k], str) and k not in V9_REFERENCE_KEYS:    # the schema-9 keys' faults are `referencelayout`'s: none drops the reference
             raise ContentError("%s: '%s' must be a string" % (rj, k), path=rj,
                                fix="write the value as text")
+    if "supplied" in data and data["supplied"] not in SUPPLIED_VALUES:      # schema 12 (I3): `reference_keys` refuses the key below it
+        raise ContentError("%s: 'supplied' must be %s" % (rj, " or ".join('"%s"' % v for v in SUPPLIED_VALUES)), path=rj,
+                           fix="write supplied as \"screenshot\" or \"export\" (what the person supplied), or remove it")
     if "role" in data and ("\n" in data["role"] or not data["role"].strip()):
         raise ContentError("%s: 'role' must be one line of text" % rj, path=rj,
                            fix="write role as one line, such as what you did on the project")
@@ -267,8 +279,12 @@ def load_content(files, cfg, drafts=False, check_resume_pdf=False, collect=None)
             if piece is None:
                 continue
             pf.pieces.append(piece)
+            piece.details = []                      # schema 12 (D1): the detail pages the build prints, in order; none below 12
+            if cfg.schema >= 12:
+                piece.details = _unit(collect, detailmodel.load, piece, files, drafts) or []
             for mp in slugs[slug]:
-                if mp in media_paths and mp.startswith(piece.folder + "/media/"):
+                if mp in media_paths and (mp.startswith(piece.folder + "/media/")
+                                          or any(mp.startswith(d.folder + "/media/") for d in piece.details)):
                     c.media[mp] = mp[len("content/"):]
         pf.pieces = sorted(sorted(pf.pieces, key=lambda x: x.slug), key=lambda x: x.date or "",
                            reverse=True)
@@ -315,7 +331,46 @@ def load_content(files, cfg, drafts=False, check_resume_pdf=False, collect=None)
     # ---- resume
     if cfg.resume is not None:
         _unit(collect, _load_resume, files, cfg, check_resume_pdf, c)
+    if cfg.schema >= 12:
+        _check_resume_links(c, cfg, collect)
     return c
+
+
+def _check_resume_links(c, cfg, collect):
+    """Schema 12 (R1, dev 878): the resume's entries, and each piece's `resume: <id>` resolved against them. A heading id used twice is refused; a `resume:`
+    that names no entry (or a derived slug that names several) is refused naming the piece and listing the entries. Sets `c.resume_entries` (the
+    entries, [] without a resume) and `piece.resume_entry` (the entry a piece belongs to, else None). Nothing here runs below schema 12."""
+    c.resume_entries = []
+    where = c.resume.source if c.resume is not None else (cfg.resume or {}).get("path", "content/resume/resume.md")
+    faults = []
+    if c.resume is not None:
+        try:
+            c.resume_entries = resume_entries(c.resume.body, c.resume.source, c.resume.first_line, cfg.schema)
+            detailmodel.check_unique(c.resume_entries, c.resume.source)
+        except ContentError as e:
+            faults.append(e)
+            c.resume_entries = []
+    for pf in c.portfolios:
+        for piece in pf.pieces:
+            piece.resume_entry = None
+            if "resume" not in piece.meta:
+                continue
+            key = piece.meta["resume"]
+            if not isinstance(key, str) or not key.strip() or re.search(r"\s", key.strip()):
+                faults.append(ContentError("%s: front matter 'resume' must be the id of one resume entry, one word" % piece.source, path=piece.source,
+                                           fix="write resume as an entry's id, such as resume: t-studio-2 (a heading's {#id}, or its slug)"))
+            elif c.resume is None:
+                faults.append(ContentError("%s: resume: %s names no resume entry; the site has no resume page" % (piece.source, key.strip()), path=piece.source,
+                                           fix="add the resume page, or remove resume from this piece"))
+            else:
+                try:
+                    piece.resume_entry = detailmodel.resolve(c.resume_entries, key.strip(), where, piece.source)
+                except ContentError as e:
+                    faults.append(e)
+    for fault in faults:
+        if collect is None:
+            raise fault
+        collect.append(fault)
 
 
 def render_inline(text, env, where):
@@ -351,6 +406,46 @@ class _Renderer(_BlockBase, _BlockKinds):
     one. What it keeps as literals is the Markdown renderer's own inline and block markup (a paragraph, a
     heading, a list, a quote's `<cite>`): it is the value of an `html` slot, produced here, never by a look."""
 
+    def __init__(self, env, where, grammar, plain, headings="shift"):
+        _BlockBase.__init__(self, env, where, grammar, plain, headings)
+        # Schema 12 (R1, dev 878): the RESUME page's env supplies `heading_ids` (`wanted`: the ids a piece's `resume:` names; `pieces_html(id)`: the
+        # `resume-pieces` markup of one entry). With none, a heading is what it always was, and a trailing `{#id}` is text.
+        self.heading_ids = getattr(env, "heading_ids", None) if grammar >= 12 else None
+        self.open_entries = []      # [(depth, id)]: the entries whose pieces wait for the entry's own block to end
+        self.nest = 0               # > 0 inside a container block: no heading there is a resume entry
+
+    def fence(self, frag, i, kind, out):
+        self.nest += 1
+        try:
+            return _BlockBase.fence(self, frag, i, kind, out)
+        finally:
+            self.nest -= 1
+
+    def close_entries(self, depth):
+        """The `resume-pieces` markup of every open entry whose heading is `depth` hashes deep or deeper, deepest first: the entry's block ends where a
+        heading of the same or a higher level begins (`depth` 0 closes all, at the end of the body)."""
+        out = []
+        while self.open_entries and self.open_entries[-1][0] >= depth:
+            out.append(self.heading_ids.pieces_html(self.open_entries.pop()[1]))
+        return out
+
+    def entry(self, depth, text):
+        """(heading text, the id to print or None, the markup of entries that end here) for a heading `depth` hashes deep. Inactive (the text as given, no
+        id, nothing closed) unless the env supplies `heading_ids` and the heading is outside every container block. Active: a trailing `{#id}` is stripped
+        and is the id; else the id is the slug Pandoc derives, printed only when a piece's `resume:` names it. An entry with pieces opens its list."""
+        ids = self.heading_ids
+        if ids is None or self.nest:
+            return text, None, []
+        closed = self.close_entries(depth)
+        text, explicit = detailmodel.split_id(text)
+        ident = explicit
+        if ident is None:
+            derived = detailmodel.derive_id(text)
+            ident = derived if derived in ids.wanted else None
+        if ident and ids.pieces_html(ident):
+            self.open_entries.append((depth, ident))
+        return text, ident, closed
+
     def blocks(self, frag):
         lines, nums = frag.lines, frag.nums
         g3 = self.grammar >= 3
@@ -370,7 +465,9 @@ class _Renderer(_BlockBase, _BlockKinds):
             m = _HEADING.match(line)
             if m:
                 level = self.heading_level(m.group(1))
-                out.append("<h%d>%s</h%d>" % (level, render_inline(m.group(2), env, where), level))
+                text, ident, closed = self.entry(len(m.group(1)), m.group(2))
+                out.extend(closed)
+                out.append("<h%d%s>%s</h%d>" % (level, (' id="%s"' % esc(ident)) if ident else "", render_inline(text, env, where), level))
                 i += 1
                 continue
             if _HR.match(line.strip()):
@@ -438,9 +535,11 @@ class _Renderer(_BlockBase, _BlockKinds):
 
     def card(self, heading, body, n):
         """One role card: `Role · Organisation` heading text, or just a role when it holds no separator."""
+        heading, ident, closed = self.entry(3, heading)          # schema 12 (R1): a card is a depth-3 entry; its id is an empty anchor before it
         role, sep, org = heading.partition(CARD_SEPARATOR)
         html_body = "\n".join(self.blocks(body))
-        prefix = self.assets("resume-role")
+        prefix = "\n".join(closed + [self.r("resume-role", "anchor", {"id": ident}, n)] if ident else closed) + ("\n" if closed or ident else "")
+        prefix += self.assets("resume-role")
         if sep and role.strip() and org.strip():
             return prefix + self.r("resume-role", "wrap", {
                 "role": render_inline(role.strip(), self.env, self.where),
@@ -468,7 +567,29 @@ def render_fragment(frag, env, where, grammar=3, headings="shift", cards=False):
         raise ValueError("role cards are read from grammar 4 (resume.layout is a schema-4 key); set the site to schema 4 "
                          "to use them")
     r = _Renderer(env, where, grammar, frag.plain, headings)
-    return "\n".join(r.card_blocks(frag) if cards else r.blocks(frag))
+    out = r.card_blocks(frag) if cards else r.blocks(frag)
+    return "\n".join(out + r.close_entries(0))       # schema 12: an entry still open at the end of the body ends there
+
+
+def resume_entries(body, where, first_line=1, grammar=12):
+    """The headings of a resume body that are entries (R1, schema 12), in order, as `details.Entry`: the heading's level, its text with a trailing `{#id}`
+    taken off, that explicit id (or None), the slug Pandoc derives from the text, and its file line. A heading inside a container block, or on a
+    line the grammar keeps plain, is not an entry; the renderer reads the same ones (`_Renderer.entry`)."""
+    frag = _fragment(body, first_line, grammar)
+    r = _Renderer(None, where, grammar, frag.plain)
+    lines, nums = frag.lines, frag.nums
+    out, i = [], 0
+    while i < len(lines):
+        kind = None if nums[i] in frag.plain else _lead_kind(lines[i])
+        if kind == "container":
+            i = r.find_close(frag, i, _OPEN.match(lines[i].rstrip()).group(1)) + 1
+            continue
+        m = _HEADING.match(lines[i]) if kind is None and nums[i] not in frag.plain else None
+        if m:
+            text, explicit = detailmodel.split_id(m.group(2))
+            out.append(detailmodel.Entry(len(m.group(1)), text, explicit, detailmodel.derive_id(text), nums[i]))
+        i += 1
+    return out
 
 
 def render_fragment_blocks(frag, env, where, grammar=4):

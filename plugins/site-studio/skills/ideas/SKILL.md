@@ -27,6 +27,12 @@ Each brief names the dev repo's root, the scripts directory (`${CLAUDE_PLUGIN_RO
 expanded) and that advisor's own REQUIRES from its definition. Pass on any constraint the person
 said in this session that is not yet in `decisions/`.
 
+**The site's addendum for `brand-advisor` (dev #1010).** `brand-advisor` has no shell, so you run it for it: before you
+dispatch it, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/addendum.py" brand-advisor` from the dev repo, and paste what it
+printed, verbatim, into that brief under the heading `## Site addendum (addendum.py brand-advisor)`. If it printed
+nothing, write `nothing printed` under the heading. If it printed one line starting `site-studio: addendum`, paste that
+line the same way and tell the person. The other two advisors run it themselves.
+
 ## 3. Put the options in front of the person
 
 Read each advisor's file. Give two or three options in all, not three per advisor: what changes,

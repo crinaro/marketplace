@@ -1,0 +1,27 @@
+# site-studio .gitattributes (dev #843, W2): the plugin checkout keeps text LF. Writing the same lines into a person's dev repo is NOT BUILT.
+# On Windows git can check text files out with CRLF line endings, which makes a preview differ from a publish by line endings alone.
+# `text=auto eol=lf` keeps every text file LF in the working tree; the globs below keep a binary file out of that rule.
+# UNVERIFIED on Windows until `windows_probe.py` row line-endings runs there; the maintainers gitattributes test checks that every binary
+# file tracked under this plugin matches one of these globs.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.heic binary
+*.heif binary
+*.tif binary
+*.tiff binary
+*.bmp binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp4 binary
+*.mov binary
+*.webm binary
+*.zip binary

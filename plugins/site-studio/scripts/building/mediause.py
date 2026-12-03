@@ -7,7 +7,9 @@ also calls (`sitechecks.refs.referenced`, with its `exempt` and `kept_copy`), so
 publishes is one the `reachable` family accepts, and a file it withholds is one `reachable` would have refused.
 
 What is judged: the `media_out` files (a piece's, the home's, the about page's, the shared `content/media/`, each at the address `mediaPaths`
-gives it) and the size copies of a reference card that a page printed (`references/<name>/media/`). A file is kept when
+gives it) and, for a reference a page used, its card and the card's size copies (`references/<name>/`; the card itself since 0.12.0, dev 1108: a look
+that omits the image on every surface leaves a used reference's card named by no page, and it is withheld like any unused file, with the usual
+release ask when the public site served it). A file is kept when
 
   - a page, stylesheet, carried page or kept svg references it (`refs.referenced`, the build's own `site_url` as the base);
   - it is exempt from `reachable` without a reference (`refs.exempt`: a root file, an icon, a font licence beside a font that is itself kept);
@@ -60,12 +62,16 @@ class _MediaUse(object):
     """The withhold step of `_Builder`."""
 
     def media_candidates(self):
-        """{output path: repo path} of every media file this build added and may withhold: the `media_out` files and, for each reference a
-        page printed, its card's size copies (R2-m11 of the design: `references/<name>/media/` is the same class)."""
+        """{output path: repo path} of every media file this build added and may withhold: the `media_out` files and, for each used reference, its
+        card itself (0.12.0, dev 1108: a look can omit the image on every surface, so a used reference's card may be named by no page, and 0.11.0
+        published it anyway) and its card's size copies (R2-m11 of the design: `references/<name>/media/` is the same class)."""
         cands = dict((out, repo) for repo, out in self.media_out.items() if out in self.out)
         for name in sorted(self.used_refs):
             ref = self.model.references[name]
             if ref.card_path:
+                card = nfc(self._card_out(ref))
+                if card in self.out:
+                    cands[card] = ref.card_path
                 for repo, out in size_copies(ref, self.files, self.cfg).items():
                     if nfc(out) in self.out:
                         cands[nfc(out)] = repo

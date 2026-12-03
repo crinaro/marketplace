@@ -18,8 +18,11 @@ import looks
 from contentmodel import links, referencelayout
 from contentmodel.errors import ContentError
 
-from building import mediapaths, pictures, readsources, references
+from building import mediapaths, pictures, piecehead, readsources, references
 from building.constants import IMAGE_EXTS, SIZES_ATTR
+from configschema.configkeys import VIDEO_FILE_MAX
+
+LFS_POINTER = b"version https://git-lfs.github.com/spec/v1"[:42]      # the first line of a Git LFS pointer file (42 bytes)
 from building.imagesize import image_size
 from building.outcomes import BuildError
 from building.tokens import rel_link
@@ -166,13 +169,14 @@ class _MarkdownEnv(object):
         return found.get(source, {})
 
     # ---- markdown
-    def markdown(self, body, source, from_out, base_dir, first_line=1, headings=None, cards=False):
+    def markdown(self, body, source, from_out, base_dir, first_line=1, headings=None, cards=False, timeline=False):
         """The body as HTML. `headings` and `cards` are the resume's schema-4 settings (`resume.headings`,
         `resume.layout`), which the resume passes; every other body reads `blocks.headings` (schema 6: "as-written"
-        prints a heading at the level written; absent, "shift", the rule every earlier schema has) and no cards."""
+        prints a heading at the level written; absent, "shift", the rule every earlier schema has) and no cards.
+        `timeline` (schema 12, D2) is a detail page's `layout: timeline`: its `:::gallery` blocks print as one ordered sequence."""
         if headings is None:
             headings = self.cfg.blocks.get("headings", "shift")
-        env = self.md_env(source, from_out, base_dir)
+        env = self.md_env(source, from_out, base_dir, timeline)
         text = self.expand(body, from_out, source, escape=False)
         try:
             return C.render_markdown(text, env, source, grammar=self.grammar, first_line=first_line,
@@ -180,11 +184,16 @@ class _MarkdownEnv(object):
         except ContentError as e:
             raise BuildError(str(e), path=getattr(e, "path", None), lineno=getattr(e, "lineno", None), fix=getattr(e, "fix", None) or "fix the problem named above, then try again")
 
-    def md_env(self, source, from_out, base_dir):
+    def md_env(self, source, from_out, base_dir, timeline=False):
         """The environment a Markdown render reads images, references and plugin assets through."""
         builder = self
+        resume = self.model.resume
+        # schema 12 (R1): the resume page's own body reads heading ids and lists the pieces that belong to each entry; no other body does
+        ids = (piecehead.ResumeIds(builder, from_out) if (self.grammar >= 12 and resume is not None and source == resume.source) else None)
 
         class Env(object):
+            heading_ids = ids
+            gallery_timeline = bool(timeline)         # schema 12 (D2): a detail page's `layout: timeline`
             look = builder.look           # the markup every plugin block is filled from (content.py asks for it)
             # `blocks.headingLevel` (schema 4): the h-level of a heading inside a block; None leaves it to the page
             block_heading_level = builder.cfg.blocks.get("headingLevel")
@@ -233,6 +242,45 @@ class _MarkdownEnv(object):
                     return builder.img_tag(full, alt, from_out, construct=construct)
                 except BuildError as e:
                     raise ContentError(str(e), path=source, fix=getattr(e, "fix", None) or "fix the image")
+
+            def media_url(self, src, ln=None):
+                """The address (from this page) of a committed file of a media/ folder named by a relative path (schema 12, I4: a video file and its
+                poster), as `_img` resolves an image, and a ContentError for any other form. A file the build did not add is refused here too."""
+                seen = links.url_as_browser_reads(src)
+                if seen.startswith("/") or links.url_scheme(src) or "\\" in src:
+                    raise ContentError("%s: %r must be a relative path to a file in a media/ folder" % (source, src), path=source, lineno=ln,
+                                       fix="commit the file under media/ and name it as media/<file>")
+                full = posixpath.normpath(posixpath.join(base_dir, src))
+                if full not in builder.media_out:
+                    raise ContentError("%s: %r is not a file in a media/ folder" % (source, src), path=source, lineno=ln,
+                                       fix="commit the file in this page's media/ folder and name it as media/<file>")
+                return rel_link(from_out, builder.media_out[full])
+
+            def media_poster(self, src, ln=None):
+                """`media_url` for a video file's poster (schema 12, I4; dev 910): an image (`IMAGE_EXTS`) in this page's own `media/` folder. A PDF, another video
+                or a file of any other media folder (a `../` path into the shared `content/media/` or another piece) is refused naming the fix."""
+                url = self.media_url(src, ln)
+                full =posixpath.normpath(posixpath.join(base_dir, src))
+                if not full.startswith(posixpath.join(base_dir, "media") + "/"):
+                    raise ContentError("%s: the poster %r is not in this page's own media/ folder" % (source, src), path=source, lineno=ln,
+                                       fix="commit the poster in this page's media/ folder and name it as media/poster.jpg")
+                if not full.lower().endswith(IMAGE_EXTS):
+                    raise ContentError("%s: the poster %r is not an image (%s)" % (source, src, ", ".join(e.lstrip(".") for e in IMAGE_EXTS)), path=source, lineno=ln,
+                                       fix="name an image of this page's media/ folder as the poster, such as media/poster.jpg")
+                return url
+
+            def media_file(self, src, ln=None):
+                """`media_url` for a video file (schema 12, I4), with the file's own limits: 50 MiB (`configkeys.VIDEO_FILE_MAX`, Git's own warning
+                line, so the site stays well inside GitHub Pages' 1 GB) and never a Git LFS pointer (the build serves the file's bytes)."""
+                url = self.media_url(src, ln)
+                data = builder.files.get(posixpath.normpath(posixpath.join(base_dir, src)))
+                if data is not None and data[:42] == LFS_POINTER:
+                    raise ContentError("%s: %r is a Git LFS pointer, not the video" % (source, src), path=source, lineno=ln,
+                                       fix="commit the video itself (Git LFS is not used), or host it on a video service and link it")
+                if data is not None and len(data) > VIDEO_FILE_MAX:
+                    raise ContentError("%s: %r is %.1f MiB, over the %d MiB a site hosts itself" % (source, src, len(data) / 1048576.0, VIDEO_FILE_MAX // 1048576),
+                                       path=source, lineno=ln, fix="host it on a video service and link it")
+                return url
 
             def image(self, src, alt):
                 return self._img(src, alt, "image")

@@ -22,7 +22,9 @@
       "wrap": "<div class=\"ss-videos\">{{items}}</div>",
       "wrap-labelled": "<div class=\"ss-videos\" role=\"group\" aria-label=\"{{label}}\">{{items}}</div>",
       "item-poster": "<a class=\"ss-video\" href=\"{{url}}\" data-embed=\"{{embed}}\" rel=\"noopener\">{{image}}<span class=\"ss-play\" aria-hidden=\"true\"></span><span class=\"ss-video-title\">{{title}}</span></a>",
-      "item": "<a class=\"ss-video\" href=\"{{url}}\" data-embed=\"{{embed}}\" rel=\"noopener\"><span class=\"ss-video-title\">{{title}}</span><span class=\"ss-video-host\">{{host}}</span></a>"
+      "item": "<a class=\"ss-video\" href=\"{{url}}\" data-embed=\"{{embed}}\" rel=\"noopener\"><span class=\"ss-video-title\">{{title}}</span><span class=\"ss-video-host\">{{host}}</span></a>",
+      "item-file": "<video controls preload=\"metadata\" src=\"{{src}}\" aria-label=\"{{title}}\"></video>",
+      "item-file-poster": "<video controls preload=\"metadata\" src=\"{{src}}\" poster=\"{{poster}}\" aria-label=\"{{title}}\"></video>"
     },
     "carousel": {
       "wrap": "<div class=\"ss-carousel\" role=\"region\" aria-label=\"{{label}}\" tabindex=\"0\"><ul class=\"ss-track\">{{items}}</ul></div>",
@@ -73,7 +75,9 @@
       "wrap": "<article class=\"portfolio\"><h1>{{title}}</h1>{{tagline}}{{intro}}{{cards}}</article>"
     },
     "piece": {
-      "wrap": "<article class=\"piece\">{{back}}<h1>{{title}}</h1>{{roles}}{{teaser}}{{meta}}{{link}}{{body}}</article>"
+      "wrap": "<article class=\"piece\">{{back}}<h1>{{title}}</h1>{{roles}}{{teaser}}{{meta}}{{link}}{{body}}</article>",
+      "hero": "<article class=\"piece ss-piece-hero\">{{back}}<h1>{{title}}</h1>{{roles}}{{teaser}}{{meta}}{{link}}{{image}}{{details}}{{body}}{{resumeEntry}}</article>",
+      "single": "<article class=\"piece ss-piece-single\">{{back}}<h1>{{title}}</h1>{{roles}}{{teaser}}{{meta}}{{link}}{{image}}{{body}}{{firstDetail}}{{resumeEntry}}</article>"
     },
     "meta-list": {
       "wrap": "<dl class=\"meta\">{{items}}</dl>",
@@ -128,7 +132,8 @@
     },
     "resume-role": {
       "wrap": "<section class=\"ss-role\"><h3><span class=\"ss-role-title\">{{role}}</span> <span class=\"ss-role-org\">{{org}}</span></h3>{{body}}</section>",
-      "wrap-bare": "<section class=\"ss-role\"><h3><span class=\"ss-role-title\">{{role}}</span></h3>{{body}}</section>"
+      "wrap-bare": "<section class=\"ss-role\"><h3><span class=\"ss-role-title\">{{role}}</span></h3>{{body}}</section>",
+      "anchor": "<span id=\"{{id}}\"></span>"
     },
     "back-link": {
       "wrap": "<p class=\"ss-back\"><a href=\"{{url}}\">{{label}}</a></p>"
@@ -190,6 +195,31 @@
       "item": "<li><span class=\"ss-piece-role\">{{title}}</span>{{period}}</li>",
       "item-current": "<li class=\"ss-piece-role-current\"><span class=\"ss-piece-role\">{{title}}</span>{{period}}</li>",
       "period": "<span class=\"ss-piece-role-period\">{{text}}</span>"
+    },
+    "piece-details": {
+      "wrap": "<ol class=\"ss-piece-details\">{{items}}</ol>",
+      "item": "<li><a href=\"{{url}}\">{{title}}</a>{{summary}}</li>",
+      "summary": "<span class=\"ss-detail-summary\">{{text}}</span>",
+      "first": "<p class=\"ss-piece-first\"><a href=\"{{url}}\">{{title}}</a></p>"
+    },
+    "detail": {
+      "wrap": "<article class=\"detail\">{{back}}<h1>{{title}}</h1>{{summary}}{{body}}{{nav}}</article>",
+      "summary": "<p class=\"ss-detail-summary\">{{text}}</p>",
+      "nav": "<nav class=\"ss-detail-nav\">{{prev}}{{next}}</nav>",
+      "prev": "<a class=\"ss-detail-prev\" href=\"{{url}}\">{{title}}</a>",
+      "next": "<a class=\"ss-detail-next\" href=\"{{url}}\">{{title}}</a>"
+    },
+    "timeline": {
+      "wrap": "<ol class=\"ss-timeline\" data-count=\"{{count}}\">{{items}}</ol>",
+      "item": "<li class=\"ss-timeline-step\"><figure>{{image}}{{caption}}</figure></li>",
+      "caption": "<figcaption class=\"ss-caption\">{{text}}</figcaption>"
+    },
+    "piece-resume": {
+      "wrap": "<p class=\"ss-piece-resume\">{{label}} <a href=\"{{url}}\">{{title}}</a></p>"
+    },
+    "resume-pieces": {
+      "wrap": "<p class=\"ss-resume-pieces\">{{label}}: {{items}}</p>",
+      "item": "<a href=\"{{url}}\">{{title}}</a>{{sep}}"
     }
   },
   "assets": {

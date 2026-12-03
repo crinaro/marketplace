@@ -10,6 +10,9 @@ staged:
     dropped(public, build, record)   every public path the new build lacks and the record does not release
     released(public, build, record)  the paths the record DOES release in this publish, with their reasons: what the
                                      dry run prints and the person's approval must name
+    reserved(build, record)          0.12.0 (dev 1107): the recorded releases the build SERVES AGAIN. A release stands for one
+                                     withdrawal, so the publish stops (`publish/reserve`, `reserve_text`) until `deploy.py drop
+                                     --undo` ends it (`merge(undo=)`: the entry is removed, the record keeps its schema-1 shape)
 
 An HTML page can be kept by a `redirects` entry (a refresh page is HTML, and the build writes it at the old path, so a
 redirected path is already IN the build and the guard needs no knowledge of redirects). A file that is not a page (a
@@ -162,12 +165,24 @@ def dump(record):
     return text
 
 
-def merge(record, dropped=(), moved=()):
+def merge(record, dropped=(), moved=(), undo=()):
     """A new record: `record` plus the `(path, reason)` drops and the `(from, to)` moves. A path already released
-    keeps its first reason (the record states a fact once); a move already recorded is not repeated."""
+    keeps its first reason (the record states a fact once); a move already recorded is not repeated. `undo` (0.12.0,
+    dev 1107) is the paths whose release ENDS: each entry is removed from `dropped`, after the drops above are added. A
+    path the record does not hold is refused, never ignored: an undo that matches nothing is a mistake the person
+    should hear about, and a record never gains or loses a key (a 0.11.0 install still reads the result)."""
     out = {"schema": RECORD_SCHEMA, "dropped": [dict(d) for d in record["dropped"]],
            "moved": [dict(m) for m in record["moved"]]}
-    have = set(d["path"] for d in out["dropped"])
+    held = set(d["path"] for d in out["dropped"])
+    held_nfc = set(unicodedata.normalize("NFC", p) for p in held)       # a name is the same file in NFC and NFD, as `reserved` reads it (dev 1107)
+    given = set(check_path(p, "the path to end the release of") for p in undo)
+    ending = set(unicodedata.normalize("NFC", p) for p in given)
+    unheld = sorted(p for p in given if unicodedata.normalize("NFC", p) not in held_nfc)
+    if unheld:
+        raise AddressError("%s is not recorded as released in %s, so there is no release to end (the released addresses are: %s); "
+                           "end the release of one of those, or leave this path out of --undo"
+                           % (_listed(unheld), RECORD_REL, _listed(sorted(held)) or "none"))
+    have = set(held)
     for path, reason in dropped:
         check_path(path, "the dropped path")
         if path not in have:
@@ -178,6 +193,8 @@ def merge(record, dropped=(), moved=()):
         if (a, b) not in seen:
             seen.add((a, b))
             out["moved"].append({"from": _piece_key(a, "the moved piece"), "to": _piece_key(b, "the moved piece")})
+    if ending:
+        out["dropped"] = [d for d in out["dropped"] if unicodedata.normalize("NFC", d["path"]) not in ending]
     return out
 
 
@@ -197,6 +214,30 @@ def released(public_paths, build_paths, record):
     not public, or that the build still has, releases nothing and is not listed."""
     have, public = set(build_paths), set(public_paths)
     return sorted([d["path"], d["reason"]] for d in record["dropped"] if d["path"] in public and d["path"] not in have)
+
+
+def reserved(build_paths, record):
+    """The sorted `dropped` paths of `record` that the build PRODUCES (0.12.0, dev 1107): a release stands for one withdrawal, and an address the
+    build serves again has ended it. Public, build and record alone cannot tell (released, served again, withdrawn again) from (release pending),
+    so the guard refuses such a publish until `deploy.py drop --undo` prunes the entry (`reserve_text`). A name the record keeps in NFD
+    matches the build's NFC key, as `split_dropped` matches a public name in either form."""
+    have = set(build_paths)
+    return sorted(d["path"] for d in record["dropped"]
+                  if d["path"] in have or unicodedata.normalize("NFC", d["path"]) in have)
+
+
+def reserve_text(paths, record):
+    """The ask a publish stops with when `reserved` is not empty (`publish/reserve`, a person's cause, never filed): each address with the reason
+    the record holds, the `deploy.py drop --undo` line in full (never capped), and the commit-and-push tail the other refusals share."""
+    why = dict((d["path"], d["reason"]) for d in record["dropped"])
+    lines = ["this build serves %d address(es) again that %s still records as released; a release stands for one withdrawal, so a later "
+             "withdrawal would publish with no ask:" % (len(paths), RECORD_REL)]
+    lines += ['  ! %s  (released: "%s")' % (p, why.get(p, "")) for p in paths[:LIST_CAP]]
+    if len(paths) > LIST_CAP:
+        lines.append("  ... and %d more (the line below names every one)" % (len(paths) - LIST_CAP))
+    lines.append("to serve them again, end that release: deploy.py drop --undo %s" % " ".join(paths))
+    lines.append("then commit, push that commit to the main branch (a pull request merge), and run the dry run again")
+    return "\n".join(lines)
 
 
 def _listed(paths, cap=LIST_CAP):

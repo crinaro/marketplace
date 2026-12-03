@@ -151,7 +151,11 @@ def plan(files, record, old, slug, target):
         else:
             dropped.append((path, REASON % slug))
     dropped.extend((p, REASON % slug) for p in others)
-    new_record = addresses.merge(record, dropped=dropped, moved=[(old_key, new_key)])
+    # 0.12.0 (dev 1107): a path an earlier move released that THIS move serves again (a piece moved back) ends that release in the same write, so the next
+    # publish does not stop on `publish/reserve`; the build of the finished tree is the output of `mid` and the redirect pages written for this move
+    served = set(mid.output) | set(_redirect_out(k) for k in redirects)
+    undo = addresses.reserved(served, record)
+    new_record = addresses.merge(record, dropped=dropped, moved=[(old_key, new_key)], undo=undo)
     record_text = addresses.dump(new_record)
     at_least = max(4, cfg.schema)
     final = dict(moved_files)
@@ -165,6 +169,8 @@ def plan(files, record, old, slug, target):
                             "is a fault to report with /site-studio:report" % path)
     for path, why in dropped:
         report.append("released %s (%s)" % (path, why))
+    for path in undo:
+        report.append("ended the release of %s: the moved piece serves it again" % path)
     for path, n in rewrote:
         report.append("rewrote %d reference%s in %s" % (n, "" if n == 1 else "s", path))
     report.append("recorded the move %s -> %s in %s" % (old_key, new_key, addresses.RECORD_REL))

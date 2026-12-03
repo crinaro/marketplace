@@ -4,6 +4,9 @@ out (dev #835; design 5.1 and 5.3; named change M8). Python 3.9, standard librar
 browser.py. It NEVER crawls: it loads exactly the URLs it is given and nothing they link to.
 
     python3 capture.py [--repo R | --out DIR] [--name NAME] [--role TEXT] [--project P] [--type T] [--channel C] [--force] URL [URL ...]
+    python3 capture.py [--repo R | --out DIR] [--force] --from-list FILE
+    python3 capture.py [--repo R | --out DIR] [--name NAME] [--role TEXT] [--project P] [--type T] [--channel C] [--force]
+                       --supplied SCREENSHOT --url URL [--export FILE] [--title TEXT]
 
 PER URL it writes, into <out>/<name>/ (default <repo>/content/references/<name>/):
     reference.json   {url, title, description, site, published, kind, captured}: the keys content.py
@@ -49,6 +52,12 @@ RULES (design 5.3, 5.1)
   * Needs Chrome on every surface; with none the run refuses naming the install step (browser.py),
     and nothing is written.
 
+A PASTED LIST (0.12.0, I2, dev #910 kind 2): `--from-list FILE`, one address per line (`#` starts a note). A line that is not an http(s) address
+refuses the WHOLE list before any browser starts; a video address is proposed as a `:::videos` row, never captured; the rest run the per-URL path
+above. A REFERENCE FROM A FILE THE PERSON SUPPLIED (I3, dev #910 kind 3): `--supplied SCREENSHOT --url URL [--export FILE] [--title TEXT]`, schema
+12, stores `supplied` and never prints it. Both are in capturing/fromfile.py, which says what each does. Starting Chrome is refused on Windows in
+0.12.0 with one line, before the list is read; `--supplied` runs there, and refuses only a picture that itself needs the resize step.
+
 Exit: 0 when every URL was captured; 1 when any was not (each reason is printed); 2 usage.
 """
 import argparse
@@ -62,72 +71,18 @@ import tempfile
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _windows  # noqa: E402
 import browser  # noqa: E402
-from contentmodel import links  # noqa: E402
 from imaging import errors, importer   # noqa: E402
 import resize   # noqa: E402
-from configschema import diagnostics, model  # noqa: E402
-from capturing import carry, layout  # noqa: E402
+from capturing import carry, fromfile, layout  # noqa: E402
+from capturing.basics import CaptureError, META_JS, checked, clean_role, embed_url, iso_date, kind_of, slugify  # noqa: E402,F401
 
 NOT_PUBLIC = (401, 403, 404, 410, 451)
 SIGN_IN = re.compile(r"/(log-?in|sign-?in|signin|sign_in|accounts?/login|sso|auth(enticate)?)(/|$|\?)", re.I)
 TEXT_LIMIT = 200000
 ROLE_SCHEMA = layout.ROLE_SCHEMA
 role_schema_problem = layout.role_schema_problem     # moved to capturing/layout.py in 0.9.0, with the layout words' schema check
-
-META_JS = """(function(){
-  function meta(n){var e=document.querySelector('meta[property="'+n+'"],meta[name="'+n+'"]');
-    return e ? (e.getAttribute('content')||'').trim() : '';}
-  var published = meta('article:published_time') || meta('og:article:published_time') || meta('date') ||
-    meta('datePublished') || meta('pubdate');
-  if (!published) { var t = document.querySelector('time[datetime]'); if (t) published = t.getAttribute('datetime') || ''; }
-  if (!published) {
-    var ld = document.querySelectorAll('script[type="application/ld+json"]');
-    for (var i = 0; i < ld.length && !published; i++) {
-      var m = /"datePublished"\\s*:\\s*"([^"]+)"/.exec(ld[i].textContent || ''); if (m) published = m[1];
-    }
-  }
-  return {title: meta('og:title') || document.title || '', description: meta('og:description') || meta('description'),
-          site: meta('og:site_name'), published: published, ogtype: meta('og:type'),
-          finalUrl: location.href, text: (document.body ? document.body.innerText : '')};
-})()"""
-
-
-class CaptureError(ValueError):
-    pass
-
-
-def embed_url(url):
-    """The official embed view for a YouTube or Vimeo URL, else None (Drive is not a platform here)."""
-    e = links.video_embed(url, keep_hash=True)    # capture loads the page the person named; it publishes nothing (design 2)
-    if e and (e.startswith("https://www.youtube-nocookie.com/") or e.startswith("https://player.vimeo.com/")):
-        return e
-    return None
-
-
-def slugify(text, limit=48):
-    s = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
-    return s[:limit].strip("-") or "reference"
-
-
-def iso_date(s):
-    m = re.match(r"^\s*(\d{4}-\d{2}-\d{2})", s or "")
-    return m.group(1) if m else ""
-
-
-def kind_of(embed, ogtype):
-    if embed or (ogtype or "").startswith("video"):
-        return "video"
-    return "article" if (ogtype or "") == "article" else "page"
-
-
-def clean_role(text):
-    """The role the person gave, as the loader will read it: text, one line, not empty."""
-    if not isinstance(text, str) or not text.strip():
-        raise CaptureError("--role is empty: say what you did on the page in a few words, or leave --role off")
-    if "\n" in text.strip() or "\r" in text:
-        raise CaptureError("--role must be one line of text: put what you did on the page on one line")
-    return text.strip()
 
 
 def capture_one(b, resizer, url, out_root, name=None, captured=None, force=False, log=print, role=None, words=None):
@@ -174,6 +129,9 @@ def capture_one(b, resizer, url, out_root, name=None, captured=None, force=False
         return res
     jpeg = page.screenshot(full=False, fmt="jpeg", quality=85)
     old, unread = carry.read_replaced(folder) if force else (None, None)
+    was_supplied = old is not None and "supplied" in old     # a fetched card replaces a supplied one, so the key that said so goes (0.12.0)
+    if was_supplied:
+        old = dict((k, v) for k, v in old.items() if k != "supplied")
     os.makedirs(folder, exist_ok=True)
     card = None
     if not carry.keeps_image(old, url):      # a kept `image` names the card: a card.jpg beside it is a second one
@@ -197,6 +155,8 @@ def capture_one(b, resizer, url, out_root, name=None, captured=None, force=False
     ref.update(words or {})
     ref = {k: v for k, v in ref.items() if v != "" or k in ("url", "title")}
     notes = carry.merge(old, unread, ref, url, name)
+    if was_supplied:
+        notes.append("%s: the previous card was a file you supplied; this capture replaced it, so `supplied` is gone" % name)
     for n in notes:
         log(n)
     with open(os.path.join(folder, "reference.json"), "w", encoding="utf-8", newline="\n") as fh:
@@ -212,26 +172,8 @@ def capture_one(b, resizer, url, out_root, name=None, captured=None, force=False
 def capture_urls(urls, out_root, name=None, captured=None, force=False, env=None, euid=None, log=print,
                  role=None, words=None):
     """Capture each URL in a fresh Chrome profile. Returns {"results": [...], "packet": {...}}. Every refusal
-    that needs no page (`--name`, `--role` or a layout word with more than one URL, a value that is not one line, a site below
-    the key's schema) raises CaptureError before Chrome starts, and nothing is written. `words` is {"project"|"type"|"channel": text}."""
-    if name and len(urls) != 1:
-        raise CaptureError("--name needs exactly one URL")
-    if role is not None:
-        if len(urls) != 1:
-            raise CaptureError("--role needs exactly one URL: the role is what you did on that page")
-        role = clean_role(role)
-        problem, note = role_schema_problem(out_root)
-        if problem:
-            raise CaptureError(problem)
-        if note:
-            log(note)
-    site = layout.read_site(out_root)
-    try:
-        words, note = layout.check_words(words or {}, site, len(urls))
-    except layout.LayoutError as e:
-        raise CaptureError(str(e))
-    if note:
-        log(note)
+    that needs no page (`_checked`) raises CaptureError before Chrome starts, and nothing is written. `words` is {"project"|"type"|"channel": text}."""
+    role, words, site = checked(len(urls), out_root, name, log, role, words)
     with browser.Browser(env=env, euid=euid) as b:
         packet = dict(b.packet())
         packet["captured"] = captured or datetime.datetime.utcnow().strftime("%Y-%m-%d")
@@ -258,7 +200,7 @@ def capture_urls(urls, out_root, name=None, captured=None, force=False, env=None
 def build_parser():
     ap = argparse.ArgumentParser(prog="capture.py", allow_abbrev=False,
                                  description="Capture listed pages as references. Never crawls.")
-    ap.add_argument("urls", nargs="+", metavar="URL")
+    ap.add_argument("urls", nargs="*", metavar="URL")
     g = ap.add_mutually_exclusive_group()
     g.add_argument("--repo", help="the dev repo; writes into <repo>/content/references/ (default: the current directory)")
     g.add_argument("--out", help="the references folder to write into")
@@ -269,16 +211,65 @@ def build_parser():
         ap.add_argument("--" + key, help="%s, in your words, one line (one URL only; schema 9, portfolio sites)" % what)
     ap.add_argument("--force", action="store_true", help="overwrite an existing reference folder, keeping the person's keys (author, image, role, ...) when the url is the same")
     ap.add_argument("--captured", help="the capture date, YYYY-MM-DD (default: today, UTC)")
+    ap.add_argument("--from-list", metavar="FILE", help="capture every address in FILE, one per line (# starts a note): logged out, one page per URL, "
+                                                       "never crawling; a video address is proposed as a :::videos row, not captured")
+    ap.add_argument("--supplied", metavar="SCREENSHOT", help="make the reference from a screenshot file you supply (with --url); starts no browser "
+                                                           "to read anything (schema 12)")
+    ap.add_argument("--url", help="with --supplied: the address of the post the screenshot shows")
+    ap.add_argument("--export", metavar="FILE", help="with --supplied: the platform's export file (.json or .html) that holds the post's text; read, never copied")
+    ap.add_argument("--title", help="with --supplied: the reference's title, one line (default: the address's host)")
     return ap
 
 
+def _browser_refusal(e):
+    """Print why Chrome could not start and return 1: on Windows the one browser line on stderr, elsewhere the person's own message."""
+    if _windows.is_windows():
+        line = _windows.refusal_line("starting Chrome", "browser")
+        _windows.mark_refused()
+        print(line, file=sys.stderr)
+    else:
+        print("capture refused: %s" % e)
+    return 1
+
+
 def main(argv=None):
-    args = build_parser().parse_args(argv)
+    ap = build_parser()
+    args = ap.parse_args(argv)
+    modes = [bool(args.urls), args.from_list is not None, args.supplied is not None]
+    if sum(modes) != 1:
+        ap.error("give a page address, or --from-list FILE, or --supplied SCREENSHOT --url URL, and only one of them")
+    if args.supplied is None and (args.url or args.title):
+        ap.error("--url and --title go with --supplied SCREENSHOT; add --supplied, or leave them off")
+    if args.supplied is not None and not args.url:
+        ap.error("--supplied needs --url: the address of the post the screenshot shows")
+    words = dict((k, getattr(args, k)) for k in layout.FLAGS if getattr(args, k) is not None)
+    if args.from_list is not None and (args.name or args.role is not None or words):
+        ap.error("--name, --role, --project, --type and --channel are for one page: capture it alone to give them, or leave them off a list")
     out = args.out or os.path.join(os.path.abspath(args.repo or "."), "content", "references")
     try:
-        done = capture_urls(args.urls, out, args.name, args.captured, args.force, role=args.role,
-                            words=dict((k, getattr(args, k)) for k in layout.FLAGS if getattr(args, k) is not None))
-    except (browser.BrowserError, CaptureError, OSError) as e:
+        if args.supplied is None and args.export:
+            raise CaptureError("a reference card needs a picture: supply a screenshot too, as --supplied SCREENSHOT --url URL --export FILE")
+        if args.supplied is None and _windows.is_windows():
+            return _browser_refusal(None)
+        videos = []
+        if args.supplied is not None:
+            done = fromfile.capture_supplied(args.supplied, args.url, out, args.export, args.title, args.name, args.captured, args.force,
+                                              role=args.role, words=words, resizer=resize.make_sizes)
+        else:
+            urls = args.urls
+            if args.from_list is not None:
+                urls, videos, notes = fromfile.read_list(args.from_list)
+                for n in notes:
+                    print(n)
+            for v in videos:
+                print(fromfile.video_row_line(v))
+            if not urls:
+                print("nothing to capture: every address in the list is a video")
+                return 0
+            done = capture_urls(urls, out, args.name, args.captured, args.force, role=args.role, words=words)
+    except browser.BrowserError as e:
+        return _browser_refusal(e)
+    except (CaptureError, errors.ImageError, OSError) as e:
         print("capture refused: %s" % e)
         return 1
     print("packet: %s" % json.dumps(done["packet"], sort_keys=True))

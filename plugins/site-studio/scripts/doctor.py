@@ -27,7 +27,7 @@ names one), so doctor wraps `get` and `sleep` instead.
 
 TWO NOTES (0.10.0; `doctoring/notes.py`; full report ONLY): a site that could set `blankMeta` or `sitemap` and has not is told, from files on disk.
 
-WINDOWS (design 5.2): `os.name == "nt"` is checked first and the report is one sentence, nothing else.
+WINDOWS (0.12.0, dev #843; UNVERIFIED; dated 2026-12-02): the ordinary report, no longer one sentence; the Chrome line says it is refused there, and a dev repo with no `.gitattributes` gets one `NOTE` (`doctoring/notes.py`).
 
 AS A SESSIONSTART HOOK (`--hook`, named change S7). Scheduled runs (S2) have nobody to answer a
 call that waits on a human, and docs/surfaces.md records that an unattended `gh` call from a
@@ -55,7 +55,8 @@ if HERE not in sys.path:
 
 from doctoring import notes  # noqa: E402
 
-WINDOWS_SENTENCE = "site-studio 0.1.0 runs on macOS and Linux; Windows is not supported yet."
+CHROME_WINDOWS = "starting Chrome is refused on Windows for now (needed to import media from a page and for the visual checks)"
+GITATTRIBUTES_NOTE = notes.GITATTRIBUTES_NOTE
 # A site/site.json with no engine marker at all (dev #855, design 7.4): not a file to re-save, a site to adopt.
 UNMANAGED_SENTENCE = ("site/site.json was not made by site-studio: this is a site site-studio does not manage "
                       "yet. Type /site-studio:adopt to convert it.")
@@ -86,6 +87,8 @@ def chrome_lookup(env=None):
     points nowhere must not be silently replaced). The two disagreed, so the machine check could
     say "ready" while capture refused. It now asks browser.py, so a bad CHROME_PATH reads the same
     here and there. Never raises: a lookup that cannot load is reported as the reason."""
+    if os.name == "nt":              # refused, not absent: the lookup is not called (it would mark the process refused)
+        return None, CHROME_WINDOWS
     try:
         import browser
         return browser.lookup_chrome(env)
@@ -165,8 +168,6 @@ def adopt_line(repo):
 def hook_line(repo):
     """The ONE line the SessionStart hook prints. Never raises."""
     try:
-        if os.name == "nt":
-            return WINDOWS_SENTENCE
         found = [(l, d) for l, ok, d in local_checks(repo) if not ok]
         adopt = adopt_line(repo)
         if not found:
@@ -205,8 +206,6 @@ def look_lines(repo):
 
 def full_report(repo):
     """The multi-line report of setup. gh is asked here, lazily; it is never asked by the hook."""
-    if os.name == "nt":
-        return WINDOWS_SENTENCE
     lines = []
     for label, ok, detail in local_checks(repo):
         lines.append("%-10s %s  %s" % (label, "ok     " if ok else "MISSING", detail))
@@ -227,6 +226,7 @@ def full_report(repo):
     else:
         lines.append("%-10s %s  %s" % ("gh login", "NOT CHECKED", "gh is not installed"))
     lines.append(pages_line(repo, logged_in=gh_ok))
+    lines += ["%-10s %s  %s" % ("gitattrs", "NOTE   ", line) for line in notes.gitattributes_lines(repo)]
     lines += ["%-10s %s  %s" % ("look", "NOTE   ", line) for line in look_lines(repo)]
     lines += ["%-10s %s  %s" % ("publish", "NOTE   ", line) for line in notes.lines(repo)]
     try:

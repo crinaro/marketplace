@@ -1,4 +1,4 @@
-"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 11.
+"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 12.
 
 Constants only: the schema ceiling, the engine marker, each key table, the budget defaults and the patterns the
 value checks use. No code runs here."""
@@ -6,7 +6,7 @@ value checks use. No code runs here."""
 import re
 
 
-SCHEMA_MAX = 11
+SCHEMA_MAX = 12
 ENGINE_MARKER = "site-studio"
 CANONICAL_MARKER_LINE = '  "engine": "site-studio",'
 
@@ -20,7 +20,7 @@ V2_TOP_KEYS = ("siteKind", "featuredFrom")
 CANON_ORDER = (
     "schema", "engine", "name", "siteTitle", "titleSeparator", "siteKind", "publicRepo", "previewUrl", "domain",
     "cutover", "publicEmails", "privateTerms", "work", "featuredFrom", "featuredView", "nav", "look", "lookLocal",
-    "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "publishMedia", "redirects", "resume", "budgets",
+    "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "publishMedia", "portfolioAttribute", "redirects", "resume", "budgets",
 )
 # Schema 4 adds these top-level keys (design-template-fidelity section 3.2), refused below 4.
 V4_TOP_KEYS = ("nav", "look", "blocks")
@@ -48,7 +48,35 @@ SITEMAP_VALUES = ("indexable",)
 # referenced. An absent key and `[]` are the default and are written away. Each entry is a file of a piece's, the home page's, the about
 # page's, a reference's or the shared `content/media/` folder (`PUBLISH_MEDIA_FOLDERS`, read by `model._publish_media_check`).
 V11_TOP_KEYS = ("publishMedia",)
-PUBLISH_MEDIA_FOLDERS = "a media/ folder of a piece (content/<portfolio>/<piece>/media/), the home page (content/home/media/), the about page (content/about/media/), a reference (content/references/<name>/media/) or content/media/"
+PUBLISH_MEDIA_FOLDERS = "a media/ folder of a piece (content/<portfolio>/<piece>/media/), the home page (content/home/media/), the about page (content/about/media/), a reference (content/references/<name>/media/, or a card picture in its folder) or content/media/"
+# Schema 12 (design-site-studio-details-import-windows section 1; dev 886, 878, 910), each a K reason: 0.11.0 refuses every key below as an unknown
+# key, so no tree 0.11.0 accepted holds one and raising a tree from 11 to 12 changes no output. A key a 0.11.0 tree may hold as free TEXT (a piece's
+# `details` and `resume`, a sub-folder of a piece, a heading's trailing `{#id}`) is an I reading, never a reason: it stays what it was at every schema
+# below 12 (`contentmodel/details.py`).
+#   `portfolioAttribute` (top level): `true` only; absent is the default and is written away. It adds `data-portfolio="<folder>"` to the root element
+#   of the piece part's and the detail part's output (D3).
+V12_TOP_KEYS = ("portfolioAttribute",)
+PORTFOLIO_ATTRIBUTE = "data-portfolio"      # the attribute name `portfolioAttribute: true` adds to the root element of a piece or detail part (D3)
+#   `resume.piecesLabel` and `resume.pieceLabel` (R1): the word before the pieces listed under a resume entry, and before the entry a piece belongs to.
+#   One line of text each; the default is written away.
+V12_RESUME_KEYS = ("piecesLabel", "pieceLabel")
+RESUME_LABEL_DEFAULTS = {"piecesLabel": "Projects", "pieceLabel": "Part of"}
+RESUME_LABEL_MAX = 80
+#   `pieceView` (a portfolio's page.md, D2): which page a piece prints: "hero" (a large first picture, then the details, then the body) or "single"
+#   (one large picture, the body, a link to the first detail). Absent is today's piece page.
+V12_PAGE_KEYS = ("pieceView",)
+PIECE_VIEWS = ("hero", "single")
+#   a piece's `index.md` (D1, R1): `details` (the detail folders, in order) and `resume` (the id of one resume entry). Read only at schema 12.
+V12_PIECE_KEYS = ("details", "resume")
+#   a detail page's `index.md` (D1, D2): strict. `title` is required; `layout` is "timeline" or absent.
+DETAIL_KEYS = ("title", "order", "draft", "layout", "summary")
+DETAIL_LAYOUTS = ("timeline",)
+#   a `reference.json` (I3): `supplied` says the card was made from a file the person supplied. Stored, never printed.
+V12_REFERENCE_KEYS = ("supplied",)
+SUPPLIED_VALUES = ("screenshot", "export")
+#   a `:::videos` row whose address is a committed file (I4): `media/<name>.mp4` or `.webm` in the page's own folder, 50 MiB at most.
+VIDEO_FILE_EXTS = (".mp4", ".webm")
+VIDEO_FILE_MAX = 50 * 1024 * 1024
 LOOK_LOCAL_PATH = "site/looks/local.json"
 # design-adopt-ownership-line 2.5, 2.6 and 3.1: the look derive writes, its stamp (committed with it, never read by a build) and
 # adopt's two scratch files, which are never committed and are never a dirty path at the three dirty tests (parity's
@@ -142,7 +170,7 @@ V6_LABEL_PARTS = ("counts",)
 COUNT_ANY = "*"
 COUNT_FORMS = ("one", "other")
 COUNT_FORMS_RESERVED = ("zero", "two", "few", "many")
-RESUME_KEYS = ("path", "pdf", "paper", "headings", "layout", "titleForm")
+RESUME_KEYS = ("path", "pdf", "paper", "headings", "layout", "titleForm", "piecesLabel", "pieceLabel")
 V4_RESUME_KEYS = ("headings", "layout")          # schema 4; stored only when not the default
 RESUME_HEADINGS = ("shift", "as-written")
 RESUME_LAYOUTS = ("plain", "cards")

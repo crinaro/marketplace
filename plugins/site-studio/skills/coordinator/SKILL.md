@@ -15,8 +15,10 @@ Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`, from t
 ## ORIENT — scripts first, then the handoff
 
 1. `doctor.py`: the machine check (Python, git identity, `gh` login, the dev repo reachable,
-   Chrome, `main` current). It prints one plain report and always exits 0. On Windows it prints one
-   sentence and stops; say that sentence and stop too.
+   Chrome, `main` current). It prints one plain report and always exits 0. On Windows (new in 0.12.0,
+   UNVERIFIED) it prints the same report, with the Chrome line saying that starting Chrome is refused there for now, and the
+   entry point adds one note saying what works (building, previewing, checking, importing) and what does not (publishing and the
+   steps that start Chrome). Read the report out; go on, and say plainly which steps are refused when one comes up.
 2. `git branch --show-current` and `git status --short`. On the desktop app a session usually runs
    in a worktree on a `claude/<name>` branch, not on `main`. That is normal; it matters at publish
    (the reviewed commit must reach `origin/main` first) and at adopt (which branches from

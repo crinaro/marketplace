@@ -243,6 +243,7 @@ def run_parity(repo, infos, basis, tree, data, which=None, run=None, folders=Non
             if res["accounting"].get("cause"):
                 res["cause"] = res["cause"] or res["accounting"]["cause"]
         b_dir, files, cnotes = _plugin_side(repo, base, scratch, tree, data, folders, kind, only, settings, dispositions, persons, hints, res)
+        res["notes"].extend(l for l in cnotes.get("settings") or () if l.startswith("publishMedia: ") and " archived, entry removed" in l)    # dev 1111 (A5): the plan's archive word won over a `publishMedia` entry, said where parity reports
         out_dir = os.path.join(scratch, "plugin-out")
         try:
             built = running.publish_build(b_dir, out_dir)

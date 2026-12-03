@@ -24,8 +24,11 @@ change shows), every PNG (and, in `views`, the page, viewport and scheme of each
 every weight. Prints one line per finding. `--chrome` only says where Chrome is found and starts
 nothing (`adoption/shots.py` asks it before honouring an accept without pictures).
 
+WINDOWS (0.12.0, dev #843; UNVERIFIED): starting Chrome is refused there (`browser.WindowsRefused`). `--chrome` and every render print
+the one refusal line to stderr and exit 3, so a caller can tell "refused on this OS" (3) from "no Chrome on this machine" (1).
+
 EXIT: 0 when no page overflows; 1 when any does (the overflow IS the finding) or a page cannot
-load; 2 on a usage error. The default --out is a fresh folder under the system temp directory,
+load; 2 on a usage error; 3 when Chrome is refused on this OS (Windows). The default --out is a fresh folder under the system temp directory,
 printed, never inside the repo.
 """
 import argparse
@@ -183,7 +186,11 @@ def main(argv=None):
     if args.base and not args.site:
         ap.error("--base applies only with --site")
     if args.chrome:                  # `adopt.py parity --accept` asks this of a stored `shots: none` (design-adopt-parity-2 7.3)
-        path, why = browser.lookup_chrome()
+        try:
+            path, why = browser.lookup_chrome()
+        except browser.WindowsRefused as e:
+            print(e, file=sys.stderr)
+            return 3
         print(path or why)
         return 0 if path else 1
     out = args.out or tempfile.mkdtemp(prefix="site-studio-render-")
@@ -208,6 +215,9 @@ def main(argv=None):
             print("browser: %s" % rep["browser"]["chrome"])
             print("overflow: %d page(s)" % len(rep["overflow"]))
         return 1 if (rep["overflow"] or rep["errors"]) else 0
+    except browser.WindowsRefused as e:
+        print(e, file=sys.stderr)
+        return 3
     except Exception as e:     # BuildError, SiteConfigError, BrowserError: one line, never a traceback
         if isinstance(e, (browser.BrowserError, ValueError, OSError)):
             print("render refused: %s" % e)

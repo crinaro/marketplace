@@ -22,9 +22,17 @@ It only reads. Its exit code decides:
 
 - **0, nothing found in this folder:** go on. This run asked the folder only; Step 2 asks GitHub too,
   once the owner and the name are known.
-- **4, a site exists** (its line names what it found): **stop here.** Say "this folder already holds a
-  site; type /site-studio:adopt", and do nothing else. Setup never converts a site and never writes
-  over one; adopt is the one way to take an existing site in.
+- **4, a site exists** in this folder (its line names what it found): **stop here.** Say "this folder
+  already holds a site; type /site-studio:adopt", and do nothing else. Setup never converts a site and
+  never writes over one; adopt is the one way to take an existing site in.
+- **5, a GitHub Pages site exists and this folder has no `site/site.json`** (its line names the
+  repository, `<owner>/<name>`, that answered): **stop here and offer two choices, once.** (1) **"Replace
+  that site with site-studio":** a hand-made site is taken in by `/site-studio:adopt`, which copies
+  what visitors are served into a new private dev repo and publishes nothing until the person says so
+  (adopt's "A hand-made GitHub Pages site" section says how). Setup is not what creates that dev repo:
+  say so, and do nothing else here. (2) **"A separate new site":** go on under another name, as Step 2
+  says. Never choose for the person, and never write to the repository that was found. This is
+  the line that used to send the person to adopt and back again.
 - **Every other exit (3, and 1 or 2 as well):** NOT CHECKED. Read out its line, say that setup could
   not check, and ask the person whether this folder already holds a site. Go on only if they say no.
   An exit that is not 0 or 4 is never read as "nothing here".
@@ -41,7 +49,13 @@ Run `doctor.py` and read its report. Fix only what it reports, by platform:
   point at the vendor pages: `git` and `python3` 3.9 or newer from the distribution; `gh` from
   GitHub CLI's Linux install page; Chrome or Chromium on `PATH`, or `CHROME_PATH` set. The person
   runs the install. Then `gh auth login` and `gh auth setup-git`.
-- **Windows:** say `doctor.py`'s one sentence (Windows is not supported yet) and stop setup here.
+- **Windows (new in 0.12.0, UNVERIFIED: nothing has run on a real Windows computer):** do not run an install. Name what is missing and point at the
+  vendor pages: **Git for Windows** (it brings Git Bash, which the plugin's hooks need: without it every session shows a hook error and Monitor
+  and terminal tools are blocked), `gh` from GitHub CLI's Windows install page, Python 3.9 or newer, and Chrome. Then `gh auth login` and
+  `gh auth setup-git`. Say plainly what works and what does not: **building, previewing and checking a site, and importing work from files,
+  work; publishing does not yet, and neither do the steps that start Chrome** (capturing a page, the resume PDF, visual checks, parity
+  pictures). `repos.py create` makes the private repo and says the public one is created later, from macOS or Linux, with
+  `repos.py create-public --owner O --name N`. Each refused step prints one line with the probe command, `windows_probe.py`, that helps lift it.
 
 Run `doctor.py` again. Go on only when its report is clean, or the person chooses to go on without
 Chrome (then adding photos and capturing pages will refuse until Chrome is there; say so).
@@ -51,10 +65,11 @@ Chrome (then adding photos and capturing pages will refuse until Chrome is there
 1. **The kind, first, in plain words:** "a portfolio of your work, a page of links (for you or for a
    group), or a site you will make by hand". These are `portfolio`, `hub` and `custom`. A person who
    describes a site they already have is not setting one up: stop, and say which way in fits.
-   `/site-studio:adopt` takes a site only if its repository has `site/site.json` (its own copy of
-   these tools). A hand-made site without one cannot be taken in by this version; the person can
-   instead start a new `custom` site here, under a name where no site is served yet, and copy
-   their pages into `site/src/` (see step 5 for which names are free).
+   `/site-studio:adopt` takes a site whose repository has `site/site.json` (its own copy of these
+   tools) and, from 0.12.0, a hand-made GitHub Pages site (`adopt.py hand-made`); a person who
+   describes either is sent to adopt. A person who wants a separate new `custom` site here instead
+   starts one under a name where no site is served yet, and copies their pages into `site/src/`
+   (see step 5 for which names are free).
    - `portfolio`: the generated home, portfolios, about and resume pages.
    - `hub`: one hand-written page of links (`site/src/index.html`), built as written, nothing
      generated. It may concern several people.
@@ -67,11 +82,12 @@ Chrome (then adding photos and capturing pages will refuse until Chrome is there
    computer's language. A hub or custom site has no resume, so do not ask.
 5. **Ask GitHub whether a site is already there.** Run
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" existing-site --dir . --repo <owner>/<name>`
-   and treat its exit exactly as in Step 0: 0 go on, 4 stop, anything else NOT CHECKED (ask the
-   person). It asks about two names only, `<owner>/<name>` and `<owner>/<owner>.github.io`, so say
+   and treat its exit exactly as in Step 0: 0 go on, 4 stop, 5 the two choices, anything else NOT
+   CHECKED (ask the person). It asks about two names only, `<owner>/<name>` and `<owner>/<owner>.github.io`, so say
    what it said: "no site found under <name> or <owner>.github.io", never "no site exists".
-   On 4, read out its line, which names the repository it found. Point at `/site-studio:adopt`
-   only if that repository has `site/site.json`; otherwise say adopt cannot take it either. If the
+   On 4 or 5, read out its line, which names the repository it found. On 4 point at
+   `/site-studio:adopt`. On 5 give the two choices of Step 0: the person's own hand-made site is
+   adopted, and "a separate new site" is only possible under another name. If the
    site found is the account's own `<owner>.github.io`, every name under this owner stops here, so
    say that plainly: setup can go on only under another owner (an organization the person runs)
    whose own site is not served yet. Never suggest writing to the repository that was found.

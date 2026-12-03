@@ -6,7 +6,8 @@ from configschema.diagnostics import make_problem
 from configschema.frontmatter import front_matter_keys
 
 from contentmodel.frontmatter import decode_text
-from contentmodel.keytables import VIEW_PIECE_KEYS, piece_keys_read
+from contentmodel import details
+from contentmodel.keytables import VIEW_PIECE_KEYS, piece_keys_read, piece_keys_v12
 from contentmodel.pagefiles import parse_showcase_entry
 from lookgrammar.reads import READS
 
@@ -46,7 +47,7 @@ def unread_notes(look, model):
             for target, key in sorted(reads_pairs(look), key=lambda tk: (tk[1], tk[0])) if key in held and (target, key) not in read]
 
 
-def piece_known_keys(portfolio, featured_from="home", showcased=False, look=None):
+def piece_known_keys(portfolio, featured_from="home", showcased=False, look=None, schema=0):
     """The front matter keys of a piece that the build reads or shows: the built-in ones, `description` (the
     page's meta description), the portfolio's `groupBy` key, every key `meta` or `cardMeta` lists, `featured`
     under `featuredFrom: flags` (where the piece's own flag picks the featured pieces), and the keys a setting
@@ -71,6 +72,7 @@ def piece_known_keys(portfolio, featured_from="home", showcased=False, look=None
     if showcased:
         known.update(VIEW_PIECE_KEYS["showcase"])
     known.update(piece_keys_read(portfolio.settings))
+    known.update(piece_keys_v12(schema))        # schema 12 (D1, R1): `details` and `resume` are read, so no stray warning; below 12 they are free keys
     return known
 
 
@@ -103,8 +105,9 @@ def stray_warnings(files, model, cfg, look=None):
                 showcased.add(parsed[0])
     for pf in model.portfolios:
         for piece in pf.pieces:
-            known = piece_known_keys(pf, cfg.featuredFrom, piece.key in showcased, look)
+            known = piece_known_keys(pf, cfg.featuredFrom, piece.key in showcased, look, cfg.schema)
             rels = below.get(piece.folder, [])
+            detail_names = set(details.recognised(piece, files, cfg.schema))      # schema 12 (D1): a named detail folder is a page, not a stray
             for rel in sorted(r for r in rels if len(r) == 1):
                 name = rel[0]
                 if name.lower().endswith(".md") and name != "index.md" and not name.startswith("_"):
@@ -114,7 +117,7 @@ def stray_warnings(files, model, cfg, look=None):
                         name, "index.md as the only page", STRAY_FILE_FIX))
             subs = {}
             for rel in rels:
-                if len(rel) >= 2 and rel[0] != "media" and not rel[0].startswith("_"):
+                if len(rel) >= 2 and rel[0] != "media" and not rel[0].startswith("_") and rel[0] not in detail_names:
                     subs[rel[0]] = subs.get(rel[0], 0) + 1
             for sub in sorted(subs):
                 path = "%s/%s/" % (piece.folder, sub)

@@ -18,7 +18,7 @@ are the same objects whichever module a caller reads them from.
     OPTIONAL_PARTS      parts the default look has no entry for: rendered only where the site's own look writes one, else
                         the place renders as it did before the part existed (step G, O2 and O3)
     TEXT_ONLY_PARTS     parts that are literal text only: no slot, no element (step G, O2 `steps-view.role-sep`)
-    ALLOWED_ELEMENTS, VOID_ELEMENTS, IFRAME_PARTS, ELEMENT_REFUSALS
+    ALLOWED_ELEMENTS, VOID_ELEMENTS, IFRAME_PARTS, VIDEO_PARTS, ELEMENT_REFUSALS
                         the element allowlist and the refusals that get a line of their own
     GLOBAL_ATTRS, ELEMENT_ATTRS, NAMED_REFUSED_ATTRS, STYLE_FORM, URL_ATTRS, SCRIPT_READ_ATTRS, CLOSED_VALUES
                         the attribute allowlist, its named refusals and the closed attribute values
@@ -86,7 +86,9 @@ CONSTRUCTS = {
     "videos": {"first": "0.3.1", "parts": {"wrap": {"items": HTML},
         "wrap-labelled": {"items": HTML, "label": TEXT},
         "item-poster": {"url": URL, "embed": EMBED, "image": HTML, "title": TEXT, "kind": TEXT},
-        "item": {"url": URL, "embed": EMBED, "title": TEXT, "host": TEXT, "kind": TEXT}}},
+        "item": {"url": URL, "embed": EMBED, "title": TEXT, "host": TEXT, "kind": TEXT},
+        # 0.12.0 (schema 12, dev 874): a row naming a committed video FILE; the `<video>` element is allowed only in these two parts (`VIDEO_PARTS`)
+        "item-file": {"src": URL, "title": TEXT}, "item-file-poster": {"src": URL, "poster": URL, "title": TEXT}}},
     "carousel": {"first": "0.3.1", "parts": {"wrap": {"items": HTML, "label": TEXT}, "item": {"body": HTML}}},
     "video-embed": {"first": "0.3.1", "parts": {"wrap": {"embed": EMBED, "title": TEXT}}},
     "figure": {"first": "0.3.1", "parts": {"wrap": {"image": HTML, "caption": HTML}, "caption": {"text": TEXT}}},
@@ -120,7 +122,14 @@ CONSTRUCTS = {
         "wrap": {"title": TEXT, "tagline": HTML, "intro": HTML, "cards": HTML, "slug": TEXT}}},
     "piece": {"first": "0.3.1", "parts": {
         "wrap": {"title": TEXT, "meta": HTML, "body": HTML, "back": HTML, "slug": TEXT, "portfolio": TEXT,
-            "group": TEXT, "link": HTML, "teaser": HTML, "roles": HTML}}},
+            "group": TEXT, "link": HTML, "teaser": HTML, "roles": HTML, "details": HTML, "resumeEntry": HTML},
+        # 0.12.0 (design-site-studio-details-import-windows section 3.2, D2): a portfolio's `pieceView` ("hero", "single") prints the piece through
+        # one of these, with a plugin default each. They hold every slot `wrap` does, and each gives the piece's first picture (`image`) and the
+        # detail list (`details`) or the link to the first detail (`firstDetail`).
+        "hero": {"title": TEXT, "meta": HTML, "body": HTML, "back": HTML, "slug": TEXT, "portfolio": TEXT, "group": TEXT, "link": HTML,
+            "teaser": HTML, "roles": HTML, "image": HTML, "details": HTML, "resumeEntry": HTML},
+        "single": {"title": TEXT, "meta": HTML, "body": HTML, "back": HTML, "slug": TEXT, "portfolio": TEXT, "group": TEXT, "link": HTML,
+            "teaser": HTML, "roles": HTML, "image": HTML, "firstDetail": HTML, "resumeEntry": HTML}}},
     "meta-list": {"first": "0.3.1", "parts": {"wrap": {"items": HTML}, "item": {"name": TEXT, "value": TEXT}}},
     # `nav.item` and `nav.link` take a `contact` url (0.6.0): a `nav.extra` item (schema 6) may be a mailto: address and
     # renders through them; every built-in item is a relative link, which a contact slot prints as a url slot does
@@ -151,7 +160,8 @@ CONSTRUCTS = {
         "caption": {"text": TEXT, "url": URL, "embed": EMBED, "title": TEXT}}},
     "back-link": {"first": "0.4.0", "parts": {"wrap": {"url": URL, "label": TEXT}}},
     "resume-role": {"first": "0.4.0", "parts": {"wrap": {"role": HTML, "org": HTML, "body": HTML},
-        "wrap-bare": {"role": HTML, "body": HTML}}},
+        "wrap-bare": {"role": HTML, "body": HTML},
+        "anchor": {"id": TEXT}}},          # 0.12.0 (schema 12, R1): the empty anchor a card's `{#id}` writes before it
     "roles-view": {"first": "0.4.0", "parts": {"wrap": {"items": HTML},
         "item": {"heading": HTML, "url": URL, "titles": TEXT, "period": TEXT, "previously": HTML, "employer": TEXT,
             "image": HTML, "kicker": HTML, "teaser": HTML, "meta": HTML},     # 0.8.0: teaser and meta (open slots)
@@ -186,6 +196,21 @@ CONSTRUCTS = {
     "piece-roles": {"first": "0.6.0", "parts": {"wrap": {"items": HTML},
         "item": {"title": TEXT, "period": HTML}, "item-current": {"title": TEXT, "period": HTML},
         "period": {"text": TEXT}}},
+    # ---- 0.12.0 (design-site-studio-details-import-windows sections 3.1 to 3.4; dev 886, 878): detail pages, the piece views, the timeline and the
+    # resume link. Each is a construct of its own, with a plugin default and NO `assets` entry (plugin markup only; the classes are `ss-` prefixed and
+    # a look styles them). A piece with no detail and no `resume:` prints none of them, so no tree 0.11.0 accepted changes a byte.
+    "piece-details": {"first": "0.12.0", "parts": {"wrap": {"items": HTML},
+        "item": {"url": URL, "title": TEXT, "summary": HTML}, "summary": {"text": TEXT},
+        "first": {"url": URL, "title": TEXT}}},
+    "detail": {"first": "0.12.0", "parts": {
+        "wrap": {"title": TEXT, "summary": HTML, "body": HTML, "back": HTML, "nav": HTML, "slug": TEXT, "piece": TEXT, "portfolio": TEXT},
+        "summary": {"text": TEXT}, "nav": {"prev": HTML, "next": HTML},
+        "prev": {"url": URL, "title": TEXT}, "next": {"url": URL, "title": TEXT}}},
+    "timeline": {"first": "0.12.0", "parts": {"wrap": {"items": HTML, "count": INT}, "item": {"image": HTML, "caption": HTML},
+        "caption": {"text": TEXT}}},
+    "piece-resume": {"first": "0.12.0", "parts": {"wrap": {"label": TEXT, "url": URL, "title": TEXT}}},
+    "resume-pieces": {"first": "0.12.0", "parts": {"wrap": {"label": TEXT, "items": HTML},
+        "item": {"url": URL, "title": TEXT, "sep": TEXT}}},
 }
 
 # A part added to a construct that already existed, with the release that added it. Anything not named
@@ -210,6 +235,11 @@ PART_FIRST = {
     ("reference-card", "type"): "0.9.0", ("reference-card", "channel"): "0.9.0",
     # 0.10.0 (design-publish-preflight section 5.2, dev 1068): the card's own picture part. Optional: no default entry, so no tree's bytes move.
     ("card", "image"): "0.10.0",
+    # 0.12.0 (design-site-studio-details-import-windows section 3.2): the two piece views. Each has a default entry, used only under a portfolio's
+    # `pieceView` (schema 12), so no tree's bytes move.
+    ("piece", "hero"): "0.12.0", ("piece", "single"): "0.12.0",
+    # 0.12.0 (dev 874, R1): a committed video file's two markups, and a resume role card's id anchor. Each has a default entry, used only at schema 12.
+    ("videos", "item-file"): "0.12.0", ("videos", "item-file-poster"): "0.12.0", ("resume-role", "anchor"): "0.12.0",
 }
 
 # A place part (design-adopt-parity-2 section 4.8; it generalises 0.5.0's `lookfiles/renderlog.py` `PLACE_PICTURES`):
@@ -290,6 +320,10 @@ OPEN_SLOT_FIRST = {
     ("reference-card", "wrap", "channel"): "0.9.0",
     ("feed", "item", "channel"): "0.9.0",
     ("home-samples", "item", "channel"): "0.9.0",
+    # 0.12.0 (design-site-studio-details-import-windows sections 3.1 and 3.4): `piece.wrap`'s detail list and the resume entry the piece belongs to. No
+    # default part holds either (an unplaced one is inserted by the build, only for a piece that has one), so no tree's bytes move.
+    ("piece", "wrap", "details"): "0.12.0",
+    ("piece", "wrap", "resumeEntry"): "0.12.0",
 }
 
 # A top-level key of a look file, with the release that added it (design-adopt-ownership-line section 2.1): 0.6.0 refuses
@@ -333,6 +367,8 @@ VOID_ELEMENTS = frozenset(("br", "hr", "img", "source"))
 # `videos.item` is where a look MAY place a live player (design decision 34); `video-embed.wrap` is 0.3.1's
 # bare video line, which has been a live embed since 0.2.0 and so is frozen as one (the default look carries it).
 IFRAME_PARTS = frozenset((("videos", "item"), ("videos", "item-poster"), ("video-embed", "wrap")))
+# `<video>` is a look element only where the plugin writes a committed video file (schema 12, dev 874): a look restyles that markup, and nowhere else may carry one.
+VIDEO_PARTS = frozenset((("videos", "item-file"), ("videos", "item-file-poster")))
 
 ELEMENT_REFUSALS = {
     "script": "a look is markup, never code",
@@ -349,7 +385,7 @@ ELEMENT_REFUSALS = {
     "embed": "a look may not embed a plugin object",
     "svg": "a look's own SVG is a decoration only, read by the decoration rules (the map's SVG arrives through an `html` slot)",
     "math": "a look may not carry MathML",
-    "video": "a hosted video file is not a look element; a look links a video through the `videos` construct",
+    "video": "a video element is allowed only in `videos.item-file` and `videos.item-file-poster`; elsewhere it links a video through the `videos` construct",
     "audio": "a look may not load media",
     "template": "a look may not carry an inert document fragment",
     "iframe": "an iframe is allowed only in `videos.item` and `video-embed.wrap`",
@@ -368,6 +404,7 @@ ELEMENT_ATTRS = {
     "blockquote": frozenset(("cite",)),
     "q": frozenset(("cite",)),
     "iframe": frozenset(("src", "title", "loading", "allow", "allowfullscreen", "referrerpolicy")),
+    "video": frozenset(("controls", "preload", "src", "poster")),
 }
 # the (element, attribute) pairs the 0.3.1 code writes that are NOT look markup: kept here so the inventory
 # test can print and reason about each (R5N-7). `link`/`script` are the plugin-asset tags `asset_html` writes,
@@ -388,7 +425,7 @@ STYLE_FORM = "object-position: {{focus}}"
 # own scripts read `data-embed`; every attribute a shipped script reads is URL-bearing with an exact slot
 # form (R5N-5), derived by a test from the script text so a new one fails there until it is listed here.
 URL_ATTRS = {"href": (URL, CONTACT), "src": (URL, EMBED), "srcset": (SRCSET,), "cite": (URL,),
-             "data-embed": (EMBED,)}
+             "data-embed": (EMBED,), "poster": (URL,)}
 SCRIPT_READ_ATTRS = {"data-embed": "embed"}
 
 # Attribute VALUES that carry letters are a closed set per attribute (R5N-9). A literal outside its set is
@@ -399,6 +436,7 @@ _ROLES = ("region", "group", "img", "list", "listitem", "navigation", "presentat
 CLOSED_VALUES = {
     "rel": ("noopener", "noreferrer", "nofollow", "external", "author", "me"),
     "loading": ("lazy", "eager"),
+    "preload": ("metadata", "none"),
     "decoding": ("async", "sync", "auto"),
     "target": ("_blank", "_self"),
     "dir": ("ltr", "rtl", "auto"),
