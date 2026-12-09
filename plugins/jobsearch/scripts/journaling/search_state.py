@@ -292,6 +292,14 @@ def unread_rows(recs, run_ids):
     return [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("step") == UNREAD_STEP and r.get("run_id") in ids]
 
 
+def empty_rows(recs, run_ids):
+    """Every EMPTY results page of the runs in `run_ids` (jobsearch 0.98.0, dev 1149): a `step: page` row on a results page with `count` 0. An ordinary results page always has a card, so a
+    zero count is only ever the `EMPTY` verdict's row."""
+    ids = set(run_ids)
+    return [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("step") == "page" and r.get("page", "results") == "results"
+            and r.get("count") == 0 and r.get("run_id") in ids]
+
+
 def _retry_counts(recs, run_id):
     """`(retries offered, panels opened)` of run `run_id`: its `retry` rows, and how many of them a panel row (`page: panel`, `step` read or unread) answers, one for one."""
     rows = [r for r in recs or () if isinstance(r, dict) and r.get("event") == PAGE_ROW and r.get("run_id") == run_id]
@@ -309,13 +317,15 @@ def retry_shortfall(recs, run_id):
 def unread_line(recs, run_ids):
     """`linkedin pages unread: <k> (<reason> x<n>, ...); the scheduled search stays on` for the runs in `run_ids`, with `; LinkedIn work ENDED after <N> unreadable pages in a row`
     when one of them ended on them, and (0.96.0, dev 1124) `; panel retries: <k> offered, <m> opened, <k-m> NOT OPENED` whenever a run offered one; None when none of them has an unread page or
-    a retry. A run with retries and no unread page reads `linkedin pages unread: 0; ...`. Words of the judge only, never page text."""
+    a retry. A run with retries and no unread page reads `linkedin pages unread: 0; ...`. Words of the judge only, never page text. Since jobsearch 0.98.0 (dev 1149, review of 2026-12-08) the
+    EMPTY results pages are their own number, `; empty searches (LinkedIn said no results): <e>`, and a run with only those still has the line, so a sudden run of them is seen."""
     rows = unread_rows(recs, run_ids)
     offered = opened = 0
     for rid in set(run_ids):
         k, m = _retry_counts(recs, rid)
         offered, opened = offered + k, opened + m
-    if not rows and not offered:
+    empties = len(empty_rows(recs, run_ids))
+    if not rows and not offered and not empties:
         return None
     counts = {}
     for r in rows:
@@ -324,7 +334,8 @@ def unread_line(recs, run_ids):
     ended = any(unread_end_for_run(recs, rid) for rid in set(run_ids))
     line = "linkedin pages unread: %d%s%s; the scheduled search stays on" % (
         len(rows), (" (%s)" % words) if words else "", ("; LinkedIn work ENDED after %d unreadable pages in a row" % UNREAD_STOP_AFTER) if ended else "")
-    return line + ("; panel retries: %d offered, %d opened, %d NOT OPENED" % (offered, opened, offered - opened) if offered else "")
+    line += "; panel retries: %d offered, %d opened, %d NOT OPENED" % (offered, opened, offered - opened) if offered else ""
+    return line + ("; empty searches (LinkedIn said no results): %d" % empties if empties else "")
 
 
 def linkedin_end_for_run(recs, run_id):

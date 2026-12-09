@@ -594,7 +594,7 @@ is refused too, take nothing from the page and open no other LinkedIn page in th
     return {proto: location.protocol, host: location.hostname, path: location.pathname, ready: document.readyState === 'complete',
             password: document.querySelectorAll(PASSWORD).length, challenge: Array.from(document.querySelectorAll(CHALLENGE)).filter(shown).length,
             modal: dialogs.length, notice: spoken.length, banner: banner, lang: html ? (html.getAttribute('lang') || '') : '',
-            kinds: Object.keys(PHRASES).filter(k => phrases.some(x => x.kind === k && !x.in_region)), phrases: phrases, fp: fp, cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length};
+            kinds: Object.keys(PHRASES).filter(k => phrases.some(x => x.kind === k && !x.in_region)), phrases: phrases, fp: fp, cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length, empty: ["no matching jobs found", "no results found", "no jobs found", "we couldn't find a match", "we couldn't find any jobs"].filter(p => Array.from(document.querySelectorAll('main, [role="main"], [class*="jobs-search-results-list"], [class*="scaffold-layout__list"]')).some(r => norm(text(r)).includes(p))), jobs: document.querySelectorAll('a[href*="/jobs/view/"]').length};
   };
   for (let i = 0; i < WAIT && document.readyState !== 'complete'; i++) await sleep();
   const first = read();
@@ -878,7 +878,9 @@ sentence, open no page, and write nothing (the refusal wrote nothing).
    `~/.claude/jobsearch/run journal.py --run <id> --pass linkedin --phase returned --scope search --jobsearch not-attempted`. Queue nothing.
 2. **Open a fresh tab on the search's address** with `preview_start` (N8: never `navigate` an open tab), then `resize_window` 1280 x 3200 on
    its `tabId` (N2). The address is `https://www.linkedin.com/jobs/search/?keywords=<the title, URL-encoded>&f_TPR=<the plan's f_TPR>` plus
-   `&f_WT=2` for `geo=remote`, or `&f_WT=1,3` with the primary commute anchor's place and stated radius from `profile.py` for `geo=local`.
+   `&f_WT=2` for `geo=remote`, or `&f_WT=1,3` with the primary commute anchor's place and stated radius from `profile.py` for `geo=local`: the place as
+   `&location=<the place, URL-encoded>` and the radius in miles as `&distance=<miles>`. When `profile.py` states no radius, send no `distance=`: LinkedIn then
+   applies its own default radius, which nothing here knows, and step 6 checks only that the place survived (dev 1150).
    Keep the query string you sent: step 6 compares it with what LinkedIn settled on. After the FIRST tab only, call
    `mcp__Claude_Browser__tabs_context` once and keep its last line for the PANE line (§"THE PANE STATE, AND HIDDEN MODE": recorded, never deciding).
 3. **Wait for the content.** Once per dispatch run `~/.claude/jobsearch/run page_ready.py --print linkedin-results` and keep the code. Run
@@ -892,6 +894,11 @@ sentence, open no page, and write nothing (the refusal wrote nothing).
    shown) is `STOP NO-PAGE`. **Obey its first words, never its exit code alone: exit 3 is both a STOP and a refused page.**
    - `PAGE ORDINARY cards=<n>` (exit 0): go on. The script has counted this page: **a page is judged once** (a second call for the same `n` is refused),
      and a pass judges at most 20 pages and never more than the plan's `do` pairs.
+   - **`PAGE EMPTY: LinkedIn says this search found no results. ...` (exit 0; jobsearch 0.98.0, dev 1149): the search ran and found nothing.** It is a READ page with 0 cards, counted
+     (it is not an unreadable page, so it never moves you toward the three-in-a-row stop). Skip steps 5 and the `links` call: read no card and write no `ROLE` line. Do step 6's address check
+     (the fenced `LINKS_JS` once, then `search_page.py address`), and write this search's `QUERY` line with `shown=0 total=0` and the `ADDRESS` line's `dropped=`, `added=` and `unapplied`
+     slots, so an empty result is never put down to filters LinkedIn did not apply. On `ADDRESS REFUSED`, write no `QUERY` line (the pair is NOT-ATTEMPTED). Then step 8.
+     The script says EMPTY only when LinkedIn's sentence sits in the page's main area or results list and no job link is anywhere on the page; a page of jobs it cannot read stays UNREAD.
    - **`PAGE REFUSED reason=not-the-script. ...` (exit 2): the result was not the fenced script's own.** Nothing was recorded and nothing was counted. Take nothing from the page; run the fenced `WARN_JS`
      once more, exactly as it stands (never a copy, an edit or a result you wrote), and hand over its whole result; if that is refused too, take nothing from the page, write no `QUERY` or
      `ROLE` line from it, clear the size, close your tab and open no other LinkedIn page in this run (a page whose script cannot report its own source is doubt, and doubt never opens another page), hand back what you already hold (every role or search you did not reach is held for the next run) and return.

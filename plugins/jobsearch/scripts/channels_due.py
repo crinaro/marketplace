@@ -39,7 +39,7 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 from _atomic import write_jsonl, write_json
 from browser_fallback import channel_reach as _channel_reach   # dev #1025: a due channel no agent reaches
-from searching import connector_batches as _cb       # jobsearch 0.96.0 (dev 784): connector boards in the board loop
+from searching import connector_batches as _cb, batch_order as _bo       # 0.96.0 (dev 784): connector boards; 0.98.0 (dev 1145): boards and career pages take turns
 # public #98 — your_move.py is the SINGLE OWNER of "which group does a channel plan belong
 # in" (ADR-031 §14, your_move.py's own docstring: "generate_dashboard.py must never
 # re-derive group membership"). This queue used to have zero awareness of `next_touch` at
@@ -892,7 +892,7 @@ def board_batch(recs, run_id, cfg, now, root=None, dry_run=False, chans=None):
     (`connector_batches.fallback_ids`, within the same cap and time). The CAP is `cadence.board_batches_per_run` (owner O1: each batch is one
     agent). The TIME budget `BOARD_SWEEP_BUDGET_S` runs in UTC from batch 1's `t0_utc` to `now` (an aware datetime). SIZE is
     `max(1, BOARD_BATCH_QUERIES // (titles x postures))` (`targets.titles`; postures 2 with commute anchors, else 1); no titles:
-    exit 3. ORDER of the remaining ids: never attempted first, then the oldest attempt (`_attempt_ordinals`), then worklist order."""
+    exit 3. ORDER of the remaining ids: boards and career pages take turns by batch (0.98.0, dev 1145), each never attempted, the oldest attempt, worklist order (`searching/batch_order.py`)."""
     import journal as _journal
     if not isinstance(run_id, str) or not run_id:
         return 3, ["BOARD BATCH refused: --run <id> is required"]
@@ -953,7 +953,7 @@ def board_batch(recs, run_id, cfg, now, root=None, dry_run=False, chans=None):
     size = max(1, BOARD_BATCH_QUERIES // (len(titles) * len(_journal.jobsearch_geos(cfg))))
     order = _attempt_ordinals(recs)
     pos = {c: i for i, c in enumerate(worklist)}
-    ranked = sorted(remaining, key=lambda c: (c in order, order.get(c, -1), pos[c]))
+    ranked = _bo.rank(remaining, order, pos, chans, led=[ids[0] for _n, ids in batches if ids])
     take, alone = _cb.pick(ranked, cids, set(handed), size)
     n = len(batches) + 1
     planned = n + _cb.batches_needed([c for c in remaining if c not in take], cids, set(handed), size)

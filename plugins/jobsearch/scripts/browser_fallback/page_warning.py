@@ -47,7 +47,9 @@ THE FACTS OF A READ (the only keys; an answer with another set of keys, or a val
                than off, a toast, global-alert, authwall or captcha class TOKEN, with text) · banner (blocks of prose, 5 words or more, outside every recognized region) · lang (the document's `lang`) ·
                kinds (the warning kinds with a phrase OUTSIDE the content regions) · phrases (every phrase of the list matched anywhere: `{kind, phrase, in_region}`, words of the list, never page text) ·
                fp (the script's own fingerprint)
-  results      cards, text, dismiss: the job cards (counted by id: two elements of one card are one card, `ready_content`'s rule), how many have text, how many have their own dismiss control
+  results      cards, text, dismiss: the job cards (counted by id: two elements of one card are one card, `ready_content`'s rule), how many have text, how many have their own dismiss control ·
+               empty (jobsearch 0.98.0, dev 1149): the sentences of `EMPTY_PHRASES` the text of its main landmark or results list holds (`EMPTY_REGION`; LinkedIn's own "no results" wording) ·
+               jobs: how many links to a job (`JOB_LINK`) the whole page holds
   posting      about: the characters of the "About the job" block (its heading's parent, or a pure wrapper above it; `ready_content`'s rule), 0 when there is none · removed: the sentences of
                `REMOVED_PHRASES` that sit outside the content regions
   reply        region: the characters of the page's `main` landmark
@@ -92,6 +94,14 @@ the regions, NO "About the job" block (`about` is 0) and one of LinkedIn's own r
 reader records the role `read-failed --outcome dead-link`. **INFERRED, never seen by a maintainer:** the two sentences are the reporter's wording (public 301; "Unable to load the page" alone is any failed load, so it is not one: review F4). Any other evidence on the page wins
 (the same page with a password input, a shown dialog, a phrase or an About block is not REMOVED), and doubt is an unread page (0.95.4). The results and reply kinds never return it.
 
+EMPTY (jobsearch 0.98.0, dev 1149, public 339). A results page that is loaded, on LinkedIn, at a results path, English, with no password, challenge frame, shown dialog, speaking notice, banner or phrase
+outside the regions, NO job card, NO link to a job anywhere on the page (`JOB_LINK`), and one of LinkedIn's own empty-search sentences (`EMPTY_PHRASES`) INSIDE its main landmark or results
+list (`EMPTY_REGION`, never the whole body: review of 2026-12-08) is `EMPTY`: the search ran and found nothing. It is a READ page with zero cards, never
+an unread one, so three honest empty searches never end a run's LinkedIn work, and its pair counts as searched. **INFERRED, never seen by a maintainer:** the sentences are the reporter's wording and
+LinkedIn's widely seen one. Any other evidence wins (a warning, a dialog, a notice, a banner, another language, a page that changed between the reads); a page with ANY card is never EMPTY; a page
+with no card and no such sentence in that region, or with any job link, stays `UNREAD reason=no-cards`: a page of jobs whose cards the selectors miss, beside a stray "No results found",
+is never taken for an empty search. Only the results kind returns it.
+
 ONLY THE PRINTED SCRIPT IS JUDGED (dev 1082, public 303, D4). Each script is one named async function expression, `pageWarning`, and each read carries `fp`: a fingerprint of the script's OWN source
 (`pageWarning.toString()`, all white space removed, FNV-1a 32 bit over UTF-16 code units, lower-case hex). `fingerprint(kind)` computes the same over the shipped script and the judge requires
 equality: a result whose `fp` differs or is absent (a trimmed copy, an edited copy, a hand-assembled JSON of the right shape) is `REFUSED reason=not-the-script`, judged BEFORE the shape. It says
@@ -117,7 +127,7 @@ looks for:
   * `modal`: a cookie or survey dialog that is open and shown.
   * `language`: an account whose LinkedIn language is not English leaves every page unread (three of them end each run's LinkedIn work); so does any page whose `lang` is not `en`.
   * `banner`: a block of 5 or more words that sits in none of the recognized regions (a layout that puts the results outside `main`, a promotion or a footer note outside `aside` and `footer`).
-  * `no-cards`: a search with no results has no card, so its page is unread until the wording of an empty page is seen and pinned. `cards-without-text` and `no-dismiss` are a layout change or a
+  * `no-cards`: a page with no card that is not `EMPTY` (one of LinkedIn's empty-search sentences, `EMPTY_PHRASES`, in its main landmark or results list, and no job link anywhere: dev 1149) is unread. `cards-without-text` and `no-dismiss` are a layout change or a
     page in another language (its dismiss controls are not labelled "Dismiss"). `no-about`: a posting whose block is under 400 characters (MEASURED, 2026-11-30: a posting whose block was not
     found at all). `no-main`: a reply page with no `main` landmark.
   * a phrase that counts is still a WARNING and still turns the search off: a strong phrase outside the content regions, or an ordinary one in a dialog, a notice or a banner, that happens
@@ -186,6 +196,14 @@ ORDINARY_PHRASES = ["security check", "security verification", "captcha", "verif
                     "welcome back", "session expired"]
 # INFERRED from public 301 (dev 1084), never seen by a maintainer: the sentences LinkedIn is reported to show in place of a removed posting. Lower-case, straight apostrophes, as `PHRASES`.
 REMOVED_PHRASES = ["may not be valid or the posting has been removed", "this job is no longer available"]
+# INFERRED from public 339 (dev 1149: a page whose text "read 'No results found'") and LinkedIn's widely seen empty-search wording, never seen by a maintainer on a live page: the sentences a
+# results page with NO card shows when the search ran and found nothing. Lower-case, straight apostrophes, as `PHRASES`. A sentence of this list on a page that HAS cards changes nothing.
+EMPTY_PHRASES = ["no matching jobs found", "no results found", "no jobs found", "we couldn't find a match", "we couldn't find any jobs"]
+# Where such a sentence must sit to count (review 2026-12-08 of dev 1149): the main landmark or the results list, never anywhere on the body, so a stray "No results found" in a widget
+# beside a page of jobs whose cards the selectors missed is not an empty search. The list's class names are INFERRED (LinkedIn's widely seen layout), the landmark is the standard one.
+EMPTY_REGION = 'main, [role="main"], [class*="jobs-search-results-list"], [class*="scaffold-layout__list"]'
+# A link to one job: a page that holds ANY is never empty, whatever its cards read (the selectors can miss cards; a job's own address cannot hide).
+JOB_LINK = 'a[href*="/jobs/view/"]'
 SEVERITY = ("challenge", "unusual-activity", "usage-limit", "restricted", "sign-in")      # the most severe kind the evidence names is the verdict's
 PATH_KINDS = (("/checkpoint", "challenge"), ("/authwall", "sign-in"), ("/uas/", "sign-in"), ("/login", "sign-in"), ("/signup", "sign-in"))
 KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/"), "panel": ("/jobs/search-results/",),
@@ -210,9 +228,9 @@ BLOCKS = 'div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5,
 NOISE = 'script, style, noscript, template, code, svg'
 BROWSER_PROTOS = ("", "about:", "chrome-error:", "chrome:", "edge:", "data:", "blob:")
 COMMON_KEYS = ("proto", "host", "path", "ready", "password", "challenge", "modal", "notice", "banner", "lang", "kinds", "phrases", "fp")
-KIND_KEYS = {"results": ("cards", "text", "dismiss"), "posting": ("about", "removed"), "reply": ("region",), "panel": ("about", "removed", "search"), "people": ("region",)}
+KIND_KEYS = {"results": ("cards", "text", "dismiss", "empty", "jobs"), "posting": ("about", "removed"), "reply": ("region",), "panel": ("about", "removed", "search"), "people": ("region",)}
 STR_KEYS = ("proto", "host", "path", "lang", "fp", "search")      # `search`: the panel kind's own key (a read holds only its kind's keys)
-INT_KEYS = ("password", "challenge", "modal", "notice", "banner", "cards", "text", "dismiss", "about", "region")
+INT_KEYS = ("password", "challenge", "modal", "notice", "banner", "cards", "text", "dismiss", "about", "region", "jobs")
 PHRASE_KEYS = ("kind", "phrase", "in_region")
 READ_KEYS = {kind: COMMON_KEYS + KIND_KEYS[kind] for kind in KINDS}
 # Every `reason=` word that can follow `UNREAD` (jobsearch 0.95.4, dev 1103; before it, `WARNING unclear`): this page could not be read as an ordinary page of its kind. Never an account warning.
@@ -334,7 +352,8 @@ FOLD = "\u2018\u2019\u02bc"
 JS_SPACE = "\x09\x0a\x0b\x0c\x0d \xa0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 _EXTRA = {
-    "results": "cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length",
+    "results": "cards: cards.length, text: cards.filter(c => c.t.length > 0).length, dismiss: cards.filter(c => c.d).length, "
+               "empty: @@EMPTY@@.filter(p => Array.from(document.querySelectorAll(@@EMPTY_REGION@@)).some(r => norm(text(r)).includes(p))), jobs: document.querySelectorAll(@@JOB_LINK@@).length",
     "posting": "about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p)))",
     "reply": "region: Array.from(document.querySelectorAll(MAIN)).reduce((m, e) => Math.max(m, text(e).length), 0)",
     "panel": "about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p))), search: location.search",
@@ -402,7 +421,9 @@ def function_source(kind):
     a typo is loud, never rendered."""
     if kind not in KINDS:
         raise ValueError("unknown page kind %r; the kinds are %s" % (kind, ", ".join(KINDS)))
-    return FUNCTION.replace("@@CONSTS@@", _consts()).replace("@@EXTRA@@", _EXTRA[kind])
+    # `@@EMPTY@@` (dev 1149) is written into the results read alone, never into the shared `const` list, so the posting, reply, panel and people scripts stay byte-unchanged
+    extra = _EXTRA[kind].replace("@@EMPTY@@", js_literal(EMPTY_PHRASES)).replace("@@EMPTY_REGION@@", js_literal(EMPTY_REGION)).replace("@@JOB_LINK@@", js_literal(JOB_LINK))
+    return FUNCTION.replace("@@CONSTS@@", _consts()).replace("@@EXTRA@@", extra)
 
 
 def render(kind):
@@ -471,6 +492,8 @@ def _well_formed(read, kind):
         return False
     if kind in POSTINGS and not (isinstance(read["removed"], list) and all(isinstance(w, str) and w in REMOVED_PHRASES for w in read["removed"])):
         return False
+    if kind == "results" and not (isinstance(read["empty"], list) and all(isinstance(w, str) and w in EMPTY_PHRASES for w in read["empty"])):
+        return False
     if not (isinstance(read["phrases"], list) and all(_phrase_ok(p) for p in read["phrases"])):
         return False
     return isinstance(read["kinds"], list) and all(isinstance(k, str) and k in PHRASES for k in read["kinds"])
@@ -533,7 +556,7 @@ def _unclear_reason(read, kind, job=None):
             return word
     if kind == "results":
         if read["cards"] < 1:
-            return "no-cards"
+            return "empty" if read["empty"] and read["jobs"] == 0 else "no-cards"      # dev 1149 (public 339): a page that SAYS, in its results region, the search found nothing, with no job link anywhere
         if read["text"] != read["cards"]:
             return "cards-without-text"
         return "no-dismiss" if read["dismiss"] != read["cards"] else None
@@ -559,7 +582,7 @@ def _decisive(read, warn):
 
 
 def _judge(raw, tool_error, kind, job=None):
-    """`(word, warning kind, cards, reason, phrases)`: the five-part answer behind `judge_reason` and `phrases_for` (see `judge_reason`; `word` is also `removed`, `refused` or `unread`).
+    """`(word, warning kind, cards, reason, phrases)`: the five-part answer behind `judge_reason` and `phrases_for` (see `judge_reason`; `word` is also `removed`, `empty`, `refused` or `unread`).
     jobsearch 0.95.4 (dev 1103): the account evidence of a well-formed answer is judged BEFORE the host and before the two reads are compared, so a page off LinkedIn, or one that changed
     between the reads, still stops when either read names a challenge, a sign-in or a phrase kind; every other page that is not ordinary is `unread`, never a warning."""
     if kind not in KINDS:
@@ -596,6 +619,8 @@ def _judge(raw, tool_error, kind, job=None):
     reason = _unclear_reason(first, kind, job)
     if reason == "removed":
         return "removed", None, None, None, []
+    if reason == "empty":
+        return "empty", None, 0, None, []
     if reason:
         return "unread", None, None, reason, []
     return "ordinary", None, (first["cards"] if kind == "results" else None), None, []
@@ -604,7 +629,7 @@ def _judge(raw, tool_error, kind, job=None):
 def judge_reason(raw, tool_error=False, kind="results", job=None):
     """`(word, warning kind, cards, reason)`: `("ordinary", None, cards or None, None)`, `("warning", kind, None, None)` (an account signal: `SEVERITY`), `("unread", None, None, reason)` (the
     page could not be read as an ordinary page of `kind`: `REASONS`), `("no-page", None, None, None)`, and two words only the script's own answer can reach: `("removed", None, None, None)` (a
-    posting LinkedIn shows as removed) and `("refused", None, None, "not-the-script")` (the answer did not come from the shipped script) for what the script of `kind` returned (`raw`: its result
+    posting LinkedIn shows as removed), `("empty", None, 0, None)` (a results page LinkedIn says holds no result: dev 1149) and `("refused", None, None, "not-the-script")` (the answer did not come from the shipped script) for what the script of `kind` returned (`raw`: its result
     as text, or an already-parsed value). `tool_error=True` says the tool call itself failed and gives `no-page` here; the journal's step makes it `unread reason=tool-error`. Text that is not
     JSON is `unread reason=shape`. `job` is the LinkedIn job id (digits) the page must show: a `panel` is ordinary only when its `search` names it (else `unread reason=wrong-job`); other kinds
     ignore it. `ValueError` on a `kind` that is not one of `KINDS`."""
@@ -624,13 +649,15 @@ def phrases_for(raw, kind="results", tool_error=False):
 
 
 def verdict(raw, kind="results", tool_error=False, job=None):
-    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply, panel), `REMOVED` (posting, panel), `WARNING <kind>` (an account signal), `UNREAD reason=<word>` (this page could not be read: never an
+    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply, panel), `REMOVED` (posting, panel), `EMPTY` (results), `WARNING <kind>` (an account signal), `UNREAD reason=<word>` (this page could not be read: never an
     account warning, dev 1103), `REFUSED reason=not-the-script` or `NO-PAGE`: the one line the steps act on (see `judge_reason`)."""
     word, warn, cards, reason = judge_reason(raw, tool_error, kind, job)
     if word == "ordinary":
         return "ORDINARY cards=%d" % cards if kind == "results" else "ORDINARY"
     if word == "removed":
         return "REMOVED"
+    if word == "empty":
+        return "EMPTY"
     if word == "refused":
         return "REFUSED reason=%s" % reason
     if word == "unread":

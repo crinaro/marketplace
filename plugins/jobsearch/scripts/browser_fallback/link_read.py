@@ -207,6 +207,25 @@ def _settings(value):
     return {v.strip() for v in urllib.parse.unquote_plus(str(value or "")).split(",") if v.strip()}
 
 
+PLACE_PARAMS = ("location", "geoId")      # either names the place (LinkedIn may turn a sent `location` into a `geoId`: a normalisation, not a drop)
+
+
+def _place_held(sent_p, settled_p):
+    """True when the settled address still searches the place AND the radius the pass sent (jobsearch 0.98.0, dev 1150, public 338): a sent place (`location` or `geoId`) needs one of them in
+    the settled address, and a sent `distance` needs the SAME number there. A `distance` alone is not a place: public 338 saw the place dropped and the 35 mi radius shown as 25, and the
+    remaining `distance` used to keep the whole `location` filter. The place is checked BY PRESENCE ONLY: a settled address that names a DIFFERENT place (another `location` or `geoId`)
+    still reads held, so a substituted place is NOT detected (the two spellings of one place cannot be compared without a place table; a deferred finding of the 2026-12-08 review).
+    With no `distance` sent, LinkedIn's default radius is not compared."""
+    if any(k in sent_p for k in PLACE_PARAMS) and not any(k in settled_p for k in PLACE_PARAMS):
+        return False
+    if "distance" in sent_p:
+        try:
+            return float(_word(settled_p.get("distance"))) == float(_word(sent_p["distance"]))
+        except ValueError:
+            return False
+    return True
+
+
 def address_drift(sent, settled):
     """`(dropped, added, unapplied)` comparing the query string the pass SENT with the one the page SETTLED on (N14; TESTED 2026-11-25: LinkedIn's redirect dropped the location and the remote
     filter and added a pay filter nobody sent). `dropped` and `added` are filter words of `deferred.QUERY_FILTERS`, in that vocabulary's order, never `date`; `unapplied` is True when the
@@ -222,6 +241,8 @@ def address_drift(sent, settled):
         got, want = _settings(settled_p["f_WT"]), _settings(sent_p["f_WT"])
         if not got or got - want:
             kept.discard("worktype")
+    if "location" in asked and "location" in kept and not _place_held(sent_p, settled_p):
+        kept.discard("location")
     order = ("worktype", "location", "pay", "seniority", "jobtype")
     return [t for t in order if t in asked - kept], [t for t in order if t in kept - asked], "date" in asked and "date" not in kept
 

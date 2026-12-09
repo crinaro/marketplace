@@ -23,6 +23,9 @@ error, a timeout, an empty answer, an unparsable answer, a judge that raises and
              results page of the run was ordinary, else `unreachable` with `linkedin-unread`, which the 19.5 brake `scheduled_stopped` does not count). NOTHING turns the scheduled search off: the next run tries again.
   NO-PAGE    only a page of the browser itself (no LinkedIn page was shown): writes only the `returned` row of a search (`unreachable`, `not-readable`), prints `STOP NO-PAGE ...` and exits 3
              (`PAGE NO-PAGE ...`, exit 0, for a posting or reply page: nothing was shown, nothing is recorded).
+  EMPTY      (jobsearch 0.98.0, dev 1149, public 339; a RESULTS page only) LinkedIn says the search found nothing (`page_warning.EMPTY_PHRASES`, no card): the gate holds as for ORDINARY, the page
+             is counted as a `step: page` row with `count: 0` (a read page: it resets the unread count, and the run's search closes `reached`), prints `PAGE EMPTY: ...` (`EMPTY_LINE`: the
+             address check, then `QUERY ... shown=0 total=0`; no card, no ROLE line, no links call) and exits 0. A posting, reply or panel judge that says EMPTY is `unparsable-verdict`.
   REMOVED    (jobsearch 0.95.2, dev 1084; a POSTING page only) LinkedIn shows the posting as removed: prints `PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)`, exit 0, writes
              nothing. It is not a warning and the scheduled search stays on; the reader records the role `read-failed --outcome dead-link` and goes on.
   REFUSED    (jobsearch 0.95.2, dev 1082) the result did not come from the shipped script (its `fp` differs or is absent: a copy, an edit, a hand-assembled answer): prints `PAGE REFUSED
@@ -90,7 +93,11 @@ NOT_THE_SCRIPT_TAIL = ("Do not copy it, edit it, retype it or assemble its resul
                        "page; if that is refused too, take nothing from the page, open no other LinkedIn page in this run, hand back what you already hold and return. "
                        "Nothing was recorded and the scheduled search is not affected.")      # adversarial review F1: a page that defeats the fingerprint (say, one that patches toString) never opens more pages
 REMOVED_LINE = "PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)"
-_VERDICT_RE = re.compile(r"^(ORDINARY|WARNING|UNREAD|NO-PAGE|REMOVED|REFUSED)(?:\s+(.*))?$")
+EMPTY_LINE = ("PAGE EMPTY: LinkedIn says this search found no results. The search ran: it is a read page with 0 cards (counted, and not an unreadable page). Do not read cards, write no ROLE "
+              "line and make no `links` call. Run the fenced LINKS_JS once and `search_page.py address --sent '<the query string you sent>' --settled '<its \"search\" field>'`, then "
+              "write this search's QUERY line with shown=0 total=0 and that line's dropped=, added= and unapplied slots (ADDRESS REFUSED: write no QUERY line, the pair is NOT-ATTEMPTED). "
+              "Clear the size, close your tab and go on to the next search.")
+_VERDICT_RE = re.compile(r"^(ORDINARY|WARNING|UNREAD|NO-PAGE|REMOVED|EMPTY|REFUSED)(?:\s+(.*))?$")
 UNREAD_LINE = ("PAGE UNREAD reason=%s. This page could not be read (%d of %d unreadable pages in a row this run). It is NOT a LinkedIn warning: nothing about your account was seen and "
                "the scheduled search stays on. Take nothing from this page and do not retry or reopen it. %s")
 UNREAD_NEXT = {"results": "Write no QUERY or ROLE line from it (the pair is NOT-ATTEMPTED, held for the next search), clear the size, close your tab and go on to the next search.",
@@ -121,7 +128,7 @@ _WORD_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 def parse_verdict(line):
     """`(word, kind, cards, reason)` of a judge's verdict line: word `ordinary`, `warning`, `unread`, `no-page`, `removed` or `refused`. A line this cannot read is
     `("unread", None, None, "unparsable-verdict")` (0.95.4: doubt is an unread page). Reads `ORDINARY cards=<n>` | `ORDINARY` | `WARNING <kind>[ reason=<word>]` | `UNREAD reason=<word>` |
-    `NO-PAGE` | `REMOVED` | `REFUSED reason=not-the-script`; tolerates any token it does not know. A `WARNING` line is a warning whatever follows it (an older judge's `WARNING unclear
+    `NO-PAGE` | `REMOVED` | `EMPTY` | `REFUSED reason=not-the-script`; tolerates any token it does not know. A `WARNING` line is a warning whatever follows it (an older judge's `WARNING unclear
     reason=<word>` included): what a judge calls a warning is never weakened here."""
     m = _VERDICT_RE.match(str(line or "").strip())
     if not m:
@@ -135,6 +142,8 @@ def parse_verdict(line):
         return "no-page", None, None, None
     if head == "REMOVED":
         return "removed", None, None, None
+    if head == "EMPTY":
+        return "empty", None, 0, None
     if head == "REFUSED":
         return "refused", None, None, reason or page_warning.REFUSED_REASON
     if head == "UNREAD":
@@ -159,6 +168,8 @@ def judge_page(raw, tool_error=False, kind="results", job=None):
         return "unread", None, None, "judge-error"
     parsed = parse_verdict(line)
     if parsed[0] == "removed" and kind not in ("posting", "panel"):
+        return "unread", None, None, "unparsable-verdict"
+    if parsed[0] == "empty" and kind != "results":       # dev 1149: only a results page can say its search found nothing
         return "unread", None, None, "unparsable-verdict"
     return parsed
 
@@ -297,6 +308,13 @@ def run(root, run_id, n, raw, tool_error=False, now=None, out=print):
             return _refuse(out, *refusal)
         record_search_page(root, run_id, n, "page", cards or 0, at=now)
         out("PAGE ORDINARY cards=%d" % (cards or 0))
+        return EXIT_OK
+    if word == "empty":                 # dev 1149 (public 339): LinkedIn says the search found nothing. A read page with zero cards: counted, and it resets the unread count
+        refusal = gate_refusal(recs, disp, run_id, n)
+        if refusal:
+            return _refuse(out, *refusal)
+        record_search_page(root, run_id, n, "page", 0, at=now)
+        out(EMPTY_LINE)
         return EXIT_OK
     if word == "warning":
         record_linkedin_warning(root, run_id, kind, bool(disp.get("attended")), n, at=now, reason=reason, phrases=phrases)

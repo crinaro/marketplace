@@ -12,7 +12,9 @@ order and the `do` entries come first. Titles are `targets.titles`, geographies 
   order   the pair whose last REACHED run is oldest goes first (a pair with none is `not-recorded` and goes before any with one), taken from whichever
           geography has the older next pair; a tie goes to the geography picked fewer times so far, then to the first geography, so a cold start
           alternates remote, local, remote, local. Taking the oldest across both geographies, not the oldest of a fixed alternation, is what keeps an
-          odd `do` from starving the geography that is picked second.
+          odd `do` from starving the geography that is picked second. jobsearch 0.98.0 (dev 1149, public 339): among pairs of the SAME last reach (above all
+          the `not-recorded` ones), a pair whose newest attempt was an UNREAD results page (`last_unread`) goes after the pairs never tried, the oldest such
+          attempt first, so the next pass does not meet the same unreadable pages first and spend its stop on them again.
   last    the `at` of the newest `roles` event of the `linkedin-jobsearch` surface whose `pairs` entry reached that pair, or the literal `not-recorded`:
           never `never`, never null (a pair nobody recorded may have run before 0.94.0, which stored none).
 
@@ -120,9 +122,30 @@ def last_reached(recs):
     return out
 
 
-def plan(titles, geos, last, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=PER_PASS_DEFAULT):
+def last_unread(recs):
+    """`{pair_key: at}`: the newest `at` of a `linkedin-search-page` row `step: unread` on a RESULTS page (dev 1149), mapped to its pair through the plan its own run stored
+    (`stored_plan`). A row whose run stored no plan, or whose `n` is not in it, names no pair."""
+    recs = [r for r in recs or () if isinstance(r, dict)]
+    plans, out = {}, {}
+    for r in recs:
+        if r.get("event") != "linkedin-search-page" or r.get("step") != "unread" or r.get("page", "results") != "results" or not r.get("at"):
+            continue
+        run = r.get("run_id")
+        if run not in plans:
+            plans[run] = {e.get("n"): e for e in stored_plan(recs, run) or () if isinstance(e, dict)}
+        e = plans[run].get(r.get("n"))
+        if e is not None:
+            k = pair_key(e.get("geo"), e.get("title"))
+            if str(r["at"]) > out.get(k, ""):
+                out[k] = str(r["at"])
+    return out
+
+
+def plan(titles, geos, last, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=PER_PASS_DEFAULT, tried=None):
     """The plan: `[{"n", "geo", "title", "do", "last"}, ...]` in run order, `do` entries first (see the module docstring). `titles` and `geos` are
-    lists of text, `last` is `last_reached(recs)`. An empty list when there is no title or no geography."""
+    lists of text, `last` is `last_reached(recs)`, `tried` is `last_unread(recs)` (None: no unread attempt is known). An empty list when there is no
+    title or no geography."""
+    tried = tried or {}
     titles = [t for t in titles if str(t or "").strip()]
     geos = list(geos)
     total = len(titles) * len(geos)
@@ -131,13 +154,13 @@ def plan(titles, geos, last, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=P
     queues = {}
     for g in geos:
         indexed = list(enumerate(titles))
-        indexed.sort(key=lambda it: (last.get(pair_key(g, it[1]), ""), it[0]))
+        indexed.sort(key=lambda it: (last.get(pair_key(g, it[1]), ""), tried.get(pair_key(g, it[1]), ""), it[0]))
         queues[g] = [t for _i, t in indexed]
     taken = {g: 0 for g in geos}
     run, k = [], do_count(total, passes_per_week, per_pass)
     while len(run) < total:
         live = [g for g in geos if taken[g] < len(queues[g])]
-        g = min(live, key=lambda x: (last.get(pair_key(x, queues[x][taken[x]]), ""), taken[x], geos.index(x)))
+        g = min(live, key=lambda x: (last.get(pair_key(x, queues[x][taken[x]]), ""), tried.get(pair_key(x, queues[x][taken[x]]), ""), taken[x], geos.index(x)))
         t = queues[g][taken[g]]
         taken[g] += 1
         run.append({"n": len(run) + 1, "geo": g, "title": t, "do": len(run) < k, "last": last.get(pair_key(g, t)) or NOT_RECORDED})

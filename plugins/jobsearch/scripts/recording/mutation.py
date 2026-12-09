@@ -41,7 +41,8 @@ from recording.resolves import (
     resolve_linked_asks_dated,
 )
 from recording.sourcing import _sourcing_mutation
-from recording import two_stores
+from recording import two_stores, profile_paths as _paths
+from searching import unpolled_boards as _unpolled
 from recording.store_files import (
     AUTO_MINT_LABEL,
     LockError,
@@ -498,5 +499,8 @@ def _report_written(args, m, rec):
         print("  " + m.line)
     if args.file == "opportunities":
         _your_move_visibility_note(new_row if args.op == "create" else rec)
+    if args.file == "channels":               # 0.98.0 (dev 1145): a board with no schedule is swept by nobody; say so where it happened
+        for ln in _unpolled.retype_lines(new_row if args.op == "create" else rec, _paths.ROOT):
+            print(ln)
     if args.op in JD_READ_OPS:
         print("  " + _stage_line(args.rid))

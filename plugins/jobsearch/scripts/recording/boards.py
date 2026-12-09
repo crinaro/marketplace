@@ -252,6 +252,7 @@ def cmd_warm_lookup(args):
     return _company_feed_write(args, "warm-lookup <company_id> --none-found [--on D]", edit)
 
 
+SIGHTING_TYPES = ("job-board", "aggregator")    # the channel types a board sighting is recorded against (`aggregator`: jobsearch 0.98.0, dev 1145)
 BOARD_SIGHTING_USAGE = ("board-sighting <channel_id> --company \"<name as the board shows it>\" "
                         "--title \"<title>\" --url <the posting's OWN URL> [--company-id <id>] "
                         "[--vertical <enum>] [--seen-on YYYY-MM-DD] [--plan <plan_id>] [--dry-run] "
@@ -276,9 +277,10 @@ def _board_sighting_plan(args, channels, companies, opps, applications, seen_on)
     chan = find(channels, args.rid)
     if chan is None:
         raise _Refused("%r resolves to no channels record." % args.rid)
-    if chan.get("type") != "job-board":
-        raise _Refused("%r is a %r channel; a board sighting is recorded against a `job-board` channel."
-                       % (args.rid, chan.get("type")))
+    if chan.get("type") not in SIGHTING_TYPES:      # 0.98.0 (dev 1145, public 337): an aggregator lists many employers' roles too
+        raise _Refused("%r is a %r channel; a board sighting is recorded against a `job-board` or `aggregator` channel. A channel that lists many "
+                       "employers' roles is an aggregator, in two steps: `record.py set %s type aggregator --file channels`, then give it a schedule, "
+                       "`cadence.py schedule %s every-weekday` (or `weekly --on mon`); without one no run checks it." % (args.rid, chan.get("type"), args.rid, args.rid))
     url = (args.listing_url or "").strip()
     if _bh.host_of(url) is None:
         raise _Refused("--url must be the posting's own http(s) address (got %r)." % args.listing_url)
