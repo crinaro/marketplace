@@ -1,0 +1,33 @@
+{
+  "name": "ai-readiness",
+  "description": "Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, what to fund first. You pick the files and answer; agents write and challenge findings; you confirm each one. No score or verdict. An optional scan names how Claude Code is set up on this computer; not an inventory of a whole AI environment. Needs the desktop app's Code tab and python3 3.9+; tried on macOS, untried on Windows.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Crinaro",
+    "email": "marketplace@crinaro.ai"
+  },
+  "repository": "https://github.com/crinaro/marketplace",
+  "license": "Apache-2.0",
+  "privacyPolicyUrl": "https://github.com/crinaro/marketplace/blob/main/plugins/ai-readiness/PRIVACY.md",
+  "keywords": [
+    "ai-readiness",
+    "assessment",
+    "executive",
+    "ownership",
+    "evidence"
+  ],
+  "metadata": {
+    "versioningPolicy": "Explicit releases; version reflects the release group's largest change (minor/patch). Bump before any sync or push, or the change ships nothing and looks like a broken install.",
+    "provides": "11 agents, 2 skills, MCP server helper (55 tools, reference/grants.json), one PreToolUse hook. Data: ai-readiness/ in the project folder, store schema 1."
+  },
+  "mcpServers": {
+    "helper": {
+      "command": "python3",
+      "args": [
+        "-I",
+        "-B",
+        "${CLAUDE_PLUGIN_ROOT}/scripts/helper.py"
+      ]
+    }
+  }
+}

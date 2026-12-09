@@ -1,0 +1,6883 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "readiness-store version 1",
+ "description": "One value a line. The first line is the header, marker first; each other line is one event.",
+ "oneOf": [
+  {
+   "$ref": "#/$defs/header"
+  },
+  {
+   "$ref": "#/$defs/event_consent"
+  },
+  {
+   "$ref": "#/$defs/event_route"
+  },
+  {
+   "$ref": "#/$defs/event_route_confirmed"
+  },
+  {
+   "$ref": "#/$defs/event_scope"
+  },
+  {
+   "$ref": "#/$defs/event_scan_chosen"
+  },
+  {
+   "$ref": "#/$defs/event_scan_item"
+  },
+  {
+   "$ref": "#/$defs/event_setting"
+  },
+  {
+   "$ref": "#/$defs/event_source"
+  },
+  {
+   "$ref": "#/$defs/event_source_refused"
+  },
+  {
+   "$ref": "#/$defs/event_source_described"
+  },
+  {
+   "$ref": "#/$defs/event_source_period"
+  },
+  {
+   "$ref": "#/$defs/event_import"
+  },
+  {
+   "$ref": "#/$defs/event_question"
+  },
+  {
+   "$ref": "#/$defs/event_question_challenge"
+  },
+  {
+   "$ref": "#/$defs/event_question_answer"
+  },
+  {
+   "$ref": "#/$defs/event_answer"
+  },
+  {
+   "$ref": "#/$defs/event_answer_refused"
+  },
+  {
+   "$ref": "#/$defs/event_read_back"
+  },
+  {
+   "$ref": "#/$defs/event_demonstration"
+  },
+  {
+   "$ref": "#/$defs/event_subject"
+  },
+  {
+   "$ref": "#/$defs/event_crosscheck"
+  },
+  {
+   "$ref": "#/$defs/event_subject_late"
+  },
+  {
+   "$ref": "#/$defs/event_subjects_confirmed"
+  },
+  {
+   "$ref": "#/$defs/event_token"
+  },
+  {
+   "$ref": "#/$defs/event_dispatch_closed"
+  },
+  {
+   "$ref": "#/$defs/event_gave_up"
+  },
+  {
+   "$ref": "#/$defs/event_given_up_role"
+  },
+  {
+   "$ref": "#/$defs/event_read"
+  },
+  {
+   "$ref": "#/$defs/event_finding"
+  },
+  {
+   "$ref": "#/$defs/event_revision"
+  },
+  {
+   "$ref": "#/$defs/event_challenge"
+  },
+  {
+   "$ref": "#/$defs/event_challenge_answer"
+  },
+  {
+   "$ref": "#/$defs/event_challenge_rejoin"
+  },
+  {
+   "$ref": "#/$defs/event_check"
+  },
+  {
+   "$ref": "#/$defs/event_confirmation"
+  },
+  {
+   "$ref": "#/$defs/event_group_confirmed"
+  },
+  {
+   "$ref": "#/$defs/event_group_rejected"
+  },
+  {
+   "$ref": "#/$defs/event_decision"
+  },
+  {
+   "$ref": "#/$defs/event_owner_acceptance"
+  },
+  {
+   "$ref": "#/$defs/event_instruction"
+  },
+  {
+   "$ref": "#/$defs/event_person_done"
+  },
+  {
+   "$ref": "#/$defs/event_draft"
+  },
+  {
+   "$ref": "#/$defs/event_review"
+  },
+  {
+   "$ref": "#/$defs/event_moved"
+  },
+  {
+   "$ref": "#/$defs/event_return"
+  },
+  {
+   "$ref": "#/$defs/event_render"
+  },
+  {
+   "$ref": "#/$defs/event_refusal"
+  },
+  {
+   "$ref": "#/$defs/event_refusal_count"
+  },
+  {
+   "$ref": "#/$defs/event_key_replaced"
+  },
+  {
+   "$ref": "#/$defs/event_folder"
+  },
+  {
+   "$ref": "#/$defs/event_project_items"
+  },
+  {
+   "$ref": "#/$defs/event_ignore_rewritten"
+  }
+ ],
+ "$defs": {
+  "header": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "marker",
+    "schema",
+    "version",
+    "plugin",
+    "plugin_version",
+    "grants_sha256",
+    "run",
+    "created",
+    "questions_version",
+    "questions_sha256",
+    "project"
+   ],
+   "properties": {
+    "marker": {
+     "type": "string",
+     "maxLength": 80,
+     "pattern": "^(?:readiness-file/1 [a-z0-9][a-z0-9-]{0,59})$"
+    },
+    "schema": {
+     "const": "readiness-store"
+    },
+    "version": {
+     "const": 1
+    },
+    "plugin": {
+     "type": "string",
+     "maxLength": 60,
+     "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59})$"
+    },
+    "plugin_version": {
+     "type": "string",
+     "maxLength": 60,
+     "pattern": "^(?:[0-9]{1,6}(?:\\.[0-9]{1,6}){1,3}(?:[-+.][0-9A-Za-z.-]{1,30})?)$"
+    },
+    "grants_sha256": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "run": {
+     "type": "string",
+     "maxLength": 10,
+     "pattern": "^(?:run-[1-9][0-9]{0,5})$"
+    },
+    "created": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "questions_version": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "questions_sha256": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "project": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "name",
+      "path",
+      "identity"
+     ],
+     "properties": {
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 120,
+       "description": "clean text, NFC, one line"
+      },
+      "path": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 4096,
+       "description": "clean text, NFC, one line"
+      },
+      "identity": {
+       "type": "string",
+       "maxLength": 81,
+       "pattern": "^(?:[0-9]{1,40}:[0-9]{1,40})$"
+      }
+     }
+    }
+   }
+  },
+  "by": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "caller",
+    "agent",
+    "agent_id",
+    "token",
+    "tool_use_id"
+   ],
+   "properties": {
+    "caller": {
+     "enum": [
+      "main",
+      "agent",
+      "helper",
+      "unsigned"
+     ]
+    },
+    "agent": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 120,
+       "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59}(?::[a-z0-9][a-z0-9-]{0,59})?)$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "agent_id": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 100,
+       "pattern": "^(?:[A-Za-z0-9_-]{1,100})$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "token": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:T)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    },
+    "tool_use_id": {
+     "anyOf": [
+      {
+       "type": "string",
+       "maxLength": 100,
+       "pattern": "^(?:[A-Za-z0-9_-]{1,100})$"
+      },
+      {
+       "type": "null"
+      }
+     ]
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "caller": {
+        "const": "agent"
+       }
+      }
+     },
+     "then": {
+      "allOf": [
+       {
+        "properties": {
+         "agent": {
+          "not": {
+           "type": "null"
+          }
+         },
+         "agent_id": {
+          "not": {
+           "type": "null"
+          }
+         }
+        }
+       }
+      ]
+     },
+     "else": {
+      "properties": {
+       "agent": {
+        "type": "null"
+       },
+       "agent_id": {
+        "type": "null"
+       }
+      }
+     }
+    }
+   ]
+  },
+  "event_consent": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "consent"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "list_sha256",
+      "part",
+      "parts",
+      "terms",
+      "files"
+     ],
+     "properties": {
+      "list_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "part": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "parts": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "terms": {
+       "anyOf": [
+        {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "role",
+          "date",
+          "folder",
+          "folder_case",
+          "synced",
+          "files",
+          "loaded",
+          "loaded_count",
+          "loaded_sha256"
+         ],
+         "properties": {
+          "role": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 60,
+           "description": "clean text, NFC, one line"
+          },
+          "date": {
+           "type": "string",
+           "maxLength": 20,
+           "format": "date"
+          },
+          "folder": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 120,
+           "description": "clean text, NFC, one line"
+          },
+          "folder_case": {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 3
+          },
+          "synced": {
+           "enum": [
+            "yes",
+            "no",
+            "not_known"
+           ]
+          },
+          "files": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 9007199254740991
+          },
+          "loaded": {
+           "type": "array",
+           "minItems": 0,
+           "maxItems": 12,
+           "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "clean text, NFC, one line"
+           }
+          },
+          "loaded_count": {
+           "type": "integer",
+           "minimum": 0,
+           "maximum": 9007199254740991
+          },
+          "loaded_sha256": {
+           "type": "string",
+           "maxLength": 64,
+           "pattern": "^(?:[0-9a-f]{64})$"
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "files": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 80,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "area",
+         "name",
+         "size",
+         "sha256"
+        ],
+        "properties": {
+         "area": {
+          "enum": [
+           "source",
+           "import"
+          ]
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "clean text, NFC, one line"
+         },
+         "size": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "sha256": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(?:[0-9a-f]{64})$"
+         }
+        }
+       }
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "part": {
+          "const": 1
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "terms": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "terms": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "$comment": "part is at most parts"
+      }
+     ]
+    }
+   }
+  },
+  "event_route": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "route"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "session",
+      "account_holder",
+      "service",
+      "contract",
+      "approved",
+      "approved_by",
+      "respondent",
+      "model_setting",
+      "host"
+     ],
+     "properties": {
+      "session": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "account_holder": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "clean text, NFC, one line"
+      },
+      "service": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "clean text, NFC, one line"
+      },
+      "contract": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "clean text, NFC, one line"
+      },
+      "approved": {
+       "enum": [
+        "yes",
+        "no",
+        "not_known"
+       ]
+      },
+      "approved_by": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "respondent": {
+       "anyOf": [
+        {
+         "enum": [
+          "employee",
+          "outside_advisor"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "model_setting": {
+       "enum": [
+        "yes",
+        "no",
+        "not_known"
+       ]
+      },
+      "host": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[0-9]{1,6}(?:\\.[0-9]{1,6}){1,3}(?:[-+.][0-9A-Za-z.-]{1,30})?)$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_route_confirmed": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "route_confirmed"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "session",
+      "route_seq",
+      "run_date",
+      "confirmations",
+      "made_in",
+      "host"
+     ],
+     "properties": {
+      "session": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "route_seq": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "run_date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      },
+      "confirmations": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "made_in": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 120,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "host": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[0-9]{1,6}(?:\\.[0-9]{1,6}){1,3}(?:[-+.][0-9A-Za-z.-]{1,30})?)$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_scope": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "scope"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "request",
+      "sponsor",
+      "accepted",
+      "accepted_by",
+      "date"
+     ],
+     "properties": {
+      "request": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      },
+      "sponsor": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "clean text, NFC, one line"
+      },
+      "accepted": {
+       "type": "boolean"
+      },
+      "accepted_by": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "clean text, NFC, one line"
+      },
+      "date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      }
+     }
+    }
+   }
+  },
+  "event_scan_chosen": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "scan_chosen"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "choice",
+      "date",
+      "digest",
+      "files",
+      "items",
+      "names",
+      "account",
+      "account_more"
+     ],
+     "properties": {
+      "choice": {
+       "enum": [
+        "scan",
+        "skip"
+       ]
+      },
+      "date": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 20,
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "digest": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64,
+         "pattern": "^(?:[0-9a-f]{64})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "files": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 0,
+         "maxItems": 12,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "file",
+           "result"
+          ],
+          "properties": {
+           "file": {
+            "type": "string",
+            "maxLength": 3,
+            "pattern": "^(?:F[0-9]{1,2})$"
+           },
+           "result": {
+            "enum": [
+             "read",
+             "read_partly",
+             "absent",
+             "no_project_entry",
+             "not_read_moved",
+             "not_read_home",
+             "read_root_elsewhere",
+             "absent_root_elsewhere",
+             "not_read_large",
+             "not_read_deep",
+             "not_read_changing",
+             "not_read_format",
+             "not_read_link",
+             "not_read_kind",
+             "not_read_error"
+            ]
+           }
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "items": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 0,
+         "maxItems": 30,
+         "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+           "kind",
+           "scope",
+           "transport",
+           "count",
+           "also_in"
+          ],
+          "properties": {
+           "kind": {
+            "enum": [
+             "settings_sources",
+             "mcp_servers",
+             "plugins",
+             "hooks",
+             "model_routes",
+             "permissions"
+            ]
+           },
+           "scope": {
+            "enum": [
+             "user",
+             "project",
+             "local"
+            ]
+           },
+           "transport": {
+            "enum": [
+             "program",
+             "remote",
+             "none"
+            ]
+           },
+           "count": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+           },
+           "also_in": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 2,
+            "items": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": [
+              "scope",
+              "count"
+             ],
+             "properties": {
+              "scope": {
+               "enum": [
+                "user",
+                "project",
+                "local"
+               ]
+              },
+              "count": {
+               "type": "integer",
+               "minimum": 1,
+               "maximum": 9007199254740991
+              }
+             }
+            }
+           }
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "names": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 0,
+         "maxItems": 30,
+         "items": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 999,
+          "items": {
+           "type": "string",
+           "minLength": 1,
+           "maxLength": 60,
+           "description": "clean text, NFC, one line"
+          }
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "account": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 0,
+         "maxItems": 40,
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "clean text, NFC, one line"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "account_more": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "choice": {
+          "const": "scan"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "date": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "digest": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "files": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "items": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "names": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "date": {
+          "type": "null"
+         },
+         "digest": {
+          "type": "null"
+         },
+         "files": {
+          "type": "null"
+         },
+         "items": {
+          "type": "null"
+         },
+         "names": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_scan_item": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "scan_item"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "index",
+      "digest",
+      "answer"
+     ],
+     "properties": {
+      "index": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 30
+      },
+      "digest": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "answer": {
+       "enum": [
+        "confirm",
+        "leave_out"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_setting": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "setting"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "name",
+      "on",
+      "date",
+      "run"
+     ],
+     "properties": {
+      "name": {
+       "enum": [
+        "role_only",
+        "deletion_date",
+        "new_run",
+        "just_you",
+        "quick",
+        "group",
+        "continue_full"
+       ]
+      },
+      "on": {
+       "anyOf": [
+        {
+         "const": true
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "date": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 20,
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "run": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 10,
+         "pattern": "^(?:run-[1-9][0-9]{0,5})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "name": {
+          "enum": [
+           "role_only",
+           "just_you",
+           "quick",
+           "group",
+           "continue_full"
+          ]
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "on": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "on": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "name": {
+          "const": "deletion_date"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "date": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "date": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "name": {
+          "const": "new_run"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "run": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "run": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_source": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "source"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "name",
+      "sha256",
+      "size",
+      "format",
+      "pages",
+      "characters",
+      "text_sha256",
+      "unread",
+      "replaced",
+      "reader",
+      "old_reader",
+      "import_id",
+      "record"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:S)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "kind": {
+       "enum": [
+        "file",
+        "imported"
+       ]
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 120,
+       "description": "clean text, NFC, one line"
+      },
+      "sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "size": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "format": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "pages": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9999
+      },
+      "characters": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "text_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "unread": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 30,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "what",
+         "count"
+        ],
+        "properties": {
+         "what": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+         },
+         "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         }
+        }
+       }
+      },
+      "replaced": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "reader": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[0-9]{1,6}(?:\\.[0-9]{1,6}){1,3}(?:[-+.][0-9A-Za-z.-]{1,30})?)$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "old_reader": {
+       "type": "boolean"
+      },
+      "import_id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:I)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "record": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "kind": {
+          "const": "imported"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "import_id": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "record": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "import_id": {
+          "type": "null"
+         },
+         "record": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_source_refused": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "source_refused"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "area",
+      "name",
+      "code",
+      "rule",
+      "line"
+     ],
+     "properties": {
+      "area": {
+       "enum": [
+        "source",
+        "import"
+       ]
+      },
+      "name": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 120,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "code": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "rule": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "line": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_source_described": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "source_described"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "source",
+      "nature",
+      "date",
+      "unread",
+      "list_sha256",
+      "part",
+      "parts"
+     ],
+     "properties": {
+      "source": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:S)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "nature": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "date": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 20,
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "unread": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "list_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "part": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "parts": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "part is at most parts"
+      }
+     ]
+    }
+   }
+  },
+  "event_source_period": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "source_period"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "source",
+      "period_from",
+      "period_to"
+     ],
+     "properties": {
+      "source": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:S)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "period_from": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 20,
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "period_to": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 20,
+         "format": "date"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "period_from is at most period_to"
+      }
+     ]
+    }
+   }
+  },
+  "event_import": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "import"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "name",
+      "sha256",
+      "size",
+      "plugin",
+      "plugin_version",
+      "schema",
+      "version",
+      "date",
+      "unit",
+      "systems",
+      "records",
+      "dropped",
+      "same_organization"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:I)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "name": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 120,
+       "description": "clean text, NFC, one line"
+      },
+      "sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "size": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "plugin": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59})$"
+      },
+      "plugin_version": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[0-9]{1,6}(?:\\.[0-9]{1,6}){1,3}(?:[-+.][0-9A-Za-z.-]{1,30})?)$"
+      },
+      "schema": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+      },
+      "version": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      },
+      "unit": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60,
+         "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+         "description": "label, no link"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "systems": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 100,
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+        "description": "label, no link"
+       }
+      },
+      "records": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "dropped": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "same_organization": {
+       "enum": [
+        "yes",
+        "no",
+        "not_known"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_question": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "question"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "act",
+      "id",
+      "text",
+      "topic",
+      "per",
+      "answer_kind",
+      "set_sha256",
+      "order",
+      "question",
+      "pair"
+     ],
+     "properties": {
+      "act": {
+       "enum": [
+        "add",
+        "order",
+        "pair"
+       ]
+      },
+      "id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:AQ)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "text": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "topic": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "per": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "answer_kind": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "set_sha256": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64,
+         "pattern": "^(?:[0-9a-f]{64})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "order": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 1,
+         "maxItems": 40,
+         "items": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "question": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "pair": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 2,
+         "maxItems": 2,
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+          "description": "label, no link"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "add"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "id": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "text": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "topic": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "per": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "answer_kind": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "set_sha256": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "id": {
+          "type": "null"
+         },
+         "text": {
+          "type": "null"
+         },
+         "topic": {
+          "type": "null"
+         },
+         "per": {
+          "type": "null"
+         },
+         "answer_kind": {
+          "type": "null"
+         },
+         "set_sha256": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "order"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "order": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "order": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "pair"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "question": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "pair": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "question": {
+          "type": "null"
+         },
+         "pair": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_question_challenge": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "question_challenge"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "question",
+      "act",
+      "reason",
+      "source",
+      "missing"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:QC)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "question": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:AQ)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "act": {
+       "enum": [
+        "objected",
+        "none"
+       ]
+      },
+      "reason": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "source": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "missing": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "objected"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "reason": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         },
+         {
+          "oneOf": [
+           {
+            "properties": {
+             "source": {
+              "not": {
+               "type": "null"
+              }
+             },
+             "missing": {
+              "type": "null"
+             }
+            }
+           },
+           {
+            "properties": {
+             "source": {
+              "type": "null"
+             },
+             "missing": {
+              "not": {
+               "type": "null"
+              }
+             }
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "reason": {
+          "type": "null"
+         },
+         "source": {
+          "type": "null"
+         },
+         "missing": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_question_answer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "question_answer"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "objection",
+      "question",
+      "act",
+      "reason",
+      "text",
+      "set_sha256"
+     ],
+     "properties": {
+      "objection": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:QC)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "question": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:AQ)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "act": {
+       "enum": [
+        "withdrawn",
+        "reworded",
+        "held"
+       ]
+      },
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      },
+      "text": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "set_sha256": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64,
+         "pattern": "^(?:[0-9a-f]{64})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "reworded"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "text": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "set_sha256": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "text": {
+          "type": "null"
+         },
+         "set_sha256": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_answer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "answer"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "question",
+      "need",
+      "about",
+      "follow_up",
+      "state",
+      "role",
+      "date",
+      "text",
+      "last_item",
+      "names",
+      "referral"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "question": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "need": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:C)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "about": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "per",
+        "item",
+        "subject",
+        "labels"
+       ],
+       "properties": {
+        "per": {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        "item": {
+         "anyOf": [
+          {
+           "type": "integer",
+           "minimum": 1,
+           "maximum": 99
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "subject": {
+         "anyOf": [
+          {
+           "type": "string",
+           "maxLength": 60,
+           "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5})|[a-z][a-z0-9_]{0,59})$"
+          },
+          {
+           "type": "null"
+          }
+         ]
+        },
+        "labels": {
+         "type": "array",
+         "minItems": 0,
+         "maxItems": 2,
+         "items": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+          "description": "label, no link"
+         }
+        }
+       }
+      },
+      "follow_up": {
+       "type": "boolean"
+      },
+      "state": {
+       "enum": [
+        "answered",
+        "nobody",
+        "not_known",
+        "nothing",
+        "not_done",
+        "declined"
+       ]
+      },
+      "role": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "clean text, NFC, one line"
+      },
+      "date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      },
+      "text": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 4000,
+         "description": "clean text, NFC, line feeds allowed"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "last_item": {
+       "type": "boolean"
+      },
+      "names": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 10,
+       "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 60,
+        "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+        "description": "label, no link"
+       }
+      },
+      "referral": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "oneOf": [
+        {
+         "properties": {
+          "question": {
+           "not": {
+            "type": "null"
+           }
+          },
+          "need": {
+           "type": "null"
+          }
+         }
+        },
+        {
+         "properties": {
+          "question": {
+           "type": "null"
+          },
+          "need": {
+           "not": {
+            "type": "null"
+           }
+          }
+         }
+        }
+       ]
+      },
+      {
+       "if": {
+        "properties": {
+         "state": {
+          "enum": [
+           "answered",
+           "not_done"
+          ]
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "text": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "text": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_answer_refused": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "answer_refused"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "question",
+      "need",
+      "code",
+      "rule",
+      "line"
+     ],
+     "properties": {
+      "question": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "need": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:C)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "code": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "rule": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "line": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "oneOf": [
+        {
+         "properties": {
+          "question": {
+           "not": {
+            "type": "null"
+           }
+          },
+          "need": {
+           "type": "null"
+          }
+         }
+        },
+        {
+         "properties": {
+          "question": {
+           "type": "null"
+          },
+          "need": {
+           "not": {
+            "type": "null"
+           }
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   }
+  },
+  "event_read_back": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "read_back"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "answers",
+      "list_sha256",
+      "part",
+      "parts"
+     ],
+     "properties": {
+      "answers": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 30,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      },
+      "list_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "part": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "parts": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "part is at most parts"
+      }
+     ]
+    }
+   }
+  },
+  "event_demonstration": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "demonstration"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "answer",
+      "answer_sha256",
+      "question",
+      "role",
+      "nature",
+      "shown",
+      "shown_on"
+     ],
+     "properties": {
+      "answer": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "answer_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "question": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+      },
+      "role": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "clean text, NFC, one line"
+      },
+      "nature": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "shown": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 200,
+       "description": "clean text, NFC, one line"
+      },
+      "shown_on": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      }
+     }
+    }
+   }
+  },
+  "event_subject": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "subject"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "act",
+      "kind",
+      "label",
+      "label_id",
+      "order",
+      "answers",
+      "last"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "act": {
+       "enum": [
+        "propose",
+        "change",
+        "withdraw"
+       ]
+      },
+      "kind": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "label": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+       "description": "label, no link"
+      },
+      "label_id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+      },
+      "order": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "answers": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:X)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "last": {
+       "type": "boolean"
+      }
+     }
+    }
+   }
+  },
+  "event_crosscheck": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "crosscheck"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "points"
+     ],
+     "properties": {
+      "points": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 30,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "subject",
+         "text",
+         "source",
+         "missing"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:(?:X)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+         },
+         "subject": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5})|[a-z][a-z0-9_]{0,59})$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "clean text, NFC, one line"
+         },
+         "source": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "missing": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "clean text, NFC, one line"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "allOf": [
+         {
+          "oneOf": [
+           {
+            "properties": {
+             "source": {
+              "not": {
+               "type": "null"
+              }
+             },
+             "missing": {
+              "type": "null"
+             }
+            }
+           },
+           {
+            "properties": {
+             "source": {
+              "type": "null"
+             },
+             "missing": {
+              "not": {
+               "type": "null"
+              }
+             }
+            }
+           }
+          ]
+         }
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  "event_subject_late": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "subject_late"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "label",
+      "label_id",
+      "order"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "kind": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "label": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+       "description": "label, no link"
+      },
+      "label_id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+      },
+      "order": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      }
+     }
+    }
+   }
+  },
+  "event_subjects_confirmed": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "subjects_confirmed"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "list_sha256",
+      "part",
+      "parts",
+      "labels"
+     ],
+     "properties": {
+      "list_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "part": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "parts": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "labels": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 30,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "id",
+         "order",
+         "label"
+        ],
+        "properties": {
+         "id": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+         },
+         "order": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 99
+         },
+         "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "pattern": "^[\\p{L}\\p{M}\\p{Nd} \\-.,&'()/+:#_]+$",
+          "description": "label, no link"
+         }
+        }
+       }
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "part is at most parts"
+      }
+     ]
+    }
+   }
+  },
+  "event_token": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "token"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "dispatch",
+      "act",
+      "sha256",
+      "agent",
+      "phase",
+      "batch",
+      "model",
+      "reissue_of",
+      "agent_id"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:T)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "dispatch": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "act": {
+       "enum": [
+        "issued",
+        "bound"
+       ]
+      },
+      "sha256": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64,
+         "pattern": "^(?:[0-9a-f]{64})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "agent": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 120,
+         "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59}(?::[a-z0-9][a-z0-9-]{0,59})?)$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "phase": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "batch": {
+       "anyOf": [
+        {
+         "type": "array",
+         "minItems": 0,
+         "maxItems": 64,
+         "items": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+         }
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "model": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "reissue_of": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "agent_id": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 100,
+         "pattern": "^(?:[A-Za-z0-9_-]{1,100})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "issued"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "sha256": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "agent": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "phase": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "batch": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "model": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "sha256": {
+          "type": "null"
+         },
+         "agent": {
+          "type": "null"
+         },
+         "phase": {
+          "type": "null"
+         },
+         "batch": {
+          "type": "null"
+         },
+         "model": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "bound"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "agent_id": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "agent_id": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_dispatch_closed": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "dispatch_closed"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "dispatch",
+      "token",
+      "agent",
+      "phase",
+      "how",
+      "left"
+     ],
+     "properties": {
+      "dispatch": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "token": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:T)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "agent": {
+       "type": "string",
+       "maxLength": 120,
+       "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59}(?::[a-z0-9][a-z0-9-]{0,59})?)$"
+      },
+      "phase": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "how": {
+       "enum": [
+        "met",
+        "failed",
+        "phase_closed",
+        "given_up"
+       ]
+      },
+      "left": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      }
+     }
+    }
+   }
+  },
+  "event_gave_up": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "gave_up"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "dispatch",
+      "agent",
+      "phase",
+      "subjects"
+     ],
+     "properties": {
+      "dispatch": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "agent": {
+       "type": "string",
+       "maxLength": 120,
+       "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59}(?::[a-z0-9][a-z0-9-]{0,59})?)$"
+      },
+      "phase": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "subjects": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 30,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5})|[a-z][a-z0-9_]{0,59})$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "event_given_up_role": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "given_up_role"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "agent",
+      "phase",
+      "findings",
+      "subjects"
+     ],
+     "properties": {
+      "agent": {
+       "type": "string",
+       "maxLength": 120,
+       "pattern": "^(?:[a-z0-9][a-z0-9-]{0,59}(?::[a-z0-9][a-z0-9-]{0,59})?)$"
+      },
+      "phase": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "findings": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 64,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      },
+      "subjects": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 30,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5})|[a-z][a-z0-9_]{0,59})$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "event_read": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "read"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "token",
+      "source",
+      "page",
+      "pages"
+     ],
+     "properties": {
+      "token": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:T)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "source": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "page": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "pages": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "page is at most pages"
+      }
+     ]
+    }
+   }
+  },
+  "event_finding": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "finding"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "kind",
+      "subject",
+      "key",
+      "statement",
+      "result",
+      "basis",
+      "reason",
+      "citations",
+      "parts",
+      "tags",
+      "last",
+      "token",
+      "dispatch"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "kind": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "subject": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5})|[a-z][a-z0-9_]{0,59})$"
+      },
+      "key": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+      },
+      "statement": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      },
+      "result": {
+       "anyOf": [
+        {
+         "enum": [
+          "achieved",
+          "partly_achieved",
+          "described_not_shown",
+          "not_achieved",
+          "disputed",
+          "not_checked",
+          "does_not_apply"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "basis": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "reason": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "citations": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "page",
+         "quote",
+         "start",
+         "end",
+         "span_sha256",
+         "stance",
+         "part"
+        ],
+        "properties": {
+         "source": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+         },
+         "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         },
+         "quote": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "clean text, NFC, one line"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "span_sha256": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(?:[0-9a-f]{64})$"
+         },
+         "stance": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+         },
+         "part": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "allOf": [
+         {
+          "$comment": "start is at most end"
+         }
+        ]
+       }
+      },
+      "parts": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 12,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "state",
+         "text"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+         },
+         "state": {
+          "enum": [
+           "answered",
+           "nobody",
+           "not_checked"
+          ]
+         },
+         "text": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "clean text, NFC, one line"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "tags": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 10,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+       }
+      },
+      "last": {
+       "type": "boolean"
+      },
+      "token": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:T)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "dispatch": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      }
+     }
+    }
+   }
+  },
+  "event_revision": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "revision"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "finding",
+      "revision",
+      "challenge",
+      "statement",
+      "result",
+      "basis",
+      "reason",
+      "citations",
+      "parts",
+      "tags",
+      "token",
+      "dispatch"
+     ],
+     "properties": {
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "revision": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9
+      },
+      "challenge": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:C)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "statement": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      },
+      "result": {
+       "anyOf": [
+        {
+         "enum": [
+          "achieved",
+          "partly_achieved",
+          "described_not_shown",
+          "not_achieved",
+          "disputed",
+          "not_checked",
+          "does_not_apply"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "basis": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "reason": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "citations": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 20,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "page",
+         "quote",
+         "start",
+         "end",
+         "span_sha256",
+         "stance",
+         "part"
+        ],
+        "properties": {
+         "source": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+         },
+         "page": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+         },
+         "quote": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "clean text, NFC, one line"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         },
+         "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "end": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+         },
+         "span_sha256": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^(?:[0-9a-f]{64})$"
+         },
+         "stance": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+         },
+         "part": {
+          "anyOf": [
+           {
+            "type": "string",
+            "maxLength": 60,
+            "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        },
+        "allOf": [
+         {
+          "$comment": "start is at most end"
+         }
+        ]
+       }
+      },
+      "parts": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 12,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "name",
+         "state",
+         "text"
+        ],
+        "properties": {
+         "name": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+         },
+         "state": {
+          "enum": [
+           "answered",
+           "nobody",
+           "not_checked"
+          ]
+         },
+         "text": {
+          "anyOf": [
+           {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "clean text, NFC, one line"
+           },
+           {
+            "type": "null"
+           }
+          ]
+         }
+        }
+       }
+      },
+      "tags": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 10,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+       }
+      },
+      "token": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:T)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "dispatch": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      }
+     }
+    }
+   }
+  },
+  "event_challenge": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "challenge"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "finding",
+      "revision",
+      "act",
+      "text",
+      "source",
+      "missing",
+      "would_change",
+      "would_change_to",
+      "needs_person",
+      "first_look"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:C)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "revision": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9
+      },
+      "act": {
+       "enum": [
+        "objected",
+        "none"
+       ]
+      },
+      "text": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "source": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "missing": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "would_change": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "would_change_to": {
+       "anyOf": [
+        {
+         "enum": [
+          "achieved",
+          "partly_achieved",
+          "described_not_shown",
+          "not_achieved",
+          "disputed",
+          "not_checked",
+          "does_not_apply"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "needs_person": {
+       "type": "boolean"
+      },
+      "first_look": {
+       "type": "boolean"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "objected"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "text": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "would_change": {
+            "not": {
+             "type": "null"
+            }
+           },
+           "would_change_to": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         },
+         {
+          "oneOf": [
+           {
+            "properties": {
+             "source": {
+              "not": {
+               "type": "null"
+              }
+             },
+             "missing": {
+              "type": "null"
+             }
+            }
+           },
+           {
+            "properties": {
+             "source": {
+              "type": "null"
+             },
+             "missing": {
+              "not": {
+               "type": "null"
+              }
+             }
+            }
+           }
+          ]
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "text": {
+          "type": "null"
+         },
+         "would_change": {
+          "type": "null"
+         },
+         "would_change_to": {
+          "type": "null"
+         },
+         "source": {
+          "type": "null"
+         },
+         "missing": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_challenge_answer": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "challenge_answer"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "challenge",
+      "finding",
+      "act",
+      "reason",
+      "revision"
+     ],
+     "properties": {
+      "challenge": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:C|X)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "finding": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "act": {
+       "enum": [
+        "accepted",
+        "revised",
+        "held"
+       ]
+      },
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      },
+      "revision": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "revised"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "revision": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "revision": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_challenge_rejoin": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "challenge_rejoin"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "challenge",
+      "finding",
+      "revision",
+      "act",
+      "reason"
+     ],
+     "properties": {
+      "challenge": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:C)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "revision": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9
+      },
+      "act": {
+       "enum": [
+        "settled",
+        "maintained"
+       ]
+      },
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      }
+     }
+    }
+   }
+  },
+  "event_check": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "check"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "finding",
+      "revision",
+      "act",
+      "reason",
+      "recheck"
+     ],
+     "properties": {
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "revision": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9
+      },
+      "act": {
+       "enum": [
+        "supported",
+        "refused"
+       ]
+      },
+      "reason": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 300,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "recheck": {
+       "type": "boolean"
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "refused"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "reason": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "reason": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_confirmation": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "confirmation"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "finding",
+      "revision",
+      "act",
+      "words",
+      "result",
+      "basis",
+      "shown",
+      "others",
+      "prompt"
+     ],
+     "properties": {
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "revision": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9
+      },
+      "act": {
+       "enum": [
+        "confirm",
+        "dispute"
+       ]
+      },
+      "words": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "result": {
+       "anyOf": [
+        {
+         "enum": [
+          "achieved",
+          "partly_achieved",
+          "described_not_shown",
+          "not_achieved",
+          "disputed",
+          "not_checked",
+          "does_not_apply"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "basis": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "shown": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 3,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "source",
+         "nature"
+        ],
+        "properties": {
+         "source": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+         },
+         "nature": {
+          "type": "string",
+          "maxLength": 60,
+          "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+         }
+        }
+       }
+      },
+      "others": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "prompt": {
+       "type": "string",
+       "maxLength": 100,
+       "pattern": "^(?:[A-Za-z0-9_-]{1,100})$"
+      }
+     }
+    }
+   }
+  },
+  "event_group_confirmed": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "group_confirmed"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "group",
+      "findings",
+      "prompt"
+     ],
+     "properties": {
+      "group": {
+       "enum": [
+        "path",
+        "baseline",
+        "topic"
+       ]
+      },
+      "findings": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 68,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      },
+      "prompt": {
+       "type": "string",
+       "maxLength": 100,
+       "pattern": "^(?:[A-Za-z0-9_-]{1,100})$"
+      }
+     }
+    }
+   }
+  },
+  "event_group_rejected": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "group_rejected"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "list",
+      "finding"
+     ],
+     "properties": {
+      "list": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,59})$"
+      },
+      "finding": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_decision": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "decision"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "finding",
+      "revision",
+      "position",
+      "result",
+      "words",
+      "decided_by",
+      "date"
+     ],
+     "properties": {
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "revision": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9
+      },
+      "position": {
+       "enum": [
+        "author",
+        "challenger"
+       ]
+      },
+      "result": {
+       "anyOf": [
+        {
+         "enum": [
+          "achieved",
+          "partly_achieved",
+          "described_not_shown",
+          "not_achieved",
+          "disputed",
+          "not_checked",
+          "does_not_apply"
+         ]
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "words": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 100,
+       "description": "clean text, NFC, one line"
+      },
+      "decided_by": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "clean text, NFC, one line"
+      },
+      "date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      }
+     }
+    }
+   }
+  },
+  "event_owner_acceptance": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "owner_acceptance"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "owner",
+      "accepted_by",
+      "relation",
+      "date",
+      "subjects",
+      "list_sha256",
+      "part",
+      "parts"
+     ],
+     "properties": {
+      "owner": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 60,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "accepted_by": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 60,
+       "description": "clean text, NFC, one line"
+      },
+      "relation": {
+       "enum": [
+        "owner",
+        "lead"
+       ]
+      },
+      "date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      },
+      "subjects": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 30,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:P)-(?:0[1-9]|[1-9][0-9]{1,5})|[a-z][a-z0-9_]{0,59})$"
+       }
+      },
+      "list_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "part": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      },
+      "parts": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 99
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "part is at most parts"
+      }
+     ]
+    }
+   }
+  },
+  "event_instruction": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "instruction"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "source",
+      "page",
+      "quote",
+      "start",
+      "end",
+      "span_sha256",
+      "what"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:N)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "source": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:S|A)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "page": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "quote": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "start": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "end": {
+       "anyOf": [
+        {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 9007199254740991
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "span_sha256": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 64,
+         "pattern": "^(?:[0-9a-f]{64})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "what": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "$comment": "start is at most end"
+      }
+     ]
+    }
+   }
+  },
+  "event_person_done": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "person_done"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "confirmed",
+      "disputed",
+      "unconfirmed",
+      "operator_answered",
+      "operator_confirmed"
+     ],
+     "properties": {
+      "confirmed": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "disputed": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "unconfirmed": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "operator_answered": {
+       "type": "boolean"
+      },
+      "operator_confirmed": {
+       "type": "boolean"
+      }
+     }
+    }
+   }
+  },
+  "event_draft": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "draft"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "id",
+      "slot",
+      "findings",
+      "text",
+      "round"
+     ],
+     "properties": {
+      "id": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:L)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "slot": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "findings": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 20,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      },
+      "text": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 240,
+       "description": "clean text, NFC, one line"
+      },
+      "round": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 2
+      }
+     }
+    }
+   }
+  },
+  "event_review": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "review"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "finding",
+      "act",
+      "would_change",
+      "reason"
+     ],
+     "properties": {
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "act": {
+       "enum": [
+        "changes",
+        "changes_nothing"
+       ]
+      },
+      "would_change": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "reason": {
+       "anyOf": [
+        {
+         "type": "string",
+         "minLength": 1,
+         "maxLength": 200,
+         "description": "clean text, NFC, one line"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     },
+     "allOf": [
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "changes"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "would_change": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "would_change": {
+          "type": "null"
+         }
+        }
+       }
+      },
+      {
+       "if": {
+        "properties": {
+         "act": {
+          "const": "changes_nothing"
+         }
+        }
+       },
+       "then": {
+        "allOf": [
+         {
+          "properties": {
+           "reason": {
+            "not": {
+             "type": "null"
+            }
+           }
+          }
+         }
+        ]
+       },
+       "else": {
+        "properties": {
+         "reason": {
+          "type": "null"
+         }
+        }
+       }
+      }
+     ]
+    }
+   }
+  },
+  "event_moved": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "moved"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "finding",
+      "dropped"
+     ],
+     "properties": {
+      "finding": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+      },
+      "dropped": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 64,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:L)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "event_return": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "return"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reason",
+      "findings",
+      "drafts"
+     ],
+     "properties": {
+      "reason": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 300,
+       "description": "clean text, NFC, one line"
+      },
+      "findings": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 64,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      },
+      "drafts": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 64,
+       "items": {
+        "type": "string",
+        "maxLength": 60,
+        "pattern": "^(?:(?:L)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+       }
+      }
+     }
+    }
+   }
+  },
+  "event_render": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "render"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "number",
+      "report_sha256",
+      "evidence_sha256",
+      "pages",
+      "words",
+      "deletion_date"
+     ],
+     "properties": {
+      "number": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "report_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "evidence_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "pages": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "words": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "deletion_date": {
+       "type": "string",
+       "maxLength": 20,
+       "format": "date"
+      }
+     }
+    }
+   }
+  },
+  "event_refusal": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "refusal"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "tool",
+      "code",
+      "attested",
+      "phase",
+      "finding",
+      "dispatch"
+     ],
+     "properties": {
+      "tool": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "code": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "attested": {
+       "type": "boolean"
+      },
+      "phase": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "finding": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:F)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "dispatch": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:(?:D)-(?:0[1-9]|[1-9][0-9]{1,5}))$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_refusal_count": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "refusal_count"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "tool",
+      "code",
+      "attested",
+      "count",
+      "phase"
+     ],
+     "properties": {
+      "tool": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "code": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "attested": {
+       "type": "boolean"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 9007199254740991
+      },
+      "phase": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 60,
+         "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      }
+     }
+    }
+   }
+  },
+  "event_key_replaced": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "key_replaced"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reason"
+     ],
+     "properties": {
+      "reason": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      }
+     }
+    }
+   }
+  },
+  "event_folder": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "folder"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "change",
+      "path",
+      "identity_before",
+      "identity_after"
+     ],
+     "properties": {
+      "change": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "path": {
+       "type": "string",
+       "minLength": 1,
+       "maxLength": 4096,
+       "description": "clean text, NFC, one line"
+      },
+      "identity_before": {
+       "anyOf": [
+        {
+         "type": "string",
+         "maxLength": 81,
+         "pattern": "^(?:[0-9]{1,40}:[0-9]{1,40})$"
+        },
+        {
+         "type": "null"
+        }
+       ]
+      },
+      "identity_after": {
+       "type": "string",
+       "maxLength": 81,
+       "pattern": "^(?:[0-9]{1,40}:[0-9]{1,40})$"
+      }
+     }
+    }
+   }
+  },
+  "event_project_items": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "project_items"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "at_call",
+      "changed",
+      "count",
+      "list_sha256",
+      "items"
+     ],
+     "properties": {
+      "at_call": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      },
+      "changed": {
+       "type": "boolean"
+      },
+      "count": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 9007199254740991
+      },
+      "list_sha256": {
+       "type": "string",
+       "maxLength": 64,
+       "pattern": "^(?:[0-9a-f]{64})$"
+      },
+      "items": {
+       "type": "array",
+       "minItems": 0,
+       "maxItems": 500,
+       "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "root",
+         "name"
+        ],
+        "properties": {
+         "root": {
+          "enum": [
+           "project",
+           "worktree"
+          ]
+         },
+         "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "clean text, NFC, one line"
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "event_ignore_rewritten": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "seq",
+    "at",
+    "type",
+    "by",
+    "prev",
+    "body"
+   ],
+   "properties": {
+    "seq": {
+     "type": "integer",
+     "minimum": 1,
+     "maximum": 9007199254740991
+    },
+    "at": {
+     "type": "string",
+     "maxLength": 20,
+     "format": "date-time"
+    },
+    "type": {
+     "const": "ignore_rewritten"
+    },
+    "by": {
+     "$ref": "#/$defs/by"
+    },
+    "prev": {
+     "type": "string",
+     "maxLength": 64,
+     "pattern": "^(?:[0-9a-f]{64})$"
+    },
+    "body": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "reason"
+     ],
+     "properties": {
+      "reason": {
+       "type": "string",
+       "maxLength": 60,
+       "pattern": "^(?:[a-z][a-z0-9_]{0,59})$"
+      }
+     }
+    }
+   }
+  }
+ }
+}

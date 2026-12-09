@@ -1,0 +1,23 @@
+{
+  "description": "PreToolUse, before every call to this plugin's own helper and no other tool: scripts/caller_hook.py signs into the call who made it (the main conversation, or one of this plugin's agents, by scoped name), refuses every other caller and every tool the caller does not hold (reference/grants.json), and tells the host to go on or to ask the person. Exec form, no shell. \"onFailure\": \"block\" makes a missing python3, a timeout or a failed start a refusal too (Claude Code 2.1.295 or later); the helper itself refuses an unsigned call in any case.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_ai-readiness_helper__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3",
+            "args": [
+              "-I",
+              "-B",
+              "${CLAUDE_PLUGIN_ROOT}/scripts/caller_hook.py"
+            ],
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

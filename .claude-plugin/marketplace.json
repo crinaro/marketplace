@@ -1,12 +1,22 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "crinaro-marketplace",
-  "description": "General-purpose Claude Code plugins from Crinaro — not pinned to one vertical. Currently: a job-search assistant that helps a person find their next role (and a small agency support several people doing the same), a connector for working across several Gmail accounts at once, and a studio for building, checking and publishing a person's own portfolio or resume site on GitHub Pages.",
+  "description": "General-purpose Claude Code plugins from Crinaro — not pinned to one vertical. Currently: a job-search assistant that helps a person find their next role (and a small agency support several people doing the same), a connector for working across several Gmail accounts at once, an assessment that follows one customer request through an organization for an executive, and a studio for building, checking and publishing a person's own portfolio or resume site on GitHub Pages.",
   "owner": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"
   },
   "plugins": [
+    {
+      "name": "ai-readiness",
+      "description": "Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, what to fund first. You pick the files and answer; agents write and challenge findings; you confirm each one. No score or verdict. An optional scan names how Claude Code is set up on this computer; not an inventory of a whole AI environment. Needs the desktop app's Code tab and python3 3.9+; tried on macOS, untried on Windows.",
+      "author": {
+        "name": "Crinaro",
+        "email": "marketplace@crinaro.ai"
+      },
+      "category": "productivity",
+      "source": "./plugins/ai-readiness"
+    },
     {
       "name": "gmail-multi",
       "description": "Search, read, draft and send across several Gmail accounts at once; the managed Gmail connector binds to one. Results are tagged with their mailbox, and attachments can be fetched. Every call names its account (`all` searches every registered one). Every send, reply or forward asks you first and is refused when nobody is present. Configure accounts with /gmail-multi:accounts; app passwords stay in the OS credential store. Use it whenever mail spans more than one Google account.",
