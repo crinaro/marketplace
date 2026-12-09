@@ -1,0 +1,1 @@
+"""The two cadences' decisions (jobsearch 0.97.0, design-jobsearch-0.97.0.md 3.1 to 3.4): which board is due, which cron the message cadence is, whether a scheduled run drifted, who the recruiter batch is."""

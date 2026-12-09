@@ -79,7 +79,7 @@ different numbers for the same question in one review. **If the caller did not h
 funnel output, ask for it rather than re-deriving it.**
 
 ⭐ **THE NETWORK EVIDENCE IS HANDED TO YOU THE SAME WAY (jobsearch 0.86.0, dev #834).** `weekly-review` step 0b runs
-`access.py --since <the last review>` (the access table and what moved), `reachouts.py --week` (the week's budget), reads the open
+`access.py --since <the last review>` (the access table and what moved), `reachouts.py --waiting` (who is awaiting a reply), reads the open
 `kind: suggestion` asks, and passes the NETWORK section of the funnel output first. You never re-derive any of them. When one is
 missing because its script exited 3 (the profile's 0.86.0 migration has not run) or was refused as unknown (version skew), the caller
 says so: report that as the finding it is, and make no network claim the evidence does not carry. **An unrecorded chat is reported as
@@ -114,7 +114,7 @@ Inputs: `log.md` (run history), `git log --stat` (change history), `data/opportu
 Each review:
 0. **⭐ THE NETWORK FIRST (jobsearch 0.86.0).** The owner's rulings: relationships and coffee chats drive the search, and the boards feed
    company targets. Before channel yield, read the network evidence you were handed: where the access table is thin (a target with
-   nobody known, nobody contacted, no alumni), who went quiet, whether the week's reach-out budget was used, the chats that happened and
+   nobody known, nobody contacted, no alumni), who went quiet, who is still awaiting a reply to an ask, the chats that happened and
    the ones nobody recorded, the introductions offered and landed, and the look-into companies still waiting. Name the specific
    company or person. A review that opens with the application funnel on a search that works through people has the order backwards.
 1. YIELD — per channel (retained firms, warm intros, LinkedIn outbound, inbound, boards): touches → replies → calls → advancing conversations. **RUN `~/.claude/jobsearch/run funnel_report.py` — do NOT compute this by hand from `git log --stat`.** The script exists for exactly this job, refuses to print a rate below n=5, and states plainly what the data still cannot answer; deriving it by hand is how a confidently-wrong number gets into a review. Use git history only for changes the funnel report does not cover.

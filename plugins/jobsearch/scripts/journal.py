@@ -218,7 +218,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import (profile_root, is_tracked_fixture, transcript_stash_path, is_unbound,
                    say_unbound_once, STATE_DIRNAME, engine_root)
 # S4a: the scripts directory for code that moved into journaling/ (it cannot read this file's __file__).
-from journaling import coverage_cli, search_cli, search_due, search_links, search_plan, search_state, search_warning, where as _where  # noqa: F401  (0.94.0, dev 1065: the LinkedIn search modules, re-exported so no entry point imports `journaling` by itself, G6)
+from journaling import coverage_cli, inbox_read, search_cli, search_due, search_links, search_plan, search_state, search_warning, where as _where  # noqa: F401  (0.94.0, dev 1065: the LinkedIn search modules, re-exported so no entry point imports `journaling` by itself, G6)
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from journaling.board_runs import (
     _latest_dispatched,
@@ -307,19 +307,18 @@ from journaling.journal_file import (
     ENGINE_VERSION_RE,
     engine_version,
 )
-from journaling.pins import earliest_pin_at, pin_missing_line     # earliest_pin_at: linkedin_sweep's PANE pairing (dev 1064); dev 1055: the 0.94.0 pin test `deferred._card_evidence` asks (no new import edge there)
+from journaling.pins import MESSAGING_MIGRATION, MESSAGING_PIN, earliest_pin_at, pin_missing_line     # earliest_pin_at: linkedin_sweep's PANE pairing (dev 1064); dev 1055: the 0.94.0 pin test `deferred._card_evidence` asks (no new import edge there)
 from journaling.linkedin_passes import (
     file_gap,
     pass_rows,
-    linkedin_passes_reached,
-    linkedin_refusals_excused,
     linkedin_excused_rows,
     latest_recorded_row,
     _linkedin_quota_split,
     crashed_passes,
-    record_probe,
+    record_probe, record_accepted,     # record_accepted: linkedin_sweep's ACCEPTED lines (owner ruling 2026-12-08)
     record_gap,
 )
+from journaling.sweep_dates import refusals as sweep_date_refusals  # noqa: E402,F401  linkedin_sweep's pre-write date check (review 3 item 9)
 from journaling.passes import (
     record_swept,
     record_triaged,
@@ -339,17 +338,14 @@ from journaling.role_runs import (
     record_roles,
     _check_channel_map,
     _roles_coverage,
-    roles_events,
+    roles_events, connector_reason_of,
     roles_missing,
     close_board_loop,
     record_closing_roles,
     jobsearch_geos,
 )
 from journaling.row_kinds import (
-    record_profile_schema,
-    record_network,
-    record_companies_raised,
-    record_mail_status,
+    record_profile_schema, record_network, record_companies_raised, record_mail_status,
 )
 from journaling.row_shapes import (
     _MACHINE_RE,

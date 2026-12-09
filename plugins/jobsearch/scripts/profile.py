@@ -74,6 +74,7 @@ from _root import profile_or_fixture as _profile_or_fixture
 import places as _places
 from letters import guide as _lguide, rules as _lrules   # `--writing` (dev 1072): values in, lines out; no import back here
 from admission import setting_candidates as _sc          # dev 1118 (0.96.0): a contested setting is screened per candidate
+from reach import c_level as _c_level                    # dev 1142 (0.97.0): a C-level title naming several functions is judged as its components
 
 # ⭐ FIXTURE FALLBACK, LIKE EVERY OTHER GATE — and NOT a try/except that returns 0.
 #
@@ -1572,11 +1573,7 @@ def comp_rescreen_flags(opps, profile):
 
 
 def _matches_target(opp, configured):
-    import pipeline_index as _pidx
-    want = _pidx.normalize_title(opp.get("title"))
-    return bool(want) and any(
-        (" %s " % _pidx.normalize_title(t)) in (" %s " % want)
-        for t in configured if _pidx.normalize_title(t))
+    return _matching_target(opp.get("title"), configured) is not None
 
 
 def title_floor_lean(screen, profile):
@@ -1613,15 +1610,18 @@ def _matching_target(title, configured):
     """The first configured `targets.titles` entry whose normalized words sit inside the normalized
     `title`, or None. THE ONE DEFINITION of "this title matches": `_title_rule` (the screen's
     MATCHES / NO-MATCH) and `title_matches` (the feed poller's selection) both call it, so selection
-    and screen cannot disagree about what a match is (dev #751, design §3.5)."""
+    and screen cannot disagree about what a match is (dev #751, design §3.5).
+
+    A C-level title naming several functions is also matched through its components (`reach/c_level.py`, 0.97.0, dev 1142), the whole title first."""
     import pipeline_index as _pidx
     want = _pidx.normalize_title(title)
     if not want:
         return None
-    for t in configured:
-        nt = _pidx.normalize_title(t)
-        if nt and (" %s " % nt) in (" %s " % want):
-            return t
+    for text in [want] + [_pidx.normalize_title(c) for c in _c_level.components(title)]:
+        for t in configured:
+            nt = _pidx.normalize_title(t)
+            if nt and (" %s " % nt) in (" %s " % text):
+                return t
     return None
 
 

@@ -1,50 +1,48 @@
 #!/usr/bin/env python3
 """Does the published page ACCOUNT FOR every record — and render nothing its window excludes?
 
-⭐ THE TWO-SIDED COVERAGE CONTRACT (dev/audit 2026-09-02, Class C)
--------------------------------------------------------------------
-COVERAGE: every record in the row-backed stores is, on the generated page, exactly one of
-  * RENDERED    — a row carries `data-rec="<kind>:<id>"`;
-  * REFERENCED  — (dev 973) its row is a `data-ref` to its SUBJECT's one primary row in another section, whose key
-                  the ledger names (`where`); that primary row and the reference are both on the page;
-  * REMAINDER   — trimmed by a working-set cap into a "+K more" line whose K counts it
+⭐ THE TWO-SIDED COVERAGE CONTRACT (dev/audit 2026-09-02, Class C; two sections since jobsearch 0.97.0, dev 1139)
+-------------------------------------------------------------------------------------------------------------------
+The page is exactly TWO sections, `<section data-section="opportunities">` and `<section data-section="messages">`, with a
+two-entry jump bar. COVERAGE: every record in the row-backed stores is, on the generated page, exactly one of
+  * RENDERED    — a row in one of the two sections carries `data-rec="<kind>:<id>"`;
+  * REMAINDER   — trimmed by a section's cap into a "+K more" line whose K counts it
                   (`data-more="<set>:<K>"`), so the reader knows it exists and where;
   * TERMINAL    — it has ENDED (a terminal opportunity status, a resolved ask, a commitment
-                  whose date has passed, a sent or moot staged message) and the page says so
+                  whose date has passed, a sent, closed or moot staged message) and the page says so
                   by omission;
-  * ELSEWHERE:<home> — (jobsearch 0.71.0, dev #750, amending this contract) the page no longer
-                  renders it BY DESIGN: the dashboard is cut to drafts to review, opportunities to
-                  pursue and applications to finish, and everything else lives in a named home -
-                  `panel` (scripts/panel.py's `elsewhere` object) or a review pane. A record
-                  ledgered ELSEWHERE is only honest if its home really carries it, so this check
-                  runs `panel.py --json --sections elsewhere` (and reads `presence_set.py --json`
-                  for a review home) against the SAME profile and REFUSES an ELSEWHERE record whose
-                  id its named home does not carry. That refusal is P3's "reachable" test: nothing a
-                  reader relied on the page for is silently dropped.
+  * COUNTED     — (0.97.0) a live application: it is in the applied line's count (`data-count`), never a row. The count
+                  is held to the store (`check_applied_line`);
+  * ELSEWHERE:<home> — (jobsearch 0.71.0, dev #750; the OFF-PAGE class of 0.97.0) the page does not render it BY DESIGN: a
+                  live role that waits or is in progress, a channel, a commitment, a call prep, an ask. Its named home is
+                  `panel` (scripts/panel.py's `elsewhere` object, `/jobsearch:status`) or a review pane. A record
+                  ledgered ELSEWHERE is only honest if its home really carries it, so this check runs
+                  `panel.py --json --sections elsewhere` (and reads `presence_set.py --json` for a review home) against
+                  the SAME profile and REFUSES an ELSEWHERE record whose id its named home does not carry. That refusal
+                  is P3's "reachable" test: nothing a reader relied on the page for is silently dropped.
 Anything in none of those is a record the page LOST — silently, which is the shape of the
 defect this closes: a renderer's private "closed" set dropped every backlog row (most of
 the pipeline on the profile measured) with nothing on the page or in any count to say so.
 
-SCOPE: nothing renders that the window excludes — a terminal opportunity must not appear as
-a row, and a call prep renders IN FULL only inside the PREP-OWED horizon.
+SCOPE: nothing renders that the window or the design excludes. A terminal opportunity must not appear as a row; a third
+`data-section` is refused (`THIRD SECTION`, and an `<h2>` outside the two sections is the same gap, so a list cannot hide
+by leaving the attribute off); a `data-rec` of an OFF-PAGE KIND (`OFF_PAGE_KINDS`: company, channel, commitment, call prep,
+ask, application, play, warm path) is refused (`OFF-PAGE KIND RENDERED`), each kind naming where it is visible instead;
+and a row outside the two sections is refused. A page with no `data-section` at all was made by an older version: that is
+the one REGENERATE gap (`TWO SECTIONS MISSING`), which a regeneration clears.
 
 The per-section filter chips (public #48 stage 1) and their checks (DIMENSION COMPLETE, COUNT AGREES, DEFAULT,
 TRIMMED BEHIND A FILTER, UNREACHABLE UNDER FILTER, ROUTER DISAGREES) are RETIRED with the chips (dashboard-redesign D2,
-D-6): every list is three levels (design §4), and a row past level 2 is a counted REMAINDER like any other.
+D-6). So are the Today list's checks (TODAY OVER CAP, TODAY ROW FOLDED, LEDGER PREDATES TODAY: Today is not a section,
+0.97.0), the reference rows (`data-ref`, REFERENCED, LINKED to a reference: a record has ONE primary row and nothing
+refers to it), the warm-path line and the Network list's checks (NETWORK NOTE, the `net:` rows): those lists left the page.
 
-⭐ ONE PRIMARY ROW PER RECORD (dev #496 / public #48, dev #540 / public #132 — the 2026-10
-   stage-2 build; design-one-dashboard-surface.md r3 §2). EXACTLY ONCE used to be ADVISORY
-   because the page legitimately rendered a queue row AND a subject-list row for one record.
-   Stage 2 made every second mention a REFERENCE row — `data-ref="<key>"` plus a link to the
-   primary's `id="rec-<h>"` — so the contract is enforceable, and four things are now GAPS:
-  * EXACTLY ONCE — no `data-rec` key occurs twice. (`_REC_RE` counts primary rows as a LIST;
-                  `_REF_RE` is its sibling for references, so a reference is never mistaken
-                  for a second primary and is never invisible — the 2026-09-03 heads-up.)
-  * LINKED      — every `data-ref` names a key that has a primary row on the page, and its row
-                  carries a link to THAT key's id; every primary's `id` is the one derived
-                  from its key (computed here independently of the renderer, on purpose); no
-                  `id` occurs twice (a draft title is not unique — the key carries an
-                  ordinal, your_move.entry_keys).
+⭐ ONE PRIMARY ROW PER RECORD (dev #496 / public #48, dev #540 / public #132; design-one-dashboard-surface.md r3 §2):
+  * EXACTLY ONCE — no `data-rec` key occurs twice. (`_REC_RE` counts primary rows as a LIST.) A `data-ref` is refused
+                  outright (`REFERENCE ROW`): the page has no reference rows.
+  * LINKED      — every primary's `id` is the one derived from its key (computed here independently of the renderer, on
+                  purpose); no `id` occurs twice (a draft title is not unique — the key carries an ordinal,
+                  your_move.entry_keys).
   * ANCHOR      — every `href="#x"` resolves to an `id="x"` on the page, and every
                   `<label for="x">` to an `id="x"`. The base case shipped
                   `#phase-outreach-approvals` with no section behind it.
@@ -54,15 +52,13 @@ D-6): every list is three levels (design §4), and a row past level 2 is a count
                   storage or navigation and builds no markup. Any other script, inline handler or
                   `javascript:` URL is a gap (`coverage_checks/script.py`).
 
-## Today, the levels and the tick boxes (dashboard-redesign E; design §3.6, §4, §6.1, §12)
+## The folds, the tick boxes and the jump bar (dashboard-redesign E; design §4, §6.1; 0.97.0 §3.6)
 
-Pure page checks in the package `coverage_checks/`, each `(page, ledger, expected) -> (gaps, line)`:
-`TODAY OVER CAP` (more than 5 items, an item with no link, a primary row inside Today) and `TODAY ROW
-FOLDED` (a row Today references is folded) in `today_gaps.py`; `FOLD OVER CAP` (a level-2 fold holding more
-than 20 rows) in `folds.py`; `TICK BOX IS A ROW` and `BUTTON WITHOUT A HEAD` in `picks.py`. Each is an
-ENGINE gap (`coordinator.ENGINE_GAPS`): a regeneration cannot clear it. `LEDGER PREDATES TODAY` (a ledger
-with no `today` block, the first run after an upgrade) is the one REGENERATE gap: exit 1, and nothing
-else is checked against a ledger that cannot describe the page.
+Pure page checks in the package `coverage_checks/`, each `(page, ledger, expected) -> (gaps, line)`: `FOLD OVER CAP` (a
+level-2 fold holding more than 20 rows) in `folds.py`; `TICK BOX IS A ROW` and `BUTTON WITHOUT A HEAD` in `picks.py`. Each is
+an ENGINE gap (`coordinator.ENGINE_GAPS`): a regeneration cannot clear it. Here: `THIRD SECTION`, `SECTION MISSING`, `ROW
+OUTSIDE THE SECTIONS`, `OFF-PAGE KIND RENDERED` and `JUMP BAR` (the sections, in `check_sections`), and `APPLIED LINE` (the
+count, `check_applied_line`) are engine gaps too.
 
 ## Verify the artifact, not the plan (CLAUDE.md trap 6)
 
@@ -77,30 +73,12 @@ does not add up (check_engine_purity's "scanned N of M", copied on purpose).
 whether the page is behind its sources or the published view behind the repo. Membership is
 a different question with a different remedy, and one check must not grow a second meaning.
 
-## The warm-path line (dev #751, jobsearch 0.72.0)
+## The top does not grow (owner request 0.84.0 C7; dev #834, M5)
 
-Every role card on the page whose role has a DERIVED warm-path next action (`warm_path.derive`, which
-this check calls itself, over the same stores, on the ledger's own date) must carry exactly one
-`<div class="opp-warm" data-warm="<state>">` whose state is that action's state. A card without it, a
-card showing a different state, and a card showing the line for a role that has no action are all gaps.
-The line is not a record (it adds no `data-rec`), so it is held to the derivation here rather than to the
-ledger. Plant: omit the line in `generate_dashboard.py` and this check goes red.
-
-## The Network list, and the top that does not grow (dev #834, jobsearch 0.86.0, M4/M5)
-
-The Network list (`<section id="phase-network">`, after Drafts) is covered like every other list: each row the
-owner acts on carries `data-rec="net:<kind>:<id>"` and is EXPECTED from `funnel_report.network_rows`, the one
-derivation the renderer also calls (a look-into company, a past chat nobody has marked held or no-show, a
-booking with no chat recorded, an open suggestion ask, an unobserved send, a drafting proposal). A row the
-page forgot is UNPLACED; a row it invents is `RENDERED, NOT A RECORD`; a SENT proposal is status, not a row,
-and is counted in the "Not on this page" note (`data-net-sent-proposals`), held to the store.
-
-And the owner's 0.84.0 C7 request is held: `TOP REGION GREW` fires when anything other than the jump bar, the
-title, the `Generated` line and at most one `data-pipeline-alert` element precedes the lists. Network status
-(reach-outs against budget, chats held, the access table) is in the weekly review and
-`views/network_strategy.md`, the upgrade notice is the run summary's, and neither is ever added to the top.
-Plants: render a network line above `section.first` (`TOP REGION GREW`); drop `net` rows from
-`expected_records` (a row the page forgot passes).
+`TOP REGION GREW` fires when anything other than the jump bar, the title, the `Generated` line, at most one
+`data-pipeline-alert` element, the applied line and the one copy note precedes the first section. Network status, the upgrade
+notice and every summary are in `/jobsearch:status` or the run summary, and none is ever added to the top. Plant: render a
+summary line above the first section (`TOP REGION GREW`).
 
 ## Absence reads as itself
 
@@ -134,13 +112,12 @@ import _tree                                                        # noqa: E402
 import channels_due as _cd                                          # noqa: E402
 import knowledge as _kn                                             # noqa: E402
 import precondition as _pre                                         # noqa: E402
-from coverage_checks import held_gaps as _held                      # noqa: E402  (0.92.0, dev #1002: the held roles)
 from coverage_checks.folds import check_folds                       # noqa: E402
 from coverage_checks.picks import check_picks                       # noqa: E402
 from coverage_checks.script import check_scripts                    # noqa: E402
-from coverage_checks.today_gaps import check_today, ledger_predates_today  # noqa: E402
 from dashboard.markup import THEIRS_SITES                           # noqa: E402
 import validate_data as _vd                                         # noqa: E402
+from _entry_status import is_closed as _is_closed                   # noqa: E402
 
 LEDGER_NAME = "dashboard_coverage.json"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -150,14 +127,22 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 PANEL_LISTS = {"opp": "in_flight", "ask": "asks", "commit": "week", "chan": "channels_due",
                "prep": "kb_index"}
 ELSEWHERE_HOMES = ("panel", "review-resume", "review-linkedin")
+# The two sections (design §3.6), in the page's order, and the kinds a row may be (0.97.0, dev 1139). A `data-rec` of any other
+# kind is refused: an OFF-PAGE kind says where the reader finds it instead (`/jobsearch:status` is the status pane, whose `panel`
+# home is what an `elsewhere` record is held to below).
+SECTIONS = ("opportunities", "messages")
+ON_PAGE_KINDS = ("opp", "draft", "cover", "person")
+# The item kinds (`data-kind`) each section may carry (`dashboard/opportunities.KINDS`, `dashboard/messages_section.KINDS`; a test holds the two equal). `next` (0.97.0 B7c3, dev 1143) and `new-contact` (B14, dev #1143 (Q4)) are MESSAGES items only.
+ITEM_KINDS = {"opportunities": ("sibling", "ready", "your-read", "reconsider", "criteria-not-checked"), "messages": ("reply", "new-contact", "next", "recruiter-batch", "letter")}
+_KIND_RE = re.compile(r'\sdata-kind="([^"]*)"')
+OFF_PAGE_KINDS = {"company": "/jobsearch:status", "chan": "/jobsearch:status", "commit": "/jobsearch:status",
+                  "prep": "/jobsearch:status", "ask": "/jobsearch:status", "app": "the applied line's count",
+                  "play": "/jobsearch:status", "warm": "/jobsearch:status"}
 _REC_RE = re.compile(r'data-rec="([^"]+)"')
-# A REFERENCE row (r3 §2): the sibling of _REC_RE, so a reference is neither a second primary
-# nor invisible. `_ID_RE` finds every id on the page; `_HREF_RE` every in-page link.
-_REF_RE = re.compile(r'data-ref="([^"]+)"')
+# `_ID_RE` finds every id on the page; `_HREF_RE` every in-page link.
 _ID_RE = re.compile(r'\sid="([^"]+)"')
 _HREF_RE = re.compile(r'\shref="#([^"]+)"')
 _LABEL_FOR_RE = re.compile(r'<label for="([^"]+)"')
-_FULL_REC_RE = re.compile(r'data-rec="([^"]+)" data-full="1"')
 _MORE_RE = re.compile(r'data-more="([^"]+):(\d+)"')
 # A row's opening tag, and its data attributes.
 _ROW_RE = re.compile(r'<(\w+)\b([^>]*?)\sdata-(rec|ref)="([^"]+)"([^>]*)>')
@@ -179,7 +164,11 @@ _CONS_RE = re.compile(r'<div class="conservation" data-conservation="1">(.*?)</d
 _PDETAILS_OPEN_RE = re.compile(r'<details\b([^>]*\bid="pipeline-details"[^>]*)>')
 _DETAILS_TAG_RE = re.compile(r'<details\b|</details>')
 _UPDATED_RE = re.compile(r'<div class="updated"')
-_FIRST_SECTION_RE = re.compile(r'<section class="first"')
+_SECTION_OPEN_RE = re.compile(r'<section\b[^>]*\sdata-section="([^"]*)"[^>]*>')
+_H2_OPEN_RE = re.compile(r'<h2\b')
+_JUMP_RE = re.compile(r'<nav class="jumpbar"[^>]*>(.*?)</nav>', re.S)
+_JUMP_HREF_RE = re.compile(r'<a\b[^>]*\shref="#([^"]*)"')
+_APPLIED_RE = re.compile(r'<div class="sub applied-line" data-count="([^"]*)"')
 _ALERT_ATTR_RE = re.compile(r'data-pipeline-alert="([^"]*)"')
 _ALERT_EL_RE = re.compile(r'<div class="palert[^"]*" data-pipeline-alert="[^"]*">(.*?)</div>', re.S)
 _SCRIPT_BLOCK_RE = re.compile(r'<script\b.*?</script>', re.S | re.I)
@@ -239,32 +228,51 @@ def expected_records(root, today=None):
     for c, state, _detail in _cd.review_rows(_jsonl(root, "channels.jsonl"), today):
         if c.get("id"):
             exp["chan:%s" % c["id"]] = {"kind": "chan", "review": state}
-    # dev #539/#541 (design r3 §4-5): a RELATIONSHIP channel (recruiter / referral) is not a
-    # sourcing channel - review_rows skips it - but one with a touch owed or planned is the
-    # target of the follow-up view's reference, so its primary row in the Channels list must be
-    # expected here (else the page would render a row for a record this check calls unknown).
-    # Membership is your_move.classify_channels', the one owner of touch states.
-    import your_move as _ymod1
-    for c, state, _touch, _ev in _ymod1.classify_channels(
-            _jsonl(root, "channels.jsonl"), _jsonl(root, "messages.jsonl"), today.isoformat(),
-            _jsonl(root, "involvements.jsonl")):
-        if c.get("id") and state in ("now", "scheduled"):
-            exp.setdefault("chan:%s" % c["id"], {"kind": "chan", "review": None})
-    # jobsearch 0.88.0 (dev #914, #915): the Network section is `your_move.communication_plan`, the ONE
-    # owner of its membership, so a person, role or channel it lists is EXPECTED here (a row the page forgot is
-    # UNPLACED). This proves rendered == derived; that the derivation is RIGHT rests on test_communication_plan.py.
-    # Not wrapped in a try: a derivation that crashes must fail the gate loudly, never shrink the expected set.
-    import your_move as _ymod
-    for r in _ymod.communication_plan(root, today.isoformat())["rows"]:
-        exp.setdefault(r["key"], {"kind": r["key"].split(":", 1)[0], "group": r["group"]})
-    # dev #834 (M4, M5): the Network list. The rows the owner acts on (look-into companies, unrecorded
-    # chats, bookings with no chat, suggestion asks, unobserved sends, drafting proposals) come from
-    # `funnel_report.network_rows`, the ONE derivation the renderer also calls, so a row the page forgot is
-    # UNPLACED here. Not in a try, for the reason above: a derivation that crashes fails the gate loudly.
-    import funnel_report as _fr
-    for r in _fr.network_rows(root, today.isoformat())["rows"]:
-        exp[r["key"]] = {"kind": "net", "group": r["group"]}
+    # jobsearch 0.97.0 (dev 1139, design §3.8): a person who wrote to you and is owed a reply, with no open staged reply addressed to
+    # them (`**To:** contact:<id>`), is a primary row of the Messages section (`person:<id>`); when a draft answers them the draft's
+    # own key is the row. `your_move.messages_block` is the ONE reader the renderer calls, so a person it lists is EXPECTED here (a
+    # row the page forgot is UNPLACED). Not in a try: a derivation that crashes must fail the gate loudly, never shrink the expected set.
+    answered = _answered_contacts(_file_entries(root, drafts_rel, "draft"), exp)
+    for key, body in _file_entries(root, covers_rel, "cover"):
+        if key in exp:
+            exp[key]["closed"] = _is_closed("\n".join(ln.strip() for ln in body.splitlines() if ln.strip().startswith("**")))
+    for row in _ymod0.messages_block(root, today.isoformat())["rows"]:
+        if row["person_id"] not in answered:
+            exp.setdefault("person:%s" % row["person_id"], {"kind": "person"})
     return exp
+
+
+_ENTRY_RE = re.compile(r"^##\s+(.+?)$(.*?)(?=^##\s|\Z)", re.M | re.S)
+_TO_RE = re.compile(r"^\s*\*\*To:\*\*\s*contact:(\S+)", re.M | re.I)
+_SOURCE_RE = re.compile(r"^\s*\*\*Source:\*\*\s*(\S+)", re.M | re.I)
+
+
+def _file_entries(root, rel, kind):
+    """`[(key, body)]` for the `## ` entries of one staged file, keyed by `your_move.entry_keys` (the renderer's own keys), read from the
+    file itself and never from the renderer's pairing. A file that cannot be read has no entries: its records are still expected, from
+    `precondition.report`, so nothing is hidden by it."""
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8") as fh:
+            entries = _ENTRY_RE.findall(fh.read())
+    except OSError:
+        return []
+    import your_move as _ymod
+    return list(zip(_ymod.entry_keys(kind, [t.strip() for t, _b in entries]), [b for _t, b in entries]))
+
+
+def _answered_contacts(entries, exp):
+    """The contact ids an OPEN staged reply is addressed to: an entry that is not terminal, not a recruiter-batch draft and carries
+    `**To:** contact:<id>`."""
+    out = set()
+    for key, body in entries:
+        meta = exp.get(key)
+        src = _SOURCE_RE.search(body)
+        if meta is None or meta.get("state") in _pre.TERMINAL or (src and src.group(1).startswith("recruiter-batch:")):
+            continue
+        to = _TO_RE.search(body)
+        if to:
+            out.add(to.group(1))
+    return out
 
 
 def load_home(root, home, today):
@@ -317,7 +325,7 @@ def _is_terminal(meta, terminal, today):
     if k == "commit":
         return _vd.is_date(meta.get("date")) and meta["date"] < today.isoformat()
     if k in ("draft", "cover"):
-        return meta.get("state") in _pre.TERMINAL
+        return meta.get("state") in _pre.TERMINAL or bool(meta.get("closed"))     # a letter's own Status line closes it (dev 1139 b)
     return False        # preps and channels never end by omission
 
 
@@ -329,19 +337,6 @@ def rec_id(key):
 
 
 _ID_ATTR_RE = re.compile(r'\sid="([^"]*)"')
-
-
-def _element_span(page, m):
-    """The HTML of the element whose opening tag is the regex match `m` (same-tag depth
-    count), so a reference row's own link can be found inside it."""
-    tag = m.group(1)
-    depth, end = 1, None
-    for t in re.finditer(r"<%s\b|</%s>" % (tag, tag), page[m.end():]):
-        depth += 1 if t.group().startswith("<%s" % tag) and not t.group().startswith("</") else -1
-        if depth == 0:
-            end = m.end() + t.end()
-            break
-    return page[m.start():end if end is not None else len(page)]
 
 
 def _plain(fragment):
@@ -362,7 +357,7 @@ def _outer_details_end(page, start):
 def _process_position_gaps(page, sec_start):
     """The C7 position gaps: the process block is the page's collapsed bottom block. The outer
     `<details id="pipeline-details">` must exist, carry no `open`, contain the process section, follow the
-    `.updated` line and every list, and precede the conservation line when there is one; with no
+    `.updated` line and both sections, and precede the conservation line when there is one; with no
     conservation line (the report could not be computed) nothing but a script may follow it."""
     why = []
     dm = _PDETAILS_OPEN_RE.search(page)
@@ -381,9 +376,9 @@ def _process_position_gaps(page, sec_start):
     if upd and dm.start() < upd.start():
         why.append("it precedes the `Generated` line")
     last_row = max([m.start() for m in re.finditer(r'data-rec="', page)]
-                   + [m.start() for m in _FIRST_SECTION_RE.finditer(page)] + [-1])
+                   + [e for _s, e in section_spans(page).values()] + [-1])
     if dm.start() < last_row:
-        why.append("it sits above a list, not after the lists")
+        why.append("it sits above a section, not after the two sections")
     if end is not None:
         cons = _CONS_RE.search(page)
         tail = page[end:cons.start()] if cons else page[end:]
@@ -437,32 +432,33 @@ def _alert_gaps(page, rep, not_checked):
                     % len(marks))
     elif marks:
         at = marks[0].start()
-        upd, first = _UPDATED_RE.search(page), _FIRST_SECTION_RE.search(page)
+        upd, first = _UPDATED_RE.search(page), _SECTION_OPEN_RE.search(page)
         dm = _PDETAILS_OPEN_RE.search(page)
         if (upd and at < upd.start()) or (first and at > first.start()) or (dm and at > dm.start()):
             gaps.append("PIPELINE ALERT MISPLACED — the alert must sit between the `Generated` line and the "
-                        "first list, above the collapsed process block")
+                        "first section, above the collapsed process block")
     return gaps
 
 
 # ⭐ dev #834 (M5) — THE TOP REGION IS THE OWNER'S, AND IT DOES NOT GROW. Owner request 0.84.0 C7: between
-# the jump bar and the lists the page shows the title, the `Generated` line and nothing else when healthy,
-# or ONE pipeline alert. Network-first adds a Network LIST after Drafts; it adds no summary line above the
-# lists. The region is everything before the first list (the `<section class="first">`, or, on a page with
-# no lists, the "Not on this page" note or the process block); once the jump bar, the `<title>` and
-# `<style>` the artifact begins with, the `<h1>`, the `.updated` line and at most one alert element are
+# the jump bar and the sections the page shows the title, the `Generated` line and nothing else when healthy,
+# or ONE pipeline alert; since 0.97.0 (design §3.6) also the applied line (one count) and the page's one copy note.
+# The region is everything before the first section (`<section data-section=...>`, or, on a page with no sections,
+# the "Not on this page" note or the process block); once the jump bar, the `<title>` and `<style>` the artifact
+# begins with, the `<h1>`, the `.updated` line, the applied line, the copy note and at most one alert element are
 # taken out, it must be empty.
-_TOP_END_RE = re.compile(r'<section class="first"|<div class="sub" style="margin-top:26px"|<details class="pstate"')
+_TOP_END_RE = re.compile(r'<section\b[^>]*\sdata-section=|<div class="sub" style="margin-top:26px"|<details class="pstate"')
 _TOP_ALLOWED = (
     re.compile(r"<title>.*?</title>", re.S), re.compile(r"<style>.*?</style>", re.S),
     re.compile(r'<nav class="jumpbar".*?</nav>', re.S), re.compile(r"<h1>.*?</h1>", re.S),
     re.compile(r'<div class="updated"[^>]*>.*?</div>', re.S),
+    re.compile(r'<div class="sub applied-line"[^>]*>.*?</div>', re.S), re.compile(r'<div class="sub copy-note">.*?</div>', re.S),
 )
 
 
 def check_top_region(page):
     """(gaps, summary): `TOP REGION GREW` when anything other than the jump bar, the title, the `Generated`
-    line and one `data-pipeline-alert` element precedes the lists (dev #834, M5)."""
+    line, one `data-pipeline-alert` element, the applied line and the copy note precedes the sections (dev #834, M5)."""
     end = _TOP_END_RE.search(page)
     region = page[:end.start()] if end else page
     for rx in _TOP_ALLOWED:
@@ -470,25 +466,108 @@ def check_top_region(page):
     region = _ALERT_EL_RE.sub("", region, count=1)
     extra = _plain(region).strip()
     if not extra and not region.strip():
-        return [], "top region: jump bar, title, Generated line, at most one alert"
+        return [], "top region: jump bar, title, Generated line, at most one alert, the applied line"
     shown = (extra or region.strip())[:90]
-    return (["TOP REGION GREW — %r sits between the jump bar and the lists. The owner's 0.84.0 C7 request: "
-             "only the jump bar, the title, the `Generated` line and one pipeline alert are allowed there; "
-             "a network summary lives in the weekly review and views/network_strategy.md, never above the "
-             "lists" % shown], "top region: GREW")
+    return (["TOP REGION GREW — %r sits between the jump bar and the sections. The owner's 0.84.0 C7 request: "
+             "only the jump bar, the title, the `Generated` line, one pipeline alert, the applied line and the copy "
+             "note are allowed there; a summary lives in /jobsearch:status, never above the sections" % shown],
+            "top region: GREW")
 
 
-def check_network_note(page, root, today):
-    """(gaps, summary): the "Not on this page" note counts the proposals the owner has SENT (they are status,
-    not a row), so a sent proposal is accounted for rather than lost (dev #834, M5; ADR-024 coverage)."""
-    import funnel_report as _fr
-    want = _fr.network_rows(root, today.isoformat())["sent_proposals"]
-    m = re.search(r'data-net-sent-proposals="(\d+)"', page)
-    have = int(m.group(1)) if m else 0
-    if have != want:
-        return (["NETWORK NOTE DISAGREES — the \"Not on this page\" note counts %d sent proposal(s); the store "
-                 "has %d" % (have, want)], "network note: DISAGREES")
-    return [], "network note: %d sent proposal(s) counted" % want
+# ─────────────────────────────────────────────────────────────────────────────
+# jobsearch 0.97.0 (dev 1139; design §3.6): THE TWO SECTIONS. Exactly `<section data-section="opportunities">` then
+# `<section data-section="messages">`, a jump bar of two entries, every row inside one of them, and the applied line a
+# count held to the store.
+# ─────────────────────────────────────────────────────────────────────────────
+def _section_end(page, m):
+    """Index just past the `</section>` that closes the `<section>` whose opening tag is the match `m` (nested sections counted), or the
+    end of the page when it never closes."""
+    depth = 1
+    for t in re.finditer(r"<section\b|</section>", page[m.end():]):
+        depth += 1 if t.group() != "</section>" else -1
+        if depth == 0:
+            return m.end() + t.end()
+    return len(page)
+
+
+def _sections(page):
+    """[(name, start, end)] for every `<section data-section=NAME>` on the page, in page order."""
+    return [(m.group(1), m.start(), _section_end(page, m)) for m in _SECTION_OPEN_RE.finditer(page)]
+
+
+def section_spans(page):
+    """{name: (start, end)}: the span of the first section of each name."""
+    out = {}
+    for name, a, b in _sections(page):
+        out.setdefault(name, (a, b))
+    return out
+
+
+def check_sections(page):
+    """(gaps, line): the two sections (module docstring). `TWO SECTIONS MISSING` is the one REGENERATE gap (an older page); the rest
+    are engine gaps: `THIRD SECTION` (a section other than the two, one twice, or an `<h2>` outside both: a list cannot hide by
+    leaving the attribute off), `SECTION MISSING`, `ROW OUTSIDE THE SECTIONS` (a row outside both, or an item whose `data-kind` is not in its section's `ITEM_KINDS`: `next` in Opportunities),
+    `OFF-PAGE KIND RENDERED`, `REFERENCE ROW` and `JUMP BAR`."""
+    found = _sections(page)
+    if not found:
+        return (["TWO SECTIONS MISSING — the page has no `<section data-section=...>`: it was generated by a renderer older than the "
+                 "two-section page (0.97.0). Regenerate the dashboard and re-check"], "sections: NONE")
+    gaps, names = [], [n for n, _a, _b in found]
+    for name in sorted(set(names)):
+        if name not in SECTIONS:
+            gaps.append("THIRD SECTION — `data-section=%r` is not one of the two sections (%s); the page has exactly two (design §3.6)"
+                        % (name, ", ".join(SECTIONS)))
+    for name in SECTIONS:
+        if names.count(name) > 1:
+            gaps.append("THIRD SECTION — `data-section=%r` occurs %d times; each of the two sections is on the page once" % (name, names.count(name)))
+        elif name not in names:
+            gaps.append("SECTION MISSING — the page has no `data-section=%r`; both sections are always on the page, with one sentence when empty" % name)
+    if [n for n in names if n in SECTIONS] != [n for n in SECTIONS if n in names]:
+        gaps.append("SECTION MISSING — the sections are out of order (%s); the page's order is %s" % (", ".join(names), ", ".join(SECTIONS)))
+    inside = lambda pos: any(a <= pos < b for _n, a, b in found)                   # noqa: E731
+    for m in _H2_OPEN_RE.finditer(page):
+        if not inside(m.start()):
+            gaps.append("THIRD SECTION — an `<h2>` sits outside both sections (at %d); a list is a section, and the page has two" % m.start())
+    for m in _ROW_RE.finditer(page):
+        kind, key = m.group(3), _html.unescape(m.group(4))
+        if kind == "ref":
+            gaps.append("REFERENCE ROW — data-ref=%r: the page has no reference rows; a record has ONE primary row and nothing refers to it" % key)
+        elif not inside(m.start()):
+            gaps.append("ROW OUTSIDE THE SECTIONS — %s is a primary row outside both sections" % key)
+        elif key.partition(":")[0] not in ON_PAGE_KINDS:
+            gaps.append("OFF-PAGE KIND RENDERED — %s: the page's rows are of kind %s, and a `%s` is not one; it is visible in %s"
+                        % (key, "/".join(ON_PAGE_KINDS), key.partition(":")[0],
+                           OFF_PAGE_KINDS.get(key.partition(":")[0], "no surface (an unknown kind)")))
+    for m in _KIND_RE.finditer(page):
+        home = next((n for n, a, b in found if a <= m.start() < b and n in ITEM_KINDS), None)
+        if home and m.group(1) not in ITEM_KINDS[home]:
+            gaps.append("ROW OUTSIDE THE SECTIONS — an item of kind %r sits in the %s section, whose kinds are %s" % (m.group(1), home, "/".join(ITEM_KINDS[home])))
+    nav = _JUMP_RE.search(page)
+    jumps = _JUMP_HREF_RE.findall(nav.group(1)) if nav else []
+    ids = [_html.unescape(i) for i in _ID_RE.findall(page)]
+    if jumps != list(SECTIONS):
+        gaps.append("JUMP BAR — the jump bar links %s; it has exactly two entries, one for each section (%s)"
+                    % (jumps or "nothing", ", ".join("#" + n for n in SECTIONS)))
+    elif any(n not in ids for n in SECTIONS):
+        gaps.append("JUMP BAR — an entry names a section id the page does not carry")
+    return gaps, "sections: %s, %d row(s), jump bar %d entr%s" % (" + ".join(names), len(_REC_RE.findall(page)), len(jumps),
+                                                                  "y" if len(jumps) == 1 else "ies")
+
+
+def check_applied_line(page, root):
+    """(gaps, line): the applied line is `COUNTED`: its `data-count` is the number of applications with a live status
+    (`applications.live`, read from the store), and it is one count line, never a row (`app:` is an OFF-PAGE kind)."""
+    import applications as _apps
+    want = len(_apps.live(_jsonl(root, "applications.jsonl")))
+    counts = _APPLIED_RE.findall(page)
+    if len(counts) != 1:
+        return (["APPLIED LINE — the page carries %d applied line(s); it carries exactly one (`<div class=\"sub applied-line\" "
+                 "data-count=...>`), a count of the %d application(s) with a live status" % (len(counts), want)],
+                "applied: %d line(s)" % len(counts))
+    if counts[0] != str(want):
+        return (["APPLIED LINE — the page counts %s application(s) out; the store has %d with a live status" % (counts[0], want)],
+                "applied: %s, store %d" % (counts[0], want))
+    return [], "applied: %d application(s) counted, none a row" % want
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -503,13 +582,13 @@ def check_network_note(page, root, today):
 #                   GAP (`THEIRS WRAPS ENGINE MARKUP`): the exclusion cannot become a hiding place.
 #                   It reports `scanned N engine-authored chars, excluded M data-theirs spans` and cannot pass on
 #                   N == 0 (NOT CHECKED, exit 2): a page it read nothing of is not a clean page.
-#   SUBJECT TWICE   a subject (`data-subject`) on two primary rows across Network, Drafts and Targets. Several drafts
-#                   to one person are ONE appearance (Drafts is a list of messages); two Network rows, or a subject in
-#                   two sections, are a GAP. It proves rendered == derived, never derived == correct: membership
-#                   rests on tests/test_communication_plan.py.
-#   PURSUE COUNT    the page's Opportunities-to-pursue count equals `process_report`'s ready count minus the ready
-#                   roles docs/design-stage-honesty.md 3.2 enumerates (a reply owed, ended/withdrawn). A ready role in
-#                   any OTHER non-`new` cell is its own GAP. The expected side reads the RAW `pursuit_state` cell, never
+#   SUBJECT TWICE   a subject (`data-subject`) on primary rows in BOTH sections, or on two rows that are not drafts (two
+#                   owed replies with no draft for one person). Several drafts to one person are ONE appearance (a list of
+#                   messages). It proves rendered == derived, never derived == correct.
+#   PURSUE COUNT    the page's Opportunities count equals `process_report`'s ready count minus the ready roles
+#                   docs/design-stage-honesty.md 3.2 enumerates (a reply owed, ended/withdrawn), plus its your-read count,
+#                   its criteria-not-checked count and the re-screen flags (0.97.0, design §3.6). A ready role in any OTHER
+#                   non-`new` cell is its own GAP. The expected side reads the RAW `pursuit_state` cell, never
 #                   `pursuit_with_stage`, so a regression in that function moves only the page side.
 #
 # EXIT CODES: 0 clean (and 0 for "no page yet", whose last line is `NOT CHECKED`), 1 a GAP, 2 a gate that could not
@@ -624,44 +703,35 @@ def check_no_cli(page):
     return gaps, ("no CLI: scanned %d engine-authored chars, excluded %d data-theirs spans" % (n, sc.theirs_spans))
 
 
-_H2_RE = re.compile(r'<h2 id="([^"]+)"')
-_SUBJECT_SECTIONS = {"phase-network": "network", "phase-targets": "targets", "phase-outreach-approvals": "drafts"}
-
-
 def check_subject_twice(page):
-    """(gaps, line): SUBJECT TWICE. A subject on two primary rows across Network, Drafts and Targets is a GAP. Several
-    Drafts rows for one subject count once: a person may have two drafts staged."""
-    heads = [(m.start(), m.group(1)) for m in _H2_RE.finditer(page)]
+    """(gaps, line): SUBJECT TWICE. A subject on primary rows in BOTH sections, or on two rows that are not drafts (two owed
+    replies with no draft for one person), is a GAP. Several draft rows for one subject count once: a person may have two drafts
+    staged, and a recruiter batch is a list of them."""
+    spans = _sections(page)
     seen = {}
     for m in _ROW_RE.finditer(page):
         if m.group(3) != "rec":
             continue
-        attrs = m.group(2) + " " + m.group(5)
-        subj = dict(_DATA_ATTR_RE.findall(attrs)).get("subject")
-        if not subj:
-            continue
-        sect = None
-        for pos, hid in heads:
-            if pos <= m.start():
-                sect = hid
-        name = _SUBJECT_SECTIONS.get(sect)
-        if name:
-            seen.setdefault(_html.unescape(subj), []).append(name)
+        attrs = dict(_DATA_ATTR_RE.findall(m.group(2) + " " + m.group(5)))
+        subj = attrs.get("subject")
+        where = [n for n, a, b in spans if a <= m.start() < b]
+        if subj and where:
+            seen.setdefault(_html.unescape(subj), []).append((where[0], "sendability" in attrs))
     gaps = []
-    for subj, where in sorted(seen.items()):
-        sections = sorted(set(where))
-        rows_outside_drafts = [w for w in where if w != "drafts"]
-        if len(sections) > 1 or len(rows_outside_drafts) > 1:
+    for subj, rows in sorted(seen.items()):
+        sections = sorted(set(w for w, _d in rows))
+        bare = [w for w, is_draft in rows if not is_draft]
+        if len(sections) > 1 or len(bare) > 1:
             gaps.append("SUBJECT TWICE -- %s is a primary row %d time(s) across %s; a subject has ONE primary row "
-                        "on the page" % (subj, len(where), ", ".join(sections)))
+                        "on the page" % (subj, len(rows), ", ".join(sections)))
     return gaps, "subjects: %d on primary rows, %d twice" % (len(seen), len(gaps))
 
 
-_PURSUE_RE = re.compile(r'id="phase-pipeline-roles">[^<]*<span class="tcount">(\d+)</span>')
+_PURSUE_RE = re.compile(r'<section\b[^>]*\sdata-section="opportunities"[^>]*><h2>[^<]*<span class="tcount">(\d+)</span>')
 
 
 def _lifecycle_facts(root, now):
-    """`(data, process_report, ctx, your_move, title matcher)` at `now`: PURSUE COUNT and the held roles read it (0.92.0, §E)."""
+    """`(data, process_report, ctx, your_move, title matcher)` at `now`: PURSUE COUNT reads it (0.92.0, §E)."""
     import lifecycle as _lifecycle
     import your_move as _ym
     data, cfg = _lifecycle.load_data(root), _ym._root_cfg(root)
@@ -678,20 +748,19 @@ def check_pursue_count(page, root):
         NOT_CHECKED.append("pursue count (the page carries no readable generation time)")
         return [], "pursue count: NOT CHECKED"
     m = _PURSUE_RE.search(page)
-    if m:
-        shown = int(m.group(1))
-    elif "Opportunities (0)" in page and 'id="phase-pipeline-roles"' not in page:
-        shown = 0
-    else:
-        NOT_CHECKED.append("pursue count (no Opportunities heading and no empty-state label on the page)")
+    if not m:
+        NOT_CHECKED.append("pursue count (no Opportunities section heading on the page)")
         return [], "pursue count: NOT CHECKED"
+    shown = int(m.group(1))
     try:
+        import profile as _profile
         data, rep, ctx, _ym, _matches = _lifecycle_facts(root, now)
         ready = [o for o in data["opportunities"] if ctx.stage_of_opp(o).name == "ready"]
         cells = {}
         for o in ready:
             p = _ym.pursuit_state(root, o, o.get("_applications") or [])      # RAW: never pursuit_with_stage
             cells[o.get("id")] = (p.get("state"), p.get("cell"), p.get("ended_because"))
+        flags = len(_profile.comp_rescreen_flags(_jsonl(root, "opportunities.jsonl"), _profile.load())["flags"])
     except Exception as e:                                       # noqa: BLE001 - said, never a pass
         NOT_CHECKED.append("pursue count (%s: %s)" % (type(e).__name__, str(e)[:100]))
         return [], "pursue count: NOT CHECKED"
@@ -704,11 +773,13 @@ def check_pursue_count(page, root):
         else:
             gaps.append("PURSUE COUNT -- ready role %s sits in pursuit cell %r/%r, which design-stage-honesty 3.2 does "
                         "not enumerate" % (oid, state, cell))
-    expected = rep.ready - exempt
+    expected = rep.ready - exempt + rep.your_read + rep.criteria_not_checked + flags
     if shown != expected:
-        gaps.append("PURSUE COUNT -- the page shows %d; process_report's ready count (%d) minus the 3.2 exceptions (%d)"
-                    " is %d" % (shown, rep.ready, exempt, expected))
-    return gaps, "pursue count: page %d, process_report ready %d less %d enumerated" % (shown, rep.ready, exempt)
+        gaps.append("PURSUE COUNT -- the page shows %d; process_report's ready count (%d) minus the 3.2 exceptions (%d), plus its your-read "
+                    "(%d), criteria-not-checked (%d) and the re-screen flags (%d), is %d"
+                    % (shown, rep.ready, exempt, rep.your_read, rep.criteria_not_checked, flags, expected))
+    return gaps, "pursue count: page %d, process_report ready %d less %d enumerated, your read %d, criteria not checked %d, flags %d" % (
+        shown, rep.ready, exempt, rep.your_read, rep.criteria_not_checked, flags)
 
 
 def check_process_block(page, root):
@@ -785,23 +856,22 @@ def check_process_block(page, root):
         rep.failure, rep.waiting, rep.ready, rep.your_read, "MISMATCH" if rep.mismatch else "agrees")
 
 
-def check_links(page, exp):
+def check_links(page):
     """(gaps, summary) for the page-wide contract of design r3 §2: EXACTLY ONCE, LINKED, ANCHOR
-    and unique ids. All four are gaps; none depends on the ledger (verify the artifact)."""
+    and unique ids. All four are gaps; none depends on the ledger (verify the artifact). A `data-ref` is
+    `check_sections`' gap (REFERENCE ROW): the page has no reference rows to link."""
     gaps = []
     rec_list = [_html.unescape(m) for m in _REC_RE.findall(page)]
-    ref_list = [_html.unescape(m) for m in _REF_RE.findall(page)]
     for k, n in sorted(collections.Counter(rec_list).items()):
         if n > 1:
             gaps.append("EXACTLY ONCE — %s renders as %d primary rows (`data-rec`); a record has "
-                        "ONE primary row and every other mention is a `data-ref` reference "
-                        "(design r3 §2)" % (k, n))
+                        "ONE primary row on the page (design r3 §2)" % (k, n))
     ids = [_html.unescape(i) for i in _ID_RE.findall(page)]
     id_set = set(ids)
     for i, n in sorted(collections.Counter(ids).items()):
         if n > 1:
             gaps.append("DUPLICATE ID — id=%r occurs %d times; an id must be unique in the "
-                        "document, and a collision here makes a reference land on the wrong "
+                        "document, and a collision here makes a link land on the wrong "
                         "row" % (i, n))
     for m in _HREF_RE.finditer(page):
         target = _html.unescape(m.group(1))
@@ -813,8 +883,7 @@ def check_links(page, exp):
         if target not in id_set:
             gaps.append("LABEL TARGET UNRESOLVED — <label for=%r> names no id on the page; a "
                         "label can only activate a control that exists" % target)
-    primary = set(rec_list)
-    n_ids = n_refs = 0
+    n_ids = 0
     for m in _ROW_RE.finditer(page):
         kind, key = m.group(3), _html.unescape(m.group(4))
         if kind == "rec":
@@ -822,73 +891,11 @@ def check_links(page, exp):
             want = rec_id(key)
             n_ids += 1
             if not have:
-                gaps.append("LINKED — primary row %s carries no id; a reference cannot land on "
-                            "it (expected id=%r)" % (key, want))
+                gaps.append("LINKED — primary row %s carries no id (expected id=%r)" % (key, want))
             elif _html.unescape(have.group(1)) != want:
                 gaps.append("LINKED — primary row %s has id=%r; its key hashes to %r"
                             % (key, have.group(1), want))
-        else:
-            n_refs += 1
-            if key not in primary:
-                gaps.append("LINKED — data-ref %s names a record with no primary row on the "
-                            "page (a reference to nothing)" % key)
-            elif ('href="#%s"' % rec_id(key)) not in _element_span(page, m):
-                gaps.append("LINKED — the reference row for %s carries no link to its primary "
-                            "row (href=\"#%s\")" % (key, rec_id(key)))
-    return gaps, "links: %d primary id(s) · %d reference(s) · %d in-page id(s) checked" % (
-        n_ids, n_refs, len(id_set))
-
-
-_WARM_RE = re.compile(r'<div class="opp-warm" data-warm="([a-z-]+)"')
-_OPP_CARD_RE = re.compile(r'\bclass="(?:[^"]*\s)?opp(?:\s[^"]*)?"')
-
-
-def check_warm_path(page, root, today):
-    """`(gaps, line)`: hold every role card to the warm-path action `warm_path.derive` computes for its
-    role (see the docstring section). Recomputed HERE, independently of the renderer, on purpose."""
-    import profile as _profile
-    import config_keys as _ck
-    import warm_path as _wp
-    try:
-        lookup_days = _ck.resolve_int(_profile.config(), _ck.SEARCH_WARM_LOOKUP_DAYS)
-        actions = _wp.derive(root, today=today.isoformat(), lookup_days=lookup_days)
-    except Exception as e:                                           # noqa: BLE001 - a gap, never a pass
-        return ["WARM PATH NOT CHECKABLE — warm_path.derive failed (%s: %s); an uncheckable line is a "
-                "gap, never a pass" % (type(e).__name__, e)], "warm path: NOT CHECKED"
-    expected = {}
-    for a in actions:
-        for oid in a["opp_ids"]:
-            expected[oid] = a
-    gaps, cards, with_line = [], 0, 0
-    for m in _ROW_RE.finditer(page):
-        if m.group(3) != "rec":
-            continue
-        key = _html.unescape(m.group(4))
-        # a ROLE CARD only (`class="opp"`): the same record also appears as a Drafts follow-up row
-        # (`class="draft ..."`, key `opp:<id>`), which is a draft's row and carries no warm-path line
-        if not key.startswith("opp:") or not _OPP_CARD_RE.search(m.group(2)):
-            continue
-        cards += 1
-        oid = key[len("opp:"):]
-        span = _element_span(page, m)
-        lines = _WARM_RE.findall(span)
-        want = expected.get(oid)
-        if want is None:
-            if lines:
-                gaps.append("WARM PATH WITHOUT AN ACTION — %s shows a warm-path line but warm_path.py "
-                            "derives none for it" % key)
-            continue
-        if not lines:
-            gaps.append("WARM PATH MISSING — %s has a derived next action (%s, %s) but its card "
-                        "carries no warm-path line" % (key, want["kind"], want["state"]))
-        elif len(lines) > 1:
-            gaps.append("WARM PATH TWICE — %s's card carries %d warm-path lines" % (key, len(lines)))
-        elif lines[0] != want["state"]:
-            gaps.append("WARM PATH WRONG STATE — %s's card says %r but warm_path.py derives %r"
-                        % (key, lines[0], want["state"]))
-        else:
-            with_line += 1
-    return gaps, "warm path: %d of %d role card(s) carry their derived next action" % (with_line, cards)
+    return gaps, "links: %d primary id(s) · %d in-page id(s) checked" % (n_ids, len(id_set))
 
 
 def check(root, verbose=False):
@@ -912,7 +919,6 @@ def check(root, verbose=False):
         remainders = ledger.get("remainders") or {}
         window = ledger.get("window") or {}
         today = datetime.date.fromisoformat(window["today"])
-        horizon = int(window["prep_horizon_days"])
         terminal = set(ledger.get("terminal_statuses") or [])
     except (OSError, ValueError, KeyError, TypeError) as e:
         return ["LEDGER UNREADABLE — views/%s: %s (an unreadable ledger is a gap, never a "
@@ -921,9 +927,6 @@ def check(root, verbose=False):
         return ["LEDGER VOCABULARY DRIFT — the ledger's terminal set %s is not validate_data's "
                 "%s; the page was generated by a renderer with a different vocabulary"
                 % (sorted(terminal), sorted(_vd.TERMINAL_OPP_STATUSES))], [], []
-    predates = ledger_predates_today(ledger)
-    if predates:
-        return predates, [], []
     try:
         with open(html_path, encoding="utf-8") as fh:
             page = fh.read()
@@ -934,14 +937,13 @@ def check(root, verbose=False):
     # (check_links turns it into a gap).
     rec_list = [_html.unescape(m) for m in _REC_RE.findall(page)]
     on_page = set(rec_list)
-    full_on_page = set(_html.unescape(m) for m in _FULL_REC_RE.findall(page))
     more_on_page = {}
     for set_name, k in _MORE_RE.findall(page):
         more_on_page[_html.unescape(set_name)] = int(k)
 
     exp = expected_records(root, today)
     gaps, placements = [], []
-    counts = {"rendered": 0, "remainder": 0, "terminal": 0, "elsewhere": 0, "referenced": 0}
+    counts = {"rendered": 0, "remainder": 0, "terminal": 0, "elsewhere": 0}
     elsewhere_keys = []
     remainder_members = {}
     for key, meta in sorted(exp.items()):
@@ -956,11 +958,6 @@ def check(root, verbose=False):
             counts["rendered"] += 1
             if key not in on_page:
                 gaps.append("CLAIMED RENDERED, NOT ON PAGE — %s (ledger says %s)" % (key, where))
-        elif disp == "referenced":   # dev 973: a reference row to its subject's ONE primary row, the key `where`
-            counts["referenced"] += 1
-            if where not in on_page or ('data-ref="%s"' % _html.escape(str(where), False).replace('"', "&quot;")) not in page:
-                gaps.append("REFERENCED, NO PRIMARY OR NO REFERENCE ROW — %s (ledger says a reference to %s)"
-                            % (key, where))
         elif disp == "remainder":
             counts["remainder"] += 1
             remainder_members.setdefault(where, []).append(key)
@@ -1008,8 +1005,7 @@ def check(root, verbose=False):
         elif k_page != k_ledger:
             gaps.append("REMAINDER MISCOUNT ON PAGE — set %s shows +%d more but the ledger "
                         "trimmed %s" % (set_name, k_page, k_ledger))
-    # SCOPE — nothing the window excludes.
-    limit = today + datetime.timedelta(days=horizon)
+    # SCOPE — nothing the window or the design excludes (a row of an off-page kind is `check_sections`' gap).
     for key in sorted(on_page):
         meta = exp.get(key)
         if meta is None:
@@ -1019,41 +1015,32 @@ def check(root, verbose=False):
         if meta["kind"] == "opp" and meta.get("status") in terminal:
             gaps.append("TERMINAL ROLE RENDERED — %s (status %r) is on the page"
                         % (key, meta.get("status")))
-        if meta["kind"] in ("draft", "cover") and meta.get("state") in _pre.TERMINAL:
-            gaps.append("TERMINAL MESSAGE RENDERED — %s (state %r) is on the page"
-                        % (key, meta.get("state")))
-        if meta["kind"] == "prep" and key in full_on_page:
-            d = meta.get("date")
-            if d is None or d < today or d > limit:
-                gaps.append("PREP IN FULL OUTSIDE THE WINDOW — %s (call date %s) renders in "
-                            "full; the window is %s..%s" % (key, d, today, limit))
-    l_gaps, l_line = check_links(page, exp)
+        if meta["kind"] in ("draft", "cover") and _is_terminal(meta, terminal, today):
+            gaps.append("TERMINAL MESSAGE RENDERED — %s (state %r%s) is on the page"
+                        % (key, meta.get("state"), ", its own Status line closes it" if meta.get("closed") else ""))
+    l_gaps, l_line = check_links(page)
     gaps.extend(l_gaps)
     s_gaps, _s_line = check_scripts(page, ledger, exp)
     gaps.extend(s_gaps)
-    # dashboard-redesign E (design §3.6, §4, §6.1): the page checks of `coverage_checks/`, each pure.
-    td_line = f_line = pk_line = "today, folds, picks: NOT CHECKED"
+    # dashboard-redesign E (design §4, §6.1): the page checks of `coverage_checks/`, each pure.
+    f_line = pk_line = "folds, picks: NOT CHECKED"
     try:
-        (td_gaps, td_line), (f_gaps, f_line), (pk_gaps, pk_line) = (
-            check_today(page, ledger, exp), check_folds(page, ledger, exp), check_picks(page, ledger, exp))
-        gaps.extend(td_gaps + f_gaps + pk_gaps)
+        (f_gaps, f_line), (pk_gaps, pk_line) = check_folds(page, ledger, exp), check_picks(page, ledger, exp)
+        gaps.extend(f_gaps + pk_gaps)
     except Exception as e:                                       # noqa: BLE001 - said, never a pass
-        NOT_CHECKED.append("today, folds, picks (the page could not be walked: %s: %s)" % (type(e).__name__, e))
+        NOT_CHECKED.append("folds, picks (the page could not be walked: %s: %s)" % (type(e).__name__, e))
     x_lines = [l_line]               # the page checks below, in their order; each line is printed in that order
-    for fn, args in ((check_warm_path, (page, root, today)), (check_process_block, (page, root)), (check_top_region, (page,)),
-                     (check_network_note, (page, root, today)), (check_no_cli, (page,)), (check_subject_twice, (page,)),
-                     (check_pursue_count, (page, root)),
-                     (_held.run, (page, ledger, lambda now: _lifecycle_facts(root, now), NOT_CHECKED))):   # 0.92.0, dev #1002
+    for fn, args in ((check_sections, (page,)), (check_applied_line, (page, root)), (check_process_block, (page, root)),
+                     (check_top_region, (page,)), (check_no_cli, (page,)), (check_subject_twice, (page,)),
+                     (check_pursue_count, (page, root))):
         x_gaps, x_line = fn(*args)
         gaps.extend(x_gaps)
         x_lines.append(x_line)
     n_exp = len(exp)
     n_placed = n_exp - sum(1 for g in gaps if g.startswith("UNPLACED"))
-    lines = ["covered %d of %d record(s) — %d rendered · %d referenced · %d in counted remainders · "
-             "%d terminal · %d elsewhere (generated %s, prep window %d days)"
-             % (n_placed, n_exp, counts["rendered"], counts["referenced"], counts["remainder"],
-                counts["terminal"], counts["elsewhere"], today.isoformat(), horizon)]
-    lines.extend(x_lines + [td_line, f_line, pk_line])
+    lines = ["covered %d of %d record(s) — %d rendered · %d in counted remainders · %d terminal · %d elsewhere (generated %s)"
+             % (n_placed, n_exp, counts["rendered"], counts["remainder"], counts["terminal"], counts["elsewhere"], today.isoformat())]
+    lines.extend(x_lines + [f_line, pk_line])
     if verbose:
         lines.extend("  " + p for p in placements)
     # EXACTLY ONCE is a GAP since design r3 (check_links); nothing is advisory any more. The
@@ -1082,7 +1069,7 @@ def main():
         return 2
     if not gaps:
         print("  CLEAN — every record is rendered, counted, or terminal; nothing renders "
-              "outside its window; every record has ONE primary row and every reference and "
+              "outside its window; every record has ONE primary row and every "
               "link resolves")
         return 0
     print("\n" + "=" * 72)

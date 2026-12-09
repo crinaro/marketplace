@@ -1,5 +1,5 @@
 ---
-description: "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for the posture's scheduled days, or run the LinkedIn job search (`linkedin`, in the desktop app). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended)."
+description: "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for a board's scheduled days (`cadence.boards`), or run the LinkedIn job search (`linkedin`, in the desktop app). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended)."
 argument-hint: "[companies|boards|linkedin] [attended]"
 ---
 
@@ -19,7 +19,7 @@ argument-hint: "[companies|boards|linkedin] [attended]"
 This is one sweep and what it finds, not a full run. It does not read mail, run LinkedIn's reply pass, draft, or rebuild the
 dashboard; the next daily run does those. (`linkedin attended` is its one LinkedIn step, and it is the job search only: it never reads
 a message, an invitation or a profile.) A role the sweep finds is captured, read, screened and, when the screen keeps
-it, researched in this same session (step 4), the way the daily run does it: a posture level governs how often
+it, researched in this same session (step 4), the way the daily run does it: a board's schedule (`cadence.boards`) governs how often
 an UNATTENDED run searches, never whether a found role is looked into. Free company feeds (`feed_poll.py`) are
 not this command either: they run every daily run.
 
@@ -27,7 +27,7 @@ not this command either: they run every daily run.
 
 A scheduled task's prompt can be a slash command, and Claude Code documents no in-session marker that tells a
 scheduled session from a typed one. If this command were attended by default, a scheduled prompt of
-`/jobsearch:search boards` would sweep on every fire and walk around the posture's scheduled days. So it follows
+`/jobsearch:search boards` would sweep on every fire and walk around the boards' schedules. So it follows
 daily-run's rule: **never infer attended.** Only the literal word `attended` in `$ARGUMENTS` passes `--attended`.
 Never add it because the session looks interactive, the time of day, or a missing scheduler line.
 
@@ -56,9 +56,7 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
    ~/.claude/jobsearch/run channels_due.py --board-decision --run <id> --attended --kind board
    ```
 
-   `--attended` lifts the posture's `company_days` and `board_days`, and the posture's `max_agents_per_run` cap
-   (this sweep needs one agent, so `minimal`, whose cap is 0 because it runs no unattended sweeps, can still run
-   it by hand). It never adds a channel: `manual-candidate`, `human`, `n/a` and retired channels are never in the
+   `--attended` lifts each board's schedule (`cadence.boards`; a board with no schedule is swept too). It never adds a channel: `manual-candidate`, `human`, `n/a` and retired channels are never in the
    worklist, and a page a feed covered today is not either. It also lifts `company_split`: an attended
    `companies` sweep offers every due career page, whatever its split day, and spends no split day, so each
    page's scheduled day still comes.
@@ -68,8 +66,8 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
      scheduled slot:** a Monday `/jobsearch:search boards attended` leaves Tuesday's scheduled board sweep due.
    - **Exit 1:** print its `BOARD DISPATCH no ...` line and dispatch nothing. Nothing is due for that kind, no due
      channel has a route this machine can run.
-   - **Exit 3:** print its line and dispatch nothing. A posture, `company_days`, `board_days`,
-     `max_agents_per_run` or journal it cannot read is never read as permission.
+   - **Exit 3:** print its line and dispatch nothing. A `cadence`,
+     `board_batches_per_run` or journal it cannot read is never read as permission.
 
 3. When the sweeper hands back, gate its roles exactly as daily-run does, then the same call without `--check`:
 
@@ -100,22 +98,19 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
    once, by the first completed run after the expiry.
 
 4. **Drain what it found, now, by the daily run's own steps** (owner ruling O6, scoped to target companies since
-   jobsearch 0.86.0: a role **at a company the candidate has targeted** (`active-target`) that passes the screen is
-   researched when it is found, on every posture, `minimal` included; and the owner's ruling for the drain: a run
-   finishes every role it takes on, and what it takes on is counted in target companies. **A role at a company the
-   candidate has not targeted is not admitted:** its sighting is recorded, it is held (`held-for-company`) with its read,
-   screen and research waiting, and its company becomes a "look into this company?" item, which this command names and
-   never decides). Read `${CLAUDE_PLUGIN_ROOT}/skills/daily-run/SKILL.md` section
+   jobsearch 0.86.0: a role **at a company the candidate has targeted** (`active-target`) is researched when it is found, in every
+   setting; and the owner's ruling for the drain: a run finishes every role it takes on. **There is no company approval since
+   jobsearch 0.97.0** (dev 1142): a role at any other company is judged by the candidate's own criteria on its card. A role that
+   fails one is **passed with its clause** (`title`, `pay` or `place`), a role at a company the candidate passed is passed
+   with the cause `company`, and a role that meets them waits for intake like any other. A criterion the engine cannot
+   read passes nothing: the role waits, `criteria not checked`. Companies are tracked by the engine and the candidate maintains
+   them in chat; this command asks about no company and decides none). Read `${CLAUDE_PLUGIN_ROOT}/skills/daily-run/SKILL.md` section
    **4b. THE DRAIN** (its research step is **5. RESEARCH**) and follow it as written, with this session's run id and
    this session's own render-route declaration. It is the one definition; this command restates none of its rules, so
    a change to it reaches this command with no edit here. The scripts it runs, in its order, so you know what you are
    about to do:
 
    - link the sightings of roles already known: `record.py capture-batch --run <id> --link-only`;
-   - raise the companies to look into: `record.py raise-companies --run <id>` (at most `search.companies_raised_per_run`
-     new ones a run; it decides nothing about a company, the candidate answers with
-     `record.py company-status <id> active-target|watching|passed`; a profile whose 0.86.0 migration has not run is refused
-     with its reason, which you print and go on);
    - plan the intake: `lifecycle.py --drain-plan --run <id> --render-route yes|no`. Read `fanout`, `fetch_calls` and
      `solo` from what it prints, never a number of your own;
    - capture: `record.py capture-batch --run <id> --admitted`, repeated until `deadline-left 0`;
@@ -129,9 +124,9 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
      `opportunity-researcher` dispatch takes those; an exit 2 is a refusal with its reason, quoted to the
      candidate, and a `review:<rule>` role waits for the candidate's look;
    - close: `lifecycle.py --drain-close --run <id>`, and put its `drain:` line, and every `LEFT` line it prints, in
-     what you tell the candidate verbatim. Exit 3 is a role left unfinished: say so; the next run takes it again. A held role
-   is not a failure and is never in `LEFT`: say how many roles are held, from the `held N (...)` term of the `ROLES` line
-   that `lifecycle.py --report` prints, and that each such company waits for the candidate's answer.
+     what you tell the candidate verbatim. Exit 3 is a role left unfinished: say so; the next run takes it again. A role passed by
+   the candidate's criteria is not a failure and is never in `LEFT`: say how many were passed, from the `passed N (title ... · pay ... ·
+   place ... · company ...)` term of the `ROLES` line that `lifecycle.py --report` prints.
 
    This session holds no run lock, so none of these takes `--already-locked`. Do not pass `--attended` to any of
    them: it lifts the drafting gate, and nothing here drafts.
@@ -152,7 +147,7 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
 
 `/jobsearch:search linkedin attended` (jobsearch 0.94.0, dev 1055, 1064, 1065; design-role-first.md 8.1, 19.5, 19.6). It needs the Browser pane of the
 Claude desktop app, and it is the only way the search runs with a person at it. It is a search of its own, with its own run and its own gate, **not** the
-board gate above: no posture, no quota and no `channels_due.py` call apply. Only the literal word `attended` passes `--attended`. Without it, run nothing
+board gate above: no board schedule, no quota and no `channels_due.py` call apply. Only the literal word `attended` passes `--attended`. Without it, run nothing
 and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attended, in the desktop app`.
 
 1. Journal the start and keep the run id it prints:
@@ -169,7 +164,7 @@ and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attende
    ~/.claude/jobsearch/run linkedin_sweep.py search-plan --attended --browser <yes|no> --run <id>
    ```
 
-   `--attended` ignores the every-N-days cadence (a scheduled search's `not-due`, 48 hours at the default), a skip and a stop: a person is here. Print its output verbatim.
+   `--attended` ignores the board's schedule (a scheduled search's `not-due`: no slot of `cadence.boards.linkedin-jobsearch` has passed since the last search that reached LinkedIn), a skip and a stop: a person is here. Print its output verbatim.
 
 3. **A warning line comes first.** If the output opens with `LINKEDIN WARNING <date> (<kind>): scheduled LinkedIn search is OFF. Open LinkedIn yourself
    and look. To turn it back on: ~/.claude/jobsearch/run journal.py --linkedin-search-on --attended --warning <date>`, say it before anything else, in
@@ -222,5 +217,5 @@ and the search is run again later.
 ## What NOT to do
 
 - Do not sweep a kind the candidate did not name: `boards` is never also career pages, and `linkedin` is never part of `companies` or `boards`.
-- Do not run it on a timer. Scheduling is the posture's job (`/jobsearch:tier`); this command is for a person
+- Do not run it on a timer. Scheduling is the cadence's job (`/jobsearch:cadence`); this command is for a person
   who wants to look now.

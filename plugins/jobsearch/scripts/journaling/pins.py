@@ -34,7 +34,11 @@ RECORDS_PIN = "0.96.0"
 RECORDS_MIGRATION = "m_0_96_0_records_and_routes"
 # 0.96.0 final review F5: the journal's 0.96.0-only shapes (a `panel` page, a `retry` row, a connector reason in a `roles` event) are written
 # under RECORDS_PIN; the older shapes beside them keep ROLE_FIRST_PIN. Every connector code is a 0.96.0 word (`journaling/tables.py` REASONS).
-CONNECTOR_REASONS = frozenset({"connector-absent", "connector-elsewhere", "connector-ambiguous", "connector-unreachable", "grant-needed"})
+from journaling.connector_reason import CODES as CONNECTOR_REASONS      # 0.97.0: defined beside its check, so `row_shapes` can read it without importing this module
+# jobsearch 0.97.0 (design-jobsearch-0.97.0.md 4.1): a profile pinned here has had its posture settings carried to `cadence` and `recruiters` by
+# `m_0_97_0_messaging_first`, so a retired key left in its config is refused (`scheduling/_cadence_cfg.retired_problems`, which holds the same string).
+MESSAGING_PIN = "0.97.0"
+MESSAGING_MIGRATION = "m_0_97_0_messaging_first"
 
 
 def need(new_shape):

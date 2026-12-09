@@ -8,7 +8,8 @@ cleared by the step that records a pass of ITS kind:
   replies  the reply sweep. The last `BLOCK_AFTER` reply `returned` rows (a `pass linkedin returned` row with no `scope`) EACH left a list surface unreachable, and the `recorded` row of that
            run says `mode: hidden`. A reply pass that reached every list is a NOTE (`note_lines`), never part of a streak (before 0.94.0 any hidden recorded pass counted, so a scheduled run, which is
            always hidden, made the block certain). A `returned` row whose run has no `recorded` row cannot be joined: it ENDS the streak and is counted unknown (`reply_streak`'s third value).
-           Cleared by `/jobsearch:linkedin` with the pane shown.
+           Cleared by any reply pass that read every list it attempted, whatever the runner's pane flag says (dev 1147, ruling 1), and `/jobsearch:linkedin` runs and records one.
+           `requests` is not a list surface (LinkedIn's messaging page has no separate requests list), so it never counts as unreachable (`_unread`, ruling 3).
   search   the LinkedIn job search. The last `BLOCK_AFTER` `roles` events of the `linkedin-jobsearch` surface that carry a `mode` were all `hidden`. A mode of `normal` or `unreported` ends it.
            Cleared by `/jobsearch:search linkedin attended`, which records a search pass.
 
@@ -22,7 +23,7 @@ Pure: the callers pass the journal records and print; nothing here reads a file 
 """
 
 BLOCK_AFTER = 3          # consecutive hidden passes: the count lifecycle.HELD_ROUTE_AFTER gives a role before YOUR READ
-REMEDY = "run /jobsearch:linkedin once in the desktop app with the Browser pane shown and in view"
+REMEDY = "run /jobsearch:linkedin once in the desktop app with the Browser pane shown and in view: it runs a reply pass and records it"     # dev 1147 ruling 2: the step that records a pass
 SEARCH_REMEDY = "run /jobsearch:search linkedin attended once in the desktop app with the Browser pane shown and in view"
 TEMPORARY = "A pass with the pane shown clears it, and it comes back after %d more passes with the pane hidden" % BLOCK_AFTER
 REPLIES, SEARCH = "replies", "search"
@@ -46,6 +47,22 @@ def pinned(recs):
     return False
 
 
+def _unread(row):
+    """dev 1147 (ruling 3): the list surfaces a pass row left unreachable. `requests` never counts: it is no longer a list surface (`linkedin_sweep.LIST_SURFACES`)."""
+    return [t for t in (row or {}).get("unreachable") or () if t != "requests"]
+
+
+def _read(row):
+    """review 3 item 6: the list surfaces a pass row actually read (`reached`, `requests` aside)."""
+    return [t for t in (row or {}).get("reached") or () if t != "requests"]
+
+
+def _clears(row):
+    """review 3 item 6: a reply pass clears the block only when it read at least one list and left no list it attempted unread. A pass that read nothing (`pass-failed`, every list
+    NOT-ATTEMPTED) clears nothing."""
+    return bool(_read(row)) and not _unread(row)
+
+
 def _legacy_streak(recs):
     """0.93.0's rule, unchanged: `(n, first_at)` over the trailing recorded LinkedIn passes whose `mode` is `hidden` (any other recorded pass ends it)."""
     rows = [r for r in recs or () if isinstance(r, dict) and r.get("event") == "pass" and r.get("kind") == "linkedin" and r.get("phase") == "recorded"]
@@ -58,8 +75,9 @@ def _legacy_streak(recs):
 
 
 def reply_streak(recs):
-    """`(n, first_at, unknown)` for the reply sweep. PINNED: `n` of the latest reply `returned` rows, newest first, each left a list surface unreachable AND have a `recorded` row of their run at
-    `mode: hidden`; `first_at` the date of the oldest of them (None when n is 0); `unknown` 1 when the streak ended on a row whose run has no `recorded` row, else 0. NOT PINNED: 0.93.0's rule."""
+    """`(n, first_at, unknown)` for the reply sweep. PINNED: `n` of the latest reply `returned` rows, newest first, back to the first that clears (`_clears`: a list read and none left
+    unread) or the first whose run's `recorded` row is not `mode: hidden` and that read a list (the pane was shown), counting each `mode: hidden` one. A pass that read nothing never
+    clears: hidden, it continues the streak; shown, it is passed over (review 3 item 6). `first_at` the date of the oldest counted (None when n is 0); `unknown` 1 when the walk stopped on a row whose run has no `recorded` row, else 0. NOT PINNED: 0.93.0's rule."""
     if not pinned(recs):
         n, first = _legacy_streak(recs)
         return n, first, 0
@@ -70,14 +88,16 @@ def reply_streak(recs):
             recorded[r.get("run_id")] = r
     n, first, unknown = 0, None, 0
     for r in reversed(rows):
-        if not r.get("unreachable"):
+        if _clears(r):
             break
         rec = recorded.get(r.get("run_id"))
         if rec is None:
             unknown = 1
             break
         if rec.get("mode") != "hidden":
-            break
+            if _read(r):
+                break                              # the pane was shown and a list was read: not a hidden-pane pass (0.94.0; dev 1147 ruling 2)
+            continue                               # a pass that read nothing clears nothing (review 3 item 6)
         n, first = n + 1, r.get("at")
     return n, (_day(first) if n else None), unknown
 
@@ -155,6 +175,6 @@ def note_lines(recs, run_id):
                 and r.get("run_id") == run_id), None)
     ret = next((r for r in reversed(recs or ()) if isinstance(r, dict) and r.get("event") == "pass" and r.get("kind") == "linkedin" and r.get("phase") == "returned"
                 and not r.get("scope") and r.get("run_id") == run_id), None)
-    if rec is None or ret is None or rec.get("mode") != "hidden" or ret.get("unreachable"):
+    if rec is None or ret is None or rec.get("mode") != "hidden" or not _clears(ret):
         return []
     return ["LinkedIn sweep note: this pass ran with the Browser pane hidden and still read every list, by text. It does not count toward a block."]

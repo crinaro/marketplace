@@ -37,7 +37,7 @@ silences, building the dashboard. They are plain Python with no packages to inst
 the same answer every time, and they cost nothing beyond running them. Most of the daily value
 is here.
 
-**Commands** are what you type: `/jobsearch:coordinator`, `/jobsearch:checkup`, `/jobsearch:tier`. They are
+**Commands** are what you type: `/jobsearch:coordinator`, `/jobsearch:checkup`, `/jobsearch:cadence`. They are
 entry points. [Commands](commands.md) lists every one in plain words.
 
 **Agents** are the parts that need their own context window — bulk reading (sweeping a mailbox,
@@ -81,49 +81,40 @@ Nothing below sends anything or commits anything without you.
    (The 0.76.1 upgrade can ask one question in your asks for a row it cannot repair; see
    *What the 0.76.1 upgrade writes* in [Your data](your-data.md).)
 
-2. **Sweep.** Your mailbox and LinkedIn are read for things that changed: recruiter replies,
-   interview invitations, application receipts, rejections. This is deterministic — it finds
-   what is there, it does not interpret. Employer career pages and job boards are searched on the
-   days your posture names (see *Cost*), never on every run. Status mail from employers is counted
-   by kind each run (application status, a person writing, a digest, noise), and a status message the
-   plugin could not match to a role is listed by sender and subject, not dropped.
+2. **Sweep.** Your mailbox is read for things that changed: recruiter replies, interview invitations, application receipts, rejections, and mail from people who wrote to
+   you. Unless you turned it off, your LinkedIn messages are read too, and a LinkedIn warning stops that read at once. This is deterministic: it finds what is there, it does
+   not interpret. Employer career pages and job boards are searched only on each board's own days (see *When it runs*), never on every run. Status mail from employers is counted
+   by kind each run (application status, a person writing, a digest, noise), and a status message the plugin could not match to a role is listed by sender and subject, not dropped.
 
-3. **Work the network (since 0.86.0).** Before it touches a job board, every run works your
-   relationships, whatever your search plan says it is for: replies you owe, follow-ups that have come
-   due, chats to prepare for, and up to a weekly budget of new reach-outs, each *drafted* for you to
-   send. See *Your network comes first*, below. This step sends nothing.
-
+3. **Work the network.** Before it touches a job board, every run works your relationships, whatever your search plan says it is for. It drafts the replies you owe to people who
+   wrote to you. In the week of the month you chose, it drafts one short check-in to each recruiter you have not been in touch with lately. It prepares you for chats that are
+   coming up. And when something happened on a role you are pursuing (you sent a message, someone replied, a waiting window passed in silence), it drafts that role's next
+   message. A draft is made because something happened, never because a calendar says someone is due. See *Your network comes first*, below. This step sends nothing.
 4. **Reconcile.** New findings are matched against roles you already track. A role seen twice on
    two job boards is *one* opportunity with two sightings, not two opportunities. Ambiguous
    matches are surfaced for you to confirm rather than merged automatically, because one job
    title can genuinely be several different roles.
 
-5. **Read and screen.** Each role the run takes on at a company you target has its job description read, and only then is it
-   screened (see *One lifecycle per role*, below). Roles are checked against the floors you set — compensation, geography, work
-   setting. A role whose office is far beyond every place you said you would commute from, and is
-   not somewhere you would move to, is removed as too far (see *Where a role is, and when it is
-   too far* in [Your data](your-data.md#where-a-role-is-and-when-it-is-too-far--since-070)). Something below your floor does not silently vanish; it is marked, and you can see
-   why. A role you accept at that pay (`decide <id> pursue --why-kind comp-acceptable`) shows as
-   accepted and is never removed; reversing the decision brings the removal back. Fractional,
-   interim, advisory and contract roles are measured against your separate non-employee pay floors
-   when you have set them, never the annual ones; without them they are marked for your review,
-   not removed. A pay quoted by the hour or day is never removed against an annual floor.
+5. **Read and screen.** Each role the run takes on that meets your criteria has its job description read, and only then is it screened (see *One lifecycle per role*, below). Roles are
+   checked against the floors you set: compensation, geography, work setting. A role whose office is far beyond every place you said you would commute from, and is
+   not somewhere you would move to, is removed as too far (see *Where a role is, and when it is too far* in [Your data](your-data.md#where-a-role-is-and-when-it-is-too-far--since-070)).
+   Something below your floor does not silently vanish; it is marked, and you can see why. A role you accept at that pay (`decide <id> pursue --why-kind comp-acceptable`) shows as
+   accepted and is never removed; reversing the decision brings the removal back. Fractional, interim, advisory and contract roles are measured against your separate non-employee
+   pay floors when you have set them, never the annual ones; without them they are marked for your review, not removed. A pay quoted by the hour or day is never removed against
+   an annual floor.
 
 6. **Surface.** What needs a human decision is collected: replies waiting, applications with no
    acknowledgement, conversations that have gone quiet, questions the assistant needs answered
    to pitch you accurately.
 
-7. **Draft — only if you asked.** Outreach and cover letters are written citing sentences from
-   your own resume rather than paraphrasing them. A draft is *staged*. You read it, you edit it,
-   you send it.
+7. **Draft.** Replies, check-ins, the next message of a plan, and cover letters are written citing sentences from your own resume rather than paraphrasing them. A draft is
+   *staged*. You read it, you edit it, you send it.
 
 ---
 
 ## One lifecycle per role (since 0.82.0)
 
-Every role at a company you target goes through one sequence, and a run does not stop halfway through it. (A role
-at a company you have not chosen to target is worked when it meets your criteria, and **held** when it does not: see *A role that
-meets your criteria is shown, whatever its company*, below.)
+Every role the search takes on goes through one sequence, and a run does not stop halfway through it. (A role that does not meet your criteria is **passed** before it is read: see *A role is judged by your own criteria alone*, below.)
 
 1. **Capture.** A role a sweep found is recorded, or matched to a role you already have. What a search
    result card showed (pay, work setting, location) is kept, but marked as *provisional*, because a card
@@ -143,10 +134,9 @@ A role is ready for your decision when it has been through all four. If you chan
 title floor, your target titles or a likely-pass phrase, roles screened under the old rules go back to
 *waiting* and a later run re-screens them.
 
-**A run takes on a limited number of target companies and finishes every role of each.** Since 0.86.0 the
-limit counts **companies**, not roles: `search.company_intake_per_run` (10 unless you changed it; a number above
-what the run has time for is trimmed, and the run says so). A run takes on every waiting role of each company it
-admits, together. While older unread roles are still waiting, part of the places is kept for roles found since.
+**A run takes on a limited number of roles and finishes every one.** Since 0.97.0 the limit is
+`search.matching_roles_per_run` (20 unless you changed it; a number above what the run has time for is trimmed, and the run says so).
+While older unread roles are still waiting, part of the places is kept for roles found since.
 Roles found but not yet taken on are *waiting*, counted and aged. **Anything a run took on and did not finish is a
 process failure**, shown with its cause and how long it has been there: on the dashboard, in Your Move,
 in the coordinator's start line and in the run's headline. Nothing is hidden, and an old unread role at a company
@@ -155,35 +145,21 @@ The upgrade leaves that setting in your file untouched, because a machine still 
 this version no longer does.) Reading the files that show this is in
 [Reading what the search produces](reading-your-files.md#one-lifecycle-per-role-since-0820).
 
-## A board find asks about the company first (since 0.86.0)
+## There is no company question any more (since 0.97.0)
 
-> **Since 0.94.0 this applies only to a role that does not meet your criteria, and to a company you passed on.** A role that meets your own criteria is
-> read and put to you whatever its company: see the next section. What follows is how a held role and the company question work.
+From 0.86.0 to 0.96.x a role a job board showed you at a company you had not chosen to target was *held* until you answered "look into this company?". That step is gone. A role is
+now judged by your own criteria alone (next section). Your answers about a company, **target**, **watching** or **passed**, still matter, but for other things: who is written to,
+how often a company's own page is checked, and (for **passed**) that its roles are not shown to you. You can still set one any time:
 
-A role a job board shows you at a company you have not chosen to target is **kept, and not worked**. The run
-records the role (so you can see it was found), and then stops: it does not read the posting, screen it or research
-it. Such a role has its own state, **held for company**. It is not a failure and it is counted, so every role is
-still accounted for, and the line that counts them says how many are held and why (company not decided yet, watched,
-or passed).
-
-What the run does instead is ask about the **company**: *look into this company?* At most
-`search.companies_raised_per_run` companies a run are raised this way, newly (since 0.93.0; unset, the same number as `search.company_intake_per_run`, 10 unless you changed it), and the rest are
-counted as *waiting*, never dropped. Your answer is one command, and it is your decision, never the run's:
-
-- `record.py company-status <company> active-target --motivation <1-5>`: target it. From the next run its roles are read,
-  screened and researched like any other target's. Your motivation, 1 to 5, is your own word for how much you want to
-  work there. Since 0.94.0 it is optional: leave `--motivation` off and the company is a target with no rating, shown as `?`.
-- `record.py company-status <company> watching`: keep watching, and stop asking.
-- `record.py company-status <company> passed`: not for you.
-
-A later sighting at a company you answered does not raise it again. Your older held roles are not lost by the upgrade:
-the first runs after it raise the first companies, and the rest follow on later runs.
+- `record.py company-status <company> active-target [--motivation <1-5>]`: target it. Your motivation, 1 to 5, is your own word for how much you want to work there, and is optional.
+- `record.py company-status <company> watching`: keep watching.
+- `record.py company-status <company> passed`: not for you; its roles are passed because of the company, and changing the status back reads them again at the next run.
 
 **What a run looked at and what it did not.** A run that could not look at everything says so in its
 headline as `DID NOT LOOK`, with a count and an age: company feeds it ran out of time for, searches it
 could not reach, mail it could not read.
 
-## A role that meets your criteria is shown, whatever its company (since 0.94.0)
+## A role is judged by your own criteria alone (since 0.94.0, completed in 0.97.0)
 
 Before 0.94.0 a role at a company you had not chosen waited until you answered a question about the company, even when the role was exactly what you asked for. Now **your own
 criteria decide what is read and put to you**. Your company answers still matter, but for other things: who is written to, and how often a company's own page is checked.
@@ -195,13 +171,13 @@ criteria decide what is read and put to you**. Your company answers still matter
 - **Place.** If the listing states a work setting, does it fit where you will work (remote, or within your commute)? A place that is not stated, or is only an echo of your own home
   address, never counts against a role.
 
-A role that passes is **read, screened and researched like any other**, and if it keeps it comes to you to pursue or pass. A role that fails stays held and says which question held it.
-A role at a company you **passed on** stays held whatever its title, and is counted as that. If the run cannot read your criteria (for example no target titles are set), the role stays
-held and the line says `criteria not checked`: a criterion it could not read never counts as a pass. The look is worked out each time against today's settings, so changing a floor or a title
+A role that passes is **read, screened and researched like any other**, and if it keeps it comes to you to pursue or pass. A role that fails is **passed**, and its row says which question it failed. (Before 0.97.0 it was held until you decided about its company.)
+A role at a company you **passed on** is passed whatever its title, and is counted as that. If the run cannot read your criteria (for example no target titles are set), the role is not passed: it waits
+and the line says `criteria not checked`, so you decide, because a criterion it could not read never counts as a pass. The look is worked out each time against today's settings, so changing a floor or a title
 takes effect at once.
 
-**How many, and in what order.** A run reads matching roles **newest first**, because a posting loses value with age: up to `search.matching_roles_per_run` (20 unless you changed it), and
-never more than half of what the run has time for while a company you chose is waiting. It also **stops reading new matching roles while `search.open_decisions_max` (25 unless you changed it)
+**How many, and in what order.** A run reads matching roles **newest first**, because a posting loses value with age: up to `search.matching_roles_per_run` (20 unless you changed it).
+It also **stops reading new matching roles while `search.open_decisions_max` (25 unless you changed it)
 are open for your decision or being read**, and the plan, the start line and the summary say so. If you leave the list alone, new matching roles wait, and the page says so. If your scheduled
 runs cannot read a LinkedIn page, up to 25 such roles wait for one attended read; roles a script can read carry on. Roles first seen before the upgrade are never counted as failures
 for it.
@@ -224,11 +200,10 @@ withdrawn automatically. A role you have already decided stays decided. "Not cur
 **A sweep that came back cut short no longer holds roles it showed.** A card that states its own setting or place is trusted when a search dropped that filter, and a cut-short result or a pay
 filter LinkedIn added is counted as missing coverage instead of holding the roles that were shown (see *A sweep that was held* in [Reading your files](reading-your-files.md)).
 
-**What the upgrade does.** The 0.94.0 upgrade marks your profile (older versions then stop and tell you to update), keeps a copy of the two files it may change (`opportunities.jsonl.pre-0.94.0`
-and `pending_actions.jsonl.pre-0.94.0`; a copy already there is used only if it holds every row about to change exactly, otherwise a new one is written as `.pre-0.94.0.1` and on, and the message
-names the copy that holds the originals), withdraws up to 50 reads a session that the same run's later failed attempt contradicts, and releases captured roles that were held only for a reason
-their own card answers. Roles held for their company need nothing done: held is worked out each time, so the mark is what releases the ones that meet your criteria, and the first run's plan
-says how many wait. A profile the upgrade has not reached behaves as 0.93.0 did.
+**What the 0.94.0 upgrade did.** It marked your profile (older versions then stop and tell you to update), kept a copy of the two files it may change (`opportunities.jsonl.pre-0.94.0`
+and `pending_actions.jsonl.pre-0.94.0`; a copy already there is used only if it holds every row about to change exactly, otherwise a new one is written as `.pre-0.94.0.1` and on), withdrew up
+to 50 reads a session that the same run's later failed attempt contradicts, and released captured roles that were held only for a reason their own card answers. The 0.97.0 upgrade finished the
+job: a role that was held is read again from its own card and is released to review or passed with its clause (see *What the 0.97.0 upgrade writes* in [Your data](your-data.md)).
 
 ## The LinkedIn job search (since 0.94.0)
 
@@ -236,9 +211,9 @@ The LinkedIn job search is its own step, no longer part of the pass that reads y
 commute area if you set one), reads the first page of results of each search (about 25 roles), and records what it finds. **It only reads.** It never clicks, scrolls, types, signs in or answers
 anything on LinkedIn.
 
-- **Who runs it.** You, with `/jobsearch:search linkedin attended` in the desktop app; or a scheduled run, when it is due and the run's tier uses LinkedIn. **Due means 48 hours have passed** (the
-  setting `search.linkedin_search_every_days`, 2 unless you changed it, counted in hours) since the later of the last time a search was started, whether or not it finished or crashed, and the last one
-  that reached LinkedIn. The clock is the time elapsed, never the calendar day. At most `search.linkedin_queries_per_pass` (20) searches a time, and only the searches the plan lists. With 14 titles and
+- **Who runs it.** You, with `/jobsearch:search linkedin attended` in the desktop app; or a scheduled run, when it is due. **Due means one of its own days has passed since the last
+  search that reached LinkedIn**: the LinkedIn job search is a board on your schedule (`/jobsearch:cadence`, the `linkedin-jobsearch` entry, Tuesday and Friday unless you changed it).
+  Before 0.97.0 it was due 48 hours after the last search. At most `search.linkedin_queries_per_pass` (20) searches a time, and only the searches the plan lists. With 14 titles and
   2 places every search repeats within a week; with many more, some wait longer than LinkedIn's one-week window and can miss roles, and the summary counts them.
 - **Limits, in the script.** One page for each search, never a second. At most 20 searches a pass. Each page is judged once; the plugin takes at most 25 job links from a search and 500 in a pass, and
   counts them before it prints them. No scheduled LinkedIn search runs while the 0.94.0 update step has not yet run on your profile (it runs at your next session start); the reply pass says so.
@@ -266,25 +241,41 @@ anything on LinkedIn.
 - **LinkedIn's rules.** LinkedIn's terms bar software that scrapes or automates activity on the site. This search reads pages you are already signed in to, and the two small scripts it runs
   to check a page and to read job links send nothing and open nothing, but they are not claimed to be permitted. See [What it will not do](#what-it-will-not-do).
 
-## Your network comes first (since 0.86.0)
+## Your network comes first (since 0.86.0, reshaped in 0.97.0)
 
-The plugin treats a search as mostly people and conversations, with job boards feeding the list of companies you
-are interested in. So every run works your network **before** it drains a board, on every profile, whatever your
-search plan is for. In order, the run:
+The plugin treats a search as mostly people and conversations, with job boards feeding the list of companies you are interested in. So every run works your network **before** it
+drains a board, on every profile, whatever your search plan is for. Since 0.97.0 a draft is made **only because something happened**. There are four reasons, and nothing else
+makes one:
 
-1. **Drafts the replies you owe**, from the mail and LinkedIn it just read.
-2. **Drafts the follow-ups that have come due.** The timing is the "3B7" method: after you write to someone and hear
-   nothing, a second person at their company is due on the third **business** day and a short follow-up to the first
-   person on the seventh. The marks are `network.followup_business_days` (3 and 7 unless you changed them) and the
-   days that count are `network.workdays` (Monday to Friday unless you changed them; holidays are not modelled). A
-   reply from the person cancels what was owed.
-3. **Prepares you for chats** that are coming up (`call-prep`).
-4. **Drafts new reach-outs, up to a weekly budget.** `network.new_reachouts_per_week` (5 unless you changed it,
-   counted over the Monday-to-Sunday week) is how many new people the run may draft a first message to. A draft you
-   have not yet sent or deleted counts against it, however old, so the budget cannot grow behind your back; set it to
-   0 to turn new reach-outs off. A reach-out is a short email, at most `network.reachout_max_words` words (75 unless you
-   changed it) that mentions how you found the person, asks for their view and never for a job, and ends in one question
-   with a small next step, such as a short call.
+1. **Someone wrote to you.** The run drafts the reply you owe, from the mail and LinkedIn messages it just read, in the same run, every time it runs. (A message that closes the
+   thread, such as a rejection, gets no reply drafted, and the run says so.) If a reply could not be drafted, the run prints the one command that drafts it: `/jobsearch:reply`.
+2. **It is the recruiter check-in week.** Once a month, in the week of the month you chose (`recruiters.batch_week`, the second by default), the run drafts one short
+   check-in to every recruiter you have not been in touch with for `recruiters.gap_weeks` weeks (3 by default), listed as a batch on the page. A recruiter with no recorded
+   contact at all is included and marked as never contacted. If no run happens in that week the run says so afterwards and does not catch up by itself; `/jobsearch:cadence` shows
+   how to draft it then. Change the week or the gap with `/jobsearch:cadence`.
+3. **You chose to pursue a role.** The cover letter or form answer for it is drafted, with the rest of your application.
+4. **Something happened on a role you are pursuing.** Every pursued role has a plan (see *The plan for a role you pursue*, below). When you send a message, someone replies or
+   declines, you apply, a person is found or not found, or a waiting window passes in silence, the plan's **next message** is drafted, with one line saying why it is next.
+   Nothing is drafted ahead of what happened, because what comes next depends on the answer.
+
+A run also **prepares you for chats** that are coming up (`call-prep`). There is no weekly budget of new reach-outs and no timetable of second and third contacts: those were
+removed in 0.97.0, because they drafted for a calendar and not for what had happened. Who is *awaiting a reply* is shown in `/jobsearch:status`, with how long, and nothing is
+drafted from it. A reach-out or check-in is a short message, at most `network.reachout_max_words` words (75 unless you changed it), that says how you found the person, asks for
+their view and never for a job, and ends in one question with a small next step, such as a short call.
+
+### The plan for a role you pursue
+
+When you decide to pursue a role, the plugin puts it on an approach, **once, and you do not choose it**. From what it already knows, the first of these that fits: a contract,
+fractional, interim or advisory engagement goes straight to the hiring manager; a referral already agreed, or someone you know at the company, starts with a referral and then the
+recruiter; a recruiter you already wrote to or know starts with the recruiter; someone beside the role who can point you to the right person starts with a side-door ask; and with
+nobody known yet it starts by finding someone inside. The page shows the approach in plain words ("a referral first, then the recruiter") and why. It does not change its mind when
+new facts arrive: it handles them inside the approach, waiting for an answer for a set number of days and then following up once. **You change it only by saying so in chat**
+("go to the recruiter first at Quillmoor", "I'll handle Quillmoor myself"). **Nothing is sent by a plan**: it stages a message for you to read and send, one at a time.
+
+**Reading messages on a scheduled run.** Scheduled runs read your email, and your LinkedIn messages unless you turn that off (`/jobsearch:cadence`, `messages --linkedin off`). The
+read is of your own message list and the threads it names; it never sends, accepts or replies, and any LinkedIn warning, sign-in or identity check stops it at once. If a scheduled
+run could not read the list, it says so ("LINKEDIN MESSAGES NOT READ" with the reason) and your LinkedIn notification emails are the fallback; it never reports that nobody wrote.
+Whether a scheduled run on every kind of machine can read the list has not been tested on all of them.
 
 **Everything that sends, connects or looks up a person stays with you.** A run drafts messages for you to read and
 send. It never sends a connection request and never searches LinkedIn for a person; where it needs someone found, it
@@ -295,9 +286,9 @@ writes down that a chat happened: that is your word.
 **Only current employees count at a company (since 0.91.0).** Someone who has left is still in your network, but is no
 longer a way into their old employer. Someone whose employment you have not confirmed still counts in a target's known
 and contacted columns, flagged as unconfirmed, but is never treated as a way in until you confirm it (since 0.93.0).
-At a target where you have no way in, the reach-out plan offers a **BUILD** step instead of a bare lookup: an advice
+At a target where you have no way in, a plan offers a **BUILD** step instead of a bare lookup: an advice
 ask to someone who used to work there, a lookup angled by your school or past employer, a side-door ask to someone
-already involved, and others, inside the same weekly budget. The weekly review counts what you did that week, and quotes
+already involved, and others. The weekly review counts what you did that week, and quotes
 a reply rate only over the last 12 weeks once there are at least 5 answered asks.
 
 ### Chats, and what a held chat is worth
@@ -326,7 +317,7 @@ changes. A target with no stated motivation is counted, not guessed.
 The weekly review opens with a network section, and the strategist may suggest a company to target, a plan, or a
 cadence for a person. A suggestion is a question waiting for you in Your Move, with the change it would make written
 out. **Nothing changes until you confirm it** (`record.py confirm <id>`), and `record.py decline <id>` closes it. The
-plugin also writes `views/network_strategy.md`, a generated page of your targets, the people at them, the budget and
+plugin also writes `views/network_strategy.md`, a generated page of your targets, the people at them and
 the open suggestions, rebuilt from your records; edit the records, never that page. Your own notes in
 `outreach/network.md` are never touched.
 
@@ -339,20 +330,11 @@ engagement. See `record.py proposal` in [Your data](your-data.md).
 
 ### On the dashboard
 
-Since 0.89.0 the dashboard opens with **Today**, at most five things that need you now, each linking to its row; a
-reply someone is waiting for comes first. When nothing needs you, Today is one sentence. The network is a **Network**
-list below Drafts, with its own entry in the jump bar, holding only what you act on, in groups: *They wrote back*, *To
-record*, *Applied, no one contacted yet*, *Awaiting a reply* (split into they accepted, went quiet recently, quiet for
-a long time, and not checked yet), *Introductions* and *Relationships due this week*. Every list shows its first few
-rows, folds the next 20 into one line each, and counts the rest. Since 0.92.0 each Network row says what it is about and
-why it is listed, a reply owed for more than `network.reply_owed_days` days (60 by default) or about an ended role is named
-under *Not listed* instead, and a person you asked to stop following (`record.py stop-following`) stays off both groups until
-they write again. Held roles have their own section, *Held roles* (called *Roles waiting on a company decision* before 0.94.0), with the
-held count, why they are held and its change since last week. Every button copies text to paste into your jobsearch session; nothing is recorded
-by the click. See *The page since 0.92.0* in [Reading your files](reading-your-files.md). The numbers (reach-outs
-against the budget, chats booked and held, introductions) live in the weekly review and in
-`views/network_strategy.md`. A run that found no roles but worked your network is not a quiet run, and a profile with
-no applications is not a stalled one.
+The page has two lists, **Opportunities to review** and **Messages to send**, and the network is in the second: the replies you owe, a new contact who wrote about a job (reply to add them, or ignore), this month's recruiter check-ins and the
+next message of a role you are pursuing. Everything else about the network (chats to record, who you are awaiting a reply from, introductions, suggestions) is in `/jobsearch:status` and the
+coordinator session. Every button copies text to paste into your jobsearch session; nothing is recorded by the click. See *The page since 0.97.0* in [Reading your files](reading-your-files.md).
+The numbers (chats booked and held, introductions) live in the weekly review and in `views/network_strategy.md`. A run that found no roles but worked your network is not a quiet run, and
+a profile with no applications is not a stalled one.
 
 ### If you use more than one machine
 
@@ -379,8 +361,7 @@ Three additions widen where roles come from. None of them sends anything or appl
 
 Many companies publish their openings through Greenhouse, Lever, Ashby or Workday. The first three publish a plain
 public list of a company's open roles for exactly this purpose. When a company you track uses one, the daily
-run reads that list with a script (no browser, no tokens, no mail) before the board pass, every day, under
-every posture.
+run reads that list with a script (no browser, no tokens, no mail) before the board pass, on every run.
 
 **A slug** is the board's short name in its address: in `jobs.lever.co/acme-example` the slug is
 `acme-example`. It is never guessed. It is read, as text only, off a link you or the research step already
@@ -718,36 +699,28 @@ tell you "12 unclassified". A guess folded quietly into a bucket cannot.
 
 ---
 
-## Cost
+## When it runs, and what it costs (since 0.97.0)
 
-Roughly `runs per day × agents per run`. The deterministic half — sweeps, calendar checks,
-silence detection, the dashboard — is free at every tier and carries most of the daily value.
+Cost is mostly how often a run fires and how many agents it starts. The deterministic half (sweeps, calendar checks, silence detection, the dashboard) is free at every setting and
+carries most of the daily value. There are no cost tiers. You set two things, with `/jobsearch:cadence`:
 
-| posture | runs/day | agents/run | LinkedIn passes/day | career pages searched | job boards searched | what you get |
-|---|---|---|---|---|---|---|
-| `minimal` | 1 | 0 | 0 | never | never | mail and free feeds; you search by hand |
-| `economy` | 2 | 1 | 1 | Mon | Tue | + LinkedIn — **the default** |
-| `standard` | 3 | 2 | 1 | Mon, Wed | Tue, Thu | + more sweep days |
-| `full` | 5 | 5 | 2 | Mon, Wed, Fri | Tue, Thu, Sat | + drafting |
+- **How often messages are checked:** the days (every weekday, or every day) and the hours of the day, up to eight. A new profile checks every weekday at 8 and 15. Each of these runs
+  reads your mail and, unless you turned it off, your LinkedIn messages, and drafts the replies you owe. **Reading messages and drafting a reply are never turned off by a setting.**
+  A run where nobody wrote to you and no board is due starts no agent.
+- **Which days each board is polled:** for every job board, `every-weekday`, `weekly` (on a day you pick), `tue-fri` (Tuesday and Friday) or `off`. A new profile polls the LinkedIn job
+  search on Tuesday and Friday and employer career pages on Monday. **A board with no schedule is not polled**, and every run prints a `NOT SCHEDULED` line for it, so it is never silently
+  forgotten. A board is due when one of its own days has passed since the last poll that reached it, so a Tuesday your machine slept through is caught up on Wednesday.
 
-**Research is not in this table because no posture gates it.** Every posture, `minimal` included, researches
-each role it finds that passes your screen, in the run that found it.
+A new setting reaches the scheduled run only when you apply it: `/jobsearch:setup-routines` compares the schedule with your message cadence and offers to update it, in the desktop app's
+Code tab. Changing the setting alone changes nothing about when a run starts. If a scheduled run starts at an hour your cadence does not name, it prints one `CADENCE DRIFT` line and
+carries on.
 
-Set `search.posture` in your configuration, or define your own tier. A profile that existed before 0.78.0
-moves to these days when it upgrades.
+**Career pages can be shared out across their days.** If you give career pages more than one day, you can turn on `split` for them (`/jobsearch:cadence` shows how). Each career page is
+then checked on one of the days, always the same one, instead of all of them on every day, so each run is shorter and each page is still checked on a regular day. It is off unless you turn
+it on. When you look at what is due (`channels_due.py`), a page whose day has not come is listed under **WAITING FOR ITS SWEEP DAY**, with the date it opens.
 
-**Career pages can be shared out across their days.** On a tier with more than one career-page day, you can
-turn on `company_split` (`/jobsearch:tier` shows how). Each career page is then checked on one of the days,
-always the same one, instead of all of them on every day, so each run is shorter and each page is still checked
-once a week. It is off unless you turn it on. When you look at what is due (`channels_due.py`), a page whose day
-has not come is listed under **WAITING FOR ITS SWEEP DAY**, with the date it opens, and only what the next
-sweep will really pick up is listed under *DUE NOW*. A job board you want checked every day needs its `board_days`
-set to all seven days; no tier ships that way.
-
-**What a posture limits, and what it does not.** A posture controls **how often** an unattended run searches
-employer career pages and job boards (the two day columns), how many agents a run may start, and whether it
-drafts. Mail, company job feeds and LinkedIn run as before. A posture never controls **what happens to a role
-once the search has found it.** Under every posture, including `minimal` and `economy`:
+**What a cadence limits, and what it does not.** A cadence controls **how often** a run looks and **which boards** it polls. It never controls **what happens to a role once the search
+has found it.** At every setting:
 
 - every role a run sees is accounted for, one by one. It is captured, already known, carried
   forward as its own queued item, or recorded as a named gap. A run never ends on "12 roles
@@ -758,37 +731,18 @@ once the search has found it.** Under every posture, including `minimal` and `ec
   title matches one of yours. The title check only marks a role for your review; it never
   removes one. A mandate rule is not scripted, and the screen says so on each role instead of
   staying quiet;
-- **every role at a company you target that passes the screen (`VERDICT keep`) is researched in that same run**,
-  and a run finishes every role of the companies it takes on (up to `search.company_intake_per_run` companies, 10
-  unless you changed it). A role at a company you have not targeted that meets your criteria is read whatever its company (since 0.94.0, up to
-  `search.matching_roles_per_run` a run, 20 unless you changed it); one that does not, or at a company you passed on, is held.
-  Roles not yet taken on are counted as waiting, never dropped. A borderline role (`review`) is not researched until you have
-  looked at it.
+- **every role that passes the screen (`VERDICT keep`) is researched in that same run**, up to `search.matching_roles_per_run` roles a run (20 unless you changed it), newest first. A role
+  that does not meet your criteria is passed. Roles not yet taken on are counted as waiting, never dropped. A borderline role (`review`) is not researched until you have looked at it.
 
-Only **drafting** is held by a posture. A draft your posture refuses is **queued, not dropped**: it shows as
-a held item (*held by posture*) and the next run whose posture permits it picks it up, with nothing for you
-to re-request.
+**Nothing is held back for later.** A draft is made in the run that finds its reason, and research is not gated, so nothing waits for a setting to allow it.
 
-**`minimal` is the hands-on level.** It searches nothing on its own, so you run the searches:
-`/jobsearch:search attended` (career pages and boards), `/jobsearch:search companies attended` or
-`/jobsearch:search boards attended`. The same command without `attended` only previews what is due. An
-on-demand search works on every posture, ignores the sweep days (and the career-page split), researches the roles
-it keeps in the same session, and does not use up the scheduled sweep: a Monday on-demand board search leaves
-Tuesday's scheduled one due.
+**When you want to look now.** `/jobsearch:search attended` (career pages and boards), `/jobsearch:search companies attended` or `/jobsearch:search boards attended` search outside the
+schedule. The same command without `attended` only previews what is due. An on-demand search ignores the board days (and the career-page split), researches the roles it keeps in the
+same session, and does not use up the scheduled poll: a Monday on-demand board search leaves Tuesday's scheduled one due.
 
-**A run counts as unattended unless you say otherwise.** A scheduled run, or a session where you
-just type `/jobsearch:daily-run`, follows the posture. To draft by hand on a tier that
-would hold it, or to sweep outside the posture's days, start the run in its attended form:
-`/jobsearch:daily-run attended`. The engine never guesses that you are at the keyboard. Attended lifts the
-drafting limit and the sweep days only. It never lets a run touch LinkedIn, which stays governed by the
-posture's LinkedIn quota and by whether a signed-in browser is available.
-
-**LinkedIn passes are capped independently of runs/day.** A run above its posture's LinkedIn
-quota still does everything else its posture permits, and still accounts for and screens every
-role it finds. It just skips the LinkedIn pass for the rest of that day. `economy` and
-`standard` get one LinkedIn pass a day even though they run 2 or 3 times; `full` gets two even
-though it runs 5 times. Set `search.postures.<tier>.linkedin_runs_per_day` to change it for
-your own tier.
+**A run counts as unattended unless you say otherwise.** A scheduled run, or a session where you just type `/jobsearch:daily-run`, follows the schedule. To sweep outside a board's days, start the run in its attended form:
+`/jobsearch:daily-run attended`. The engine never guesses that you are at the keyboard. Attended lifts the board days only. It never lets a run touch LinkedIn when you turned LinkedIn off, and
+LinkedIn still depends on whether a signed-in browser is available.
 
 **When a sweep cannot read everything, it says so (since 0.82.0).** A board sweep that hits a bot check
 (a "prove you are human" page) or a channel it cannot read records that channel as **unreachable**, with a

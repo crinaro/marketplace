@@ -41,25 +41,20 @@ Research and reads. Never a send, never an application, never a profile edit.
 guards FREE TEXT: `--add "<what>"` is a sentence somebody typed, and a sentence that reads like a
 send never queues. It stays an ANYWHERE denylist, byte-unchanged, because free text cannot be
 validated structurally and a false refusal costs one rephrase while a false pass costs a send. The
-items the ENGINE builds from data fields (`--add-linkedin-pass`, `--add-research <opp_id>`,
-`--add-draft <opp_id>`, and `--add-roles` — one `capture-role` item per role seen) are exempt, and
+items the ENGINE builds from data fields (`--add-research <opp_id>` and `--add-roles` — one `capture-role` item per
+role seen; the owed LinkedIn pass is queued by `linkedin_sweep.py` through `queue_linkedin_pass`) are exempt, and
 only they: each fills a fixed template whose words cannot say "send", and the claiming worker acts
 on the item's `kind`, never on its `what`, so a scraped title such as "Post-Sales Engineer" stays
 data. They reach the queue through ONE private writer, `_append_item`, whose callers a test pins.
 
-⭐ A POSTURE-HELD ITEM IS NOT A FAILED ONE (dev #692). `--add-research` / `--add-draft` write
-`requires: ["research"]` / `["drafting"]`. A worker claims it only when `claim_capabilities()` grants
-that token: from the active posture's `unattended` list (the fixed vocabulary
-`posture.MERGEABLE_POSTURE_TOKENS`, never `linkedin`), or because the run was started with the
-explicit `--attended` form (owner decision R2). Until then `--claimable` lists it under
-`HELD BY POSTURE` and it drains on the first run whose posture permits it.
+⭐ 0.97.0 retired the postures and the queue for posture-refused work: `--add-draft` and `--add-linkedin-pass` are gone (drafts come only
+from an inbound message or the recruiter batch), and `claim_capabilities()` grants `research` on every run, because nothing gates it any more.
+`--add-research` still writes `requires: ["research"]`. An item that needs a capability this machine lacks waits for another environment.
 
 Usage:
     ~/.claude/jobsearch/run deferred.py                       # what is waiting for the laptop
     ~/.claude/jobsearch/run deferred.py --add "<what>" --why "<why it needs the laptop>"
-    ~/.claude/jobsearch/run deferred.py --add-linkedin-pass   # the owed LinkedIn pass (no text argument)
-    ~/.claude/jobsearch/run deferred.py --add-research <opp_id>   # research a posture held
-    ~/.claude/jobsearch/run deferred.py --add-draft <opp_id>      # a draft a posture held
+    ~/.claude/jobsearch/run deferred.py --add-research <opp_id>   # research a run could not do
     ~/.claude/jobsearch/run deferred.py --add-jd-read <opp_id> --run <run id>
                                                                   # a JD only a browser can read
     ~/.claude/jobsearch/run deferred.py --add-posting-check <opp_id>
@@ -197,7 +192,7 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 import handback as _handback        # handback.py: the hand-back contract (dev #811 / #812)
 from capture_identity import identity as _ident
-from searching import card_evidence as _evidence, company_slot as _cslot, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan
+from searching import card_evidence as _evidence, company_slot as _cslot, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan, connector_fallback as _cfallback
 
 ROOT = _profile_root()
 QUEUE = os.path.join(ROOT, "data", "pending_actions.jsonl")
@@ -223,24 +218,19 @@ LINKEDIN_PASS_REQUIRES = ("chrome",)
 
 # dev #692 / public #140 (692-1b) -- the engine-built research and draft items. The `what` is a
 # TEMPLATE over one validated opportunity id, the `kind` fixes the drain procedure, and `requires`
-# is the posture token a worker must be granted before it may claim the item. None of the
+# is the token a worker must be granted before it may claim the item. None of the
 # templates can read as a send, and none depends on the filter to be safe: the opp id is the only
 # interpolated field and `OPP_ID_RE` allows no whitespace.
 KIND_RESEARCH = "research-role"
-KIND_DRAFT = "draft-message"
 RESEARCH_WHAT = ("Research role %s: posting on the employer's own site, full JD, company "
                  "(opportunity-researcher)")
-RESEARCH_WHY = "research is posture-gated or over max_agents_per_run"
+RESEARCH_WHY = "the run that found the role did not research it"
 RESEARCH_REQUIRES = ("research",)
-DRAFT_WHAT = "Draft the next message for %s with outreach-drafter. A draft is saved, never sent."
-DRAFT_WHY = "drafting is posture-gated"
-DRAFT_REQUIRES = ("drafting",)
 OPP_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 
 # dev #723 (jobsearch 0.69.0) -- the engine-built JD-read item. Same shape as the two above: the `what`
-# is a TEMPLATE over one validated opportunity id, `requires` is the MACHINE capability `chrome` (not a
-# posture token, so `held_by_posture` is false and a browserless worker sees it under "needs another
-# environment"), and the claiming worker acts on the `kind`, never on the `what`.
+# is a TEMPLATE over one validated opportunity id, `requires` is the MACHINE capability `chrome` (so a
+# browserless worker sees it under "needs another environment"), and the claiming worker acts on the `kind`, never on the `what`.
 KIND_JD_READ = "read-jd"
 JD_READ_WHAT = ("Read the JD for %s in a signed-in browser and record it with record.py read-jd; "
                 "a posting that cannot be read is recorded with record.py read-failed (a login "
@@ -612,8 +602,8 @@ def queue_item(what, why="", requires=()):
         raise DeferredRefused(
             "REFUSED — NOT QUEUED: %r reads like a send, and sends never queue (CLAUDE.md: no "
             "send without the candidate's explicit fresh approval). For engine work use a script "
-            "form:\n  ~/.claude/jobsearch/run deferred.py --add-research <opp_id> | --add-draft "
-            "<opp_id> | --add-linkedin-pass\nor describe the work without the send verb."
+            "form:\n  ~/.claude/jobsearch/run deferred.py --add-research <opp_id>\n"
+            "or describe the work without the send verb."
             % m.group(0))
     return _append_item(what, why, requires)
 
@@ -623,7 +613,7 @@ def _append_item(what, why="", requires=(), kind="action", ref=None, role=None,
     """dev #692 / public #140 (N2) -- the ONE private writer of a new queue row, and the only
     place a row reaches the queue WITHOUT passing `FORBIDDEN`. Its callers are pinned by
     `test_send_filter.py` (a source scan): `queue_item` (which checks the filter first),
-    `queue_linkedin_pass`, `queue_research`, `queue_draft` and `add_roles`, and a sixth fails the
+    `queue_linkedin_pass`, `queue_research` and `add_roles`, and a fourth fails the
     build. Every one but the first builds `what` from a fixed template over data fields.
 
     `kind` is `action` for free text and the engine form's own kind otherwise; `ref` (optional,
@@ -767,14 +757,11 @@ def _refusal_for_stage(st):
     if name == "waiting":
         return ("it has not been admitted by an intake run yet (lifecycle stage waiting): research "
                 "follows the read, in a run that admitted it")
-    if name == "held-for-company":   # dev #834 (0.86.0): `detail` is why (undecided|watching|passed|pursued); dev 1062 (0.94.0): `cause` the criterion it fails
-        why = {"undecided": "nobody has decided about the company yet; answer its look-into item", "watching": "you decided to keep watching the company",
-               "passed": "you passed on the company", "pursued": "you pursued another role there, and only roles that meet your criteria are read"
-               }.get(st.detail, "the company is not a target")
-        why += {"title": "; its title is not one you target", "pay": "; its pay is under your floor", "place": "; its place is out for you",
-                "criteria": "; your criteria could not be checked", "match": "; it meets your criteria"}.get(st.cause, "")
-        return ("it is held for its company (lifecycle stage held-for-company: %s): its JD read, screen and research wait "
-                "until the company is targeted (`record.py company-status <id> active-target --motivation <1-5>`)" % why)
+    if name == "passed-by-criteria":   # dev 1142 (0.97.0): `detail` is the clause (title|pay|place) or `company`
+        why = {"title": "its title is not one you target", "pay": "its pay is under your floor", "place": "its place is out for you",
+               "company": "you passed on the company"}.get(st.detail, "your criteria let it go")
+        return ("your criteria passed it (lifecycle stage passed-by-criteria: %s): it is not read, screened or researched; change the "
+                "criterion or the company's status and it is judged again" % why)
     if name == "unclassified":
         return "its record matches no lifecycle stage (%s)" % (st.detail or "unclassified")
     # admitted · captured · reading · uncaptured · unread · read-failed · read · unscreened: read it
@@ -816,9 +803,9 @@ def research_screen_refusal(opp_id, ctx=None):
 
 
 def queue_research(opp_id, rows=None):
-    """dev #692 / public #140 (692-1b) -- queue the research a posture (or max_agents_per_run)
-    held, as a script form: `kind` research-role, `ref` the opp id, `requires: [research]`, so it
-    drains on the first run whose posture permits research. Idempotent on `(kind, ref)` among
+    """dev #692 / public #140 (692-1b) -- queue the research a run could not do,
+    as a script form: `kind` research-role, `ref` the opp id, `requires: [research]`, so it
+    drains on the next run. Idempotent on `(kind, ref)` among
     pending rows. Returns `(row, added)`; raises `DeferredRefused` for an id that is not a real
     opportunity, or (owner ruling O5, RD1) for a role `research_screen_refusal` refuses: one that has
     not been read and screened keep.
@@ -833,17 +820,6 @@ def queue_research(opp_id, rows=None):
         return hit, False
     return _append_item(RESEARCH_WHAT % opp_id, RESEARCH_WHY, RESEARCH_REQUIRES,
                         kind=KIND_RESEARCH, ref=opp_id), True
-
-
-def queue_draft(opp_id, rows=None):
-    """dev #692 / public #140 -- the draft twin of `queue_research`: kind draft-message,
-    `requires: [drafting]`. The item asks for a DRAFT; the template says it is never sent."""
-    _checked_opp_id(opp_id)
-    hit = _pending_by_ref(KIND_DRAFT, opp_id, rows)
-    if hit:
-        return hit, False
-    return _append_item(DRAFT_WHAT % opp_id, DRAFT_WHY, DRAFT_REQUIRES,
-                        kind=KIND_DRAFT, ref=opp_id), True
 
 
 def _opportunity_row(opp_id):
@@ -873,7 +849,7 @@ def queue_jd_read(opp_id, run_id=None, rows=None):
         run that could not read it (the same-run guard, design finding F3).
 
     Engine-built: skips `FORBIDDEN` by construction. A sibling of `queue_research`, not an extension
-    of it: that one is a posture-gated model step, this one a machine-gated browser step."""
+    of it: that one is a model step, this one a machine-gated browser step."""
     _checked_opp_id(opp_id)
     opp = _opportunity_row(opp_id)
     if opp is not None and _jd_attempt_state(opp) != "none":
@@ -2243,7 +2219,8 @@ def add_roles(text, run_id, surface, out=print, check=False, already_locked=Fals
     if batch is not None:
         event["batch"] = batch
     if surface == "board" and batch is not None:
-        event["channels_reached_ids"] = chan["reached_ids"]
+        event.update(channels_reached_ids=chan["reached_ids"], **_cfallback.reason_fields(           # dev 1125: why the browser, when the connector was not used
+            ROOT, run_id, chan["reached_ids"], _journal.pin_missing_line(ROOT, "connector_reason", _journal.MESSAGING_PIN, _journal.MESSAGING_MIGRATION) is None))
     same = [e for e in _journal.roles_events(recs, run_id=run_id, surface=surface)
             if all(e.get(k) == v for k, v in event.items())]
     if same:
@@ -2435,77 +2412,30 @@ def settle(out=print, now=None, already_locked=False):
 
 
 def claim_capabilities(attended=False):
-    """dev #692 / public #140 (N1, R2) -> `(caps, me, report, posture_name)`: the capabilities a
-    worker may CLAIM with, which are the machine's (`whoami.probe()`, unchanged) plus the posture
-    tokens `posture.merge_tokens` grants, plus `caps["linkedin"]` = `posture.may("linkedin")`.
-
-    * only the fixed vocabulary `posture.MERGEABLE_POSTURE_TOKENS` is ever merged, and
-      `linkedin` never is: it is set from `may("linkedin")` (browser + quota) alone, so a
-      browserless worker can claim no `requires: linkedin` item under ANY posture, attended or
-      not;
-    * `attended=True` is the explicit attended form (owner decision R2) and grants every
-      mergeable token; it is the only way past a posture's gate, and is never inferred;
-    * `report` is one line per token that was NOT granted, printed as `--claimable`'s header so
-      a run's transcript shows exactly what it was granted. An unreadable posture merges nothing
-      (fails safe, like `may()`) and says so."""
+    """dev #692 / public #140 (N1, R2) -> `(caps, me, report)`: the capabilities a worker may CLAIM with: the machine's (`whoami.probe()`,
+    unchanged) plus `research`, which nothing gates (0.78.0, O6). 0.97.0 retired the postures, so no config token is merged and `attended`
+    changes nothing here (it is still accepted, and still the explicit form `--claimable` is called with). `linkedin` is never granted: an
+    item that `requires` it waits for another environment. `report` is one line per refusal, printed as `--claimable`'s header."""
     caps, me = capabilities()
     caps = dict(caps)
-    report, name = [], None
-    try:
-        import posture as _posture
-        name, p, err = _posture.load()
-        granted, rep = _posture.merge_tokens(p, caps, attended=attended)
-        report.extend(rep)
-        for token in granted:
-            caps[token] = True
-        # `may("linkedin")` is False when the posture does not list it, when the browser check
-        # fails, or when the quota is spent; it also reads the journal, which can be unreadable.
-        try:
-            caps["linkedin"] = bool(_posture.may("linkedin"))
-        except Exception as e:                                   # noqa: BLE001 -- fail safe
-            caps["linkedin"] = False
-            report.append("linkedin not granted: %s" % e)
-    except Exception as e:                                       # noqa: BLE001 -- fail safe
-        report.append("posture unreadable: no posture tokens merged (%s)" % e)
-    return caps, me, report, name
-
-
-def _missing(rec, caps):
-    return [t for t in (rec.get("requires") or []) if not caps.get(t)]
+    report = []
+    if "research" in caps:
+        report.append("token 'research' ignored: collides with machine capability")
+    else:
+        caps["research"] = True
+    return caps, me, report
 
 
 def can_run(rec, caps):
     return all(caps.get(r) for r in (rec.get("requires") or []))
 
 
-def held_by_posture(rec, caps):
-    """True when the only thing keeping a worker from `rec` is a posture token (research,
-    drafting, sweeps): the item is HELD, not impossible here, and drains once a run's posture (or
-    an attended run) grants that token. An item that also needs a machine capability, or
-    `linkedin`, is not held by posture: it needs another environment."""
-    missing = _missing(rec, caps)
-    if not missing:
-        return False
-    import posture as _posture
-    return all(t in _posture.MERGEABLE_POSTURE_TOKENS for t in missing)
-
-
 def main():
     ap = argparse.ArgumentParser(description="Work that needs the laptop.")
     ap.add_argument("--add", metavar="WHAT")
-    ap.add_argument("--add-linkedin-pass", dest="add_linkedin_pass", action="store_true",
-                    help="Queue THE owed LinkedIn pass (dev #481 / public #112): fixed text, no "
-                         "argument, and no row at all while one is already pending. Used by "
-                         "daily-run and by linkedin-runner's PASS failure branches; a non-pass "
-                         "dispatch that fails keeps a free-text --add.")
     ap.add_argument("--add-research", dest="add_research", metavar="OPP_ID",
-                    help="Queue the research a posture (or max_agents_per_run) held for this "
-                         "opportunity (dev #692 / public #140): fixed text, requires the "
-                         "`research` posture token, idempotent while one is pending. Drains on "
-                         "the first run whose posture permits research, or an --attended run.")
-    ap.add_argument("--add-draft", dest="add_draft", metavar="OPP_ID",
-                    help="The draft twin of --add-research: requires `drafting`. The item asks "
-                         "for a DRAFT; a send is never queued.")
+                    help="Queue the research a run could not do for this opportunity (dev #692 / public #140): "
+                         "fixed text, requires the `research` token, idempotent while one is pending.")
     ap.add_argument("--add-jd-read", dest="add_jd_read", metavar="OPP_ID",
                     help="Queue the JD read this surface could not do (dev #723): fixed text, "
                          "requires `chrome`, idempotent while one is pending, nothing queued for a "
@@ -2571,8 +2501,7 @@ def main():
                          "which writes nothing to a role (dev #820).")
     ap.add_argument("--attended", action="store_true",
                     help="This run was started with the EXPLICIT attended form (owner decision "
-                         "R2): claims may use the research/drafting tokens regardless of the "
-                         "posture. NEVER grants `linkedin`. A run is unattended unless it passes "
+                         "R2). NEVER grants `linkedin`. A run is unattended unless it passes "
                          "this; attended is never inferred.")
     ap.add_argument("--run", metavar="ID", default=None,
                     help="With --add: the run this call belongs to. A REFUSED add then leaves a "
@@ -2601,7 +2530,7 @@ def main():
     now = datetime.datetime.now()
     rows = replay(load())
 
-    if args.add_linkedin_pass or (args.add and args.add == LINKEDIN_PASS_WHAT):
+    if args.add and args.add == LINKEDIN_PASS_WHAT:
         # (a hand-typed copy of the old literal dedupes too: same function, same answer)
         rec, added = queue_linkedin_pass(rows)
         if added:
@@ -2693,12 +2622,11 @@ def main():
         print("Released %s from quarantine (owner)" % args.unquarantine)
         return 0
 
-    if args.add_research or args.add_draft:
+    if args.add_research:
         # dev #692 / public #140 -- the engine-built forms: no free text, no send filter, an
         # opportunity id the script validates and a fixed template. Idempotent on (kind, ref).
-        which = queue_research if args.add_research else queue_draft
         try:
-            rec, added = which(args.add_research or args.add_draft, rows)
+            rec, added = queue_research(args.add_research, rows)
         except DeferredRefused as e:
             print("⛔ %s" % e)
             return 2
@@ -2732,7 +2660,7 @@ def main():
                  args.add))
         return 0
 
-    caps, me, merge_report, posture_name = claim_capabilities(attended=args.attended)
+    caps, me, merge_report = claim_capabilities(attended=args.attended)
     # dev #776 / public #166 (B4) -- the in-session grant: `browser` for THIS call only, never
     # `chrome` or `linkedin`, and always said out loud (the header, or before a claim's verdict).
     grant_line = None
@@ -2771,11 +2699,6 @@ def main():
                 return 1
             if not can_run(cur, caps):
                 need = ", ".join(cur.get("requires") or [])
-                if held_by_posture(cur, caps):
-                    print("⛔ HELD BY POSTURE (%s) — %s requires: %s. It drains on a run whose "
-                          "posture permits it, or an explicitly --attended run."
-                          % (posture_name or "unknown", rid, need))
-                    return 1
                 print("⛔ THIS WORKER CANNOT RUN %s — it requires: %s" % (rid, need))
                 print("   %s has: %s" % (me, ", ".join(k for k, v in caps.items() if v) or "nothing"))
                 print("   Leave it for a worker that can. A claimed task that fails is WORSE than")
@@ -2875,11 +2798,7 @@ def main():
                     screened_out[r["id"]] = why
         mine = [r for r in mine if r["id"] not in screened_out]
     withheld = [r for r in claim_pool if can_run(r, caps) and _is_withheld(r)]
-    # dev #692 / public #140 -- an item held only by a POSTURE token is not "another
-    # environment's": it is claimable here the moment a run's posture (or an --attended run)
-    # grants the token, and it is counted so the summary can say "3 research items held".
-    held = [r for r in claim_pool if not can_run(r, caps) and held_by_posture(r, caps)]
-    blocked = [r for r in claim_pool if not can_run(r, caps) and not held_by_posture(r, caps)]
+    blocked = [r for r in claim_pool if not can_run(r, caps)]
     show = rows if args.all else (mine if args.claimable else pending)
 
     print("DEFERRED WORK — worker %s" % me)
@@ -2888,9 +2807,9 @@ def main():
         print("  ⚠️ %s" % line)
     if grant_line:
         print(grant_line)
-    print("  %d pending · %d this worker can run · %d withheld (pane) · %d held by posture · "
+    print("  %d pending · %d this worker can run · %d withheld (pane) · "
           "%d need another environment · %d done"
-          % (len(pending), len(mine), len(withheld), len(held), len(blocked),
+          % (len(pending), len(mine), len(withheld), len(blocked),
              len(rows) - len(pending)))
     if quarantined:
         by_code = {}
@@ -2903,15 +2822,6 @@ def main():
               % (len(quarantined), " · ".join("%s x%d" % (c, n) for c, n in sorted(by_code.items()))))
         for r in quarantined:
             print("     %-52s %s" % ((r.get("what") or "")[:52], r["id"]))
-    if held:
-        needs = sorted({t for r in held for t in _missing(r, caps)})
-        print("\n  ⏸ HELD BY POSTURE (%s): %s -- %d item(s). Not failed: they drain on the first "
-              "run whose posture permits %s, or an explicitly --attended run."
-              % (posture_name or "unknown", ", ".join(needs), len(held),
-                 "it" if len(needs) == 1 else "them"))
-        for r in held:
-            print("     %-52s requires %s" % ((r.get("what") or "")[:52],
-                                              ", ".join(r.get("requires") or [])))
     if screened_out:
         print("\n  ⏸ HELD BY SCREEN -- %d research item(s) whose role no longer screens keep; not "
               "served (owner ruling O5):" % len(screened_out))

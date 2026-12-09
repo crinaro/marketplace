@@ -1,13 +1,14 @@
 {
   "name": "jobsearch",
   "description": "A job-search assistant: sweeps your mailbox and LinkedIn for replies and interview invitations, screens roles against your own compensation floors and geography, tracks every application and conversation, and drafts outreach in your voice. It never sends anything: you send every message yourself, and a message you approve can be put in your drafts for you.",
-  "version": "0.96.1",
+  "version": "0.97.0",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"
   },
   "repository": "https://github.com/crinaro/marketplace",
   "license": "Apache-2.0",
+  "types": "./hooks/types/index.d.ts",
   "privacyPolicyUrl": "https://github.com/crinaro/marketplace/blob/main/plugins/jobsearch/PRIVACY.md",
   "keywords": [
     "job-search",

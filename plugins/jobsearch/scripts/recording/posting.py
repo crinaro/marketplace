@@ -116,10 +116,10 @@ def _posting_not_owned(pc, url, company, from_file=None):
     run (design section 5.1). The remedy uses the field the engine already has for "this company's own careers page",
     `companies[].career_url`, whose host `posting_check.employer_owned` compares; it replaces whatever is stored, and the
     message prints what that is. Dev #861: the refusal also prints the line to RE-RUN once the page is recorded (the file is
-    re-applied whole; a line that already applied is harmless), built from `posture.LAUNCHER`, the one launcher constant."""
+    re-applied whole; a line that already applied is harmless), built from `cadence.LAUNCHER`, the one launcher constant."""
     import urllib.parse as _up
     import shlex
-    import posture as _posture
+    import cadence as _cadence
     ats = company.get("ats") if isinstance(company.get("ats"), dict) else None
     ats_txt = ("%s:%s" % (ats.get("vendor"), ats.get("slug") or ats.get("tenant"))) if ats else "none"
     career = company.get("career_url") if isinstance(company.get("career_url"), str) else None
@@ -131,7 +131,7 @@ def _posting_not_owned(pc, url, company, from_file=None):
                shlex.quote(_board_root(pc, url))))
     if from_file:
         text += ("\n   Then re-run:  %s record.py posting --from-file %s"
-                 % (_posture.LAUNCHER, shlex.quote(str(from_file))))
+                 % (_cadence.LAUNCHER, shlex.quote(str(from_file))))
     return text
 
 

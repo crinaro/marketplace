@@ -78,10 +78,6 @@ OPS = ("create", "set", "set-in", "append", "show", "fields",
        # Browser pane was hidden, or the reader's tab stayed in the background): several ids in one call, ALL or none, an
        # early-return verb writing OPPORTUNITIES in one locked, validated, rollback-verified transaction.
        "not-attempted",
-       # jobsearch 0.86.0 (dev #834) -- raise the companies to "look into": an early-return verb, the ONE writer of
-       # `companies.raised_on` (at most `search.company_intake_per_run` newly raised per run), one locked, validated,
-       # rollback-verified write of COMPANIES plus one `companies-raised` journal event. `--dry-run` is `--check`.
-       "raise-companies",
        # jobsearch 0.86.0 (dev #834) -- the network-first verbs: the candidate's answers about a company, a chat, an introduction and
        # a source. Each writes ONE store in one locked, validated, rollback-verified transaction and is never run unattended; the
        # `--dry-run` of each is proven in test_record_company_status.py / test_record_chat.py.
@@ -516,7 +512,7 @@ def _sourcing_arguments(ap):
                     help="presence-docx --keep: the open resume-word-edited:<variant> ask this answers (resolved in the "
                          "same locked write).")
     ap.add_argument("--today", dest="today_arg", default=None,
-                    help="posting / create --from-item: TEST-ONLY. The run date as YYYY-MM-DD, so a dated case runs end "
+                    help="posting / create --from-item / decide: TEST-ONLY. The run date as YYYY-MM-DD, so a dated case runs end "
                          "to end; omitted, it is today. Never pass it in a real run.")
 
 

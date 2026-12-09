@@ -1,5 +1,4 @@
-"""network: the network-first verbs, each the candidate's own decision or fact: `raise-companies` (the one writer of
-`raised_on`), `company-status`, `company-later`, `company-kind`, `chat`, `attended`, `intro-offered` and `via`,
+"""network: the network-first verbs, each the candidate's own decision or fact: `company-status`, `company-later`, `company-kind`, `chat`, `attended`, `intro-offered` and `via`,
 each one locked, validated, rollback-verified write, refused on a profile not migrated to 0.86.0.
 
 Capability module of record.py (an entry point over `recording/`)."""
@@ -9,18 +8,14 @@ import json
 import os
 import re
 from recording import profile_paths as _paths
-from journaling.row_shapes import HELD_KEYS
 from recording import role_first
-from recording.evidence_keys import shape_pin_refusal
 from recording.row_checks import (
-    _RAISED_FIELD,
     _diagnostic_lines,
     dry_run_validate,
     new_problems,
     validate,
 )
-from recording.common import _Refused, _now, _profile_mod, _validator_module
-from reach import held_roles as _held
+from recording.common import _Refused, _now, _validator_module
 from recording.store_files import (
     LockError,
     STORES,
@@ -34,129 +29,6 @@ from recording.store_files import (
     snapshot,
     take_lock,
 )
-
-
-RAISE_COMPANIES_USAGE = "raise-companies --run <run id> [--on YYYY-MM-DD] [--check | --dry-run] [--already-locked]"
-HELD_PIN, HELD_MIGRATION = (0, 92, 0), "m_0_92_0_decision_surface"
-PURSUED = "pursued"           # the `detail` of a role held at a company the owner targeted by pursuing it (0.94.0, `lifecycle.HELD_WHY`)
-HELD_WITHHELD = "held count not recorded (profile not pinned at 0.92.0: %s pending)" % HELD_MIGRATION
-
-
-def _held_counts(ym, said):
-    """The `held` object of this run's `companies-raised` row (jobsearch 0.92.0, dev #950, design §C.3, review round 2 G3 and
-    H5): `reach.held_roles.held_counts` over every opportunity's lifecycle stage (opportunities only, never a capture-item
-    group), or None. None, with one printed line, when the profile is not pinned at 0.92.0 (an older engine sharing it refuses
-    an unknown field) or the count cannot be computed, appended to `said` and printed after the raise's own line;
-    neither ever fails the raise. The lifecycle is read through `ym`
-    (`your_move`, which this verb already imports), so this module adds no import of an entry point (G5.L2)."""
-    if shape_pin_refusal(HELD_PIN, "a held count", HELD_MIGRATION) is not None:
-        said.append(HELD_WITHHELD)
-        return None
-    try:
-        data = ym._lc.load_data(_paths.ROOT)
-        # jobsearch 0.94.0 (dev 1062, design 3.2, RF9): a role held as `pursued` is the owner's own pursue at a target, not a question about a
-        # company, so it is never counted here, and the stored row keeps its three keys (`HELD_KEYS`): an older engine's reader refuses a fourth.
-        held = [st for st in ym.stage_by_id(data["opportunities"], _now(), data).values()
-                if not (getattr(st, "name", None) == _held.HELD and getattr(st, "detail", None) == PURSUED)]
-        counts = _held.held_counts(held)
-        return {k: counts[k] for k in HELD_KEYS}
-    except Exception as e:                                       # noqa: BLE001 - said, never a failed raise
-        said.append("held count not recorded (%s: %s)" % (type(e).__name__, str(e)[:100]))
-        return None
-
-
-def cmd_raise_companies(args):
-    """Exit 0 on a raise (or a no-op, or a dry run), 1 when a store cannot be read or the write was rolled back, 2 on usage or
-    a bad setting, 3 when the profile is not ready for the network block (the pin's own text is printed)."""
-    import journal as _journal
-    import config_keys as _ck
-    if args.rid or args.rest:
-        print("usage: " + RAISE_COMPANIES_USAGE)
-        return 2
-    run = (args.run_id_arg or "").strip()
-    if not run or re.search(r"\s", run):
-        print("⛔ REFUSED — --run <run id> is required (no whitespace).\nusage: " + RAISE_COMPANIES_USAGE)
-        return 2
-    if args.on_date:
-        try:
-            on = datetime.date.fromisoformat(args.on_date)
-        except ValueError:
-            print("⛔ REFUSED — --on %r is not an ISO date (YYYY-MM-DD)." % args.on_date)
-            return 2
-    else:
-        on = _now().date()
-    import reachouts as _reachouts
-    gate = _reachouts._gate(_paths.ROOT)
-    if gate:
-        print(gate)
-        return 3
-    try:
-        setting = _ck.resolve_int(_profile_mod().load(), _ck.SEARCH_COMPANIES_RAISED_PER_RUN)     # dev #1021
-    except (ValueError, OSError) as e:
-        print("⛔ REFUSED — %s; nothing written." % e)
-        return 2
-    check = bool(args.check or args.dry_run)
-    if not check:
-        if args.already_locked:
-            if not lock_is_held():
-                print("  REFUSED — --already-locked, but NOBODY holds the run lock.")
-                return 1
-        else:
-            try:
-                take_lock("record.py raise-companies --run %s" % run, wait=args.wait)
-            except LockError as e:
-                print("  REFUSED — %s" % e)
-                return 1
-    try:
-        import your_move as _ym
-        try:
-            recs = _journal.read(_paths.ROOT)
-            if any(r.get("event") == "companies-raised" and r.get("run_id") == run for r in recs):
-                print("raise-companies run=%s already raised (nothing written)" % run)
-                return 0
-            companies = load("companies")
-            cands = _ym.company_candidates(_paths.ROOT, on.isoformat())
-        except (OSError, ValueError, _journal.JournalError) as e:
-            print("⛔ REFUSED — a store cannot be read (%s); nothing written." % e)
-            return 1
-        unraised = [c for c in cands if not c["raised_on"]]
-        raised = unraised[:setting]
-        waiting = len(unraised) - len(raised)
-        line = "raised %d companies to look into (%d waiting)" % (len(raised), waiting)
-        if check:
-            print("raise-companies --dry-run: would raise %s; nothing written\n%s"
-                  % (", ".join(c["id"] for c in raised) or "nothing", line))
-            return 0
-        if raised:
-            ids = {c["id"] for c in raised}
-            for row in companies:
-                if row.get("id") in ids:
-                    row[_RAISED_FIELD] = on.isoformat()
-            snap = snapshot("companies")
-            pre_problems = validate()[3]
-            save_atomic("companies", companies)
-            rc, out, err, post_problems = validate()
-            added = new_problems(pre_problems, post_problems)
-            if rc != 0 and (added is None or added):
-                ok = restore("companies", snap)
-                print("⛔ the write left the store invalid and was %s."
-                      % ("ROLLED BACK (byte-identical)" if ok else
-                         "NOT VERIFIABLY ROLLED BACK -- restore companies.jsonl from git"))
-                print("  " + "\n  ".join(added if added else _diagnostic_lines(rc, out, err)))
-                return 1
-        said = []
-        try:
-            _journal.record_companies_raised(_paths.ROOT, run, setting, [c["id"] for c in raised], waiting,
-                                             held=_held_counts(_ym, said))
-        except _journal.JournalError as e:
-            print("⚠️ could not journal the `companies-raised` event (%s)" % e)
-            print("\n".join([line] + said))
-            return 1
-        print("\n".join([line] + said))
-        return 0
-    finally:
-        if not check and not args.already_locked:
-            release_lock()
 
 
 NETWORK_VERB_USAGE = {

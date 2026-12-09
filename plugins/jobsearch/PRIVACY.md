@@ -9,6 +9,18 @@ work. This page says what it reads, where that goes, and how long it stays.
 - Mail in the accounts you declare, through **one** mail connector that you choose with
   `communications.mail_connector` (see "Mail connectors" below), to find replies, interview
   invitations and messages from applicant-tracking systems.
+- **Mail from people, not only from systems** (since 0.97.0). Each run's mail check looks at every message in the window
+  and sorts it: a person writing to you, an automatic receipt from an applicant-tracking system, an alert, or a
+  meeting invitation. A message from a person is saved to your profile only when it can be placed: its sender is someone
+  you already track, it continues a thread you started, or it comes from the domain of a company you track with a live
+  role. Any other message from a person is counted and named in the run's output and is **not** saved. The other kinds
+  are counted, not saved. No model is asked whether a sender is a person; a script decides.
+- **Your LinkedIn messages list** (since 0.97.0), read-only, through your own signed-in browser, on scheduled runs as
+  well as sessions you attend. The run takes the list's text, names the threads whose newest line is from the other
+  person, and opens at most ten of them. It stops on any LinkedIn warning, sign-in or identity check. Under
+  `cadence.messages.linkedin: "off"` it is not read, and a profile that kept LinkedIn off scheduled runs before the
+  upgrade keeps it off. When the list cannot be read, the run says so and uses LinkedIn's own notification emails
+  in your mail instead. Nothing is sent, accepted or posted.
 - LinkedIn and the job boards you list, through your own signed-in browser.
 - Public job postings: Greenhouse, Lever, Ashby and Workday job lists, and a tracked employer's own
   careers page (see the README's "What it runs, sends and fetches").
@@ -39,18 +51,21 @@ For the four `claude-*` values:
 - **"covered" is a narrow claim.** A run prints `covered` when no permission gap was found in the
   tool names the session reported and in the settings files the plugin can read. It does not mean
   "will not prompt": a rule your organisation sets outside those files can still stop a run.
-- **Microsoft 365 is for work or school accounts only.** It works only where your organisation's
-  Microsoft Entra administrator has consented to the Claude connector; an employee or student
-  usually cannot grant this. Personal outlook.com, hotmail.com and live.com accounts are not
-  covered. If your tenant is an employer's, tracking a job search there puts it in your employer's
+- **Microsoft 365 reads a work or school account only where your organisation's Microsoft Entra
+  administrator has consented to the Claude connector;** an employee or student usually cannot grant
+  this. If your tenant is an employer's, tracking a job search there puts it in your employer's
   mailbox, and you should know that before you choose it.
+- **A personal Outlook account** (outlook.com, hotmail, live or msn) connects through the same
+  Microsoft 365 connector on the Free, Pro, Max and Ultra plans, set up on claude.ai. Team and Enterprise
+  plans cannot connect a personal account, and there is no mail path for it there.
 - **`gmail-multi` is still installed** under a `claude-*` selection. It is installed on the machine,
   and the selection is per profile. Its tools are refused for that profile.
 
 ## Where it keeps it
 
 Only in your own profile folder on your machine, as plain JSON and markdown files you can read, edit
-and delete. That includes the full text of messages it records (`data/messages.jsonl`), your resume
+and delete. That includes the full text of messages it records (`data/messages.jsonl`: mail from people it placed
+and LinkedIn messages it opened, as well as what you send), your resume
 variants and your drafts. Under a `claude-*` selection it also includes the fetched messages:
 `.jobsearch/mail_bundle/` in your profile folder, pruned to the last 3 days, and never written
 anywhere under your home folder. Under `sync.mode: remote` the whole profile is also pushed to your
@@ -77,6 +92,10 @@ leaves every `.docx` out; with a remote the Word file is committed and pushed wi
 not, and a copy from your other machine that differs is saved beside it as `<name>.remote-<short commit id>.docx`. When an email
 attaches the resume, gmail-multi reads the file from your disk and puts it in the draft in your own mailbox; a
 claude.ai connector is never given the file, and you add it to that draft yourself.
+
+**What the mail and message checks add to what leaves your machine: nothing.** The mail check reads through the connector you
+already chose, and the LinkedIn read uses the browser you already signed in; neither adds a new service, and the stored
+messages stay in your profile folder, which leaves your machine only under `sync.mode: remote`.
 
 ## What Claude sees
 

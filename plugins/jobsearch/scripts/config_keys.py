@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import check_followups as _cf
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from reach.keys import _is_pos_int, _is_number, _get_dotted
+from scheduling._cadence_cfg import SEED as _CADENCE_SEED     # jobsearch 0.97.0: one copy of the cadence seed (design 4.1)
 from reach import keys as _rk     # jobsearch 0.91.0: REACH_KINDS_OFF, ACCESS_EMPLOYMENT_RECHECK_DAYS, NETWORK_EMPLOYMENT_* ...
 
 # `config.json.communications.chase_after_days` — the axis's `silent` threshold (your_move.py's
@@ -100,7 +101,7 @@ LINKEDIN_PANE_STALE_MINUTES_DEFAULT = 90
 LINKLESS_GRACE_DAYS = "sourcing.linkless_grace_days"
 LINKLESS_GRACE_DAYS_DEFAULT = 3
 # `sourcing.browser_always` (0.96.0, dev 784, CF-3): a LIST of channel ids (`rungs.BROWSER_ALWAYS_KEY`; `test_rungs` pins the two equal) whose
-# browser sweep runs every board day, Indeed being connector first otherwise. Nested, so kept out of READER_KEYS like SEARCH_POSTURES; written
+# browser sweep runs every board day, Indeed being connector first otherwise. Nested, so kept out of READER_KEYS like every table; written
 # only by `route.py --browser-always` and the 0.96.0 migration. Absent means none.
 SOURCING_BROWSER_ALWAYS = "sourcing.browser_always"
 
@@ -188,7 +189,7 @@ _METADATA = {
                           "a drain plus the longest whole run"),
     TARGETS_PER_WEEK: (TARGETS_PER_WEEK_DEFAULT, "int", (3, 25),
                        "the most companies the weekly 'Targets to review' list shows; the rest "
-                       "are counted, not hidden (your_move.classify_companies, dev #915)"),
+                       "are counted, not hidden (dev #915)"),
     ATS_CLOSE: (ATS_CLOSE_DEFAULT, "enum", ATS_CLOSE_VALUES,
                "whether the run only PROPOSES a close ('propose') or writes it itself "
                "('auto') — a window is a guess about the employer's clock; the owner's confirmation "
@@ -263,142 +264,56 @@ FIXED = {
     "centroid_margin_miles": CENTROID_MARGIN_MILES,   # how far from a city centroid its area is taken to reach (dev #729)
 }
 
-# ── search postures (dev #323) ──────────────────────────────────────────────────────────────
-# `doctor.py --fix`'s seed for a profile whose `config.json` predates `search.posture` /
-# `search.postures`, or lost one by hand-edit. This is what `scripts/_config_skeleton.json`
-# was meant to be — it never existed, and the read was wrapped in an `os.path.exists` guard,
-# so `--fix` reported success having repaired nothing (issue #323, the project's own named
-# failure shape: a missing thing read as an empty thing).
-#
-# Deliberately NOT in READER_KEYS/_METADATA: that registry describes the scalar ADJUSTABLE
-# surface (`profile.py --options`, doctor's per-key value/provenance line) — `postures` is a
-# nested tier TABLE, not one adjustable value, and folding it in would print `search.posture` /
-# `search.postures` TWICE in CONFIG CURRENCY (once for the structural presence check
-# `doctor.check_config_currency`'s own `need` list already runs, once more for provenance).
-# `SEEDABLE_DEFAULTS` below is doctor.py's own separate, narrower registry: exactly the two
-# dotted paths its additive-safe `--fix` seeds — a key doctor.py never attempts to seed
-# (`compensation.tiers`, …) is simply absent from it, on purpose, not an oversight.
-#
-# ⚠️ Duplicated with `init_profile.py`'s `CONFIG_SKELETON["search"]` on purpose, for now.
-# `init_profile.py`'s own config seeding is out of scope for this fix (tracked separately);
-# it keeps its own literal until it adopts this constant instead of re-typing it — the stated
-# follow-up. Two copies of the same four postures is exactly the `_ats_keys.py` two-spellings
-# defect this module exists to prevent, so treat any change to one as a change owed to the
-# other until that follow-up lands.
-SEARCH_POSTURE = "search.posture"
-SEARCH_POSTURE_DEFAULT = "economy"
-
-SEARCH_POSTURES = "search.postures"
+# ── the two cadences (0.97.0) and the last retired posture table ───────────────────────────────────────────────────────────
+# `SEEDABLE_DEFAULTS` is doctor.py's own narrow registry of the dotted paths its additive-safe `--fix` seeds: `cadence` / `recruiters` (`scheduling/_cadence_cfg.SEED`: one copy, shared with
+# `init_profile.py`). A key doctor never seeds (`compensation.tiers`, ...) is absent from it on purpose. Not in READER_KEYS/_METADATA: those describe scalar keys, not tables.
+# `SEARCH_POSTURES_DEFAULT` is the one posture table left (the posture setting was removed in 0.97.0, design section 11). Nothing living reads it: the frozen `m_0_78_0_board_schedule`
+# takes the shipped `company_days` / `board_days` from it and its test feeds it to that migration, so it stays, reduced to the three keys that migration and its test read.
 SEARCH_POSTURES_DEFAULT = {
     "minimal": {
-        "runs_per_day": 1,
-        "cron": "0 8 * * *",
-        "max_agents_per_run": 0,
-        "max_drafts_per_run": 0,
         "unattended": ["sweeps"],
         "company_days": [],
         "board_days": [],
-        "_for": "The lowest tier, or a quiet week. Deterministic sweeps only: mailbox digests, "
-                "calendar artifacts, silence detection, gates, dashboard. No sweep agents. "
-                "Everything expensive is on demand, except research of a role the screen kept, "
-                "which no posture gates.",
     },
     "economy": {
-        "runs_per_day": 2,
-        "cron": "0 8,15 * * *",
-        "max_agents_per_run": 1,
-        "max_drafts_per_run": 0,
         "unattended": ["sweeps", "linkedin", "board"],
         "company_days": ["mon"],
         "board_days": ["tue"],
-        "_for": "DEFAULT FOR NEW INSTALLS. Adds the LinkedIn sweep, which is where the outreach "
-                "funnel lives, at one agent per run. Career pages Monday, job boards Tuesday. A "
-                "reply can wait ~8h.",
     },
     "standard": {
-        "runs_per_day": 3,
-        "cron": "0 8,12,16 * * *",
-        "max_agents_per_run": 2,
-        "max_drafts_per_run": 0,
         "unattended": ["sweeps", "linkedin", "research", "board"],
         "company_days": ["mon", "wed"],
         "board_days": ["tue", "thu"],
-        "_for": "Economy at two agents per run, with career pages Mon+Wed and job boards "
-                "Tue+Thu. Suits an active search on a mid tier.",
     },
     "full": {
-        "runs_per_day": 5,
-        "cron": "0 7,9,11,13,15 * * *",
-        "max_agents_per_run": 5,
-        "max_drafts_per_run": 5,
         "unattended": ["sweeps", "linkedin", "research", "drafting", "board"],
         "company_days": ["mon", "wed", "fri"],
         "board_days": ["tue", "thu", "sat"],
-        "_for": "Everything unattended, including auto-drafting replies. Assumes real token "
-                "headroom; this is what the original installation runs.",
     },
 }
 
-SEEDABLE_DEFAULTS = {
-    SEARCH_POSTURE: SEARCH_POSTURE_DEFAULT,
-    SEARCH_POSTURES: SEARCH_POSTURES_DEFAULT,
-}
+CADENCE_DEFAULT, RECRUITERS_DEFAULT = _CADENCE_SEED["cadence"], _CADENCE_SEED["recruiters"]
+SEEDABLE_DEFAULTS = {"cadence": CADENCE_DEFAULT, "recruiters": RECRUITERS_DEFAULT}   # 0.97.0: the posture tables are no longer seeded (the constants above stay only for the frozen migrations that read them)
 
-# design-script-first.md §2/§12 (public #75/#76/#87/#110, decision 1/4) — LinkedIn passes are
-# the largest scheduled spend (§2's own measurement: ~100k tokens per pass) and were coupled to
-# a posture's `runs_per_day` with no ceiling of their own. This key decouples them: how many
-# LinkedIn passes that REACH a surface a posture permits per day, independent of how many times
-# the run itself fires.
-#
-# ⭐ Relative to a POSTURE dict (`search.postures.<name>`), never to the config.json ROOT — the
-# one key in this module that is NOT a single global dotted path, because a value scoped to one
-# posture cannot share a root-level key with every other posture's own value. `describe()` still
-# applies unchanged: pass the posture's OWN sub-dict as `cfg` and this bare name as `key`
-# (`_get_dotted` splits on "." and a name with none is just one `.get()` — the same mechanism,
-# not a second one). Deliberately NOT in READER_KEYS — that registry's own callers
-# (`profile.py --options`, `doctor.py`'s CONFIG CURRENCY) iterate it against the CONFIG ROOT
-# (`describe(cfg, key)` with `cfg` the whole file), which would read `cfg["linkedin_runs_per_day"]`
-# at the wrong location entirely; the same "deliberately NOT in READER_KEYS" reasoning
-# `SEARCH_POSTURE`/`SEARCH_POSTURES` above already state for a differently-shaped reason
-# (a nested TABLE, not one scalar) — this one is a scalar, but keyed per posture, so it is a
-# third shape neither precedent covers, and it stays out of the shared registry rather than
-# stretch it into meaning two different things depending on the caller.
-LINKEDIN_RUNS_PER_DAY = "linkedin_runs_per_day"
+# The per-posture LinkedIn pass quota of 0.54.0 (design-script-first.md §2/§12) is retired: `cadence.messages.linkedin` replaced it in 0.97.0 and nothing living reads it. The two
+# constants stay because the frozen `m_0_54_0_linkedin_quota` imports them (the key it seeded and the value it seeded). The key has no `_METADATA` entry any more, so `describe()` does
+# not serve it and `check_doc_coverage.py` no longer asks for a mention of it.
+LINKEDIN_RUNS_PER_DAY = "linkedin_runs_per_day"  # retired-terms: ok  the frozen m_0_54_0_linkedin_quota imports this name
 LINKEDIN_RUNS_PER_DAY_DEFAULT = 1
 
-# In `_METADATA` (so `describe()`/`metadata()` work against a posture sub-dict) but NOT in
-# READER_KEYS (see the comment above) — the one entry in this table whose `cfg` argument, at
-# every real call site, is a posture dict rather than the config.json root.
-_METADATA[LINKEDIN_RUNS_PER_DAY] = (
-    LINKEDIN_RUNS_PER_DAY_DEFAULT, "int", (0, 20),
-    "LinkedIn passes that reach a surface this posture permits per day, independent of "
-    "runs_per_day (posture.py --may linkedin) — 0 disables LinkedIn passes on this posture "
-    "entirely")
-
-# ── board-sweep schedule (dev #770-4, jobsearch 0.78.0; design-employer-discovery.md §5.1, owner ruling O4) ─
-# Two keys per posture, one per KIND of board-sweeper work (O4): `search.postures.<name>.company_days`
-# -- the weekdays a sweep of EMPLOYER CAREER PAGES (`company-site` channels) may START unattended --
-# and `search.postures.<name>.board_days` -- the weekdays a sweep of JOB BOARDS AND AGGREGATORS
-# (`job-board`, `aggregator`) may. The permission for both is the one `board` token in the posture's
-# `unattended` list; the keys are HOW OFTEN (the `linkedin_runs_per_day` shape: a posture limits how
-# often, never how much). `[]` means never unattended for that kind.
-#
-# Relative to a POSTURE dict, never the config root, and deliberately NOT in READER_KEYS or
-# `_METADATA` (the same reasoning `LINKEDIN_RUNS_PER_DAY` states above: `profile.py --options` and
-# `doctor.py` iterate those against the root). Each is a LIST of weekday names, not a scalar, so
-# `describe()` has no honest default to print; the reader below is STRICT instead and never treats a
-# missing or malformed value as `[]` or as a default (a value the owner did not choose must not
-# become a schedule). New-install values live in `SEARCH_POSTURES_DEFAULT`; the setters are
-# `posture.py --set-company-days` / `--set-board-days` (validated, atomic), never a hand edit.
+# ── board-sweep schedule (dev #770-4, jobsearch 0.78.0; design-employer-discovery.md §5.1, owner ruling O4), retired in 0.97.0 ───────────────────
+# The posture-era keys were `company_days` (employer career pages: `company-site` channels) and `board_days` (job boards and aggregators), one pair per posture, with the single `board`
+# token in the posture's `unattended` list as the permission; `cadence.boards` replaced them in 0.97.0, and `scheduling/_cadence_cfg.py` holds the live copy of the weekday names and of
+# `validate_days`. What stays here is what something still reads: the frozen `m_0_78_0_board_schedule` (the three names below), `channels_due.py` (`WEEKDAYS`, `SWEEP_KINDS`,
+# `SWEEP_CHANNEL_TYPES`) and `validate_days`, which the cadence tests hold equal to the cadence copy ("a second copy is only safe while a test says so").
 BOARD_TOKEN = "board"
 BOARD_DAYS = "board_days"
 COMPANY_DAYS = "company_days"
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
-# The two sweep kinds, in the order every printer lists them, each with its days key and the channel
-# `type`s it covers (O4). A channel's kind is decided by its `type`, never by its name.
+# The two sweep kinds, in the order every printer lists them, each with the channel `type`s it covers (O4).
+# A channel's kind is decided by its `type`, never by its name.
 SWEEP_KINDS = ("company", "board")
-SWEEP_DAYS_KEY = {"company": COMPANY_DAYS, "board": BOARD_DAYS}
 SWEEP_CHANNEL_TYPES = {"company": ("company-site",), "board": ("job-board", "aggregator")}
 
 
@@ -417,76 +332,6 @@ def validate_days(value, key=BOARD_DAYS):
     if not problems and len(set(value)) != len(value):
         problems.append("%s repeats a day: %r" % (key, value))
     return problems
-
-
-def validate_board_days(value):
-    return validate_days(value, BOARD_DAYS)
-
-
-def validate_company_days(value):
-    return validate_days(value, COMPANY_DAYS)
-
-
-def resolve_days(posture, key=BOARD_DAYS):
-    """The validated `company_days` / `board_days` list of a posture dict. A key that is ABSENT or
-    malformed raises `ValueError` naming the problem -- never read as `[]` and never as a default
-    (design §5.1)."""
-    if not isinstance(posture, dict) or key not in posture:
-        raise ValueError("%s is missing" % key)
-    problems = validate_days(posture[key], key)
-    if problems:
-        raise ValueError("; ".join(problems))
-    return list(posture[key])
-
-
-def resolve_board_days(posture):
-    return resolve_days(posture, BOARD_DAYS)
-
-
-def resolve_company_days(posture):
-    return resolve_days(posture, COMPANY_DAYS)
-
-
-# ── the career-page split (dev #785 / public #167, jobsearch 0.81.0; design-sourcing-schedule.md §3) ──
-# `search.postures.<name>.company_split` -- a JSON boolean, beside `company_days`. When `true` and
-# `company_days` names two or more days, each `company-site` channel is offered on ONE of those days
-# (`posture.split_day`, computed from the channel id, never stored); `false` is the repeat behaviour of
-# 0.78.0-0.80.0 (every due career page is offered on every company day). Posture-relative like
-# `company_days`: in neither `READER_KEYS` nor `_METADATA`, because `profile.py --options` and
-# `doctor.py` iterate those against the config ROOT, where this key does not live (`describe()` has no
-# root-level default to print for a per-posture boolean). Not seeded: `SEARCH_POSTURES_DEFAULT` is
-# unchanged. Setter: `posture.py --set-company-split on|off` (validated, atomic), never a hand edit.
-#
-# ⭐ AN ABSENT KEY READS AS `false` (owner decision, 2026-11-03), the ONE exception to this file's rule
-# that a missing posture key refuses: absence restores the pre-0.81.0 behaviour exactly, so it is not a
-# schedule the owner did not choose, and the alternative (a migration writing `false` into every
-# posture) buys no behaviour. A key that is PRESENT but is not a JSON boolean is unreadable and refuses,
-# never "no split": `"true"`, `1`, `null`, `"on"` are all refused.
-COMPANY_SPLIT = "company_split"
-
-
-def validate_company_split(value):
-    """Problems with a posture's `company_split` (`[]` when valid): a JSON boolean and nothing else.
-    `isinstance(value, bool)` is the test, so `1`, `0`, `"true"`, `"on"` and `None` are refused with
-    the two legal values named, never coerced."""
-    if not isinstance(value, bool):
-        return ["%s is %r -- not a JSON boolean (true or false)" % (COMPANY_SPLIT, value)]
-    return []
-
-
-def resolve_company_split(posture):
-    """The posture's `company_split` as a `bool`. ABSENT reads `False` (see above); a present value
-    that is not a boolean raises `ValueError` naming it. Presence is tested by MEMBERSHIP
-    (`COMPANY_SPLIT in posture`), never `posture.get(...)`: `.get` returns `None` for both an absent
-    key and a stored `null`, and only the first may read as `false`."""
-    if not isinstance(posture, dict):
-        raise ValueError("%s is unreadable: the posture is not an object" % COMPANY_SPLIT)
-    if COMPANY_SPLIT not in posture:
-        return False
-    problems = validate_company_split(posture[COMPANY_SPLIT])
-    if problems:
-        raise ValueError("; ".join(problems))
-    return posture[COMPANY_SPLIT]
 
 
 # ── dispatch_packet.py's per-section character caps (design-script-first.md §3.2, #77) ──────────────
@@ -534,8 +379,7 @@ def packet_section_cap(cfg, section):
 # public #107 part 2) ── a NON-SENDABLE free-text body (an ask, a role decision's memo) over this
 # many words renders as its clause + word count + store locator, never the full text; a
 # SENDABLE draft body is the one exception and is never collapsed regardless of length (public
-# #46's own ruling). Root-level, in READER_KEYS — unlike LINKEDIN_RUNS_PER_DAY above this is not
-# scoped to a posture, so profile.py --options / doctor.py's CONFIG CURRENCY read it the
+# #46's own ruling). Root-level, in READER_KEYS, so profile.py --options / doctor.py's CONFIG CURRENCY read it the
 # ordinary way (`describe(cfg, key)` against the config.json root).
 DASHBOARD_BODY_COLLAPSE_WORDS = "dashboard.body_collapse_words"
 DASHBOARD_BODY_COLLAPSE_WORDS_DEFAULT = 120
@@ -575,7 +419,8 @@ _METADATA[MAIL_CONNECTOR] = (
     MAIL_CONNECTOR_DEFAULT, "enum", MAIL_CONNECTOR_VALUES,
     "which mail connector jobsearch uses — gmail-multi (the standalone connector plugin, also "
     "what the sweeps read), claude-gmail (the claude.ai Gmail connector), claude-m365 (the claude.ai "
-    "Microsoft 365 connector, work or school accounts only), claude-fastmail or claude-superhuman; "
+    "Microsoft 365 connector: work or school accounts, and personal Outlook on Free, Pro, Max and Ultra "
+    "plans, not on Team or Enterprise), claude-fastmail or claude-superhuman; "
     "the unselected ones are denied at the tool layer (guard_mail_scope.py) (dev #161, dev #799)")
 
 
@@ -595,7 +440,7 @@ def resolve_mail_connector(cfg):
 
 # ── sourcing-screen (jobsearch 0.67.0; design-sourcing-screen.md §3.8, R1, R3) ───────────────
 # dev #713/#714/#715/#716 (public #145/#144/#143/#142). Five SCALAR keys join the registry, and
-# two NESTED tables are registered as named constants beside `SEARCH_POSTURES` (group finding 3:
+# two NESTED tables are registered as named constants beside `SEEDABLE_DEFAULTS` (group finding 3:
 # a nested table is deliberately kept out of READER_KEYS, which prints one adjustable value per
 # key; folding a table in would print it twice in doctor.py's CONFIG CURRENCY).
 
@@ -711,7 +556,8 @@ def feeds_enabled(cfg):
 # it REPLACED `search.triage_per_run` ("reads per run"), which `m_0_82_0_role_lifecycle` moves aside.
 #
 # ⚠️ dev #834 (jobsearch 0.86.0, design-network-first.md 3.4 row 10, 3.5): `search.intake_per_run` is RETIRED IN THE READER and UNREGISTERED.
-# Intake is counted in companies now (`search.company_intake_per_run`, below); `m_0_86_0_network_first` LEAVES the old key in the profile, byte
+# Intake is counted in companies now (`search.company_intake_per_run`, below, retired in 0.97.0);  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+# `m_0_86_0_network_first` LEAVES the old key in the profile, byte
 # for byte, because an older engine on a machine that has not updated still reads it. The two constants stay as NAMES only
 # (`m_0_82_0_role_lifecycle`, history, pins its default to `SEARCH_INTAKE_PER_RUN_DEFAULT`): in neither `READER_KEYS` nor `_METADATA`, so
 # `profile.py --options` and doctor's CONFIG CURRENCY no longer list the key, and `describe()` refuses it like the two triage keys.
@@ -784,24 +630,21 @@ _METADATA[SEARCH_POSTING_FETCH] = (
 # absent (NETWORK_FIRST_SEEDED, below), never overwriting a value the owner set; an ABSENT key reads the registered default,
 # which EQUALS the seeded value, so a profile between the migration's pin and its completion behaves identically.
 #
-# `search.company_intake_per_run` -- companies one run ADMITS and finishes (every waiting role of each admitted company
-# together). It replaces `search.intake_per_run` (roles) as the drain's setting; that key is LEFT IN PLACE in the profile
-# for older engines (design 12.1) and is unregistered above. `lifecycle.intake_setting` reads THIS key.
-SEARCH_COMPANY_INTAKE_PER_RUN = "search.company_intake_per_run"
+# `search.company_intake_per_run` -- companies one run ADMITS and finishes (every waiting role of each admitted company      # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+# together). RETIRED in 0.97.0 (dev 1142): `lifecycle.INTAKE_DEFAULT` is the number now, and a pinned profile that carries the key is refused
+# (`scheduling/_cadence_cfg.RETIRED_KEYS`). It stays registered for the frozen `m_0_86_0_network_first`, which seeds it.   # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+# `search.companies_raised_per_run` (0.93.0) went with the company raise and is no longer registered.
+SEARCH_COMPANY_INTAKE_PER_RUN = "search.company_intake_per_run"           # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
 SEARCH_COMPANY_INTAKE_PER_RUN_DEFAULT = 10
-# `search.companies_raised_per_run` -- dev #1021 (0.93.0): companies `record.py raise-companies` newly raises per run (design
-# 3.3). ABSENT it FOLLOWS the intake key (`_FOLLOWS`, read by `describe`/`resolve_int`), as one key set both before 0.93.0.
-SEARCH_COMPANIES_RAISED_PER_RUN = "search.companies_raised_per_run"
-# `network.new_reachouts_per_week` -- the budget that REPLACES the old invariant "no speculative outreach": the network
-# block drafts up to the week's REMAINING budget of first touches to people at target companies, never more. 0 turns new
-# reach-outs off; 0..50, default 5 (owner ruling 4). The week is the ISO week (Monday start) in the profile's zone.
-NETWORK_NEW_REACHOUTS_PER_WEEK = "network.new_reachouts_per_week"
+# `network.new_reachouts_per_week` and `network.followup_business_days` -- RETIRED in 0.97.0 (dev 1133 c): the weekly first-touch budget  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+# and the 3B7 marks went with `reachouts.py --plan` and `--due`, and a pinned profile that carries either key is refused  retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+# (`scheduling/_cadence_cfg.RETIRED_KEYS`). They stay registered ONLY for the frozen `m_0_86_0_network_first`, which seeds them  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+# (`NETWORK_FIRST_SEEDED`); no reader of either is left (`reachouts.budget` and `resolve_followup_days` are deleted).
+NETWORK_NEW_REACHOUTS_PER_WEEK = "network.new_reachouts_per_week"  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
 NETWORK_NEW_REACHOUTS_PER_WEEK_DEFAULT = 5
-# `network.followup_business_days` -- the 3B7 marks (days after a reach-out at which a second contact and a follow-up are
-# due). Two ints 1..30, strictly increasing; data, so a corrected reading of the method is a setting, not a release.
-NETWORK_FOLLOWUP_BUSINESS_DAYS = "network.followup_business_days"
+NETWORK_FOLLOWUP_BUSINESS_DAYS = "network.followup_business_days"  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
 NETWORK_FOLLOWUP_BUSINESS_DAYS_DEFAULT = [3, 7]
-# `network.workdays` -- the ISO weekday numbers (1 = Monday .. 7 = Sunday) that count as business days. A non-empty list of
+# `network.workdays` -- the ISO weekday numbers (1 = Monday .. 7 = Sunday) that count as business days (0.97.0: the owed-reply window and `your_move` read it). A non-empty list of
 # unique ints 1..7. The engine assumes no locale's working week; holidays are not modelled.
 NETWORK_WORKDAYS = "network.workdays"
 NETWORK_WORKDAYS_DEFAULT = [1, 2, 3, 4, 5]
@@ -815,24 +658,21 @@ NETWORK_DRAFT_UNOBSERVED_DAYS_DEFAULT = 14
 ACCESS_WARM_DAYS = "access.warm_days"
 ACCESS_WARM_DAYS_DEFAULT = 180
 
-READER_KEYS = READER_KEYS | frozenset({SEARCH_COMPANY_INTAKE_PER_RUN, SEARCH_COMPANIES_RAISED_PER_RUN, NETWORK_NEW_REACHOUTS_PER_WEEK,
+READER_KEYS = READER_KEYS | frozenset({SEARCH_COMPANY_INTAKE_PER_RUN, NETWORK_NEW_REACHOUTS_PER_WEEK,
                                        NETWORK_FOLLOWUP_BUSINESS_DAYS, NETWORK_WORKDAYS,
                                        NETWORK_REACHOUT_MAX_WORDS, NETWORK_DRAFT_UNOBSERVED_DAYS, ACCESS_WARM_DAYS})
 
 _METADATA[SEARCH_COMPANY_INTAKE_PER_RUN] = (
     SEARCH_COMPANY_INTAKE_PER_RUN_DEFAULT, "int", (1, 100),
     "target companies one run admits and finishes (every waiting role of each admitted company together) (dev #834)")
-_METADATA[SEARCH_COMPANIES_RAISED_PER_RUN] = (
-    SEARCH_COMPANY_INTAKE_PER_RUN_DEFAULT, "int", (1, 100),
-    "new companies a run raises for you to look into; absent, the same as search.company_intake_per_run (dev #1021)")
-_FOLLOWS = {SEARCH_COMPANIES_RAISED_PER_RUN: SEARCH_COMPANY_INTAKE_PER_RUN}     # absent, the key reads the other key's value
+_FOLLOWS = {}                       # a key that, absent, reads another key's value (none since 0.97.0: `search.companies_raised_per_run` went)
 _METADATA[NETWORK_NEW_REACHOUTS_PER_WEEK] = (
     NETWORK_NEW_REACHOUTS_PER_WEEK_DEFAULT, "int", (0, 50),
-    "new reach-outs the daily run may draft in an ISO week (first touches to people you have not contacted, and from 0.91.0 "
-    "a side-door ask; a BUILD line holds a slot); an open draft counts until sent, deleted or past draft_unobserved_days; 0 turns them off")
+    "RETIRED in 0.97.0 (the weekly first-touch budget is gone; a draft comes only from an inbound message, the monthly recruiter "
+    "batch or a pursued role's letter): registered only for the frozen 0.86.0 migration that seeds it")
 _METADATA[NETWORK_FOLLOWUP_BUSINESS_DAYS] = (
     NETWORK_FOLLOWUP_BUSINESS_DAYS_DEFAULT, "list", ("two whole numbers 1-30, increasing",),
-    "business days after a reach-out at which a second contact and then a follow-up are due (3B7: 3 and 7) (dev #834)")
+    "RETIRED in 0.97.0 (the 3B7 follow-up timetable is gone): registered only for the frozen 0.86.0 migration that seeds it")
 _METADATA[NETWORK_WORKDAYS] = (
     NETWORK_WORKDAYS_DEFAULT, "list", ("weekday numbers 1 (Monday) to 7 (Sunday), unique",),
     "which weekdays count as business days for the follow-up timing; holidays are not modelled (dev #834)")
@@ -852,29 +692,14 @@ READER_KEYS = READER_KEYS | _rk.READER_KEYS
 # What `migrate.m_0_86_0_network_first` seeds where absent: (section, key, default). One place, so the migration and the
 # registry cannot name two different sets. `search.intake_per_run` is NOT here: it is left exactly as it is.
 NETWORK_FIRST_SEEDED = (
-    ("search", "company_intake_per_run", SEARCH_COMPANY_INTAKE_PER_RUN_DEFAULT),
-    ("network", "new_reachouts_per_week", NETWORK_NEW_REACHOUTS_PER_WEEK_DEFAULT),
-    ("network", "followup_business_days", NETWORK_FOLLOWUP_BUSINESS_DAYS_DEFAULT),
+    ("search", "company_intake_per_run", SEARCH_COMPANY_INTAKE_PER_RUN_DEFAULT),     # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+    ("network", "new_reachouts_per_week", NETWORK_NEW_REACHOUTS_PER_WEEK_DEFAULT),  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
+    ("network", "followup_business_days", NETWORK_FOLLOWUP_BUSINESS_DAYS_DEFAULT),  # retired-terms: ok: registered only for the frozen m_0_86_0_network_first
     ("network", "workdays", NETWORK_WORKDAYS_DEFAULT),
     ("network", "reachout_max_words", NETWORK_REACHOUT_MAX_WORDS_DEFAULT),
     ("network", "draft_unobserved_days", NETWORK_DRAFT_UNOBSERVED_DAYS_DEFAULT),
     ("access", "warm_days", ACCESS_WARM_DAYS_DEFAULT),
 )
-
-
-def resolve_followup_days(cfg):
-    """`(first, second)` of `network.followup_business_days`: the configured pair when it is two ints 1..30 strictly
-    increasing, the registered default when the key is absent. Anything else raises `ValueError` naming the key: a typo
-    that silently fell back would read as a timing the candidate never chose."""
-    value, _prov = describe(cfg, NETWORK_FOLLOWUP_BUSINESS_DAYS)
-    ok = (isinstance(value, list) and len(value) == 2
-          and all(isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 30 for v in value)
-          and value[0] < value[1])
-    if not ok:
-        raise ValueError("config.json %s is %r -- not two whole numbers 1-30 in increasing order. Set one, or remove "
-                         "the key to get the default (%s)." % (NETWORK_FOLLOWUP_BUSINESS_DAYS, value,
-                                                              NETWORK_FOLLOWUP_BUSINESS_DAYS_DEFAULT))
-    return (value[0], value[1])
 
 
 def resolve_workdays(cfg):
@@ -1234,7 +1059,7 @@ def validate_likely_pass_signals(signals):
 
 
 def seed_default(dotted_key):
-    """The registered default `doctor.py --fix` seeds for `dotted_key` (e.g. "search.posture")
+    """The registered default `doctor.py --fix` seeds for `dotted_key` (e.g. "cadence")
     when a profile's `config.json` is missing it entirely. Raises `KeyError` for anything
     `SEEDABLE_DEFAULTS` does not know — the same discipline `describe()`/`metadata()` already
     apply to `READER_KEYS`: never guess over an unregistered key, and never let "cannot fix

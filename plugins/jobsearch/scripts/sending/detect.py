@@ -32,7 +32,7 @@ no backend.
 
 THE SENT WRITE (design 9.1). One run-lock hold (`recording.store_files.take_lock`, wait `RUN_LOCK_WAIT_S`) with the outbox lock
 nested once inside it, both taken AFTER every mailbox call: the `touches` row (status sent, `date` = the sent message's own
-`Date:` day, so `reachouts.py --due` anchors 3B7 on the real send), the outbound `messages` row (the sent body), the drafts.md
+`Date:` day, so `reachouts.py --waiting` ages the ask from the real send), the outbound `messages` row (the sent body), the drafts.md
 entry's `**Status:**` line (`sent <date>`), and the outbox row (state sent, `date`, `touch_id`, text cleared). The validator runs
 before and after; a new problem restores all four byte-for-byte. The BUILD fields of the brief ledger row `draft_ref` names
 (`BUILD_FIELDS`, R2 N10) are copied onto the touch when the caller supplies that row (`ledger_lookup`).
@@ -328,7 +328,7 @@ def _touch(row, cand, touches, msgs, person, opp_id, ledger_row, message_id):
     t = {"id": mint_touch_id(pid, touches), "person_id": pid, "opp_id": opp_id, "channel_id": None,
          "object_person_id": None, "object_company_id": None, "status": "sent", "date": _day(cand.sent_at),
          "medium": row["medium"], "to": person.get("name") or pid, "outcome": "awaiting",
-         "touch_type": "reply" if row.get("reply_uid") else ("unknown" if earlier else "first-touch"),   # B4c: never 3B7's anchor
+         "touch_type": "reply" if row.get("reply_uid") else ("unknown" if earlier else "first-touch"),   # B4c: a reply is never an ask awaiting one
          "recipient_role": "unknown", "address_status": "unknown",
          "delivery": "unknown", "message_ref": message_id}
     for f in BUILD_FIELDS:

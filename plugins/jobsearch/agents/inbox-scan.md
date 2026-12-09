@@ -72,6 +72,13 @@ it against the run; without `--run` nothing is recorded. Do not count, resolve o
 `UNMATCHED STATUS MAIL` line is that script's finding, never a miss of yours. A message from a person at the
 employer is still yours to report.
 
+**Human mail is STORED by a script too (dev 1135).** `~/.claude/jobsearch/run people_mail.py` classifies every message
+(receipt, alert, meeting, human, other), stores the human ones it can join to a person and a role, and prints one line per
+mailbox: `swept ok` (an IMAP window it read), `swept ok (connector bundle, completeness as fetched)` (a connector: the
+window is the bundle that was fetched) or `NOT SWEPT (<reason>)`. Report the line as printed. A mailbox that says `NOT SWEPT`
+is not a zero, and a connector's `swept ok` is not a claim that the mailbox was read to its start. A human message it could
+not join is named in its output, never stored.
+
 ## CONTEXT BUDGET — READ THIS FIRST
 
 **READS:**

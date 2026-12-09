@@ -79,7 +79,8 @@ def decide_mutation(args, rec, new_verdict, _ym, _profile_mod):
         print("⛔ REFUSED — --why-kind must be one of %s"
               % ", ".join(sorted(_validator_module().DECISION_REASON_KINDS)))
         return 1
-    decision_obj = {"on": datetime.date.today().isoformat(), "suggested": suggested,
+    today = getattr(args, "today_arg", None) or datetime.date.today().isoformat()
+    decision_obj = {"on": today, "suggested": suggested,
                     "reason_kind": args.why_kind, "reason": args.why}
     desc = "decide verdict=%s (engine suggested %s)" % (new_verdict, suggested)
 
@@ -106,7 +107,7 @@ def decide_mutation(args, rec, new_verdict, _ym, _profile_mod):
             back = r.pop("passed_from")
             r["status"], r["stage"] = back.get("status"), back.get("stage")
     if new_verdict == "pursue":
-        today, no_target = datetime.date.today().isoformat(), bool(getattr(args, "no_target", False))
+        no_target = bool(getattr(args, "no_target", False))
         return two_stores.PairMutation(desc, apply, lambda companies, opps, channels: pursue_target(
             companies, opps, channels, rec.get("id"), today, _ym, no_target))
     if new_verdict == "pass":
@@ -152,12 +153,15 @@ def application_status_mutation(args, rec):
 
 
 def networking_closed_check(args):
-    """`networking-closed <opp_id> [--i-checked D]`: the argument checks, made before anything is imported (moved
+    """`networking-closed <opp_id> [--i-checked D | --undo]`: the argument checks, made before anything is imported (moved
     out of record.py main). Returns the exit code of a refusal it has printed, else None."""
     # §3b/§15.1 — refuses on UNVERIFIED silence unless the owner says they looked personally.
     if len(args.rest) != 0:
-        print("usage: networking-closed <opp_id> [--i-checked <date>]")
+        print("usage: networking-closed <opp_id> [--i-checked <date> | --undo]")
         return 2
+    if args.undo and args.i_checked is not None:
+        print("⛔ REFUSED — --undo takes no --i-checked: it removes the closing, it does not date one")
+        return 1
     if args.i_checked is not None and not re.match(r"^\d{4}-\d{2}-\d{2}$", args.i_checked):
         print("⛔ REFUSED — --i-checked must be an ISO date (YYYY-MM-DD)")
         return 1
@@ -166,6 +170,8 @@ def networking_closed_check(args):
 def networking_closed_mutation(args, _ym):
     """networking-closed: refused on UNVERIFIED silence unless `--i-checked` (moved out of record.py main). `_ym` is
     record.py's `your_move`. Returns a Mutation, or the exit code of a refusal it has printed."""
+    if args.undo:
+        return _networking_reopen(args)
     today = datetime.date.today().isoformat()
     conv_axis, _newest = _ym.opportunity_conversation_axis(_paths.ROOT, args.rid, today=today)
     if conv_axis == "silence-unverified" and not args.i_checked:
@@ -180,3 +186,13 @@ def networking_closed_mutation(args, _ym):
     def apply(r):
         r["networking_closed_on"] = closed_on
     return Mutation(desc, apply)
+
+
+def _networking_reopen(args):
+    """`networking-closed <opp_id> --undo` (dev 1135 (B)): remove `networking_closed_on`. It never re-stamps: before 0.97.0 the flag was accepted and
+    the verb wrote today's date again. A row that is not closed is refused (`not closed: <opp>`), so a second `--undo` does nothing, loudly."""
+    def apply(r):
+        if not r.get("networking_closed_on"):
+            raise KeyError("not closed: %s" % r.get("id"))
+        del r["networking_closed_on"]
+    return Mutation("networking-closed undone: the opportunity is open to networking again", apply)

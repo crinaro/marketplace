@@ -77,7 +77,8 @@ EXIT_REFUSED_SCRIPT = EXIT_USAGE    # a result that did not come from the shippe
 MAX_SEARCHES = 20                   # results pages (one a search) in one pass (design 19.5; the owner's limit, held in code whatever the plan says)
 PAGE_KINDS = ("posting", "reply", "panel", "people")       # `panel`: 0.96.0, dev 1124; `people`: a contact-path lookup page, 0.96.1, dev 1128
 UNSUPPORTED_KIND = ("page-warning: --kind %r is not supported: the kinds are %s. Nothing was recorded, and this is NOT a LinkedIn warning. Judge a people search, a company page or "
-                    "People tab, a profile or the feed a contact-path lookup starts from with --kind people (the reply script); a reply-pass page with --kind reply.")
+                    "People tab, a profile, the feed or the posting page (its \"Meet the hiring team\" block) a contact-path lookup starts from with --kind people (the reply script); "
+                    "a reply-pass page with --kind reply.")
 WRONG_KIND = ("page-warning: this page (%s) is a %s page, not a %s page. Nothing was recorded or counted, and this is NOT a LinkedIn warning: judge it again with the same result "
               "and --kind %s.")
 STOP_TAIL = ("The pass ends here: open no other LinkedIn page in this run, do not retry or reopen this page, do not wait on it, do not sign in, do not answer it. "

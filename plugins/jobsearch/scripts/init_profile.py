@@ -24,12 +24,12 @@ deliberately absent: if a file exists, this says so and stops.
 Usage:
     python3 scripts/init_profile.py --check          # what exists, what is missing
     python3 scripts/init_profile.py --scaffold       # create what is missing
-    python3 scripts/init_profile.py --scaffold --posture full
 
 Python 3.9+, stdlib only.
 """
 
 import argparse
+import copy
 import json
 import os
 import sys
@@ -37,6 +37,7 @@ import sys
 import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
+from scheduling._cadence_cfg import SEED as _SEED
 
 ROOT = _profile_root()
 DATA = os.path.join(ROOT, "data")
@@ -96,87 +97,11 @@ USER_SKELETON = {
 
 CONFIG_SKELETON = {
     "_comment": "HOW THE SEARCH BEHAVES. Tune this; do not edit the engine.",
-    "search": {
-            "posture": "economy",
-            "_posture_note": "WHICH TIER YOUR BUDGET SUPPORTS. Pick a name from `postures` below, or add your own - the engine reads the knobs, not the name. Cost scales with runs_per_day x max_agents_per_run; deterministic sweeps are free at any tier. See docs/adr-008-economy-tier.md.",
-            "postures": {
-                    "minimal": {
-                            "runs_per_day": 1,
-                            "cron": "0 8 * * *",
-                            "max_agents_per_run": 0,
-                            "max_drafts_per_run": 0,
-                            "unattended": [
-                                    "sweeps"
-                            ],
-                            "company_days": [],
-                            "board_days": [],
-                            "_for": "The lowest tier, or a quiet week. Deterministic sweeps only: mailbox digests, calendar artifacts, silence detection, gates, dashboard. No sweep agents. Everything expensive is on demand, except research of a role the screen kept, which no posture gates."
-                    },
-                    "economy": {
-                            "runs_per_day": 2,
-                            "cron": "0 8,15 * * *",
-                            "max_agents_per_run": 1,
-                            "max_drafts_per_run": 0,
-                            "unattended": [
-                                    "sweeps",
-                                    "linkedin",
-                                    "board"
-                            ],
-                            "company_days": [
-                                    "mon"
-                            ],
-                            "board_days": [
-                                    "tue"
-                            ],
-                            "_for": "DEFAULT FOR NEW INSTALLS. Adds the LinkedIn sweep, which is where the outreach funnel lives, at one agent per run. Career pages Monday, job boards Tuesday. A reply can wait ~8h."
-                    },
-                    "standard": {
-                            "runs_per_day": 3,
-                            "cron": "0 8,12,16 * * *",
-                            "max_agents_per_run": 2,
-                            "max_drafts_per_run": 0,
-                            "unattended": [
-                                    "sweeps",
-                                    "linkedin",
-                                    "research",
-                                    "board"
-                            ],
-                            "company_days": [
-                                    "mon",
-                                    "wed"
-                            ],
-                            "board_days": [
-                                    "tue",
-                                    "thu"
-                            ],
-                            "_for": "Economy at two agents per run, with career pages Mon+Wed and job boards Tue+Thu. Suits an active search on a mid tier."
-                    },
-                    "full": {
-                            "runs_per_day": 5,
-                            "cron": "0 7,9,11,13,15 * * *",
-                            "max_agents_per_run": 5,
-                            "max_drafts_per_run": 5,
-                            "unattended": [
-                                    "sweeps",
-                                    "linkedin",
-                                    "research",
-                                    "drafting",
-                                    "board"
-                            ],
-                            "company_days": [
-                                    "mon",
-                                    "wed",
-                                    "fri"
-                            ],
-                            "board_days": [
-                                    "tue",
-                                    "thu",
-                                    "sat"
-                            ],
-                            "_for": "Everything unattended, including auto-drafting replies. Assumes real token headroom; this is what the original installation runs."
-                    }
-            }
-    },
+    # jobsearch 0.97.0: the postures are retired; how often a run looks is `cadence` (below). `search` holds only what a person sets.
+    "search": {},
+    # jobsearch 0.97.0 (design-jobsearch-0.97.0.md 4.1): the two cadences; the values are `scheduling/_cadence_cfg.SEED`, which `doctor.py --fix` seeds too.
+    "cadence": copy.deepcopy(_SEED["cadence"]),
+    "recruiters": copy.deepcopy(_SEED["recruiters"]),
     "sync": {
         "mode": "local-only",
         "_mode_note": "adr-012: the profile is always a git repository; this declares whether "
@@ -382,8 +307,6 @@ def main():
     ap = argparse.ArgumentParser(description="Scaffold a new job-search profile.")
     ap.add_argument("--check", action="store_true", help="Report what exists; change nothing.")
     ap.add_argument("--scaffold", action="store_true", help="Create only what is missing.")
-    ap.add_argument("--posture", choices=("economy", "full"), default="economy",
-                    help="economy (default) suits the lowest subscription tier; see ADR-008.")
     args = ap.parse_args()
 
     present, missing = report()
@@ -417,7 +340,6 @@ def main():
             created.append("data/" + s)
 
     cfg = dict(CONFIG_SKELETON)
-    cfg["search"]["posture"] = args.posture
 
     # dev #774 (D1, R1): a profile BORN here gets the owner's default sources, once. Only when this run created BOTH the
     # channels store and config.json: re-running --scaffold on an existing profile (to fill in a newer store) must never
@@ -500,7 +422,7 @@ def main():
                 print("  ⚠️ initial commit failed (%s) — migrate.py will retry it."
                       % (c.stderr.strip() or "unknown")[:120])
 
-    print("SCAFFOLD COMPLETE — posture: %s" % args.posture)
+    print("SCAFFOLD COMPLETE")
     print("=" * 74)
     for c in created:
         print("  created  %s" % c)

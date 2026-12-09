@@ -475,6 +475,29 @@ def check_proposal_row(r, label, problems, opp_by_id, ids_seen):
             problems.append("%s: doc_ref %s -- %r" % (label, why, r["doc_ref"]))
 
 
+def check_person_suggestion(r, label, problems):
+    """dev #1143 (Q4; jobsearch 0.97.0, design 14.1): a `kind: suggestion` ask with `suggest: "person"` is the question `people_mail.py` raises about a stranger whose job
+    mail it stored cold: add them as a contact, or ignore. It is ACCEPTED (this module refused it before: a suggestion with no `suggests` was a malformed one, and
+    `record.py person add --email` was printed as the remedy; that verb does not exist and the ask replaces the remedy). Its own shape, never the stores it points at:
+
+      suggest          the literal `person`
+      message_id       the stored cold message the question is about (a non-empty string; whether it resolves is not checked, for the reason `check_suggestion_ask` gives)
+      sender_address   the sender's address, lowercased, with one `@`
+      sender_name      the sender's display name, or null
+      suggests         absent: nothing here is a write to `confirm` (`record.py confirm` refuses it: it "carries no `suggests`"; the person's word is `/jobsearch:reply message:<id>`)"""
+    if r.get("suggest") != "person":
+        problems.append("%s: `suggest` is %r; the one value it takes is 'person' (a new-contact question)" % (label, r.get("suggest")))
+    if r.get("suggests") is not None:
+        problems.append("%s: a new-contact question (`suggest: person`) carries no `suggests`: nothing in it is a write to confirm" % label)
+    mid, addr, name = r.get("message_id"), r.get("sender_address"), r.get("sender_name")
+    if not (isinstance(mid, str) and mid.strip()):
+        problems.append("%s: a new-contact question names the cold message it is about in `message_id`" % label)
+    if not (isinstance(addr, str) and addr.count("@") == 1 and addr == addr.strip().lower() and not addr.startswith("@") and not addr.endswith("@")):
+        problems.append("%s: `sender_address` must be one lowercased address, got %r" % (label, addr))
+    if name is not None and not (isinstance(name, str) and name.strip()):
+        problems.append("%s: `sender_name` must be a non-empty string or null -- %r" % (label, name))
+
+
 def check_suggestion_ask(r, label, problems, plan_fields):
     """dev #834 (jobsearch 0.86.0, design-network-first.md 8.2): an ask of `kind: suggestion` carries `suggests`, the one write it stands
     for, and nothing has written that row yet. `plan_fields` is the plan model's field list (a plan suggestion's closed key set).
@@ -493,8 +516,12 @@ def check_suggestion_ask(r, label, problems, plan_fields):
     question sat open, and would leave the whole profile reading invalid over a decision nobody has taken."""
     s = r.get("suggests")
     if r.get("kind") != "suggestion":
-        if s is not None:
-            problems.append("%s: `suggests` belongs to `kind: suggestion` asks only (this one is %r)" % (label, r.get("kind")))
+        for key in ("suggests", "suggest"):
+            if r.get(key) is not None:
+                problems.append("%s: `%s` belongs to `kind: suggestion` asks only (this one is %r)" % (label, key, r.get("kind")))
+        return
+    if "suggest" in r:                                    # dev #1143 (Q4): a new-contact question about a stranger's message, which is not a write to confirm
+        check_person_suggestion(r, label, problems)
         return
     if not isinstance(s, dict):
         problems.append("%s: a `kind: suggestion` ask needs `suggests` {store, op, id, fields} -- the write it asks the owner to confirm"

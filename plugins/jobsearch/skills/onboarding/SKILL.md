@@ -146,16 +146,15 @@ with the one writer (`kind` stated, by the candidate):
 or skills does that). If they set it aside, write nothing; the next `/jobsearch:weekly-review attended` asks it. The
 engine never edits their profile: the coverage report only compares what they stated with what they are aiming for.
 
-## 3. Set the budget posture — say the trade-off out loud
+## 3. Show the cadence — say the trade-off out loud
 
 ```bash
-~/.claude/jobsearch/run posture.py
+~/.claude/jobsearch/run cadence.py
 ```
 
-Default is `economy`. **Tell them what each tier costs them in latency**, not just in tokens:
-`minimal` means LinkedIn is never swept unattended; `economy` means a reply may sit hours.
-**They should choose knowing that**, rather than discover it when a recruiter's message sits for a
-day. Moving tiers later is one config edit.
+The default reads messages from people on every weekday at 8:00 and 15:00, polls the LinkedIn job search on Tuesday and Friday and the employer career pages on Monday. **Tell them what that costs them in latency**,
+not just in tokens: a reply may sit until the next message hour, never because a setting withheld it, since reading messages and drafting replies is on in every setting.
+**They should choose knowing that**, rather than discover it when a recruiter's message sits for a day. Changing it later is `/jobsearch:cadence`.
 
 ## 4. Hand over credentials — never take them
 
@@ -206,7 +205,7 @@ routines are what catch a recruiter reply at 9am while they are in a meeting, an
 idea they need to be created.
 
 **Invoke `/jobsearch:setup-routines`.** It creates `search-daily` and `search-strategy-weekly` as
-thin pointers to the plugin's own skills, with the cron taken from the tier they chose in step 3.
+thin pointers to the plugin's own skills, with the cron taken from the message cadence they chose in step 3.
 
 ⚠️ **Never hand-write a scheduled-task prompt.** Pinning run steps into a per-machine file is
 precisely what made an earlier version unmaintainable: a plugin improvement could never reach an
@@ -221,7 +220,7 @@ weeks earlier.
 
 Green means the profile is healthy AND current with the installed plugin. **Tell them this is the
 command to run after any plugin update** — it is the only thing that catches a config that has
-fallen behind the engine, or a schedule that no longer matches the tier they are paying for.
+fallen behind the engine, or a schedule that no longer matches the message cadence they chose.
 
 Then tell them, in one line each, what now happens without them: when the sweeps run, and that
 **nothing is ever sent on their behalf.**

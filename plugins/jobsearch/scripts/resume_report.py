@@ -28,7 +28,7 @@ import sys
 
 import config_keys
 from _root import profile_root
-from presence import bullets, changes, gaps, linkedin, outcomes, posture_cfg, report_text, requirements, titles
+from presence import bullets, changes, gaps, linkedin, outcomes, report_text, requirements, titles
 from presence.union_text import bullets_with_sections, read_union
 from presence import store_rules as presence_rules
 
@@ -142,8 +142,7 @@ def gather(root):
     return {"root": root, "cfg_err": cfg_err, "titles": [] if "titles" in unchecked else tl, "variants": variants,
             "union": None if text is None else [b for b, _s in bullets_with_sections(text)], "opps": opps,
             "opps_err": opps_err, "rows": rows, "apps": apps, "apps_err": apps_err, "presence": prows,
-            "presence_err": prows_err, "silence": silence, "mode": mode,
-            "posture": posture_cfg.read(root)}, unchecked
+            "presence_err": prows_err, "silence": silence, "mode": mode}, unchecked
 
 
 def shown(inp, surface):
@@ -228,7 +227,7 @@ def build(root, surface, attended):
                              "<opp_id> <index> --topic <slug>)" % untopiced if untopiced else None) if q]
     counts = {"variants": len(inp["variants"]), "roles": len({o for o, _q in inp["rows"]}), "rows": len(inp["rows"]),
               "titles": len(inp["titles"])}
-    block, keys = gaps.block(judged, counts, unchecked, questions, inp["posture"], attended)
+    block, keys = gaps.block(judged, counts, unchecked, questions, attended)
     return {"inp": inp, "sections": sections, "unchecked": unchecked, "judged": judged, "gaps_block": block,
             "keys": keys}
 

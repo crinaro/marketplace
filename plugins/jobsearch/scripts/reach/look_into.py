@@ -1,4 +1,5 @@
-"""look_into: the leaf helpers of the "look into this company?" derivation, moved out of `your_move.py` unchanged by
+"""look_into: the leaf helpers `your_move.py` still reads, left from the "look into this company?" derivation (retired in 0.97.0, dev 1142: no company
+approval, so `company_candidates` and `classify_companies` are gone and these helpers serve the rest of `your_move`). Moved out of `your_move.py` unchanged by
 `split_module.py move` (jobsearch 0.94.0, step P0; dev 1055, 1062; docs/design-role-first.md section 13). `your_move.py` keeps every
 name importable.
 

@@ -74,7 +74,7 @@ If the launcher is missing, reinstall it with
 
 
 
-Model **Sonnet** · schedule from `~/.claude/jobsearch/run posture.py --cron` (never retyped here — this line said 07:00–16:00 while the generator emitted 07,09,11,13,15) · working folder = this repo.
+Model **Sonnet** · schedule from `~/.claude/jobsearch/run cadence.py --cron` (never retyped here — this line said 07:00–16:00 while the generator emitted 07,09,11,13,15) · working folder = this repo.
 
 **The `search-daily` task launches from the PROFILE ROOT, the directory the attended coordinator runs
 from (owner direction, 2026-11-02; dev #776).** That is the supported setup: the scheduled session then
@@ -95,12 +95,11 @@ All state lives in this repo. Be token-frugal.
 2. **REFERENCE STEPS BY NAME, NEVER BY NUMBER.** A numeric cross-reference goes stale the first
    time anything is renumbered, which already sent one "still do step N" pointing at the wrong step.
 3. **USE A SINCE-LAST-RUN WINDOW** (check `log.md` for the last timestamp), never a flat 24h
-   lookback — back-to-back runs (`posture.py --cron` sets how many a day) would each re-scan the
+   lookback — back-to-back runs (`cadence.py --cron` sets how many a day) would each re-scan the
    same ground. **A quiet run is the NORMAL outcome at this cadence.** Say so in one line and
    stop. **Do NOT pad it with make-work** — no re-researching settled roles, no padding
-   `data/asks.jsonl` because the summary felt thin. **New reach-outs are drafted only by the network
-   block (§4a), only up to `network.new_reachouts_per_week` (default 5, the ISO week), and never by any
-   other step.** The value of frequency is catching a reply within one run interval, not multiplying
+   `data/asks.jsonl` because the summary felt thin. **Drafts come from events only (§4a): a person
+   wrote, it is the recruiter batch's week, or the candidate completed an application, and no other step drafts.** The value of frequency is catching a reply within one run interval, not multiplying
    the work. A late run (the app was closed) is a "catch-up run"; the window handles the gap.
 
 ---
@@ -210,7 +209,7 @@ pending and is reported, never claimed and left; one pending more than 7 days wi
 expires at `deferred.py --settle` and is queued again by the next Step A.
 
 **⭐ The owed LinkedIn pass is listed, never claimed (dev #481 / public #112).** A failed pass
-queues ONE item (`deferred.py --add-linkedin-pass`, no row while one is pending), and `--claimable`
+queues ONE item (`linkedin_sweep.py` does it, no row while one is pending), and `--claimable`
 prints it as `⇢ LINKEDIN PASS OWED` rather than offering it: §4's pass satisfies it every run, and
 `linkedin_sweep.py record` closes it once a pass reaches a list. Claiming it would run the pass a
 second time. **A free-text `chrome` item whose work is a LinkedIn reply/inbox/search pass** (rows
@@ -269,7 +268,7 @@ connector with no bundle reaching back far enough). This step writes no sweep co
 the candidate asks to put drafts in their mailbox ("stage 1 and 3", or all of them), run
 `~/.claude/jobsearch/run outbox.py stage <brief id>... --account <address>` (or `stage --all-ready`) and make each printed `CALL`
 exactly as printed, one call per draft, nothing added. Under `ask` an unattended run stages nothing. **`auto`, an opt-in: the run
-stages every ready draft itself, once, after the network block** (§7, "Staging under `auto`"), attended or not. It stages
+stages every ready draft itself, once, after the replies block (§4a)** (§7, "Staging under `auto`"), attended or not. It stages
 only a sendable `email-cold` or `email-reply` draft with a `**Subject:**` line and one quoted body. A reply also needs its
 `**In-reply-to:** <account>:<uid>` line, goes from that mailbox, and stages only under gmail-multi; a reply draft without the line
 is not staged, never staged as a new message. Every refusal names its reason, so report it rather than work around it. gmail-multi cannot delete a draft, so stage only text the candidate has called final. Staging sends
@@ -340,6 +339,12 @@ A script cannot call a connector; the model can. So, before the sweeps below, in
    run over the ingested bundle and each prints its own `Mail coverage (...)` line per account.
    **A `NOT COVERED` line is a gap in the run summary, never a clean zero**, and a window the bundle did not
    reach is not "nothing found".
+5. **Human mail** (`people_mail.py`, dev 1135) classifies every message of the same window and stores the human
+   ones it can join to a person and a role. It prints one line per mailbox: `swept ok` (an IMAP window it read),
+   `swept ok (connector bundle, completeness as fetched)` (a connector, where the window is what was fetched) or
+   `NOT SWEPT (<reason>)`. Quote the line as printed. `NOT SWEPT` is a gap in the summary, never a zero. An
+   unreachable personal Outlook mailbox names both causes (the connector is not connected for it, or the plan is
+   Team or Enterprise, where personal accounts cannot connect), and which one applies is the owner's to answer.
 
 **Nothing here waits on a prompt.** This skill runs unattended on the scheduled cadence with nobody
 present. If a connector call is denied, asks for permission or does not return, the fetch did not happen:
@@ -436,23 +441,38 @@ and — swept FIRST per the hard rule — meeting artifacts. **It is NOT trusted
 
 ## 4. LINKEDIN — delegate to `linkedin-runner`
 
-**⭐ CHECK THE BUDGET BEFORE DISPATCHING (dev #292 — this is its first skill caller; ADR-031
-§17 named the gap: no skill consulted `posture.may()`):**
+**⭐ ASK THE MESSAGE CADENCE BEFORE DISPATCHING (dev #292):**
 
 ```bash
-~/.claude/jobsearch/run posture.py --may linkedin --run <id>
+~/.claude/jobsearch/run cadence.py --may linkedin-messages --run <id>
 ```
 
-A LinkedIn pass is unattended browser work like any other spend this posture gates — **exit
-non-zero means this posture does not permit it unattended; skip the dispatch, say so in the
-summary, and do not improvise a lighter-weight substitute.** `--run <id>` is not optional here:
-it is what lets `posture.py` record a `REFUSED` verdict as a `pass … phase refused` row (#87) —
-omit it and the refusal is only a line in this run's transcript, gone the moment the session
-ends.
+A LinkedIn pass is unattended browser work, and `cadence.messages.linkedin` says whether a SCHEDULED run does it at all (default on; `off` is kept from a 0.96 setting that
+refused automated LinkedIn access) — **exit non-zero means scheduled runs do not read LinkedIn; skip the dispatch, print the line it printed (`LINKEDIN MESSAGES NOT READ:
+off-by-setting ...`) in the summary, and do not improvise a lighter-weight substitute.** An attended run is always allowed. Nothing is journaled by this call; the line in the
+summary is the record.
+
+**⭐⭐ THE MESSAGE CHECK COMES FIRST, BY SCRIPT, IN THE SESSION (jobsearch 0.97.0, decision 1; design 3.10).** LinkedIn messages are read on every surface a run can reach, and the check is a verb, not an
+agent's judgement. Once `cadence.py --may linkedin-messages` exits 0 (an attended run always may; `--attended` goes with the call):
+
+1. **Pick the browser by the rungs, with `attended` from the run brief** (`route.py --next --step linkedin-surface --attended <the brief's value> --run <id>`; `browser_fallback/rungs`). An UNATTENDED run never uses the extension. With neither the pane nor an
+   allowed extension tool, pass `--no-browser` below: the row records `ext: unattended-unprobed` and the notification-email fallback speaks.
+2. Record the pane line as today (`pane_probe.pane_state`), open `https://www.linkedin.com/messaging/`, take `get_page_text` (in hidden mode too: lists are read by text), write the text to a scratch file
+   and run, with the pane line passed as given (`--pane-line displayed|hidden|unknown|not-pane`; it is recorded and decides nothing):
+   ```bash
+   ~/.claude/jobsearch/run linkedin_sweep.py inbox --run <id> --page-file <scratch file> --pane-line <state> [--attended]
+   ```
+   If the read tool itself failed, pass `--tool-error "<its error>"` instead of `--page-file`; with no browser at all, `--no-browser`. Never edit, summarise or retype the page text.
+3. **The verb writes the one `pass linkedin scope: messages` row; you write nothing.** Exit 0: it printed one `THREAD <key> from="<name>" at=<date> new` line per thread with a new inbound line, then `MESSAGES
+   threads_new=<n> read=yes`. Exit 2: it printed ONE `LINKEDIN MESSAGES NOT READ: <reason> ...` line (reasons: `no-text`, `linkedin-warning`, `signed-out`, `tool-error`, `no-browser`); say it as
+   printed in the summary, with its mailbox tail ("N LinkedIn notification emails since then name: ...", "... none matched a known pattern" or "no LinkedIn notification email arrived ..."), which is evidence of
+   who may have written and never proof that nobody did. A `linkedin-warning` ends this run's LinkedIn work (no other LinkedIn page). Exit 3: the call was unusable, nothing was written: fix the call.
+4. **Dispatch `linkedin-runner` only when the verb named at least one thread, for at most 10 of them, and name them in its brief** (the runner reads those threads and no other, and stores them through the
+   existing reply-pass write below). A check that named none dispatches nothing for messages.
 
 **⭐⭐ THE ROW IS WRITTEN TWICE, AND ONLY THE SECOND COUNTS (design-script-first.md §2 item 2,
 dev #483 / public #110 part 2).** A permitted pass is not journaled by the gate check above —
-only a refusal is. So, once `posture.py --may linkedin` exits 0:
+only a refusal is. So, once `cadence.py --may linkedin-messages` exits 0:
 
 1. **Write `dispatched` in the same breath as the dispatch itself** — the call immediately
    before invoking `linkedin-runner`, never batched with anything else:
@@ -481,7 +501,7 @@ only a refusal is. So, once `posture.py --may linkedin` exits 0:
    `--reached` and does not consume the day's budget. A pass that never returns at all (the
    agent crashed mid-run, or ended before its own §"What you hand back" step) is a *crashed
    pass*, never papered over with a hand-written `returned` row — `journal.py
-   --passes` names it on its own line (`posture.py --may linkedin` does not).
+   --passes` names it on its own line (`cadence.py --may linkedin-messages` does not).
 
 **⭐⭐ EVERY ROLE A PASS SEES IS ACCOUNTED FOR, BY SCRIPT (dev #692 / public #140, dev #489 /
 public #102).** The JOB SEARCH result is a `ROLES v1` block in the runner's hand-back file, never a
@@ -568,6 +588,9 @@ ends with one `verdict:` line; then record it:
 ~/.claude/jobsearch/run linkedin_sweep.py record --run <id> --file <the hand-back file's path>
 ```
 
+Pass no `--pane-state` here (review 3 item 7): nobody views a scheduled run, and `record` refuses `displayed` from a `daily` run. Only `/jobsearch:linkedin`,
+which a person runs and watches, records the pane as its own session reads it.
+
 Its printed lines are the verdict, and they are the ONLY source for what you write below:
 `ACCEPTED` / `REPLIED` (act on them), `NO CHANGE` (silence, concluded only for a person every list
 covered; it also journals the look as a probe, so a later brief cites it instead of dispatching
@@ -584,8 +607,7 @@ concluded, a `partial-results` gap is filed, and "still pending" is never writte
 
 **`record` closes the owed LinkedIn pass row only when at least one list surface was REACHED.** Job
 search and notifications are not measured by it and do not gate closure; report them as before. A
-refused record does not use up the day's LinkedIn pass, once a day (`posture.py --may linkedin`
-says so). **Read `PARTIAL`:** `run_summary.py` prints the result as the `linkedin sweep:` line
+refused record is not a reached pass. **Read `PARTIAL`:** `run_summary.py` prints the result as the `linkedin sweep:` line
 (`complete`, `PARTIAL (line faults: …)`, `PARTIAL (read from a Browser pane that was not painting: …)`
 or `REFUSED`; a hidden-mode or unknown pane adds a note), and the headline names `PARTIAL: linkedin`;
 quote that line rather than a count of your own. A line `record` drops is a defect in the hand-back
@@ -625,9 +647,7 @@ the JOB SEARCH capability covers both), contact-path lookup for any new appealin
 **If it reports BROWSER UNAVAILABLE or NOT SIGNED IN**, flag it at the top of the summary, tell the candidate to run **`/jobsearch:linkedin`** (a lapsed session is the commonest cause and they must sign in directly), **and QUEUE the work:**
 
 <!-- pass-branch:begin -->
-```bash
-~/.claude/jobsearch/run deferred.py --add-linkedin-pass
-```
+`linkedin_sweep.py record` queues the owed pass itself when the pass failed (no row while one is pending): queue nothing by hand.
 <!-- pass-branch:end -->
 
 The text is built by the script and a pass already owed adds **no second row** (dev #481 / public
@@ -649,7 +669,7 @@ fixed by `/jobsearch:linkedin`, a disconnected extension by the candidate.
 On a profile with the 0.94.0 pin the reply pass above searches nothing: its worklist's `JOBSEARCH` line reads `JOBSEARCH off
 source=linkedin-jobsearch reason=own-dispatch`, and the runner says `JOB SEARCH: not in this pass (its own dispatch)`. The search is dispatched
 by you, once, **after `linkedin-runner` has handed back the reply pass and released the pane lock** (never beside it), and only in a run whose
-§4 gate exited 0 (`posture.py --may linkedin`): a run that gate refused opens no LinkedIn page of any kind, the search included. A profile with no
+§4 gate exited 0 (`cadence.py --may linkedin`, the board's own schedule): a run that gate refused opens no LinkedIn page of any kind, the search included. A profile with no
 0.94.0 pin has no LinkedIn job search at all until its migration has run (its worklist's line reads `JOBSEARCH off source=linkedin-jobsearch reason=migration-pending`, and the runner says
 `JOB SEARCH: not run (waiting on the 0.94.0 migration)`), and the call below answers `no-pin`: say so and go on. Start it as a `search` run of its own, so a reply pass cannot mask it:
 
@@ -662,8 +682,8 @@ by you, once, **after `linkedin-runner` has handed back the reply pass and relea
   one counts: load it through ToolSearch, then declare `yes`); `no` otherwise, and always `no` for a `mcp__remote-devices__Claude_Browser__` tool.
 - **Exit 3 is a refusal, and a complete answer.** The first line reads `SEARCH-PLAN REFUSED reason=<word>: <sentence>` and nothing was written (a `no-browser`
   leaves the note the summary reads). The reasons: `no-pin`, `off`, `linkedin-warning` (a warning stands and the scheduled search is off until the owner turns it
-  on, or LinkedIn warned during this very run), `skipped`, `not-due` (it runs every `search.linkedin_search_every_days` days, 2 by default, counted as ELAPSED hours: 48 hours since the later of the newest search dispatched, crashed or not, and the newest one reached; the line reads
-  `SEARCH-PLAN REFUSED reason=not-due: not due until <date> (every <n> days is <h> hours ELAPSED since the last search was dispatched or reached, due <YYYY-MM-DD HH:MM> UTC; last searched <label>)`), `stopped` (three scheduled
+  on, or LinkedIn warned during this very run), `skipped`, `not-due` (it runs on the `linkedin-jobsearch` entry of `cadence.boards`: due when one of its days has passed since the newest search that REACHED LinkedIn, compared as a calendar date in the profile's timezone; the line reads
+  `SEARCH-PLAN REFUSED reason=not-due: linkedin: not due until <weekday date> (last searched <label>)`, and `off` or no entry reads the same way), `stopped` (three scheduled
   searches in a row came back unreachable), `no-browser`, `no-titles`. None is a failure: do not retry it, queue it or work around it, dispatch nothing, and end
   that run with `~/.claude/jobsearch/run journal.py --run <the search run's id> --end`. The summary says it in its own line, `linkedin job search: NOT RUN
   (<reason>; last <date>)`, which comes from `run_summary.py`, never from you.
@@ -688,7 +708,7 @@ by you, once, **after `linkedin-runner` has handed back the reply pass and relea
 - The person's own command, `/jobsearch:search linkedin attended`, is the attended form: the summary's due line names it when scheduled searching cannot read
   or has stopped, and a warning's line says how to turn scheduled searching back on. Never run either from here.
 
-**COMPANY FEEDS: EVERY DAY, UNDER EVERY POSTURE, BEFORE THE BOARD PASS (dev #751; jobsearch 0.72.0).**
+**COMPANY FEEDS: EVERY DAY, IN EVERY SETTING, BEFORE THE BOARD PASS (dev #751; jobsearch 0.72.0).**
 A tracked company whose own URLs name a Greenhouse, Lever, Ashby or Workday board carries `companies[].ats`, and
 its public job list is read by a script, not a browser turn:
 
@@ -736,7 +756,7 @@ Run it in the read phase, unlocked: its own `record.py` calls take the lock they
   `record.py ats`, and every unlinked company-site channel.
 - **Quote the `feeds:` line** from `run_summary.py` in the summary (§13).
 
-**POSTING CHECK, STEP A: EVERY RUN, UNDER EVERY POSTURE, RIGHT AFTER THE FEED POLL (dev #776, public #166).**
+**POSTING CHECK, STEP A: EVERY RUN, IN EVERY SETTING, RIGHT AFTER THE FEED POLL (dev #776, public #166).**
 A role the candidate is deciding on or pursuing must still be open on the employer's own posting. This is
 the zero-token half of the re-check, as its own Bash call with its own timeout (never sharing the feed
 poll's):
@@ -759,7 +779,7 @@ as a `posting-check` item for Step B.
   candidate as `NOT CHECKED since <date>`, never as live.
 - Run it in the read phase, unlocked: each `record.py posting` call takes the lock itself.
 
-**EMPLOYER-FEED PROPOSALS: EVERY RUN, UNDER EVERY POSTURE (jobsearch 0.78.0, dev #770).** Companies you track that
+**EMPLOYER-FEED PROPOSALS: EVERY RUN, IN EVERY SETTING (jobsearch 0.78.0, dev #770).** Companies you track that
 have no job-board feed yet are looked for in a session the candidate is present for, never here. This run only
 keeps the one ask honest: it opens the single "proposals wait for you" ask when proposals are waiting, and resolves
 it when none are left. It reads files only (no network, no model turn), so run it in the read phase, unlocked:
@@ -772,22 +792,21 @@ Never add `--attended` or `--supersede` here: those belong to `/jobsearch:sourci
 always for this call; a line it cannot vouch for reads `NOT CHECKED` or `LEFT OPEN`, never "nothing waiting".
 **Quote its `finder:` line** in the summary (§13), beside the `feeds:` line.
 
-**Board sweep (on its posture's scheduled days; jobsearch 0.78.0, dev #770-4, owner ruling O4):** two
-schedules, one call. Employer career pages (`company-site`) run on the posture's `company_days`, job boards
-and aggregators on its `board_days`; ask the script, never the calendar and never `log.md`:
+**Board sweep (on each board's own schedule, `cadence.boards`; jobsearch 0.97.0, dev #770-4, owner ruling O4):** one call. Employer career pages (`company-site`) run on
+the `company-pages` entry, each job board or aggregator on its own; a board is due when one of its days has passed since its last poll that reached it. Ask the script, never the
+calendar and never `log.md` (`cadence.py schedule --list` shows every board, and a `NOT SCHEDULED` line for one nobody polls):
 `~/.claude/jobsearch/run channels_due.py --board-decision --run <id>` (add `--attended` only on the
 explicit attended form). **The non-LinkedIn sourcing pass runs only when it exits 0, as a loop of bounded batches
 (jobsearch 0.84.0, dev #830 / public #180, below), never as one dispatch of the whole worklist** — only the due kind's
 channels (`BOARD DISPATCH yes company`, `yes board`, or `yes company,board` says which), each reached by its
-configured route. With `company_split` on, the call offers each career page only on its own split day, so the
+configured route. With `split` on for `company-pages`, the call offers each career page only on its own split day, so the
 worklist is already today's share. Never choose channels by weekday yourself.
 Never add a channel of the kind that is not due. The call has
 already written the dispatch as a script row, one per due kind (dev #692 / public #140, R3), so do not
 write it again; the missing-ROLES check keys on that row, never on a folded `dispatch` row. On exit 1 print
-its `BOARD DISPATCH no ...` line in the summary and dispatch nothing: the posture does not permit a board
-sweep unattended today (`minimal`, or not a scheduled day for either kind), or no due channel has a route
+its `BOARD DISPATCH no ...` line in the summary and dispatch nothing: no board's schedule is due today, or no due channel has a route
 this machine can run (the day stays open for a run that can). On exit 3 print its line, say so in the
-summary, and dispatch nothing: a posture, `company_days`, `board_days` or journal it cannot read is never
+summary, and dispatch nothing: a `cadence` or journal it cannot read is never
 read as permission. When the sweeper
 hands back, run
 `~/.claude/jobsearch/run deferred.py --add-roles <hand-back file> --run <id> --surface board --batch <n> --check`
@@ -809,7 +828,7 @@ drive it one bounded batch at a time. Repeat:
 ```
 
 **Never dispatch a batch the script did not print, never re-dispatch an id, never stop while it exits 0.** The script
-owns each batch's size, the stop and the end: its batch cap is the posture's `max_agents_per_run` (each batch is one
+owns each batch's size, the stop and the end: its batch cap is `cadence.board_batches_per_run` (each batch is one
 agent) and its time budget is stated in UTC, so the loop cannot run on. The loop takes no `runlock.py --resource pane`
 lock (the sweeper has never taken one); it runs sequentially in this session. `run_summary.py` prints the
 `BOARD BATCHES ...` and `OWNED BY ...` lines: quote them, never compose them. A loop you leave open is closed by
@@ -818,7 +837,7 @@ sweeper the `  worklist:` line in one dispatch.
 
 **A connector batch (jobsearch 0.96.0, dev 784; ADR-046): `BOARD BATCH n of k route=connector`.** Indeed, Dice and ZipRecruiter are searched
 through their official claude.ai connectors, one board alone per batch, inside this same loop: the same cap, the same time budget, the same
-`board_days`, and no change to the run's order (the network block comes first and a board only tells the search a role exists, ADR-046).
+board schedule, and no change to the run's order (the replies block (§4a) comes first and a board only tells the search a role exists, ADR-046).
 A connector call can be made only by a model, so this session checks it first and the agent only searches. Run, with the id on the `  batch:` line
 and every `mcp__...` tool name this session holds after `--tools`:
 
@@ -848,45 +867,74 @@ a role found on a board gets a networking route first (a recruiter, a current em
 **`channels_due.py` and `--board-decision` give one answer:** a channel waiting for its sweep day is listed
 under WAITING FOR ITS SWEEP DAY, never DUE NOW. Do not re-add a retired channel.
 
-## 4a. ⭐ THE NETWORK BLOCK — people before boards (jobsearch 0.86.0, dev #834)
+## 4a. ⭐ REPLIES, THE RECRUITER BATCH AND CHAT PREP — people before boards (jobsearch 0.97.0, dev 1133 b and c)
 
-**Every run works the network, and works it before it drains the boards.** The owner's rulings (network-first):
-relationships and coffee chats drive the search, and the boards feed company targets. So this block runs on **every
-profile and every run**, with **no condition on the active plan**: §4's sourcing gate decides whether boards are swept,
-and never whether the network is worked. It runs after §3 and §4 have handed back, so it sees this run's replies, and
-**ahead of §4b's drain**, so a reply, a follow-up that is due or a chat to prepare is never starved by a long board day.
+**Every run answers the people who wrote, before it drains the boards.** The owner's rulings (network-first, as amended in 0.97.0):
+relationships and coffee chats drive the search, and the boards feed company targets. So this block runs on **every profile and every run**, with
+**no condition on the active plan**: §4's sourcing gate decides whether boards are swept, and never whether the network is worked. It runs after §3 and §4
+have handed back, so it sees this run's replies, and **ahead of §4b's drain**, so a reply or a chat to prepare is never starved by a long board day.
 
-**The pin gates the block.** It runs only on a profile that carries the 0.86.0 profile pin, and `reachouts.py` checks
-that itself. When it exits 3 it prints why (the migration has not run, or the profile is pinned above this engine):
-put that line in the summary, file one gap
-`~/.claude/jobsearch/run journal.py --run <id> --gap jobsearch:network --reason migration-pending`, draft nothing, and go on
-to §4b. **If the scripts are older than these instructions (version skew)** and `reachouts.py` is refused as unknown, file
-one gap `jobsearch:network` with `--reason version-skew`, say so in the summary, and go on.
+**Drafts come from events, and from nothing else** (design-jobsearch-0.97.0.md 3.3): a person wrote, it is the recruiter batch's week, or a pursued role's plan has its next message due because of a draft trigger: a reply or a decline from the person, an
+application completed, a find that supplies the contact for an applied role, or the application's message unanswered for five weekdays, which goes ONCE to another contact or to the
+same person on the other channel (owner rulings 2026-12-08; the brief's `channel` line names the channel). A LinkedIn `ACCEPTED` line is recorded by `linkedin_sweep.py record` itself
+and counts as an answer. A contract role is never applied for (first contact with an agency or client is not applying), so it drafts only on an answer or the
+candidate's "draft it", never on an application, a find or the alternative path (owner ruling 2026-12-08). Any other silence, a send, the decision to pursue and a plan change never draft: the
+plan still moves its path, `/jobsearch:status` says the role waits, and the run summary says once that a silence closed. The candidate's "draft it" drafts any next message at once
+(`play_drafts.py --only`). There are no timed follow-ups, no first message to someone nobody asked about, and no weekly budget of reach-outs (all retired in 0.97.0).
+Do not draft one because the pipeline looks thin, and do not draft for a line you were not handed: `dispatch_packet.py --drafts` accepts exactly three source
+kinds and refuses every other. The candidate never chooses, adopts or confirms a plan: the plan's message is drafted for them, with the line that says why.
 
-**Drafting is `outreach-drafter`'s, in ONE dispatch for the whole block** carrying every line the four steps owe (replies,
-follow-ups, reach-outs), never one dispatch per person. Every draft is saved IN FULL to `outreach/drafts.md` (§6 has the
-entry rules) for the candidate to send. **A posture that withholds drafting** (`posture.py --may drafting`) means the block
-drafts nothing and prints what it would have drafted; `reachouts.py` re-derives the same lines next run, so nothing is queued.
+**Drafting is `outreach-drafter`'s, in ONE dispatch for the whole block**, carrying every source the brief names (at most ten replies, plus the month's recruiter
+batch), never one dispatch per person. Every draft is saved IN FULL to `outreach/drafts.md` (§6 has the entry rules) for the candidate to send, with the
+`**Source:**` line the brief gave it. **No setting withholds drafting** (0.97.0 retired the postures that could).
 
-**1. Replies.** Every inbound reply that §3 and §4 found and the candidate has not already answered (the thread-completeness
-check of §3b; §7b records it and queues the URGENT finding) is drafted a response now, in the block's one dispatch. A reply
-that closes the thread (a rejection, a "not my search" with no pointer) gets no draft. For an email reply, hand the drafter the
-answered message as `<account>:<uid>` (the account and uid of the inbound message you recorded, the last two parts of its
-`messages` row `source`); it writes that on the draft's `**In-reply-to:**` line, which `outbox.py stage` needs to thread the
-draft. Never make one up: with no recorded uid, say so in the dispatch, and the reply is drafted but not stageable.
-
-**2. Follow-ups.**
+**1. Replies and the batch: one brief, gated on its exit code.**
 
 ```bash
-~/.claude/jobsearch/run reachouts.py --due
+~/.claude/jobsearch/run dispatch_packet.py --drafts
 ```
 
-The second contacts and follow-ups that the 3B7 timing owes (business days after a reach-out, `network.followup_business_days`
-counted on `network.workdays`), each a line for the drafter: `SECOND-CONTACT` (a first touch to a second person at the company
-where the first reach-out drew no reply), `FOLLOW-UP` (a short `chase` to the person already reached) and `QUIET` (chased and
-unanswered: shown, nothing drafted), plus a `LOOKUP` link when nobody else there is known. The timing is the script's, never a
-count of your own. A reply from the person cancels what was owed. **A `SECOND-CONTACT` is budgeted:** the new-reach-outs plan below lists
-the same person first and counts the draft against the week; draft each person ONCE in the block's one dispatch, whichever list named them.
+It builds the drafter's one brief from what this run's stores hold: every owed reply (a message from a person, no draft staged, the newest ten) and the month's recruiter
+batch when it is due. **If it exits 1 (it prints nothing), nothing is owed: spawn no agent**, write nothing, and go on. A quiet run is the normal outcome and costs
+no dispatch. On exit 0, spawn ONE `outreach-drafter` with the brief pasted into its prompt as printed (name the profile root when this session is not inside it).
+For an email reply the brief already carries the `in-reply-to <account>:<uid>` the drafter writes on the draft's `**In-reply-to:**` line; a reply with no stored uid is
+drafted but not stageable, and the brief says so. A reply that closes the thread (a rejection, a "not my search" with no pointer) gets no draft.
+
+- **Every `NOT DRAFTED` line goes into the summary as printed.** It names the person and the one command that drafts the reply later, `/jobsearch:reply contact:<person id>`.
+  Replies over the ten, and a reply with no stored message to answer, print this way, and so does a dispatch that failed or a surface with no agents.
+- **Whatever the script printed on stderr goes into the summary as printed** (a recruiter week that was missed, a store that could not be read). Exit 2 is a refused
+  line and exit 3 is `NOT CHECKED`: say so, and never read either as "nothing owed".
+- **A reply is recorded before it is drafted:** §7b's record step stands, and the drafter is handed the stored message, never a thread it can only see on a page.
+- **A staged reply holds the plan's next message to the same person, and the line says so (dev #1143, second review item 3).** While a reply draft to a person is staged and unsent, the
+  plan's step for that person is not drafted and not offered: the `NOT DRAFTED` line reads `... waits on your reply draft to <name>. Send that reply and tell me, so I record it, or discard
+  the draft by setting its Status to moot ...`, and a `play:` line handed in for that person is refused with that same sentence. Do not hand it in; say the line as printed. The wait ends when
+  the reply is sent and recorded, when its entry's `**Status:**` reads `sent`, or when the person discards it (`**Status:** MOOT`): the next run drafts the step, and never drafts a
+  reply the person discarded or sent a second time. A discarded reply also ends the wait for the message it answers (its `**Source:** inbound:<id>`): the person is no longer in
+  MESSAGES FROM PEOPLE until they write again (coordinator ruling 2026-12-08).
+- **A plan source is `SOURCE play:...`.** Its block carries the step, the person, what to say, the route, the trigger and the why line; the drafter copies the `**Source:**` and `**Trigger:**`
+  values onto the entry. If the plan path could not be read, stderr says `NOT CHECKED: next messages (...)` and the replies and the batch are drafted as usual: put the line in the summary.
+- **Always, after the drafter has handed back (and in a run where `--drafts` exited 1, because a plan that ended is told once):**
+
+  ```bash
+  ~/.claude/jobsearch/run play_drafts.py --record
+  ```
+
+  It writes the `play-draft` event of each entry that is in `outreach/drafts.md`, and one told-mark for each plan that ended with nothing more to draft, so the person reads each once.
+  A source the dispatch left unstaged gets no event and is due again at the next run. The run summary prints the plan lines itself (`NEXT MESSAGES`, `NOT DRAFTED`, what ended); print nothing more of your own.
+
+**2. The recruiter batch, recorded once a month.** The brief carries the batch only in its week (days 8 to 14 by default), and only once: a month that already holds its event
+prints nothing. After the drafter has handed back, record what it drafted, and only in a run that built the batch:
+
+```bash
+~/.claude/jobsearch/run cadence.py recruiter-batch          # the state: batch, done, missed or early, and who
+~/.claude/jobsearch/run recruiter_batch.py --drafted <channel id>,<channel id>
+```
+
+`--drafted` names the recruiter channel ids the drafter actually drafted (the brief's `channel:<id>` lines), never a guess. In the batch week with **nobody past the gap**,
+record the empty batch with `recruiter_batch.py` and no ids, so the month does not read as missed. `done` and `early` need nothing. **`missed` is loud and never caught up by a
+run:** the line `RECRUITER BATCH for <YYYY-MM> did not run ...` goes into the summary as printed, and `dispatch_packet.py --drafts --now` (then `recruiter_batch.py --now`) runs the batch
+when the candidate asks for it. `recruiter_batch.py` refuses, writing nothing, a second event for a month, a batch that is not due, an id outside the batch, and a profile without
+the 0.97.0 pin: print its line in the summary and go on.
 
 **3. Chat prep.**
 
@@ -897,25 +945,7 @@ the same person first and counts the draft against the week; draft each person O
 Every `⛔ PREP OWED` row runs `call-prep` (§8 explains the rows). A chat the candidate has not recorded as held is LISTED for
 them in the summary and **never written by the run**: only the candidate says that a chat was held.
 
-**4. New reach-outs.**
-
-```bash
-~/.claude/jobsearch/run reachouts.py --plan --journal <id>
-```
-
-It prints the week's budget (`network.new_reachouts_per_week`, the ISO week, new reach-outs sent plus open first-touch
-drafts not yet past `network.draft_unobserved_days`) and **at most the REMAINING budget** as `REACH-OUT` lines, each a person the candidate has never contacted
-at a company they target. **Draft exactly those lines and never more, whatever else the run finds; a spent budget is a
-line that says so, and the run drafts nothing new.** A `LOOKUP` line is a link the CANDIDATE opens, listed in the summary: it
-is not budgeted and no LinkedIn step is automated. Once `record.py warm-lookup <co> --none-found` is recorded, that company's
-LOOKUP is one `LOOKED` line naming the day it returns (`search.warm_lookup_days`, 90): report it, ask nothing. `--journal <id>` writes the run's one `network` event (its only write).
-**A `BUILD` line (jobsearch 0.91.0)** is a step toward a way in at a target with none: an advice ask, an angled lookup, a
-side-door ask, and other kinds. A BUILD line that names a person goes to `outreach-drafter` in the same one dispatch, as written.
-The drafter briefs that person first, and the brief row records the step (its "THE BUILD LINES" section); never restate or edit
-the step's fields yourself. A BUILD line that is only a link is listed for the candidate, like a LOOKUP. In-budget BUILD drafts
-spend `network.new_reachouts_per_week`; the line says whether it is in the budget.
-
-**5. Affiliations, asked once (jobsearch 0.91.0, owner O6).**
+**4. Affiliations, asked once (jobsearch 0.91.0, owner O6).**
 
 ```bash
 ~/.claude/jobsearch/run record.py affiliations
@@ -944,16 +974,17 @@ not that anyone came. The block drafts and lists; it sends, requests and looks u
 
 ## 4b. THE DRAIN — capture, read, screen, research, close (jobsearch 0.82.0, dev #820 / public #175)
 
-**⭐ A RUN FINISHES EVERY ROLE IT TAKES ON, AT A TARGET COMPANY.** The owner's ruling, verbatim: *"a budget is the number of
+**⭐ A RUN FINISHES EVERY ROLE IT TAKES ON.** The owner's ruling, verbatim: *"a budget is the number of
 roles it finds, not completing the process. it has to complete the process for roles it finds."* It stands for a role at a
-company the candidate has targeted (`active-target`), and since jobsearch 0.86.0 the budget is counted in COMPANIES: the plan
-admits up to `search.company_intake_per_run` target companies, every waiting role of each admitted company together, and this
-run captures, reads, screens and researches **every** role it admitted. A target company's role found and not admitted is
-counted `WAITING FOR INTAKE`, visibly, and a later run takes it. **A role at a company the candidate has not targeted is HELD,
-not admitted** (`held-for-company`): its sighting is recorded and its JD read, screen and research wait until the company is
-targeted. A held role is named in the summary (`held N (undecided U · watching W · passed P)`), is not a failure and never
-consumes intake; the company becomes a "look into this company?" item for the candidate (step 1b). **A role admitted and not
-finished is a PROCESS FAILURE: printed in the summary with its cause, never hidden, never "for next time".** Never stop a step
+company the candidate has targeted (`active-target`), where the budget is counted in COMPANIES: the plan admits up to ten
+target companies, every waiting role of each admitted company together, and this run captures, reads, screens and researches
+**every** role it admitted. A target company's role found and not admitted is counted `WAITING FOR INTAKE`, visibly, and a later
+run takes it. **There is no company approval (jobsearch 0.97.0).** A role at any other company is judged on its card by the
+candidate's own criteria: one that meets them waits for a read (`waiting`, read first, newest first); one that fails a clause
+(title, pay or place), and every role at a company the candidate passed, is `passed-by-criteria`: recorded, never admitted, never
+a failure, and named in the summary (`passed N (title T · pay P · place L · company C)`); one whose criteria could not be read
+waits as `criteria not checked` for the candidate to decide, and a criterion the engine cannot read never passes a role.
+**A role admitted and not finished is a PROCESS FAILURE: printed in the summary with its cause, never hidden, never "for next time".** Never stop a step
 early to save time, never skip research for an admitted keep, and never admit more by hand.
 
 **The order is the steps below, in this order, once the passes above have handed back.** It runs in the
@@ -990,20 +1021,8 @@ the update is the fix.
 Every open `capture-role` item that is a sighting of a role already in the pipeline is linked to it, and a
 sibling listing folds. They are not new roles and never consume intake. **The same call RECORDS every sighting at a company
 the candidate has not targeted** (a company that is not `active-target`, one a capture has just made included): it becomes an
-ordinary role row, `held-for-company`, that no run reads, screens or researches until its company is targeted. It consumes no
-intake and needs no render route, so it is recorded on every surface; step 1b then asks the candidate about the company.
-
-**1b. Raise the companies to look into (at most `search.companies_raised_per_run` new ones a run; unset, `search.company_intake_per_run`).**
-
-```bash
-~/.claude/jobsearch/run record.py raise-companies --run <id>
-```
-
-A company with live roles that the candidate has not decided about is raised as a "look into this company?" item, at most N
-newly raised per run (the rest follow on later runs); the step journals one `companies-raised` event even when it raises
-nothing. The run decides nothing about them: the candidate answers with `record.py company-status`. **If the scripts are older
-than these instructions** and the verb is refused as unknown, file one gap `jobsearch:network` with `--reason version-skew`.
-A profile whose 0.86.0 migration has not run is refused with its reason: print it and go on.
+ordinary role row, judged by the candidate's own criteria (above): it consumes no intake and needs no render route, so it is
+recorded on every surface. No company is raised for a look and nothing waits on a company answer.
 
 **2. Plan the intake.**
 
@@ -1112,6 +1131,16 @@ notice) with its bounded batch and its waiting bound, recording a failed read in
 typed into `record.py set`, a lean written after the read (the read verb writes the default lean), and typing
 a sighting's channel for a board or feed role (the item carries it).
 
+**9. Ask about roles that may be the same role (jobsearch 0.97.0, dev 1136).** After the drain closes, so a role captured today is in the store:
+
+```bash
+~/.claude/jobsearch/run pipeline_index.py --siblings --file-asks
+```
+
+No `--already-locked`: it files each question through `record.py`, which takes its own lock (the read phase). It files one plain question per pair of roles that may be one role you
+already decided on (an abbreviated or trimmed title, an aggregator's copy, a re-post), never twice for the same pair, and **never folds or merges anything**: the person answers it on the
+page. Put its `SIBLINGS` line in the summary as printed. Exit 1 means a question was refused: quote each `⛔` line and carry on, never re-run it edited.
+
 ## 4c. POSTING CHECK, STEP B — THE BROWSER HALF (dev #776)
 
 Step A queued a `posting-check` item for every
@@ -1152,14 +1181,12 @@ UNVERIFIED; do not tell the candidate that it does.
 
 ## 5. RESEARCH — the drain's research step, delegated to `opportunity-researcher`
 
-**⭐ A POSTURE LIMITS HOW OFTEN THE SEARCH LOOKS, NEVER WHETHER A FOUND ROLE IS RESEARCHED (owner
-ruling O6, jobsearch 0.78.0; supersedes O5).** Posture levels gate the sweeps (`company_days`,
-`board_days`, the `board` and `linkedin` tokens) and drafting. **No posture gates research, `minimal`
-included, and `max_agents_per_run` does not cap it:** every role this run admitted whose JD read screened it
-`keep` is researched in this run (§4b, the research step). Do not ask the posture about research: its `--may` answers yes
-for research on every posture and is kept only for older callers. **Scope (jobsearch 0.86.0):** only a role at an
-`active-target` company is admitted, so only those are researched; a role held for its company (§4b) waits for the candidate
-to target the company, and the posture is not the reason.
+**⭐ A SCHEDULE LIMITS HOW OFTEN THE SEARCH LOOKS, NEVER WHETHER A FOUND ROLE IS RESEARCHED (owner
+ruling O6, jobsearch 0.78.0; supersedes O5).** The board schedule (`cadence.boards`) gates the sweeps and the message hours say how often a run starts.
+**Nothing gates research, and `cadence.board_batches_per_run` does not cap it:** every role this run admitted whose JD read screened it
+`keep` is researched in this run (§4b, the research step). **Scope (jobsearch 0.97.0):** only a role at an
+`active-target` company, or one the candidate's own criteria released (§4b), is admitted, so only those are researched; a role the
+criteria passed is never read.
 
 **⭐ RESEARCH ONLY A ROLE WHOSE JD READ SCREENED IT `keep` (owner rulings O5, O6; RD1).** A card's facts
 are provisional, so a screen on them is `provisional`, never `keep`, and research never runs before the read.
@@ -1169,14 +1196,12 @@ The gate is a script, the research gate of §4b's research step: it refuses an u
 
 **⭐ A RUN IS UNATTENDED BY DEFAULT (owner decision R2).** The rules above apply to every run
 unless it was started with the explicit attended form, `/jobsearch:daily-run attended`. Only that
-form passes `--attended` (`posture.py --may drafting --attended --run <id>`, `deferred.py
+form passes `--attended` (`cadence.py --may linkedin-messages --attended`, `deferred.py
 --claimable --attended`, `channels_due.py --board-decision --run <id> --attended`), which lifts the
-drafting gate, the board sweep's weekday schedule and the posture's `max_agents_per_run` cap on that
-sweep (an attended sweep needs one agent, so `minimal`'s 0 does not stop it), and journals a note saying
-so (research needs no lift: no posture gates it). An attended board dispatch spends no scheduled slot (its row carries `attended: true`). **Never infer attended** from a missing scheduler line, an `ENGINE=` marker or the time of
+board sweep's schedule on that sweep (research needs no lift: nothing gates it). An attended board dispatch spends no scheduled slot (its row carries `attended: true`). **Never infer attended** from a missing scheduler line, an `ENGINE=` marker or the time of
 day: Claude Code documents no in-session marker that tells a scheduled session from a typed one,
 and the safe reading of an unmarked run is that nobody is watching. `--attended` never lifts
-`linkedin` (§4's gate is the browser and the quota, not a posture word). The drain's own agents are
+`linkedin` (§4's gate is the browser and the message cadence, never an attended word). The drain's own agents are
 briefed `attended: no` on every run of this skill, the scheduled search's runner included: an attended drain is the coordinator's § Drain, and an
 attended search is the person's own command.
 
@@ -1233,9 +1258,9 @@ role makes it concrete.**
 
 ## 6. NETWORK CADENCE
 
-The network cadence is **§4a's block**, which runs on every run ahead of the drain (jobsearch 0.86.0). This section keeps
-what the block's drafting relies on: how a draft is saved, and the warm-path derivation whose `draft-owed` lines join the
-block's one drafting dispatch. `outreach/network.md` stays the candidate's own notes: no script writes it.
+The network cadence is **§4a's block**, which runs on every run ahead of the drain (jobsearch 0.86.0; from 0.97.0 it drafts replies and the recruiter batch
+only). This section keeps what the block's drafting relies on: how a draft is saved, and the read-only warm paths. `outreach/network.md` stays the candidate's own
+notes: no script writes it.
 
 **Any draft must be saved IN FULL to `outreach/drafts.md`** (its header carries the entry layout — **the
 body MUST be `> `-blockquoted or it publishes EMPTY**; the meta lines the engine parses — `**Status:**`,
@@ -1246,39 +1271,17 @@ the `**Medium:**` line, never `**Status:**` prose**). A one-line summary elsewhe
 constraints and failure mode. Run `letter_out.py --preflight <opp_id> --record` first and dispatch as the coordinator skill's
 § 4b brief says; a `stop` is one line in the summary, never a dispatch.
 
-**⭐ THE WARM PATH: EVERY ROLE THAT PASSES SCREENING, ONE NEXT ACTION (dev #751; jobsearch 0.72.0).** This
-replaces the old per-application paragraph ("warm-path on every application"), so there is ONE rule, in one
-script, with one test. The evidence stays the rationale: 11 ATS applications produced 9 auto-acks, 1
-rejection and ZERO human contact, while warm outreach replied at 50% and produced every advancing
-conversation. A role is not "done" until an inside-human touch is attempted OR explicitly ruled out, and the
-script says which:
+**⭐ THE WARM PATH: READ-ONLY (dev #751; jobsearch 0.72.0; read-only since 0.97.0).** `warm_path.py` prints who could introduce the candidate to whom for a role
+that passed screening: the best-placed KNOWN person (the people store: a person at the company, ranked by their involvement's path type), or, when nobody is known, an
+explicit "no known person", never a blank. It has no draft verb and creates no obligation:
 
 ```bash
-~/.claude/jobsearch/run warm_path.py                 # every action, one line each
-~/.claude/jobsearch/run warm_path.py --opp <opp_id>  # the action covering one role
+~/.claude/jobsearch/run warm_path.py                 # every warm path, one line each
+~/.claude/jobsearch/run warm_path.py --opp <opp_id>  # the paths for one role
 ```
 
-Each action is a `referral-ask` or an `hm-note` to the best-placed KNOWN person (the people store: a
-person at the company, ranked by their involvement's path type), or a `lookup` when nobody is known (an
-explicit "no known person", never a blank). **A `backer-intro` (jobsearch 0.75.0, dev #765) is the lowest
-rung:** nobody usable is known at the company, but a person is known at a firm that BACKS it (the action's
-`via` names the firm; the link comes from a portfolio board's sightings or the candidate's `backed_by`,
-read through `portfolio_boards.backers_of`). It is an ask for an *introduction* into the company, never a
-referral and never an endorsement claim, and a direct person always outranks it. It is **derived, never stored**, one per (company, person) so a
-relationship is asked once, not once per requisition, and its `state` is the only thing to act on:
-- **`draft-owed`** (a role is `verdict: pursue`, or an application is submitted): the line joins §4a's drafting dispatch
-  for `outreach-drafter`. It carries the role, so it is not a new reach-out and spends no budget. Under a posture that withholds drafting queue it with
-  `~/.claude/jobsearch/run deferred.py --add-draft <opp_id>` (unchanged). **A draft is saved for the
-  candidate to send; nothing here sends.**
-- **`ready`** (every role still undecided): shown on the card, drafted after the pursue decision. **Do not
-  draft for an undecided role.**
-- **`drafted` / `touched`**: already worked (an open draft to that person, or a sent touch to them on this
-  role or within 180 days). **Never a second ask.**
-- **`lookup-owed`**: the dashboard card carries a link the CANDIDATE opens (only when a LinkedIn company URL
-  is already on record). They record who they found (a `people` row and `record.py involve`) or
-  `record.py warm-lookup <company_id> --none-found`; a `looked-none` company stays quiet for
-  `search.warm_lookup_days` (90). **No LinkedIn step is automated.** `linkedin-runner`'s contact-path read is
-  unchanged and is not part of this derivation; never fabricate a connection.
+**Nothing it prints is a draft source.** A lookup is a link the CANDIDATE opens.
+No LinkedIn step is automated: a person found that way is recorded by the candidate (a `people` row and `record.py involve`). Never fabricate a connection.
 
 ---
 
@@ -1401,13 +1404,24 @@ truncated as a `capture-role` item with a `quarantine` field. The drain links or
 the role keeps `capture.unverified`, shown as "unverified source (filter-dropped)". Say the held count and its
 codes in the summary (`run_summary.py` prints them).
 
-**⭐ `plays.py --all` (ADR-031 B4, design §26.8) — the due play step across every confirmed plan,
+**⭐ `play_choice.py --apply` (jobsearch 0.97.0) — every pursued role is put on an approach, in this same write phase, BEFORE `plays.py --all`.**
+The candidate never chooses, adopts or confirms an approach: the engine chooses it once, for each pursued role whose plan names none (a role decided `pursue` is chosen at the
+decision; this is the sweep for a choice that failed and for roles pursued before 0.97.0). Run it under the lock you hold:
+
+```bash
+~/.claude/jobsearch/run play_choice.py --apply --already-locked
+```
+
+It prints one line per role it chose, `PLAN CHOSEN: <role>: <approach> (<why>)`; say each in the run summary as it prints, in those words. A line that starts `NOT CHECKED:` is said too, with
+its reason: the role is chosen at the next run. Nothing is printed for a role already on an approach: a plan never changes by a new fact. The candidate changes an approach only by
+saying so in chat, and the chat session does that, never this run.
+
+**⭐ `plays.py --all` (ADR-031 B4, design §26.8) — the due play step across every pursued role on a chosen play,
 in this same write phase.** It is a **pure selector, not a writer** — it prints which pursuits
 are due a research or a draft step, **only for a role the candidate has already decided to pursue (jobsearch 0.96.0, dev 784: a role whose `verdict` is `undecided`
 or whose `status` is `backlog`, a board sighting included, gets no research and no draft from `--all`: networking is shown first and drafted only when the candidate
-chooses to pursue)** (capped by `posture.py --may` and the plan's own
-`max_drafts_per_run`, 0 unattended below `full` posture, and skipping `apply` steps, the owner's
-own act, always); the actual write is the ordinary `research`-step delegation (§5) or
+chooses to pursue)** (skipping `apply` steps, the owner's
+own act, always; a `touch` step is never a draft source in 0.97.0); the actual write is the ordinary `research`-step delegation (§5) or
 `outreach-drafter` dispatch (§7b) recording via `record.py touched`/`answered` — so one step
 stays one transaction by construction, never a batch this run holds the lock across:
 
@@ -1449,9 +1463,9 @@ For every INBOUND reply this run discovers (Gmail or LinkedIn), after the increm
 1. **Queue an URGENT `reply` finding** with the sender, the role, and a ONE-LINE proposed response
    angle — this reaches the candidate's device via the completion notification.
 2. **If the reply plainly calls for an answer** (a question, an objection, proposed times, a
-   referral pointer), **the response is drafted by §4a's first step, in the network block's one dispatch, ahead of this
-   step; confirm the draft is in `outreach/drafts.md`, and if the block was skipped (version skew, a pending migration)
-   spawn `outreach-drafter` to draft the response now**, marked
+   referral pointer), **the response is drafted by §4a's first step (`dispatch_packet.py --drafts`, one dispatch, ahead of this
+   step); confirm the draft is in `outreach/drafts.md` or that a `NOT DRAFTED` line names it, and if the block was skipped (a pending migration)
+   build the brief with `dispatch_packet.py --drafts --contact <people-id>` and spawn `outreach-drafter` to draft the response now**, marked
    `**AUTO-DRAFT from a background run — review extra carefully before sending.**` A draft is
    inert by design; the send is always the candidate's. Skip drafting only when the reply closes the
    thread (a rejection, a "not my search" with no pointer) — then the queue line says so instead.

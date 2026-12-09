@@ -3,8 +3,8 @@ design-build-reach.md 8; R2 N11, N13a; owner O17, O20).
 
 NOTHING IS STORED. Every figure is a function of the stores, the mailbox coverage and a date; `build_reach.py --measures` prints it, the
 weekly review reads it, and `strategy_view.py` asks `build_reach.measures_text` for the same text. The week is the ISO week of
-`today` (`reach.weeks.iso_week`), counted from its Monday through `today`. **The weekly view is counts only** (O20): a week's whole
-reach-out budget is 5 (`network.new_reachouts_per_week`), so no single ask kind could reach `MIN_SAMPLE` in a week.
+`today` (`reach.weeks.iso_week`), counted from its Monday through `today`. **The weekly view is counts only** (O20): a week holds
+too few asks of any one kind to reach `MIN_SAMPLE`.
 
     conversations held      `kind: chat` commitments, not cancelled, `attendance: held`, dated in the week, against
                             `network.conversations_per_week`; a chat dated before today with no `attendance` makes it `N+` (access.py)
@@ -22,11 +22,6 @@ reach-out budget is 5 (`network.new_reachouts_per_week`), so no single ask kind 
                             in the week) is not counted as a way in; it is shown on the "employment confirmed" line, and the way-in line
                             says how many it leaves out. A side-door ask is never a way in (O17): `access` does not count it as an open
                             introduction, so it cannot make a move; it is counted under "side-door asks awaiting" instead
-    follow-ups on time      every 3B7 follow-up mark (the second mark of `network.followup_business_days` after a new reach-out, the
-                            anchors `reachouts.py` times) that fell in the week and was still owed (no reply by the mark): on time when a
-                            `chase` to that person is dated after the reach-out and on or before the mark plus `GRACE_BUSINESS_DAYS`. The
-                            reach-out's `date` is the day it was SENT (since B6 the outbox's sent write copies the sent message's date
-                            onto the touch), so the clock starts at the send, never at the draft
     events attended         `kind: event` commitments (B4), `attendance: held`, in the week
     employment confirmed    people whose `employment` is `current` with `source: stated` and whose `as_of` or `confirmed_on` is in the
                             week, or with a `formerly` entry whose `as_of` is. Both are WRITE dates (design 5.2): B1 built no
@@ -48,8 +43,7 @@ window (the ask's date to `NO_RESPONSE_AFTER` days later, through yesterday), th
 never a rate: a reply may be sitting in an unswept day. LIMIT, stated: an ask over LinkedIn is not checked for a hole (no LinkedIn
 coverage reader is a capability module yet), so its silence is read as the funnel reads it.
 
-`REPLY_OUTCOMES` and `WINDOW_MULTIPLE` mirror `reachouts.py` (an entry point this module may not import); `tests/test_build_reach.py`
-pins them equal. Rows come from `load(root)` or the caller. Capability module of `build_reach.py`. Python 3.9+, standard library only."""
+0.97.0 (dev 1133 c) retired the "follow-ups on time" measure with the 3B7 timetable it counted. Rows come from `load(root)` or the caller. Capability module of `build_reach.py`. Python 3.9+, standard library only."""
 
 import datetime
 import json
@@ -58,12 +52,9 @@ import os
 from _dates import date_or_none, to_date
 from reach import resolution as _res
 from reach import sidedoor as _sd
-from reach.weeks import business_days_since, iso_week
+from reach.weeks import iso_week
 
 RATE_WINDOW_WEEKS = 12            # OURS (design 8): the trailing cohort a reply rate is computed over
-GRACE_BUSINESS_DAYS = 2           # OURS (design 8): a follow-up is on time up to this many business days after its mark
-REPLY_OUTCOMES = ("replied", "meeting-booked", "declined")       # mirrors reachouts.REPLY_OUTCOMES (pinned)
-WINDOW_MULTIPLE = 3                                              # mirrors reachouts.WINDOW_MULTIPLE (pinned)
 STORES = ("people", "touches", "commitments", "messages", "companies")
 ASK_KINDS = ("advice-ask", "side-door", "intro-request", "reach-out", "introduction", "role-specific", "referral-ask", "chase",
              "reconnect")
@@ -132,7 +123,7 @@ def _survivor(by_id, pid):
 
 
 def add_business_days(start, n, workdays):
-    """The date `n` business days after `start` (the day `reach.weeks.business_days_since` first reaches `n`)."""
+    """The date `n` business days after `start`: the nth day after it whose ISO weekday is in `workdays` (`reach/owed.py` reads it)."""
     d, k = start, 0
     while k < n:
         d += datetime.timedelta(days=1)
@@ -255,71 +246,6 @@ def way_in(rows, stores, since, end):
     return out
 
 
-def _anchors(stores, targets, today, second, workdays):
-    """The 3B7 anchors `reachouts.py` times: sent `first-touch`, no `opp_id`, to a person never contacted before, at a company that is
-    an `active-target` now; one per company cycle (a later reach-out while an earlier one is unanswered and in its window is that
-    anchor's second contact). Mirrors `reachouts._Context._anchors`, over rows."""
-    by_id = {p.get("id"): p for p in stores["people"] if p.get("id")}
-    touches, msgs = {}, {}
-    for t in stores["touches"]:
-        row = _survivor(by_id, t.get("person_id"))
-        if row is not None and t.get("status") == "sent":
-            touches.setdefault(row["id"], []).append(t)
-    for m in stores["messages"]:
-        row = _survivor(by_id, m.get("person_id"))
-        if row is not None:
-            msgs.setdefault(row["id"], []).append(m)
-
-    def before(pid, d, tid):                      # reachouts._History.contacted_before
-        for t in touches.get(pid, ()):
-            td = date_or_none(t.get("date"))
-            if td is not None and t.get("id") != tid and (td < d or (td == d and str(t.get("id")) < str(tid))):
-                return True
-        return any((date_or_none(m.get("sent_on")) or d) < d for m in msgs.get(pid, ()))
-
-    def replied(a):
-        return a["t"].get("outcome") in REPLY_OUTCOMES or bool(a["t"].get("responded_on")) or any(
-            m.get("direction") == "inbound" and (date_or_none(m.get("sent_on")) or datetime.date.min) >= a["date"]
-            for m in msgs.get(a["pid"], ()))
-    out = []
-    for t in stores["touches"]:
-        d, row = _sent_on(t), _survivor(by_id, t.get("person_id"))
-        if t.get("touch_type") != "first-touch" or t.get("opp_id") or d is None or row is None or row.get("company_id") not in targets:
-            continue
-        if not before(row["id"], d, t.get("id")):
-            out.append({"t": t, "pid": row["id"], "date": d, "company_id": row["company_id"]})
-    out.sort(key=lambda a: (a["date"], str(a["t"].get("id"))))
-    primary = []
-    for a in out:
-        if not any(b["company_id"] == a["company_id"] and b["pid"] != a["pid"] and not replied(b)
-                   and business_days_since(b["date"], today, workdays) < WINDOW_MULTIPLE * second for b in primary):
-            primary.append(a)
-    return primary, touches, msgs
-
-
-def followups(stores, start, end, today, marks, workdays):
-    """`{"on_time": n, "late": n, "grace": n}` for the 3B7 follow-up marks that fell in [start, end] and were still owed."""
-    targets = {c.get("id") for c in stores["companies"] if c.get("status") == "active-target"}
-    anchors, touches, msgs = _anchors(stores, targets, today, marks[1], workdays)
-    out = {"on_time": 0, "late": 0, "grace": 0}
-    for a in anchors:
-        mark = add_business_days(a["date"], marks[1], workdays)
-        if not _in(mark, start, end):
-            continue
-        t = a["t"]
-        answered = date_or_none(t.get("responded_on"))
-        if (answered is not None and answered <= mark) or (answered is None and t.get("outcome") in REPLY_OUTCOMES) or any(
-                m.get("direction") == "inbound" and _in(date_or_none(m.get("sent_on")), a["date"], mark) for m in msgs.get(a["pid"], ())):
-            continue                                   # answered by the mark: no follow-up was owed
-        deadline = add_business_days(mark, GRACE_BUSINESS_DAYS, workdays)
-        if any(c.get("touch_type") == "chase" and a["date"] < (date_or_none(c.get("date")) or a["date"]) <= deadline
-               for c in touches.get(a["pid"], ())):
-            out["on_time"] += 1
-        else:
-            out["grace" if today <= deadline else "late"] += 1
-    return out
-
-
 def side_door_chain(stores, today):
     """`{"asked", "answered", "named", "notes", "notes_answered"}`, cumulative to `today` (module docstring)."""
     asks = [t for t in stores["touches"] if t.get("build_kind") == _sd.BUILD_KIND and _in(_sent_on(t), datetime.date.min, today)]
@@ -407,21 +333,19 @@ def rates(stores, today, tz=None):
 
 # ---- the whole week ----------------------------------------------------------------------------------
 
-def week(stores, rows, today, target=2, marks=(3, 7), workdays=(1, 2, 3, 4, 5), side_asks_open=0, tz=None):
+def week(stores, rows, today, target=2, side_asks_open=0, tz=None):
     """The week's measures as a dict (module docstring). `rows` are `access.table` rows replayed since the Sunday before the week
     (`moved` on each); `side_asks_open` is their summed `reach.side_asks_open`; `target` is `network.conversations_per_week`."""
     today = to_date(today)
     label, monday, sunday = iso_week(today)
     end = min(sunday, today)
     since = monday - datetime.timedelta(days=1)
-    work = set(workdays)
     return {"week": label, "from": monday.isoformat(), "through": end.isoformat(), "as_of": today.isoformat(),
             "conversations": dict(conversations(stores["commitments"], "chat", monday, end, today), target=target),
             "events": conversations(stores["commitments"], "event", monday, end, today),
             "asks": asks_by_kind(stores["touches"], monday, end),
             "people_added": people_added(stores["people"], monday, end),
             "way_in": way_in(rows, stores, since, end), "side_asks_open": side_asks_open,
-            "followups": followups(stores, monday, end, today, tuple(marks), work),
             "employment_confirmed": employment_confirmed(stores["people"], monday, end),
             "side_door": side_door_chain(stores, today), "rates": rates(stores, today, tz)}
 
@@ -441,7 +365,7 @@ def _rate_line(c, as_of):
 
 def render(w):
     """The text `build_reach.py --measures` prints. The week block carries no percentage, ever."""
-    conv, ev, fu, wi = w["conversations"], w["events"], w["followups"], w["way_in"]
+    conv, ev, wi = w["conversations"], w["events"], w["way_in"]
     plus = "+" if conv["unrecorded"] else ""
     out = ["WEEK %s (%s to %s): counts only; rates are over the trailing %d weeks below" % (w["week"], w["from"], w["through"],
                                                                                         RATE_WINDOW_WEEKS),
@@ -453,9 +377,6 @@ def render(w):
                                                     "; not counting %d that moved only on an employment confirmation (below)"
                                                     % len(wi["confirmation_only"]) if wi["confirmation_only"] else ""),
            "  side-door asks awaiting: %d (an ask is never a way in)" % w["side_asks_open"]]
-    owed = fu["on_time"] + fu["late"] + fu["grace"]
-    out.append("  follow-ups on time: %s" % ("%d of %d%s" % (fu["on_time"], owed, " (%d still within the %d-day grace)" % (
-        fu["grace"], GRACE_BUSINESS_DAYS) if fu["grace"] else "") if owed else "no follow-up fell due this week"))
     out.append("  events attended: %d%s" % (ev["held"], "+ (not recorded yet: %s)" % ", ".join(ev["unrecorded"])
                                             if ev["unrecorded"] else ""))
     ec = w["employment_confirmed"]

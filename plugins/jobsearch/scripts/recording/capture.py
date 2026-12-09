@@ -669,7 +669,7 @@ def _capture_batch_locked(args, run, phase, deadline_s, check, t0, stores):
             groups.append(("known", opps_by_id[k], [item]))
         elif phase == "admitted" or (phase == "link-only" and _not_a_target(item)):
             # dev #834 (0.86.0): a sighting at a company that is not `active-target` is RECORDED here, before the plan, as an
-            # ordinary role (`held-for-company` until the company is targeted); it consumes no intake
+            # ordinary role, judged on its card by the owner's criteria (`passed-by-criteria` when they fail); it consumes no intake
             if k not in seen_groups:
                 members = [i for i in open_items if keys[i["id"]] == k and i["id"] not in created_by_item]
                 seen_groups[k] = ("new", None, members)

@@ -78,7 +78,9 @@ from migrations import (
     m_0_94_0_role_first,
     m_0_95_0_letter_entries,
     m_0_96_0_records_and_routes,
+    m_0_97_0_messaging_first,
 )
+from journaling.pins import MESSAGING_PIN
 from migrations.stamp import engine_version, read_stamp, ver
 from migrations.stores import STORE_INTRODUCED
 from migrations.support_pins import (DECISION_SURFACE_PIN, NETWORK_FIRST_PIN, RECORDS_PIN, ROLE_FIRST_PIN, WORD_ROUND_TRIP_PIN, _decision_surface_pin_lost,
@@ -294,7 +296,7 @@ MIGRATIONS = (("0.4.0", m_0_4_0.m_0_4_0), ("0.13.0", m_0_13_0.m_0_13_0), ("0.14.
               # it touches only data/companies.jsonl, cover_letters.jsonl, applications.jsonl and (one row) asks.jsonl.
               ("0.76.1", m_0_76_1_legacy_placeholders.m_0_76_1_legacy_placeholders),
               # KEYED "0.78.0" (dev #770-4) -- see the note above `BOARD_SCHEDULE_PRE_COPY`. It runs LAST; it touches
-              # only config.json (`search.postures.<name>.unattended` / `.board_days`) and one asks.jsonl row.
+              # only config.json (`search.postures.<name>.unattended` / `.board_days`) and one asks.jsonl row.  # retired-terms: ok: describes a released migration
               ("0.78.0", m_0_78_0_board_schedule.m_0_78_0_board_schedule),
               # KEYED "0.82.0" (dev #820 / public #175) -- see the note above `ROLE_LIFECYCLE_OPPS_PRE_COPY`. It runs
               # LAST; it touches only data/opportunities.jsonl (`jd_read`) and config.json (the intake keys).
@@ -332,7 +334,11 @@ MIGRATIONS = (("0.4.0", m_0_4_0.m_0_4_0), ("0.13.0", m_0_13_0.m_0_13_0), ("0.14.
               # KEYED "0.96.0" (docs/design-jobsearch-0.96.0.md 4): 0.95.4 is the newest PUBLISHED release at the branch base (`jobsearch--v0.95.4` is tagged), so a profile that
               # installed it is stamped exactly "0.95.4" and pending_for()'s strict `<` fires this one. It runs LAST; its first write is the pin. `pending_for` also re-selects
               # it for a lost 0.96.0 pin.
-              ("0.96.0", m_0_96_0_records_and_routes.m_0_96_0_records_and_routes))
+              ("0.96.0", m_0_96_0_records_and_routes.m_0_96_0_records_and_routes),
+              # KEYED "0.97.0" (docs/design-jobsearch-0.97.0.md 5): 0.96.1 is the newest PUBLISHED release at the branch base (`jobsearch--v0.96.1` is tagged), so a profile
+              # that installed it is stamped exactly "0.96.1" and pending_for()'s strict `<` fires this one. It runs LAST; after its backup, its first write is the pin.
+              # `pending_for` also re-selects it for a lost 0.97.0 pin, which is how a profile scaffolded before the pin was written is pinned.
+              ("0.97.0", m_0_97_0_messaging_first.m_0_97_0_messaging_first))
 
 
 # Every value above must be a version key the MIGRATIONS registry actually knows, so a typo here
@@ -393,7 +399,9 @@ def pending_for(profile, engine=None):
     role_lost = (ver(engine) >= ver(ROLE_FIRST_PIN) and ver(stamp) >= ver(ROLE_FIRST_PIN)
                  and _role_first_pin_lost(profile))
     records_lost = (ver(engine) >= ver(RECORDS_PIN) and ver(stamp) >= ver(RECORDS_PIN) and _records_pin_lost(profile))
+    # And for the 0.97.0 pin (docs/design-jobsearch-0.97.0.md 5): `m_0_97_0_messaging_first` re-runs for a lost pin. The test is the migration's own (`pin_lost`).
+    messaging_lost = (ver(engine) >= ver(MESSAGING_PIN) and ver(stamp) >= ver(MESSAGING_PIN) and m_0_97_0_messaging_first.pin_lost(profile))
     return [v for v, _fn in MIGRATIONS
             if ver(stamp) < ver(v) <= ver(engine) or (pin_lost and v == NETWORK_FIRST_PIN)
             or (surface_lost and v == DECISION_SURFACE_PIN) or (word_lost and v == WORD_ROUND_TRIP_PIN)
-            or (role_lost and v == ROLE_FIRST_PIN) or (records_lost and v == RECORDS_PIN)]
+            or (role_lost and v == ROLE_FIRST_PIN) or (records_lost and v == RECORDS_PIN) or (messaging_lost and v == MESSAGING_PIN)]

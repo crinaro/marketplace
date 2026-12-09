@@ -23,6 +23,8 @@ Usage:
     python3 scripts/pipeline_index.py --match --company <company_id> --title "Sr. Eng Manager"
                                                      # is this sourced role an already-passed one
                                                      # under a different id? (also --jd-url / --req-id)
+    python3 scripts/pipeline_index.py --siblings     # roles that MAY be one you decided on (abbreviated, trimmed, aggregator copy, re-post), as a
+                                                     # question; --file-asks writes one `sibling` ask per pair (dev 1136). Never a merge.
 
 THE EXCLUSION LIST is `verdict: pass` OR `status: passed`. That definition lives here and in
 `docs/schema.md`; agents should call this script rather than re-deriving it, because an agent
@@ -79,6 +81,7 @@ from _root import profile_root as _profile_root
 from reach import standing_rows as _rows      # 0.91.0: a person lookup says "(unconfirmed)" / "formerly at" (wording only)
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from pursuits.ruled_out import is_excluded
+from capture_identity import abbrev as _abbrev, sibling_asks as _sibling_asks                                       # 0.97.0: the title vocabulary, the one table
 from capture_identity.identity import known_active, req_ids, strip_trailing_place      # 0.96.0: the identity rules live there
 
 ROOT = _profile_root()
@@ -93,33 +96,14 @@ def load(name):
         return [json.loads(l) for l in fh if l.strip()]
 
 
-# dev #670 — job-title abbreviations, expanded to full words so "Sr. Eng Manager" and "Senior
-# Engineering Manager" compare equal. Deliberately short and fixed: the O*NET alternate-titles
-# data is a whole taxonomy (a dependency decision); this covers the abbreviations a posting
-# title actually shortens. An ambiguous one ("dev": developer or development) is left OUT —
-# a wrong expansion would merge two genuinely different roles, which costs a missed lead.
-TITLE_ABBREVIATIONS = {
-    "sr": "senior", "jr": "junior", "eng": "engineering", "engr": "engineer",
-    "mgr": "manager", "mngr": "manager", "dir": "director",
-    "vp": "vice president", "svp": "senior vice president",
-    "evp": "executive vice president", "avp": "assistant vice president",
-    "asst": "assistant", "assoc": "associate", "ops": "operations", "mktg": "marketing",
-    "&": "and",
-}
-
-
 def normalize_title(title):
-    """casefold, punctuation to spaces, abbreviations expanded, whitespace collapsed.
+    """casefold, punctuation to spaces, abbreviations expanded, whitespace collapsed (`capture_identity.abbrev.exact_form`, where the
+    abbreviation table of dev #670 now lives).
 
     'Sr. Eng Manager' and 'Senior Engineering Manager' both give 'senior engineering manager'.
     Returns '' for a missing title, and an empty result NEVER matches anything (see
     find_excluded_match) — a blank title is not evidence two roles are the same."""
-    t = str(title or "").casefold().replace("&", " & ")
-    words = []
-    for tok in re.split(r"[^\w&]+", t):
-        if tok:
-            words.extend(TITLE_ABBREVIATIONS.get(tok, tok).split())
-    return " ".join(words)
+    return _abbrev.exact_form(title)
 
 
 # dev #692 / public #140 (N6) -- tracking parameters dropped from a NON-LinkedIn job URL. Fixed and
@@ -348,15 +332,10 @@ def earlier_sibling(row, rows):
 
 
 def possible_sibling(a_title, b_title):
-    """True for a NEAR MISS: titles that differ, but are equal once a trailing place is removed from
-    each. Record linkage's clerical-review rule (dev #728): printed as `POSSIBLE SIBLING`, counted,
-    NEVER merged."""
-    na, nb = normalize_title(a_title), normalize_title(b_title)
-    if not na or not nb or na == nb:
-        return False
-    return (normalize_title(strip_trailing_place(a_title)) != ""
-            and normalize_title(strip_trailing_place(a_title))
-            == normalize_title(strip_trailing_place(b_title)))
+    """True for a NEAR MISS: two titles that are not the same title but are near by `capture_identity.abbrev.compare` (an abbreviation, a part of the
+    other, or a ratio of 0.80 or more over the cores). Record linkage's clerical-review rule (dev #728, widened by dev 1136): it is a QUESTION, never a
+    merge. The print at capture (`deferred.py`) and the `sibling` asks (`--siblings`) both read this one predicate."""
+    return _abbrev.shape(a_title, b_title) is not None
 
 
 def describe_match(row, basis):
@@ -388,7 +367,15 @@ def main():
                     help="With --match: the ATS requisition id, when the posting carries one.")
     ap.add_argument("--person", metavar="NAME",
                     help="Everything known about one person, across every opportunity.")
+    ap.add_argument("--siblings", action="store_true",
+                    help="Roles that may be the SAME role as one you decided on, found as a question (dev 1136). Writes nothing.")
+    ap.add_argument("--file-asks", dest="file_asks", action="store_true",
+                    help="With --siblings: write one `sibling` ask for each pair that has none, through record.py.")
     args = ap.parse_args()
+
+    if args.siblings:
+        return _sibling_asks.run(ROOT, load("opportunities.jsonl"), load("companies.jsonl"), load("asks.jsonl"), load("applications.jsonl"),
+                                 load("channels.jsonl"), args.file_asks)
 
     opps = load("opportunities.jsonl")
     import applications as _apps                # ADR-031 B2 — o["_applications"], never nested

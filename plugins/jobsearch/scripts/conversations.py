@@ -42,8 +42,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 import knowledge
-import trigger
 from mailparts import prep_inputs
+from mailparts.store_rows import load_jsonl
 
 HORIZON_DAYS = 7
 
@@ -128,13 +128,13 @@ def report(root, days=HORIZON_DAYS, today=None):
     """
     today = today or datetime.date.today()
     limit = today + datetime.timedelta(days=days)
-    opps_by_id = {o.get("id"): o for o in trigger.load_jsonl(root, "opportunities.jsonl")}
-    channels_by_id = {c.get("id"): c for c in trigger.load_jsonl(root, "channels.jsonl")}
-    companies_by_id = {c.get("id"): c for c in trigger.load_jsonl(root, "companies.jsonl")}
-    messages = trigger.load_jsonl(root, "messages.jsonl")
+    opps_by_id = {o.get("id"): o for o in load_jsonl(root, "opportunities.jsonl")}
+    channels_by_id = {c.get("id"): c for c in load_jsonl(root, "channels.jsonl")}
+    companies_by_id = {c.get("id"): c for c in load_jsonl(root, "companies.jsonl")}
+    messages = load_jsonl(root, "messages.jsonl")
 
     rows = []
-    for c in trigger.load_jsonl(root, "commitments.jsonl"):
+    for c in load_jsonl(root, "commitments.jsonl"):
         # public #50: a called-off commitment (`status: cancelled`) is terminal — it needs no
         # prep, is never NEEDS-YOU, and never occupies a horizon slot meant for a live call.
         if str(c.get("status") or "") == "cancelled":

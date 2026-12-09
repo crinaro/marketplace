@@ -79,6 +79,7 @@ from _root import profile_root
 import precondition
 import applications as _apps
 import touches as _touches
+from mailparts.store_rows import load_jsonl      # moved to a package unedited (jobsearch 0.97.0 B6fix): `conversations.py` reads it without importing this file
 
 TRIGGER_FIELD_RE = re.compile(r"^\*\*Triggered by:\*\*\s*(.+?)\s*$", re.M | re.I)
 SEQUENCE_FIELD_RE = re.compile(r"^\*\*Sequence:\*\*\s*(.+?)\s*$", re.M | re.I)
@@ -128,23 +129,6 @@ def parse_sequence(raw):
     if step < 1:
         raise TriggerError("step %d must be >= 1" % step)
     return {"sequence_id": sid, "step": step}
-
-
-def load_jsonl(root, name):
-    rows = []
-    try:
-        with open(os.path.join(root, "data", name), encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    rows.append(json.loads(line))
-                except ValueError:
-                    continue
-    except OSError:
-        pass
-    return rows
 
 
 def app_handles(opp):

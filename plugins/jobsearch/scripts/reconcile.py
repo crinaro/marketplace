@@ -113,6 +113,10 @@ import touches as _touches, reach.follow_stop as _fstop    # 0.92.0: --all never
 import journal as _journal
 from ats_mail import ask_digest as _ad          # dev #1031
 from ats_mail import inbound_retry as _ir        # dev #1028
+# 0.97.0 (dev 1135, dev 1140): the sender predicates moved to the one predicate set; the old names stay
+from mailparts import _classes, human as _human
+from mailparts._classes import (LINKEDIN_MESSAGE_HINTS, LINKEDIN_SENDERS, derived_sender_domains, identify_sender_class,  # noqa: F401
+                                is_automated_sender)
 
 try:
     from mail_client import (
@@ -126,13 +130,6 @@ except ImportError as exc:  # pragma: no cover
 ROOT = _profile_root()
 DATA = os.path.join(ROOT, "data")
 
-# LinkedIn's own notification senders. This is what makes LinkedIn state reconcilable from
-# the mailbox rather than requiring a browser session.
-LINKEDIN_SENDERS = ("messaging-digest-noreply@linkedin.com", "invitations-noreply@linkedin.com",
-                    "inmail-hit-reply@linkedin.com", "notifications-noreply@linkedin.com",
-                    "member@linkedin.com", "jobs-noreply@linkedin.com")
-LINKEDIN_MESSAGE_HINTS = ("just messaged you", "sent you a message", "sent you an inmail",
-                          "you have a new message")
 LINKEDIN_ACCEPT_HINTS = ("accepted your invitation", "is now a connection",
                          "you are now connected")
 
@@ -569,56 +566,6 @@ _WORD_BOUND_FMT = r"(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_-])"
 _URL_RE = re.compile(r"https?://[^\s<>\"'()\[\]]+")
 
 
-def identify_sender_class(from_domain, configured_domains, derived_domains):
-    """§3.1 — is `from_domain` candidate ATS mail? Leg 1: `configured_domains`
-    (`ats.receipt_sender_domains`), matched as the domain OR A SUBDOMAIN of it. Leg 2:
-    `derived_domains` (every existing `messages.jsonl` row that carries `resolves`) —
-    identify-only, exact match, never a subdomain widening (a derived domain is observed
-    fact, not a policy the owner stated). Returns (bool, 'configured'|'derived'|None)."""
-    fd = (from_domain or "").strip().lower()
-    if not fd:
-        return False, None
-    for d in configured_domains or ():
-        d = (d or "").strip().lower()
-        if d and (fd == d or fd.endswith("." + d)):
-            return True, "configured"
-    for d in derived_domains or ():
-        d = (d or "").strip().lower()
-        if d and fd == d:
-            return True, "derived"
-    return False, None
-
-
-def is_automated_sender(addr, configured_domains, derived_domains):
-    """§4.3 ask 2 (dev #485/public #108), MOVED here from `brief._is_automated_sender` and kept as
-    the ONE predicate (dev #708 / public #150, A1; contract rule 20: no second sender list) -- is this
-    address an ATS receipt, a LinkedIn notification, or a generic no-reply/job-board automated sender?
-
-    Three halves, all reused rather than restated: the ATS half is `identify_sender_class()` -- the ONE
-    predicate `--ats`'s add-domain hint and `--verify`'s per-domain label already share (public
-    #120/dev #473), whose configured leg is `ats.receipt_sender_domains` (matched as the domain or a
-    subdomain); LinkedIn's own senders are `LINKEDIN_SENDERS`, the fixed tuple `--harvest` filters on;
-    and a `noreply`/`no-reply` local part. Newsletter senders have no configured signal anywhere in a
-    profile's schema, so a hardcoded newsletter list would be a one-off patch serving one inbox
-    (CLAUDE.md: worse than no change); the generic local-part check catches most of them
-    structurally without naming one.
-
-    Used by `classify()` (a message from a sender this flags is never reply evidence, never medium
-    evidence) and, through `brief._is_automated_sender`, by the mailbox probe (§4.3)."""
-    a = (addr or "").strip().lower()
-    if not a or "@" not in a:
-        return False
-    local, domain = a.split("@", 1)
-    is_ats, _leg = identify_sender_class(domain, configured_domains, derived_domains)
-    if is_ats:
-        return True
-    if a in LINKEDIN_SENDERS:
-        return True
-    if "noreply" in local or "no-reply" in local:
-        return True
-    return False
-
-
 def sender_domain_sets(cfg, messages):
     """`(configured_domains, derived_domains)` -- the two inputs `identify_sender_class()` and
     `is_automated_sender()` take, computed ONE way for every caller (`--ats`, `--verify` and the
@@ -645,18 +592,6 @@ def tag_already_asked(tag, asks):
     run counts)."""
     want = _vd.normalize_source_tag(tag)
     return any(want in _vd.tags_in_text(a.get("note")) for a in asks)
-
-
-def derived_sender_domains(messages):
-    """§3.1 leg 2 — the From domain of every `messages.jsonl` row that carries `resolves`."""
-    out = set()
-    for m in messages or ():
-        if not m.get("resolves"):
-            continue
-        addr = parseaddr(m.get("from") or "")[1]
-        if "@" in addr:
-            out.add(addr.rsplit("@", 1)[-1].strip().lower())
-    return sorted(out)
 
 
 # ⭐⭐ ONE DEFINITION OF "DERIVED, NOT CONFIGURED" — public #120 / dev #473.
@@ -2323,6 +2258,10 @@ def main():
     if args.harvest:
         import record as _record
         have = held_source_keys(load("messages.jsonl"))
+        _people = {p.get("id"): p for p in load("people.jsonl")}
+        _own = {a.lower() for a in accounts}
+        _cfg_h = _read_config(ROOT)
+        _hctx = _classes.Ctx(*sender_domain_sets(_cfg_h, load("messages.jsonl")), _classes.status_phrases(_cfg_h), (), _own)
         tally = {"added": [], "placeholder": [], "refused": []}
         print("\n" + "-" * 78)
         print("HARVEST — writing the actual messages into data/messages.jsonl")
@@ -2341,22 +2280,25 @@ def main():
                     continue
                 frm = decode_header_value(msg.get("From")) or ""
                 subj = decode_header_value(msg.get("Subject")) or ""
-                # Skip LinkedIn/system notifications — they are SIGNALS about a conversation,
-                # not the conversation. classify() already uses them for state.
-                if any(sdr in frm.lower() for sdr in LINKEDIN_SENDERS) or "noreply" in frm.lower():
-                    continue
-                last = (name or "").split()[-1].lower() if name else ""
-                if last and last not in frm.lower() and last not in (
-                        decode_header_value(msg.get("To")) or "").lower():
-                    continue
                 try:
                     body = body_text(msg, limit=8000) or ""
                 except Exception:
                     body = ""
                 if not body.strip():
                     continue
+                # dev 1140 (0.97.0): the direction is the ONE classifier's (mailparts/human.harvest_direction), never the display name. A receipt,
+                # a LinkedIn or no-reply notification and a stranger are not messages of this conversation: no row. The person's reply is a human
+                # message from the person's own stored address; the candidate's own mailbox is the outbound side.
+                p_email = ((_people.get(r.get("person_id")) or {}).get("email"))
+                direction = _human.harvest_direction({"from": frm, "subject": subj, "body": body, "auto_submitted": msg.get("Auto-Submitted") or "",
+                                                      "has_calendar": False}, _hctx, _own, p_email)
+                last = (name or "").split()[-1].lower() if name else ""
+                to_hdr = (decode_header_value(msg.get("To")) or "").lower()
+                if direction is None or (direction == "outbound" and last and last not in to_hdr
+                                         and not (p_email and p_email.lower() in to_hdr)):
+                    continue
                 d = parse_hdr_date(decode_header_value(msg.get("Date")))
-                inbound = last in frm.lower() if last else False
+                inbound = direction == "inbound"
                 row = {
                     "id": "%s-%s-%s" % ((o.get("id") or "x")[:28],
                                         (r.get("person_id") or "x"), uid),

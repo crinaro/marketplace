@@ -6,7 +6,7 @@ argument-hint: "[on <source> | off <source> | browser,plugin,chrome | <channel> 
 # Sourcing routes
 
 **What the routes below set:** how a channel is REACHED. Not what it requires, which is a property of the
-site itself, and not how often it is reviewed (that is `/jobsearch:tier` and the channel review). Whether a source
+site itself, and not how often it is reviewed (that is `/jobsearch:cadence` and the channel review). Whether a source
 is used at all is the on/off verb in *Your sources* further down.
 
 Show every routable channel and the current preference:

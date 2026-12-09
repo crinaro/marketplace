@@ -26,7 +26,7 @@ and a CI gate enforces that.
 
 | | |
 |---|---|
-| **Claude Code** | any subscription tier — see *Budget* below |
+| **Claude Code** | any subscription — see *When it runs, and what it costs* below |
 | **A desktop (macOS)** | **required for LinkedIn.** LinkedIn has no API; it needs a real signed-in browser. This is the one thing that cannot run from a phone or the cloud, and it is roughly half the outreach funnel |
 | **Your own machine** | see *Where this runs*, below |
 | **An email account** | Gmail over IMAP with an app password stored in your own OS keychain (the default), or a mailbox you have connected in claude.ai: Gmail, Microsoft 365 (work or school only), Fastmail or Superhuman. See *Mail connectors* below |
@@ -48,50 +48,31 @@ the Run buttons are drawn only in the Desktop app. **Not yet verified:** whether
 command works when typed from a phone, and whether a scheduled run can message a live session (the engine
 does not depend on either).
 
-## Budget — pick a tier that matches your subscription
+## When it runs, and what it costs
 
-Cost is essentially `runs per day × agents per run`. Deterministic work (mailbox sweeps, calendar
-checks, silence detection, the dashboard) is free at every tier and carries most of the daily value.
+Since 0.97.0 there are two cadences, and no tier. Cost is essentially `runs per day x agents per run`; deterministic work (mailbox sweeps, calendar checks, silence
+detection, the dashboard) is free whatever you set and carries most of the daily value.
 
-| posture | runs/day | agents/run | unattended | career pages (`company_days`) | job boards (`board_days`) |
-|---|---|---|---|---|---|
-| `minimal` | 1 | 0 | mail and free feeds only | never | never |
-| `economy` | 2 | 1 | + LinkedIn, + career-page and board sweeps — **the default** | Mon | Tue |
-| `standard` | 3 | 2 | same sweeps, more often | Mon, Wed | Tue, Thu |
-| `full` | 5 | 5 | + drafting | Mon, Wed, Fri | Tue, Thu, Sat |
+- **Messages.** How often a scheduled run reads your email and your LinkedIn messages (`cadence.messages`). Reading and drafting replies are on in every setting.
+- **Job boards.** Which days each board is polled (`cadence.boards`): every weekday, weekly, Tuesday and Friday, or off. A board is polled when one of its own days has passed
+  since it was last reached; a board with no schedule is not polled, and every run says so. `cadence.board_batches_per_run` says how many batches of boards a run works through.
 
-The two day columns are the only thing a posture changes about searching: an **unattended** run
-searches employer career pages and job boards only on those days. Mail, company job feeds and
-LinkedIn run as before. A profile upgraded to 0.78.0 moves to these days (a copy of its
-`config.json` is kept as `config.json.pre-0.78.0`). Change the days with
-`posture.py --set-company-days` and `posture.py --set-board-days` (see `/jobsearch:tier`).
+Change either with `/jobsearch:cadence`, which saves the setting with a checked setter and offers to update the scheduled run. A profile upgraded to 0.97.0 keeps a copy of its
+old `config.json` as `migrations/config.0.96.json`, and its old tier becomes the nearest cadences (see
+[Your data](../../docs/user/jobsearch/your-data.md)). Details: [How it works](../../docs/user/jobsearch/how-it-works.md#when-it-runs-and-what-it-costs-since-0970).
 
-Set `search.posture` in your `config.json`, or define your own. See
-[How it works — Cost](../../docs/user/jobsearch/how-it-works.md#cost).
+**A role is shown because it meets your criteria, not because of its company.** A run reads the roles whose title, stated pay and stated place pass your own criteria first,
+newest first, up to `search.matching_roles_per_run` (20) a run; a role that fails them, or sits at a company you passed on, is passed and counted with the reason. Pursuing a
+role also targets its company. A scheduled run also searches LinkedIn jobs when that search is due on its schedule (the first page of each search, reading only), and stops at the
+first LinkedIn warning until you turn it back on.
 
-**A role is shown because it meets your criteria, not because of its company** (0.94.0). A run reads
-the roles whose title, stated pay and stated place pass your own criteria first, newest first, up to 20
-a run and while fewer than 25 decisions wait for you; a role that fails them, or sits at a company you
-passed on, is held and counted with the reason. Pursuing a role also targets its company, with no
-1-to-5 rating needed. A scheduled run on a posture that uses LinkedIn also searches LinkedIn jobs when it is due, about every
-two days (the first page of each search, reading only), and stops at the first LinkedIn warning until you
-turn it back on.
+**Research is never limited by a setting.** Every role a run reads that passes your screen (`VERDICT keep`) is researched in that same run, in batches of up to 10, with any
+overflow on the next run. A borderline role (`review`) waits for you. A run is unattended unless started in its explicit attended form (`/jobsearch:daily-run attended`), which polls
+every board whatever its days but never lifts the LinkedIn limit.
 
-**Research is never limited by a posture.** Every role a run reads that passes your screen
-(`VERDICT keep`) is researched in that same run, on every posture, in batches of up to 10, with any
-overflow on the next run. A borderline role (`review`) waits for you. Drafting is the other model
-work a posture holds: what it refuses is queued and drained by the next run whose posture permits
-it. A run is unattended unless started in its explicit attended form
-(`/jobsearch:daily-run attended`), which lifts the drafting limit and the sweep days but never the
-LinkedIn one.
-
-**`minimal` is the hands-on level.** You run the searches yourself:
-`/jobsearch:search attended` (both kinds), `/jobsearch:search companies attended` or
-`/jobsearch:search boards attended`. The form without `attended` only previews. An on-demand search
-works on every posture, ignores the sweep days, researches the roles it keeps in the same session,
-and does not use up the scheduled sweep. `/jobsearch:sourcing employers attended` finds a tracked
-company's job feed. Every command is listed in
-[Commands](../../docs/user/jobsearch/commands.md).
+**To search by hand,** use `/jobsearch:search attended` (both kinds), `/jobsearch:search companies attended` or `/jobsearch:search boards attended`. The form without `attended`
+only previews. An on-demand search ignores the board days, researches the roles it keeps in the same session, and does not use up the scheduled poll.
+`/jobsearch:sourcing employers attended` finds a tracked company's job feed. Every command is listed in [Commands](../../docs/user/jobsearch/commands.md).
 
 ## What it runs, sends and fetches
 
@@ -188,11 +169,12 @@ value is refused, never read as the default.
   against the tools each vendor publishes. Live behaviour against any of them is **UNVERIFIED until
   users report it**. A connector that does not behave as published shows up as `CONTRACT MISMATCH` or
   `MAIL BUNDLE REFUSED`; please report it with `report_issue.py`.
-- **Microsoft 365 is for work or school accounts only.** It works only where your organisation's
-  Entra administrator has consented to the Claude connector; an employee or student usually cannot
-  grant this. Personal outlook.com, hotmail.com and live.com accounts are **not covered** (follow-up
-  #801). If the tenant is an employer's, tracking a job search through it puts that search in your
-  employer's mailbox.
+- **Microsoft 365: work, school or personal.** A work or school account works only where your
+  organisation's Entra administrator has consented to the Claude connector; an employee or student
+  usually cannot grant this. A personal outlook.com, hotmail.com, live.com or msn.com account connects
+  through the same connector on the Free, Pro, Max and Ultra plans; Team and Enterprise plans have no
+  way to connect a personal account. If the tenant is an employer's, tracking a job search through it
+  puts that search in your employer's mailbox.
 - **How a claude.ai connector is read.** Claude fetches through the connector's tools, writes what
   it fetched to `.jobsearch/mail_bundle/` in your profile (pruned at 3 days, never under your home
   folder), and a script checks the file before any sweep uses it. A run prints `covered` when no

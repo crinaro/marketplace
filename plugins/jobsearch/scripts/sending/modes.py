@@ -19,7 +19,7 @@ does not offer it:
 
 `me` NEVER MEANS UNATTENDED APPROVAL (owner ruling). It means the engine performs the act after the candidate approves that act.
 For email the act is a draft, never a send (owner ruling 2026-11-23, ADR-043): the candidate approves in an attended run (the
-explicit `--attended` form, `posture.py`), the message goes into their drafts, and they press Send. A scheduled run only drafts
+explicit `--attended` form, `cadence.py`), the message goes into their drafts, and they press Send. A scheduled run only drafts
 what was already approved: `sending/approval.py`.
 
 THE KEYS ARE REGISTERED (B7a). One enum key per action type, `actions.modes.<type>`, and `actions.email.stage`, are defined in

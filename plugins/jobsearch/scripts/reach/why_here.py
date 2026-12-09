@@ -11,15 +11,13 @@ a pay is printed only when the row holds one, a floor only when the profile's ow
 The pay's basis is the pay's own source (`stated` by the employer, a board's `estimate`, `yours` when the candidate wrote it, `recorded` for the
 older `comp` object, whose source nobody stored).
 
-  `short(opp, ctx, today, posting)`  the line on an OPEN card, at most `SHORT_WORDS` (14) words: `title · 300-350K stated ≥ 250K · remote ·
-                                     2 days · not checked`. A WORD is a whitespace-separated token with a letter or a digit in it, so the
-                                     separators and comparison signs are not words (`words()`); the example above is 9 of them. The page has
-                                     one open word to spare (the budget test), so on the card it REPLACES the pay-and-place meta line and the
-                                     posting line.
   `full(opp, ctx, today, posting)`   the line above, for the card's closed detail and `your_move`'s decide rows. `text` wraps the engine's own
                                      words and `theirs` the role's and the target's (the page passes `esc` and the `data-theirs` wrapper).
   `context(profile, pf, ck)`         the owner's criteria as one object: the target titles, the floor of a role and the currency. The profile
                                      module `pf` and `config_keys` `ck` are HANDED IN by an entry point (a package imports none, G5).
+
+The open card's short form (`short`, `SHORT_WORDS`, `words`) was never read by the page or by `your_move` and is removed (0.97.0 B7c3, dev 1143); `clauses` still pairs each
+clause's short text with its full one and only the full half is read.
 
 `posting` is the optional `your_move.posting_labels` entry `{"code", ...}` of the role: it only says that a confirmed posting has gone stale.
 Pure: no I/O, no clock (`today` is a date passed in). Python 3.9+, standard library only."""
@@ -27,7 +25,6 @@ Pure: no I/O, no clock (`today` is a date passed in). Python 3.9+, standard libr
 import datetime
 from typing import Callable, NamedTuple, Optional, Tuple
 
-SHORT_WORDS = 14
 SEP = " · "
 NOT_CHECKED = "criteria not checked"
 _KNOWN_SETTINGS = ("remote", "hybrid", "onsite", "relocation")
@@ -73,11 +70,6 @@ def context(profile, pf, ck):
             return None
 
     return Ctx(titles, matches, lambda title: pf._matching_target(title, list(titles)), floor, currency)
-
-
-def words(line):
-    """The words of a short line: the whitespace-separated tokens that hold a letter or a digit (never a `·` or a `≥`)."""
-    return [w for w in line.split() if any(ch.isalnum() for ch in w)]
 
 
 def _k(n):
@@ -202,12 +194,6 @@ def clauses(opp, ctx, today, posting=None):
     pay, place, posted, state = _pay(opp, ctx), _place(opp), _posted(opp, today), _posting(opp, posting)
     return [(_title(opp, ctx)[0], None), (pay[1], pay[2]), (place[1], place[2]), (posted[1], posted[2]),
             (state[0], "employer posting: %s" % state[1])]
-
-
-def short(opp, ctx, today, posting=None):
-    """The short form: at most `SHORT_WORDS` words by construction (each clause's longest short text is chosen so the five fit together;
-    a test enumerates them), every unknown said."""
-    return SEP.join(s for s, _f in clauses(opp, ctx, today, posting))
 
 
 def full(opp, ctx, today, posting=None, text=str, theirs=str):

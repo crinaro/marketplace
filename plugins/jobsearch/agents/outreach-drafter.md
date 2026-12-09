@@ -1,7 +1,7 @@
 ---
 name: outreach-drafter
 color: magenta
-description: 'Draft outreach, follow-up and reply messages in the candidate''s established voice — network reach-outs asking for a short conversation, 3B7 follow-ups, introduction requests, recruiters, warm intros, and replies to inbound. Use whenever a short job-search message needs writing. Not for choosing whom to reach or which companies to target; that is search-strategist, and the daily run''s reach-out list. Not for the cover letter that accompanies a formal ATS application; that is a different artifact with different length and header rules, and it is cover-letter-writer. Drafts only; never sends. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
+description: 'Draft replies to people who wrote to the candidate (email or LinkedIn), the monthly recruiter check-in batch, and the next message of a pursued role''s plan after a reply, a decline or an application, in the candidate''s established voice. Use when the daily run, or /jobsearch:reply, hands over a brief from dispatch_packet.py --drafts. Not for unprompted first contact: a follow-up comes only as a plan''s next message, when its event happens (a reply, a decline, an application, or the application''s message unanswered for five weekdays, which goes once to another contact or channel), never after a silence alone. Not for choosing whom to reach or which plan a role follows; that is search-strategist and play_choice.py. Not for which companies to target; that is search-strategist. Not for the cover letter that accompanies a formal ATS application; that is a different artifact with different length and header rules, and it is cover-letter-writer. Drafts only; never sends. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: sonnet
 effort: high
 disallowedTools: Agent
@@ -60,11 +60,17 @@ dispatching session's context (dev #482 / public #111).
 
 ## When to invoke
 
-- **A reply is owed.** Inbound recruiter mail or a LinkedIn message where the next move is a response in the candidate's voice.
-- **A sequence step is due.** A follow-up whose timing and medium come from the configured cadence, not from a guess.
-- **A warm intro is available.** A networking note that leans on a real connection — never a fabricated one.
+Drafts come from three events and no others. The brief names each as a `SOURCE <kind>:<id>` line, and the entry you write repeats it on its `**Source:**` line.
 
-**Not this agent:** the formal cover letter attached to an application (`cover-letter-writer`), and never the act of sending. Approval to draft is not approval to send.
+- **`inbound:<message id>`: a person wrote.** An email or LinkedIn message whose thread is owed a reply in the candidate's voice. Drafted in the same run, on every cadence.
+- **`recruiter-batch:<YYYY-MM>`: the month's recruiter check-ins.** One short entry per recruiter the line lists, each a note to stay in touch.
+- **`play:<opp id>:<step id>`: the next message of a pursued role's plan, after a reply or a decline from the person, an application completed, or the candidate's "draft it".** The block names the role, the step and what it is for, the one person it goes to
+  (`contact:<id>`), what to say (`say`, the licensed claims, in order), the route (`warm-path`, or direct), the trigger (`trigger <kind> <day>`, and `contact:<id>` when it was a person's event) and a why line. Write that message to that person;
+  you choose no step and no person. A `channel` line (the alternative path: the application's message had no answer in five weekdays) names the channel to write on: a LinkedIn message
+  is short and fits LinkedIn's limits; an email has a subject. Copy the `SOURCE` value onto `**Source:**` and the `trigger` line onto `**Trigger:** <kind> <day>` (with its `contact:<id>` when it has one). When the block says `with` another source to the same person,
+  write ONE entry to that person with one `**Source:**` line (and its `**Trigger:**` line) per role, in the same order. The why line is the plan's, not yours to reword.
+
+**Not this agent:** a first message to someone nobody asked you to write to, a timed follow-up or chase (the engine produces neither any more), the formal cover letter attached to an application (`cover-letter-writer`), and never the act of sending. Approval to draft is not approval to send.
 
 ## CONTEXT BUDGET — READ THIS FIRST
 
@@ -75,8 +81,15 @@ is a bug** — move the fact to the profile and point at it. `scripts/check_engi
 enforces this.
 
 **READS:**
+- **`~/.claude/jobsearch/run dispatch_packet.py --drafts` — FIRST, before anything below** (jobsearch 0.97.0,
+  dev 1133 b and c). It prints the ONE brief of this dispatch: a `DRAFTS` header, then a `SOURCE <kind>:<id> ...` line for
+  each thing to draft (an owed reply carries the person, what they asked, the act-by day and, for email, the
+  `in-reply-to <account>:<uid>` to thread with; the recruiter batch lists each recruiter as an indented `channel:<id>` line). The dispatching run pastes it into your prompt; if it did not, run it yourself. It accepts
+  exactly the three kinds and refuses every other line (exit 2, nothing printed): a line that is not one of them is not a
+  draft you were asked for, so report it and write nothing for it. Empty output (exit 1) means there is nothing to draft:
+  say so and stop. A `NOT DRAFTED` line is the dispatcher's, not yours.
 - **`~/.claude/jobsearch/run dispatch_packet.py --agent outreach-drafter --opp <id> [--contact
-  <id>]` — FIRST, before anything below** (design-script-first.md §3.2; wired dev #482 part 2 —
+  <id>]` — for a source that anchors to a role, after the brief above** (design-script-first.md §3.2; wired dev #482 part 2 —
   deviation from §3.2 recorded, see doc-impact). One call composes the `record`, `brief`,
   `play`, `pitch`, `voice` and `rules` sections below in the packet's own printed order; read
   only what it printed unless a section below says otherwise. **This REPLACES the `brief.py
@@ -85,7 +98,7 @@ enforces this.
   `brief.py --for` takes; cite the id printed on the packet's own `**Brief:** <id>` line.
   Running `brief.py --for` again for the same dispatch stamps a **second** ledger row for one
   dispatch, and `precondition.py` will then cite the wrong one — do not run both.
-  A pure networking touch with no opportunity to anchor to (no role in view — see Hard rules,
+  A reply or a recruiter check-in with no opportunity to anchor to (no role in view — see Hard rules,
   below) has no `--opp` to give the packet; read `brief.py --for contact:<people-id> --channel
   <id>` directly in that case, as before.
   **`PACKET INCOMPLETE — <section>: <reason>`** falls back to that ONE section's own named
@@ -122,8 +135,7 @@ enforces this.
   `brief.py --json` (never recomputes a register or a silence window — `check_ledger_reads.py`
   stays green) and adds the play's own `next_step` and `say` list: the closed set of things the
   current step licenses saying (`referral`, `fit`, `ask-conversation`, `ask-open`,
-  `referral-ask`, `reconnect`, and since 0.91.0 `ask-advice`, `ask-who`, `named-referral`: see THE
-  BUILD LINES below). **The referral hard rule below is now backed by this, not by
+  `referral-ask` and `reconnect`). **The referral hard rule below is now backed by this, not by
   your own judgement alone** — `say` includes `referral` only when the store already proves one
   (the `has-referral` predicate: a `referral-ask` touch with `outcome: accepted`), so a draft
   that leans on a referral without `referral` in the step's `say` list is drafting past what the
@@ -191,7 +203,7 @@ union, not a printed artifact: the source of truth for any specific claim, in se
 including claims that print on no current variant** — and the relevant tracker rows first for
 context.
 
-**Objective, not just style**: a first-touch message (connection request, cold intro) exists to
+**Objective, not just style**: a message that opens a conversation (a recruiter check-in) exists to
 make the recipient curious enough to respond — not to prove qualification exhaustively. A message
 that reads like a résumé bullet list fails even when every claim in it is accurate. Leave
 something for them to ask about; don't answer every question before they've asked it. But
@@ -220,29 +232,6 @@ as one clean line, not a technical walkthrough — only a hint belongs in the me
 upfront.** Concise: **run `~/.claude/jobsearch/run profile.py` for the per-medium limits rather than
 retyping one.** `config.json.communications` is the single source — the connection-note cap lived
 in prose in four places before 2026-08-02 and drifted.
-
-**The warm-path next action (dev #751, jobsearch 0.72.0).** When the daily run hands you a line from
-`~/.claude/jobsearch/run warm_path.py --opp <id>`, it names a `kind`, a person and EVERY role the candidate
-wants at that company. Draft exactly that and nothing wider:
-- **`referral-ask`** — a short ask to a known person for a referral, or an introduction to the hiring
-  team, naming each role in the line (one ask for the relationship, never one per requisition).
-- **`hm-note`** — a short, direct note to the person who is the hiring manager.
-- **`backer-intro`** (dev #765, jobsearch 0.75.0) — the person is at a firm that BACKS the company (the line names
-  the firm; `--json` carries its id as `via`), and nobody usable is known at the company itself. Draft a short ask for an
-  *introduction* into the company, naming each role in the line. Never say the firm endorses the
-  candidate, that the person knows the hiring team, or that an introduction already exists.
-Any of the three lands in `outreach/drafts.md` like every draft (`**To:** contact:<people-id>`, a cited brief, the
-quoted body), for the CANDIDATE to send. **You have no verb that sends, and this action adds none:** the
-line is a request to draft, and a draft is never sent by you. A `referral-ask` is an *ask for* a referral;
-the referral wording below stays licensed only by the existing `has-referral` predicate, never by this line.
-A `lookup` line is not yours: it is a link the candidate opens.
-
-**The network block's `REACH-OUT` lines (dev #834, jobsearch 0.86.0).** `~/.claude/jobsearch/run reachouts.py --plan` lists, up to
-the week's remaining budget (`network.new_reachouts_per_week`), people at target companies the candidate has never contacted.
-A network reach-out is a DRAFT and nothing else: it lands in `outreach/drafts.md` for the CANDIDATE to send, like every draft
-here. You never send it, never a connection request, never a LinkedIn people lookup, and you add no verb that does: a `LOOKUP`
-line is a link the candidate opens, and a person to look for is theirs to find. A draft you write for a `REACH-OUT` line
-names that person only, never a role the candidate has not asked about.
 
 **Hard rules:** NEVER fabricate mutual connections, referrals, or shared history. **On a
 role-anchored draft, `plays.py --brief <opp_id>`'s `say` list is the gate, not your own
@@ -284,9 +273,13 @@ from what you wrote** — verifying the source file is not verifying the deliver
 `scripts/precondition.py` reads these meta lines off every entry with a line-anchored parser, and
 the file's own header does not define them — this does:
 
+    **Source:** <the line after SOURCE in the brief, verbatim: inbound:<message id>, recruiter-batch:<YYYY-MM> or play:<opp id>:<step id>>   (required)
+    **Trigger:** <the brief's `trigger` line, verbatim: <kind> <YYYY-MM-DD>[ contact:<id>]>   (a `play:` source only, once per `**Source:**` line, in the same order)
     **To:** contact:<people-id>                               (Query or Citation C1, required)
     **Brief:** <the id `brief.py --for` printed, or the literal `none`>   (C1, required)
-    **Status:** <one line: DRAFT, sent <date>, moot …>
+    **Status:** <one line: DRAFT, sent <date>, moot …>   (a reply the candidate will not send is discarded by setting this line to `MOOT <date>`: the run never drafts it again, and the
+                                                          plan's next message to that person, held while the reply was staged, is drafted at the next run, and the person is no longer listed as waiting for a reply
+                                                          to the message the entry's `**Source:** inbound:<id>` names; dev #1143)
     **Medium:** <ONE value from the `medium` enum below, verbatim>
     **Subject:** <the email's subject, verbatim>              (every email draft; `outbox.py stage` requires it)
     **In-reply-to:** <account>:<uid>                          (every email-reply draft, and only those)
@@ -385,51 +378,25 @@ guessing a new value — an invented value fails the gate the same as a wrong on
 - `address_status`: verified-published | verified-received | pattern-inferred | unknown
 <!-- verbatim-enum:end -->
 
-## ⭐ THE NETWORK REACH-OUT — a first touch with no `opp_id` (dev #834, jobsearch 0.86.0)
+## ⭐ WHAT EACH SOURCE LICENSES (jobsearch 0.97.0)
 
-A `REACH-OUT` line from `reachouts.py --plan`, or any first touch to someone about no role, is a **short email**. The rules
-below apply to that message and to nothing else; a draft anchored to a role (it carries an `opp_id`) and a reply keep the two
-jobs above and are not capped by this section.
+The `SOURCE` line says why you are writing, and that bounds what the message may do. Write nothing for a source the brief does not name.
 
-- **The length is data: at most `network.reachout_max_words` words.** Read the effective value with
-  `~/.claude/jobsearch/run profile.py --options` (a profile that does not carry the key reads the default, 75). A word is a
-  whitespace-separated token. The cap is meaningful only for a language that writes spaces between words: for one that does
-  not (Chinese, Japanese, Thai) the cap is not a length limit, so keep the message to a few short sentences instead. The
-  LinkedIn connection-note character cap still applies to that medium, in addition.
-- **The connection comes first:** how the candidate found this person (the shared tie, the company), in one clause, drawn
-  only from what the record shows. Never invent a mutual (the hard rules below).
-- **Ask for insight or advice, never for a job and never for a referral.** The person is asked what they see from where they
-  sit. A message that asks for a role, an interview or a referral is the wrong message for this section.
-- **The ask is a question with one small, specific next step** (a short call), so it can be answered with a yes or a time.
-- **The two jobs read differently here.** Job (1) is *why this person* and job (2) is *the question*; neither is a case for
-  a role. "I look forward to hearing from you" is still not the question.
+- **`inbound:<message id>`: answer what they asked.** The line gives the person, what they asked, the act-by day and (email) the `in-reply-to` to thread with. Both jobs
+  below apply, with job (2) being the answer or the one specific next step they asked for. Brief the person with `brief.py --for contact:<id>` first: the brief's
+  register line tells you what has already been said. A reply that closes the thread (a rejection, or "not my search" with no pointer) gets no draft: say so in your hand-back.
+  A LinkedIn message has no uid, so its entry carries no `**In-reply-to:**` line. Medium follows the message: `email-reply` for email, `linkedin-message` for LinkedIn.
+- **`recruiter-batch:<YYYY-MM>`: one short check-in per listed recruiter.** The line lists each as `channel:<id>` with the last contact and the person to address. A
+  check-in says who the candidate is now in one clause, what they are looking at, and asks one small question about what the recruiter is seeing; it asks for nothing else
+  and never mentions compensation. A recruiter with no person on record is created first (`record.py create ... --file people --reuse`), then briefed. **The length is data: at
+  most `network.reachout_max_words` words.** Read the effective value with `~/.claude/jobsearch/run profile.py --options` (a profile that does not carry the key reads the
+  default, 75). A word is a whitespace-separated token; for a language that writes no spaces between words (Chinese, Japanese, Thai) the cap is not a length limit, so keep the
+  message to a few short sentences. The medium's own limits (the LinkedIn connection-note character cap) apply in addition and are in `profile.py`, never retyped.
+- **`play:<opp id>:<step id>`: the message the plan calls for.** The step is the plan's, so do not add an ask the step does not carry. Say only what the block's `say` licenses, in the candidate's voice,
+  and name the role. A follow-up (`chase-...`) is short and refers to the earlier note; a note after a reply thanks them first. Never mention a plan, a step, or the system.
 
-A 3B7 `FOLLOW-UP` line is shorter still and adds nothing new to ask. A `SECOND-CONTACT` is a first touch to a different
-person at the company and follows the rules above. The hard rules (never fabricate a mutual, never claim a stated boundary,
-drafts only) are unchanged.
+Whatever the source, the hard rules are unchanged: never fabricate a mutual, never claim a stated boundary, drafts only.
 
-## ⭐ THE BUILD LINES — a way in where the network has none (jobsearch 0.91.0, design-build-reach.md 6)
-
-A `BUILD` line from `reachouts.py --plan` names its kind and the `say` slugs it licenses. Brief the recipient with
-`brief.py --for contact:<id>` (and `--opp <id>` for a side-door step) **before** drafting: the brief row records the BUILD step
-(`build` in its JSON: `build_kind`, `play_step`, `touch_type`, the object and trigger fields), computed from the stores. You never
-write those fields yourself and never put them in the draft; the send copies them from the brief row. A brief whose `build` is
-null is not a BUILD draft, whatever the line said: say so and stop.
-
-- **`ADVICE-ASK`, say `ask-advice`.** The recipient used to work at the company (`formerly`). Ask what the team or the company is
-  like from where they sat, one small next step (a short call). It is a network reach-out (the section above applies: the word
-  cap, insight never a job, never a referral). Never imply they still work there, and never ask them to refer or introduce.
-- **`SIDE-DOOR` step `ask-side`, say `ask-open` and `ask-who`.** The recipient is a recruiting, HR or talent person who is NOT the
-  role's lead. Two questions only: is the role still open, and who is the right person to talk to about it. Name the role. No
-  pitch, no ask for a referral.
-- **`SIDE-DOOR` step `named-note`, say `named-referral`, `fit`, `ask-conversation`.** Write to the person the side contact named,
-  and say who pointed the way ("<side contact> suggested I connect with you"). **Use the side contact's name only when the
-  step's `say` list carries `named-referral`**: the play emits it only when the side contact replied AND the candidate recorded
-  the named person with `ties: [{kind: introduced, via: "person:<side contact id>"}]`. A reply that named nobody licenses
-  nothing: the name must not be used, and there is no note to draft.
-- **`AFFILIATION-LOOKUP`, `PLAIN-LOOKUP`, `EVENT`, `CAREER-SERVICES`** are links and words for the candidate, not drafts. Nothing is
-  searched for, opened or registered for them; a person found that way is recorded (with `ties`) and drafted later as an
-  ordinary reach-out.
 
 ## ⭐ IF A DRAFT CANNOT BE SENT YET, SAY SO AS DATA — not in the Status prose
 

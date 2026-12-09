@@ -10,7 +10,7 @@ THE PERSON ALWAYS PRESSES SEND. No verb here makes or prints a send call, and `g
 reply and forward in every session state. A `me` row ends exactly where a `you` row does: `staged`, a draft in the mailbox, and
 `outbox.py detect` writes `sent` when the message is found in Sent (`sending/detect.py`).
 
-APPROVING. `approve` needs the explicit `--attended` form (`posture.py`: never inferred), because an approval is the candidate's
+APPROVING. `approve` needs the explicit `--attended` form (`cadence.py`: never inferred), because an approval is the candidate's
 own choice of which messages go into their drafts: a scheduled run never approves. It moves each named queued `me` row to
 `approved` (all or none) and then drafts each one: the row becomes `staged` and the printed `CALL` is the selected connector's
 draft tool (`draft_call`), which the session makes at once, without asking again. Drafting never asks: gmail-multi's

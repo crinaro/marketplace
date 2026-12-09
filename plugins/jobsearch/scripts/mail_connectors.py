@@ -47,13 +47,21 @@ Row fields:
 GMAIL_MULTI = "gmail-multi"
 DEFAULT = GMAIL_MULTI
 
-# ⭐ The Microsoft 365 wording of design §14 S6 ("work/school only, say so", owner 2026-10-30).
-M365_LIMIT = ("works only where your organisation's Entra administrator has consented to the Claude "
-              "connector; an employee or student usually cannot grant this. It reads a work or school "
-              "Microsoft account only: personal outlook.com, hotmail.com and live.com accounts are "
-              "not covered.")
-M365_WARNING = ("Reading through your employer's or school's tenant tracks your job search inside "
-                "that organisation's mailbox. Know that before you choose it.")
+# ⭐ The Microsoft 365 wording. §14 S6 (2026-10-30) said "work or school only"; on 2026-11-02 the vendor published
+# personal accounts (listing `spec/mail_connector_contracts.json`, read 2026-12-06), and the jobsearch 0.97.0 owner answer
+# Q2 (dev #801) routes them through this same connector. The vendor shows Team and Enterprise plans no personal option, so
+# the plan restriction is stated, never implied: dev #801 is "fixed for Free, Pro, Max and Ultra; no route on Team or
+# Enterprise".
+PERSONAL_OUTLOOK_PLAN = ("Personal Outlook (outlook.com, hotmail, live, msn) connects through the Microsoft 365 connector "
+                         "on Free, Pro, Max and Ultra plans, set up on claude.ai. Team and Enterprise plans cannot "
+                         "connect a personal account: there is no mail path for it there.")
+M365_LIMIT = ("reads a work or school account only where your organisation's Entra administrator has consented to the "
+              "Claude connector; an employee or student usually cannot grant this. " + PERSONAL_OUTLOOK_PLAN)
+M365_WARNING = ("Reading a work or school account through your employer's or school's tenant tracks your job search "
+                "inside that organisation's mailbox. Know that before you choose it.")
+# The Microsoft account domains the vendor names for a personal account. A CLOSED table: a regional variant (hotmail.co.uk,
+# outlook.fr, live.de ...) is NOT recognised. That is a locale gap, recorded here rather than guessed.
+PERSONAL_OUTLOOK_DOMAINS = ("outlook.com", "hotmail.com", "live.com", "msn.com")
 # Why a connector with no `draft_tool` has none, read 2026-11-23 (spec listing): Microsoft lists drafting, names no tool.
 NO_DRAFT_WHY = {"claude-m365": ("Microsoft's connector page says Outlook can draft email but names no tool for it, and "
                                 "jobsearch builds only to a published tool name")}
@@ -81,7 +89,7 @@ CONNECTORS = {
     },
     "claude-m365": {
         "value": "claude-m365",
-        "label": "claude.ai Microsoft 365 (work or school accounts only)",
+        "label": "claude.ai Microsoft 365 (work or school accounts, or personal Outlook on Free, Pro, Max and Ultra plans)",
         "search_tool": "outlook_email_search",
         "body_tool": "read_resource",
         "read_tools": ("outlook_email_search", "read_resource"),
@@ -161,6 +169,38 @@ def all_read_tools():
             if t not in seen:
                 seen.append(t)
     return tuple(seen)
+
+
+# ── a configured mailbox the run could not read (jobsearch 0.97.0, design §3.12, dev #801) ───────────────────────────
+# Messaging-first never degrades silently: a mailbox the run did not reach is named, never left out. A script cannot read
+# the person's plan, so a personal Outlook mailbox's reason names BOTH causes it could have.
+
+def is_personal_outlook(address):
+    """True when `address` is a personal Microsoft account by its domain (`PERSONAL_OUTLOOK_DOMAINS`, case-insensitive)."""
+    if not isinstance(address, str) or address.count("@") != 1:
+        return False
+    return address.rsplit("@", 1)[1].strip().lower() in PERSONAL_OUTLOOK_DOMAINS
+
+
+def not_swept_reason(value, address):
+    """The parenthesised reason a configured mailbox read through connector `value` was not swept. Pure."""
+    if value == "claude-m365" and is_personal_outlook(address):
+        return ("personal Outlook: the Microsoft 365 connector is not connected for it, or your plan is Team or "
+                "Enterprise, where personal accounts cannot connect")
+    if value == "claude-m365":
+        return ("the Microsoft 365 connector did not return this mailbox: it is not connected, or your organisation's "
+                "administrator has not consented to it")
+    return "the %s connector did not return this mailbox" % label(value)
+
+
+def not_swept_lines(value, configured, reached):
+    """One `<mailbox>: NOT SWEPT (<reason>)` line for EVERY configured address not in `reached`, in configured order.
+
+    Case-insensitive on the address. A configured mailbox is never left out of the output, whatever its connector: an
+    omitted mailbox reads as a quiet inbox, the failure this whole line exists to prevent."""
+    got = {a.strip().lower() for a in reached if isinstance(a, str)}
+    return ["%s: NOT SWEPT (%s)" % (a, not_swept_reason(value, a))
+            for a in configured if isinstance(a, str) and a.strip().lower() not in got]
 
 
 # ── the file a claude.ai draft cannot carry (jobsearch 0.93.0, design-resume-docx.md §7.3) ─────────────────────────

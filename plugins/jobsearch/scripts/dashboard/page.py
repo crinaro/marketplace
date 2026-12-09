@@ -2,52 +2,22 @@
 `render`, which assembles the sections in the page's order."""
 import html
 
-from dashboard import rank, today as today_ui
-from dashboard.caps import TODAY_CAP
+from dashboard import messages_section, opportunities
 from dashboard.actions_ui import COPY_NOTE, PICK_SCRIPT, SHARED_FALLBACK
 from dashboard.markup import esc
-from dashboard.network import NETWORK_SECTION
-from dashboard.roles import READ_SECTION, RESCREEN_SECTION
-from dashboard.targets import TARGETS_SECTION
 
 
-JUMP_TARGETS = (("Drafts", "phase-outreach-approvals"), ("Opportunities", "phase-pipeline-roles"),
-                ("Applications", "phase-applying-finish"))
+JUMP_TARGETS = (("Opportunities", opportunities.SECTION), ("Messages", messages_section.SECTION))
 
 
-def render_jump_bar(n_drafts, n_opps, n_apply=None, n_flags=None, n_read=None, n_network=None, n_targets=None,
-                    today=None):
-    """The pinned jump bar (OWNER REQUEST 2026-10-13, three entries since jobsearch 0.71.0):
-    `Drafts (N)`, `Opportunities (N)` and `Applications (N)`, each an in-page link to its list's
-    heading. Pinned by CSS `position: sticky` only - no script - and offset by the viewer's top
-    safe area. A count of None means the list is not on the page: the entry is then an unlinked
-    muted label, never a link to nothing (ANCHOR). Each count is the list's WHOLE count (design §2); the
-    heading it lands on says how many of them are open ("showing N of M").
-
-    dashboard-redesign D1 (design §2): `Today` leads the bar. `today=True` links Today's heading; `False` (Today is
-    the one sentence) is an unlinked muted label; None (no Today on the page) renders no entry."""
-    out = ['<nav class="jumpbar" aria-label="Jump to the lists read most">']
-    if today is not None:
-        out.append(('<a class="jump" href="#%s">Today</a>' % today_ui.TODAY_ID) if today
-                   else '<span class="jump off">Today</span>')
-    for i, ((label, sid), n) in enumerate(zip(JUMP_TARGETS, (n_drafts, n_opps, n_apply))):
-        if n is None:
-            out.append('<span class="jump off">%s (0)</span>' % label)
-        else:
-            out.append('<a class="jump" href="#%s">%s (%d)</a>' % (sid, label, n))
-        if i == 0 and n_network is not None:
-            # dev #834 (M5): the Network list follows Drafts on the page and in the bar. Like "Your read" and
-            # "Reconsider" it exists ONLY while the list does, so the bar stays bounded by list count and a
-            # profile with nothing for the network to ask carries no `(0)` label.
-            out.append('<a class="jump" href="#%s">Network (%d)</a>' % (NETWORK_SECTION, n_network))
-        if i == 0 and n_targets is not None:
-            out.append('<a class="jump" href="#%s">Targets (%d)</a>' % (TARGETS_SECTION, n_targets))
-    if n_read is not None:
-        # dev #820: "Needs your read" exists ONLY while a role waits on the candidate's own read.
-        out.append('<a class="jump" href="#%s">Your read (%d)</a>' % (READ_SECTION, n_read))
-    if n_flags is not None:
-        # dev #761: a fourth entry exists ONLY when the conditional section does (no "(0)" label).
-        out.append('<a class="jump" href="#%s">Reconsider (%d)</a>' % (RESCREEN_SECTION, n_flags))
+def render_jump_bar(n_opportunities, n_messages):
+    """The pinned jump bar (OWNER REQUEST 2026-10-13; two entries since jobsearch 0.97.0, dev 1139): `Opportunities (N)` and
+    `Messages (N)`, each an in-page link to its section. Both sections are always on the page, so both entries always link. Each
+    count is the section's WHOLE count; the heading it lands on says how many rows are open. Pinned by CSS `position: sticky` only
+    (no script), and offset by the viewer's top safe area."""
+    out = ['<nav class="jumpbar" aria-label="Jump to the two lists">']
+    for (label, sid), n in zip(JUMP_TARGETS, (n_opportunities, n_messages)):
+        out.append('<a class="jump" href="#%s">%s (%d)</a>' % (sid, label, n))
     out.append("</nav>")
     return "".join(out)
 
@@ -69,7 +39,6 @@ _CSS_ROUTER = """
                    color: var(--rail-now); background: var(--card-bg);
                    border: 1px solid var(--card-border); border-radius: 999px;
                    padding: 4px 12px; }
-  .jumpbar .jump.off { color: var(--muted); font-weight: 600; }
   h2[id], section[id], [data-rec] {
     scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 56px); }
   tr.ws-loud td, div.ws-loud .draft-title { color: var(--chip-action-fg); }
@@ -85,7 +54,7 @@ CSS = """
     --focus-num-bg: #1a1a1a; --focus-num-fg: #fff;
     --chip-waiting-bg: #fef3cd; --chip-waiting-fg: #8a6d00;
     --chip-action-bg: #fde2e2; --chip-action-fg: #a12626;
-    --rail-done: #9aa3ad; --rail-todo: #dcdcd8; --rail-now: #2f5fd0;
+    --rail-now: #2f5fd0;
     --chip-scheduled-bg: #d9f2e3; --chip-scheduled-fg: #1c7c46;
     --chip-queued-bg: #e6e6fa; --chip-queued-fg: #4b3f8f;
     --chip-closed-bg: #ececec; --chip-closed-fg: #666;
@@ -99,7 +68,7 @@ CSS = """
       --focus-num-bg: #ececeb; --focus-num-fg: #17181a;
       --chip-waiting-bg: #3d3210; --chip-waiting-fg: #f0c750;
       --chip-action-bg: #3d1e1e; --chip-action-fg: #f0908f;
-      --rail-done: #5a626b; --rail-todo: #33322f; --rail-now: #7aa2f7;
+      --rail-now: #7aa2f7;
       --chip-scheduled-bg: #123526; --chip-scheduled-fg: #6fdba4;
       --chip-queued-bg: #2b2650; --chip-queued-fg: #c3b8f7;
       --chip-closed-bg: #2e2d2b; --chip-closed-fg: #9a9a97;
@@ -176,21 +145,9 @@ CSS = """
 
 
   /* ── Opportunity rows ──────────────────────────────────────────────────────
-     One role, one place. The rail is the only new structural device, and the
-     ONLY saturated colour on the row is the stage it is actually at, plus the
-     existing action colour when it is waiting on the candidate. Everything else
-     stays quiet so those two reads survive a fast scan. */
+     One role, one row (jobsearch 0.97.0: the card, its stage rail, next-step line and Detail went with it). */
   .opp { border-top: 1px solid var(--card-border); padding: 12px 2px 10px; }
   .opp:first-child { border-top: 0; }
-  .opp-head { display:flex; align-items:baseline; gap:14px; justify-content:space-between;
-  @media (max-width: 620px) {
-    /* On a phone the rail must not be stranded a full row width from its title. */
-    .opp-head { gap:4px; }
-    .opp-rail { width:100%; margin-top:2px; }
-    .rail .seg { flex:1; max-width:48px; }
-  }
-              flex-wrap:wrap; }
-  .opp-title { font-weight:650; font-size:15px; letter-spacing:-0.01em; }
   .opp-co { font-weight:450; opacity:.72; margin-left:8px; }
   /* The posting link is the single most-requested thing on this tab, so it is always in the
      same place and reachable without opening anything. Quiet until hovered or focused. */
@@ -200,22 +157,6 @@ CSS = """
             white-space:nowrap; }
   .opp-jd:hover, .opp-jd:focus-visible { opacity:1; border-color:var(--rail-now); }
   .opp-jd-none { color:inherit; opacity:.4; font-weight:450; border-style:dashed; }
-  .opp-meta { font-size:12.5px; opacity:.66; margin-top:2px; }
-  .opp-next { font-size:13px; margin-top:7px; }
-  .opp-warm { font-size:12.5px; margin-top:5px; opacity:.85; }
-  .opp-warm a { text-decoration:underline; }
-  .opp-arrow { opacity:.5; margin-right:4px; }
-  .opp-owner { font-size:11.5px; opacity:.6; margin-left:6px; white-space:nowrap;
-               display:inline-block; }
-  /* ⭐ SPEND THE COLOUR IN ONE PLACE. Waiting-on-you rows sort first, so colouring the whole
-     sentence turned the top of the list into a block of red and the signal stopped being a
-     signal. The marker and the owner carry it; the text stays readable. */
-  .opp-next-you .opp-arrow { color: var(--chip-action-fg); opacity:1; }
-  .opp-next-you { font-weight:520; }
-  .opp-next-you .opp-owner { color: var(--chip-action-fg); opacity:1; font-weight:600;
-                             background: var(--chip-action-bg); border-radius:4px;
-                             padding:1px 5px; }
-  .opp-next-none { opacity:.55; font-style:italic; }
   /* dev #713: the triage lean (decide rows) and the "system is reading this" line (triaging). */
   .opp-lean { font-size:13px; margin-top:6px; }
   .opp-process { opacity:.8; font-style:italic; }
@@ -239,37 +180,11 @@ CSS = """
   .process .prun, .process .pdrill { font-size:12.5px; opacity:.85; }
   .process .pdrill li { margin: 2px 0; }
   .conservation { font-size:12px; margin-top:18px; opacity:.8; }
-  /* dev #776: the employer-posting line; flagged = not confirmed live on the employer's own posting. */
-  .opp-posting { font-size:13px; margin-top:6px; opacity:.8; }
-  .opp-posting-flag { opacity:1; color: var(--chip-waiting-fg); background: var(--chip-waiting-bg);
-                      border-radius:4px; padding:2px 6px; display:inline-block; }
   .lean-sig { font-size:11.5px; margin-left:6px; border:1px solid var(--card-border);
               border-radius:4px; padding:1px 5px; white-space:nowrap; }
-  .opp-more > summary { cursor:pointer; font-size:12px; opacity:.6; margin-top:6px;
-                        list-style:none; }
-  .opp-more > summary::-webkit-details-marker { display:none; }
-  .opp-more > summary::before { content:"▸ "; }
-  .opp-more[open] > summary::before { content:"▾ "; }
-  .opp-detail { margin:8px 0 2px 14px; padding-left:12px;
-                border-left:2px solid var(--card-border); }
-  .od-h { font-size:11px; text-transform:uppercase; letter-spacing:.07em; opacity:.55;
-          margin:8px 0 3px; }
-  .od-p { font-size:13px; margin:3px 0; }
-  .od-warn { color: var(--chip-action-fg); }
-  .od-l { font-size:13px; margin:3px 0 3px 16px; padding:0; }
 
-  /* The rail: four segments, one per real pipeline stage. */
-  .rail { display:inline-flex; gap:3px; vertical-align:middle; }
-  .rail .seg { width:26px; height:5px; border-radius:2px; background:var(--rail-todo); }
-  .rail .seg.done { background:var(--rail-done); }
-  .rail .seg.now  { background:var(--rail-now); }
-  .rail-label { font-size:11px; opacity:.6; margin-left:8px; vertical-align:middle; }
-
-  /* dashboard-redesign D2 (design §4, §6.1): the three levels and the tick-box actions. Level 2 is one closed fold
-     per list or group; a group's ONE button sits above its rows; the read-only note shows on a narrow screen only
-     (design §12's ship rule). */
-  details.lvl2 { margin: 8px 0 2px; }
-  details.lvl2 > summary { cursor: pointer; font-size: 12.5px; color: var(--muted2); padding: 4px 0; }
+  /* dashboard-redesign D2 (design §4, §6.1): the tick-box actions. A group's ONE button sits above its rows; the read-only note shows
+     on a narrow screen only (design §12's ship rule). */
   .draft-line, .role-line { padding: 5px 0; border-bottom: 1px solid var(--divider); font-size: 13px; }
   .dgroup { font-size: 13px; margin: 10px 0 2px; }
   .pick-bar { margin: 0 0 8px; }
@@ -279,18 +194,8 @@ CSS = """
   .pick-shared { margin: 14px 0; }
   .pick-text { width: 100%; font: 12px ui-monospace, Menlo, monospace; color: var(--fg);
                background: var(--bg); border: 1px solid var(--card-border); border-radius: 6px; }
-  /* Builder D2b's .net-* groups, their folds and one-line rows, and the staffing question. */
-  .net-group { margin: 12px 0 4px; }
-  details.net-fold { margin: 6px 0 2px; }
-  details.net-fold > summary { cursor: pointer; font-size: 12.5px; color: var(--muted2); padding: 4px 0; }
-  .net-line { padding: 5px 0; border-bottom: 1px solid var(--divider); font-size: 13px; }
-  .net-staffing { font-size: 12.5px; color: var(--muted2); margin: 4px 0; }
   .pick-ro { display: none; }
   @media (max-width: 620px) { .pick-ro { display: block; margin-top: 4px; } }
-  @media (prefers-reduced-motion: reduce) { .opp-more { transition:none; } }
-
-  /* dev #95 follow-on: the migration marker must read as a defect on the row, not a value. */
-  .play-unres { color: var(--chip-action-fg); font-weight: 600; }
 
   /* ── A closed text fold (GitHub #94's knowledge style): a draft's or a cover letter's text since D2. ── */
   .kdoc { border-bottom: 1px solid var(--divider); padding: 8px 0; }
@@ -311,78 +216,52 @@ CSS = """
 
 
 # The page's ONE copy note (jobsearch 0.92.0, owner decision 1, review round 2 H6): what a tick and a button do, said once
-# instead of under every heading (it replaces the Network heading's own sentence). `actions_ui.COPY_NOTE` is its last sentence.
+# instead of under every heading. `actions_ui.COPY_NOTE` is its last sentence.
 PAGE_NOTE = '<div class="sub copy-note">Buttons copy text. %s</div>' % COPY_NOTE
 
 
-def render(pd, parts, ledger):
-    """The ONE page (cut from `main`, dashboard-redesign A). Page order: jump bar, title, `Generated`, the
-    ONE alert line (nothing when healthy), Today (`dashboard.today`, dashboard-redesign D1, always the first list),
-    the copy note (`PAGE_NOTE`, once, when a button is on the page; jobsearch 0.92.0, owner decision 1), the lists
-    (Targets, then Roles waiting on a company decision, `dashboard.held`), the "Not on this page" note, the collapsed process
-    block, the conservation line (last). `parts` holds the rendered sections (`drafts`, `network`,
-    `targets`, `held`, `read`, `opps`, `apply`, `flags`, `alert`, `process`, `conservation`) and the jump bar's
-    counts (`n_drafts`, `n_opps`, `n_apply`, `n_flags`, `n_read`, `n_network`, `n_targets`); `pd` the
-    title, the clock, the run and the note's values; `ledger` is the render's: the page writes only Today's block to it
-    (`Ledger.place_today`, dashboard-redesign E; the filter chips' block retired, D-6). Each list's count in the jump bar is its WHOLE count (design §2)."""
-    _first_drafts, _first_network, _first_targets = parts["drafts"], parts["network"], parts["targets"]
-    _first_read, _first_opps, _first_apply, _first_flags = parts["read"], parts["opps"], parts["apply"], parts["flags"]
-    # The pinned jump bar (OWNER REQUEST 2026-10-13): one entry per list, each count the PRIMARY
-    # rows that list renders (`data-rec="draft:…"` / `data-rec="opp:…"`), never a reference row;
-    # a list that is not on the page is a plain, unlinked label, so the bar never links to nothing.
-    # dashboard-redesign D1 (design §2, §3.6 rule 3): Today is the FIRST list, always on the page (items or its one
-    # sentence), so the first-lists section always exists and nothing but the frame and one alert precedes it.
-    _lists = "\n".join(x for x in (_first_drafts, _first_network, _first_targets, parts.get("held"), _first_read,
-                                   _first_opps, _first_apply, _first_flags) if x)
-    _today = today_ui.render(pd, {"drafts": JUMP_TARGETS[0][1], "network": NETWORK_SECTION,
-                                  "targets": TARGETS_SECTION, "opps": JUMP_TARGETS[1][1], "read": READ_SECTION,
-                                  "apply": JUMP_TARGETS[2][1]}, lambda anchor: (' id="%s"' % anchor) in _lists)
-    ledger.place_today(TODAY_CAP, [{"kind": it.kind.name, "ref": it.ref[0]} if it.ref is not None else
-                                   {"kind": it.kind.name, "count": it.count} for it in rank.plan(pd, TODAY_CAP)[0]])
-    _note = PAGE_NOTE if 'class="pick-go"' in _today + _lists else ""
-    _first_html = '<section class="first" id="first-lists">\n%s\n</section>' % "\n".join(
-        x for x in [_today, _note, _lists] if x)
-    jump_html = render_jump_bar(parts["n_drafts"] if _first_drafts else None,
-                                parts["n_opps"] if _first_opps else None,
-                                parts["n_apply"] if _first_apply else None,
-                                parts["n_flags"] if _first_flags else None,
-                                parts["n_read"] if _first_read else None,
-                                parts["n_network"] if _first_network else None,
-                                parts["n_targets"] if _first_targets else None,
-                                today='data-today="items"' in _today)
-    # The page's ONE generation time (owner request 2026-11-12, C7): the date and the minute and the
-    # machine-readable `data-generated` all come from the ONE clock read `pd.now`, so the line a reader
-    # sees and the instant the gate recomputes the pipeline at cannot disagree. `data-generating-run` is
-    # present only when a run was named, so the gate recomputes the alert with the same run excluded.
+def render_applied_line(n):
+    """The applied line (not a section): the count of applications with a live status, `data-count`, and where the rest is (design §3.6).
+    It is a count and never a row, so no application is a primary row on the page."""
+    return ('<div class="sub applied-line" data-count="%d">%d application%s out &mdash; see <code>/jobsearch:status</code></div>'
+            % (n, n, "" if n == 1 else "s"))
+
+
+def render(pd, parts):
+    """The ONE page. Page order: jump bar, title, `Generated`, the ONE alert line (nothing when healthy), the applied line (one line,
+    `parts["applied"]`), the copy note (`PAGE_NOTE`, once, when a button is on the page), the TWO sections (Opportunities to review,
+    Messages to send: `parts["opportunities"]`, `parts["messages"]`), the "Not on this page" note, the collapsed process block, the
+    conservation line (last). `parts` also holds `n_opportunities` and `n_messages` (the jump bar's counts), `alert`, `process` and
+    `conservation`; `pd` the title, the clock and the run."""
+    # The page's only sections are the two `data-section` elements (design §3.6): the coverage gate reads the top region as everything
+    # before the first of them. The applied line and the copy note lead them, as plain lines.
+    sections = "\n".join((parts["opportunities"], parts["messages"]))
+    has_button = 'class="pick-go"' in sections
+    lead = "\n".join(x for x in (parts["applied"], PAGE_NOTE if has_button else "") if x)
+    jump_html = render_jump_bar(parts["n_opportunities"], parts["n_messages"])
+    # The page's ONE generation time (owner request 2026-11-12, C7): the date and the minute and the machine-readable `data-generated` all
+    # come from the ONE clock read `pd.now`, so the line a reader sees and the instant the gate recomputes the pipeline at cannot disagree.
+    # `data-generating-run` is present only when a run was named, so the gate recomputes the alert with the same run excluded.
     _lc_now = pd.now
     _gen_attrs = 'data-generated="%s"' % esc(_lc_now.replace(microsecond=0).isoformat())
     if pd.run_id:
         _gen_attrs += ' data-generating-run="%s"' % esc(pd.run_id)
-    _gen_text = "%s %d, %d, %s" % (_lc_now.strftime("%B"), _lc_now.day, _lc_now.year,
-                                   _lc_now.strftime("%H:%M"))
+    _gen_text = "%s %d, %d, %s" % (_lc_now.strftime("%B"), _lc_now.day, _lc_now.year, _lc_now.strftime("%H:%M"))
     body_inner = "\n".join(x for x in (
         jump_html,
         '<h1>%s</h1>' % html.escape(pd.title),
-        # ⭐ The generated-date line stays PROMINENT: for the dashboard-only reader it is the ONLY
-        # staleness signal there is (deployment.md, the S5 read leg).
-        '<div class="updated" %s>Generated <strong>%s</strong> · the page of what needs a decision '
-        'or a finish today · generated by scripts/generate_dashboard.py</div>' % (_gen_attrs, esc(_gen_text)),
+        # ⭐ The generated-date line stays PROMINENT: for the dashboard-only reader it is the ONLY staleness signal there is.
+        '<div class="updated" %s>Generated <strong>%s</strong> · the page of what needs a decision or a send today · '
+        'generated by scripts/generate_dashboard.py</div>' % (_gen_attrs, esc(_gen_text)),
         parts["alert"],
-        _first_html,
-        # The page's ONE shared text area and ONE script (dashboard-redesign D2, design §6.1), right after the lists
-        # whose buttons they serve and only when a group button is on the page: the process block and the
-        # conservation line stay last, and a page with no button stays script-free.
-        (SHARED_FALLBACK + "\n" + PICK_SCRIPT) if 'class="pick-go"' in _first_html else "",
-        '<div class="sub" style="margin-top:26px"%s>Not on this page: status and everything in '
-        'flight (<code>/jobsearch:status</code>), the resume and public-profile reviews '
-        '(<code>/jobsearch:review-resume</code>, <code>/jobsearch:review-linkedin</code>), the full network '
-        '(<code class="fileref">data/channels.jsonl</code>, <code class="fileref">%s</code>), '
-        'its numbers, the access table and your sent proposals%s '
-        '(<code>views/network_strategy.md</code>, the weekly review), '
-        'archives, sent and closed items, and knowledge bodies.</div>'
-        % ((' data-net-sent-proposals="%d"' % pd.net_sent_proposals) if pd.net_sent_proposals else "",
-           esc(pd.network_rel),
-           (" (%d sent)" % pd.net_sent_proposals) if pd.net_sent_proposals else ""),
+        lead,
+        sections,
+        # The page's ONE shared text area and ONE script (design §6.1), right after the sections whose buttons they serve and only when
+        # a button is on the page: the process block and the conservation line stay last, and a page with no button stays script-free.
+        (SHARED_FALLBACK + "\n" + PICK_SCRIPT) if has_button else "",
+        '<div class="sub" style="margin-top:26px">Not on this page: status and everything in flight (<code>/jobsearch:status</code>), '
+        'the resume and public-profile reviews (<code>/jobsearch:review-resume</code>, <code>/jobsearch:review-linkedin</code>), '
+        'the network and its numbers (<code>/jobsearch:status</code>), archives, sent and closed items, and knowledge bodies.</div>',
         parts["process"],
         parts["conservation"]) if x)
     return '<title>%s</title>\n<style>%s\n</style>\n%s' % (html.escape(pd.title), CSS, body_inner)

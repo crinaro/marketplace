@@ -1,12 +1,12 @@
-"""The staged-message pair (dashboard-redesign A, moved from generate_dashboard.py): the drafts.md and
-cover_letters.md parsers, the three groups of a message list (D2, design §5), and the Drafts to review section."""
+"""The staged-message pair (dashboard-redesign A, moved from generate_dashboard.py): the drafts.md and cover_letters.md parsers,
+the letters' notice, the hand-off data and the ONE primary row of a staged entry (`_row`), which the Messages section
+(`dashboard/messages_section.py`, 0.97.0, dev 1139) lists. The Drafts section, its three groups and its subject map went with the
+sections they served."""
 import json
 import os
 import re
 from urllib.parse import urlsplit
 
-from dashboard import caps, levels
-from dashboard.actions_ui import group_attr
 from dashboard.markup import _rec_attrs, esc, md_inline, plain, theirs, theirs_html
 from letters import check as _check, entries as _entries, guide as _guide, rules as _rules
 from migrations import stamp as _stamp
@@ -244,19 +244,13 @@ def _draft_meta_summary(blocks):
     return ""
 
 
-# ⭐ Query or Citation C1 (design-query-or-citation.md §3.5, D8) — six states join these three
-# dicts, in their own three-way class split: `unaddressed`/`unbriefed`/`brief-mismatch`/
-# `stale-brief` are NEEDS_HUMAN (chip class "action", same as `unresolved`/`unreadable`
-# already render); `unverified-cold`/`unverified-silent` are WAITS_ON_SURFACE — a THIRD chip
-# class, "queued", neither "waiting" (on the other side) nor "action" (on the owner): the
-# draft waits on a session with a keychain. The mirror gate in TestQueryOrCitationC1 below
-# asserts every state in `precondition.OPEN_STATES` is present in all three dicts, so a
-# seventh state added to one and not the others fails loudly instead of rendering muted.
-_SEND_ORDER = {"sendable": 0, "unreadable": 1, "unresolved": 1, "blocked": 2,
-              "unaddressed": 1, "unbriefed": 1, "brief-mismatch": 1, "stale-brief": 1,
-              "unverified-cold": 3, "unverified-silent": 3}
-
-
+# ⭐ Query or Citation C1 (design-query-or-citation.md §3.5, D8) — six states join these two dicts, in their own
+# three-way class split: `unaddressed`/`unbriefed`/`brief-mismatch`/`stale-brief` are NEEDS_HUMAN (chip class
+# "action", same as `unresolved`/`unreadable` already render); `unverified-cold`/`unverified-silent` are
+# WAITS_ON_SURFACE — a THIRD chip class, "queued", neither "waiting" (on the other side) nor "action" (on the owner):
+# the draft waits on a session with a keychain. The mirror gate in test_dashboard_drafts asserts every state in
+# `precondition.OPEN_STATES` is present in both, so a state added to one and not the other fails loudly instead
+# of rendering muted.
 _SEND_CHIP = {"sendable": ("scheduled", "ready"), "blocked": ("waiting", "held"),
               "unresolved": ("action", "unresolved"), "unreadable": ("action", "unreadable"),
               "unaddressed": ("action", "unaddressed"), "unbriefed": ("action", "unbriefed"),
@@ -287,11 +281,6 @@ _SEND_WHERE = {
 }
 
 
-def _wait_kind(st):
-    """`held` (their move: `blocked`) or `queued` (a mailbox check first: `unverified-*`)."""
-    return "queued" if st in ("unverified-cold", "unverified-silent") else "held"
-
-
 def _text_fold(title, blocks, st, label):
     """The entry's text, in ONE closed fold (public #139 rule 1b; design §5): never open by default, and on the page
     exactly once (no prompt quotes it, design §6.2). A not-sendable entry's summary names its state."""
@@ -306,17 +295,6 @@ def _subject(meta, key):
     m_to = re.search(r"To:\s*contact:(\S+)", meta)
     m_opp = re.search(r"Triggered by:\s*opp:(\S+)", meta)
     return ("person:%s" % m_to.group(1)) if m_to else (("opp:%s" % m_opp.group(1)) if m_opp else key)
-
-
-def primary_subjects(entries, keys, ledger):
-    """{subject: key}: the subject of every staged entry whose PRIMARY row is on the page (the ledger placed it
-    `rendered`), first entry wins (several drafts to one person are one appearance). `entries` ([(title, blocks)]) and
-    `keys` are aligned. What `network.ref_targets` reads so a plan row about the same subject is a reference (dev 973)."""
-    out = {}
-    for (_title, blocks), key in zip(entries, keys):
-        if (ledger.records.get(key) or {}).get("disposition") == "rendered":
-            out.setdefault(_subject(_draft_meta_summary(blocks), key), key)
-    return out
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -417,93 +395,3 @@ def _row(title, blocks, key, st, pd, pick_html, full, medium=None):
                esc(label), medium_flag,
                ('<div class="draft-meta">%s</div>' % theirs(meta, "message-snippet")) if meta else "", why, hand,
                _text_fold(title, blocks, st, label)))
-
-
-# The groups' headings and anchors (design §5; `dashboard.rank` names the anchors Today links).
-_GROUPS = (("ready", "Ready to send", "today-src-drafts-ready"),
-           ("needs", "Needs you", "today-src-drafts-needs-you"))
-
-
-def render_message_groups(set_name, kind, entries, keys, states, filename, ledger, pd, section=None, noun="draft",
-                          head_tag="h3"):
-    """`(html, n_open)`: the open entries of one file of the staged pair in THREE groups by who they wait on (design §5,
-    criterion N2): READY (`sendable`), NEEDS YOU (`precondition.NEEDS_HUMAN`, the reason through `plain()`) and WAITING
-    (`blocked`, their move; `unverified-*`, a mailbox check first), ONE closed fold whose summary counts both.
-
-    Ready and needs-you share level 1 (`caps.DRAFTS_L1` rows, in `precondition` order: sendable, then needs-you; the rows
-    Today took from `section` first), each group under its own heading (with Today's anchor when `section` is given),
-    its level-2 rows in its own closed fold, and one level-3 count line (`data-more="<set_name>:N"`). The waiting fold
-    holds one-line rows (at most `caps.LEVEL2`, the rest counted as `<set_name>-waiting`). Every row is a primary row
-    (`data-rec`) and carries its text in a closed fold; ready and needs-you rows carry a tick box, and the list ONE
-    `work-through` button (`levels.group_button`). A waiting row has nothing for the owner to do, so it has no box.
-
-    `entries` and `keys` are aligned (`your_move.entry_keys`); `states` is keyed `(filename, key)`; terminal entries are
-    never passed (the loader ledgers them)."""
-    rows = []
-    for (title, blocks), key in zip(entries, keys):
-        st = (states.get((filename, key)) or {}).get("state") or "sendable"
-        medium = (states.get((filename, key)) or {}).get("medium") or "unknown"
-        rows.append((title, blocks, key, st, medium))
-    rows.sort(key=lambda r: _SEND_ORDER.get(r[3], 9))
-    needs_human = set(pd.needs_human or ())
-    act = [r for r in rows if r[3] == "sendable" or r[3] in needs_human]
-    waiting = [r for r in rows if not (r[3] == "sendable" or r[3] in needs_human)]
-    open_, folded, rest = levels.split(act, caps.DRAFTS_L1, pd, section, key=lambda r: r[2])
-    w_shown, w_rest = waiting[:caps.LEVEL2], waiting[caps.LEVEL2:]
-    ledger.cover_set(set_name, [r[2] for r in open_ + folded], [r[2] for r in rest])
-    ledger.cover_set(set_name + "-waiting", [r[2] for r in w_shown], [r[2] for r in w_rest])
-    out = [levels.group_button(pd, "Work through", len(open_), len(rest))]
-    for gname, heading, anchor in _GROUPS:
-        def mine(r, gname=gname):
-            return (r[3] == "sendable") == (gname == "ready")
-        g_all = [r for r in act if mine(r)]
-        if not g_all:
-            continue
-        g_open, g_fold = [r for r in open_ if mine(r)], [r for r in folded if mine(r)]
-        out.append('<%s class="dgroup"%s>%s <span class="tcount">%d</span></%s>'
-                   % (head_tag, (' id="%s"' % anchor) if section else "", esc(heading), len(g_all), head_tag))
-        out.extend(_row(t, b, k, st, pd, levels.row_pick(pd, k, t, 1), True, md) for t, b, k, st, md in g_open)
-        out.append(levels.fold("%d more %s, one line each" % (len(g_fold), heading.lower()),
-                               "".join(_row(t, b, k, st, pd, levels.row_pick(pd, k, t, 2), False, md)
-                                       for t, b, k, st, md in g_fold)))
-    out.append(levels.more_line(set_name, len(rest), "%ss ready or needing you" % noun,
-                                "Show me every %s that is ready or needs me." % noun))
-    if waiting:
-        n_held = sum(1 for r in waiting if _wait_kind(r[3]) == "held")
-        n_queued = len(waiting) - n_held
-        summary = " · ".join(x for x in (
-            ("%d held, waiting on their reply" % n_held) if n_held else "",
-            ("%d queued, waiting for a mailbox check" % n_queued) if n_queued else "") if x)
-        out.append(levels.fold(summary, "".join(_row(t, b, k, st, pd, "", False) for t, b, k, st, _md in w_shown)))
-        out.append(levels.more_line(set_name + "-waiting", len(w_rest), "waiting %ss" % noun,
-                                    "Show me every %s that is waiting." % noun))
-    return "".join(out), len(open_)
-
-
-def render_drafts_section(entries, keys, states, filename, trigger, ledger, pd):
-    """The `Drafts to review` section (design §5): `render_message_groups` over the open drafts, under a heading that
-    says the whole count and how many rows are open. `trigger` is `None` when the trigger scan failed (the page then
-    says the counts are UNKNOWN), else `(n_unblocked, n_waiting)` sequences. `""` when there is no draft and the scan
-    did not fail. The group element (`data-pick-group="drafts"`) holds the button and every tick box."""
-    _trig_note = ('<div class="note">⛔ <strong>Trigger scan failed</strong> — sequence and '
-                  'follow-up counts on this page are UNKNOWN, not zero. '
-                  'Ask Claude to check the trigger links.</div>') if trigger is None else ""
-    if not (entries or _trig_note):
-        return ""
-    seq_bits = []
-    if trigger is not None and trigger[0]:
-        seq_bits.append("%d sequence%s unblocked — the next step is sendable"
-                        % (trigger[0], "" if trigger[0] == 1 else "s"))
-    if trigger is not None and trigger[1]:
-        seq_bits.append("%d waiting on a trigger" % trigger[1])
-    body, n_open = ('<div class="sub">No pending drafts.</div>', 0)
-    if entries:
-        body, n_open = render_message_groups("drafts", "draft", entries, keys, states, filename, ledger, pd,
-                                             section="drafts")
-    return _trig_note + (
-        '<h2 id="phase-outreach-approvals">✉️ Drafts to review <span class="tcount">%d</span>%s</h2>'
-        '<div class="sub" style="margin:-6px 0 10px">Nothing is sent without your approval. Each message\'s text is '
-        'in its fold: read it here, never off a transcript.%s</div>'
-        '<div class="card"%s>%s</div>'
-        % (len(entries), levels.showing(n_open, len(entries)),
-           (" " + esc("; ".join(seq_bits)) + ".") if seq_bits else "", group_attr("drafts"), body))

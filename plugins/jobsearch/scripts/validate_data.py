@@ -24,9 +24,7 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 import route as _route
 import profile as _profile
-# ADR-031 B4 — `plans.py` has no dependency on this module (unlike `plays.py`, which DOES
-# import validate_data and is therefore imported LAZILY, inside `_main()`, to avoid the cycle),
-# so it is safe as a normal top-level import.
+# ADR-031 B4 — `plans.py` does not import this module (`plays.py` does, so it is imported lazily), so a top-level import is safe.
 import plans as _plans
 # dev #751 -- the ONE definition of an `ats` object's shape, shared with `record.py ats`.
 import ats_slug as _ats_slug
@@ -127,7 +125,7 @@ from validation.email_rules import (
     row_rule_violations,
 )
 from validation.hygiene import hygiene_lines
-from validation.message_parts import check_message_row
+from validation.message_parts import check_message_row, is_unplaced_cold
 from validation.links import (
     check_location_provenance,
     check_sibling_links,
@@ -184,7 +182,9 @@ from validation.retired import (
     _APPLICATIONS_PY,
     _TOUCHES_PY,
     _PLANS_PY,
+    RETIRED_PLAN_KEYS,
     active_retired_keys,
+    plan_key_problems,
 )
 from validation.screening import (
     SCREEN_KEYS,
@@ -229,7 +229,8 @@ from validation.priors import check_opportunity_priors
 from validation.requirement_rules import check_requirement
 from presence.store_rules import check_presence_changes
 from pursuits.research_record import check_entries as _research_entries
-from validation.records_pin import problems as _records_shape_problems
+from validation.records_pin import pin as _pin_of, problems as _records_shape_problems
+from scheduling._cadence_cfg import problems_of_profile as _cadence_problems
 from validation.vocab import (
     DATE_RE,
     VERTICALS,
@@ -581,7 +582,7 @@ def _main():
         # have always accepted this shape; this widens the message rule to match, so no row
         # valid before is invalid now (no migration). Still refused: no anchor at all, or a
         # `person_id` that resolves to nothing.
-        if not m.get("opp_id") and not m.get("channel_id"):
+        if not m.get("opp_id") and not m.get("channel_id") and not is_unplaced_cold(m):         # dev #1143 (Q4): the one row that may anchor to nothing yet (message_parts)
             _pa = m.get("person_id")
             if not (_pa and _pa in all_person_ids):
                 problems.append("%s: needs an anchor — set 'opp_id' for a role-specific message, "
@@ -1064,13 +1065,8 @@ def _main():
             elif play_id != _plans.MANUAL_PLAY and play_id not in play_ids:
                 problems.append("%s: play_id %r does not resolve in data/plays.jsonl and is "
                                 "not the literal 'manual'" % (label, play_id))
-        pc = r.get("play_confirmed")
-        if play_id not in (None,) and pc is None:
-            problems.append("%s: play_confirmed is required whenever play_id names a play "
-                            "(design §26.1(d) — an unconfirmed play acts on nothing outward)"
-                            % label)
-        if pc is not None and not isinstance(pc, bool):
-            problems.append("%s: play_confirmed must be a boolean" % label)
+        if sk == _plans.PLAY_KIND:
+            problems += _plans.play_plan_problems(r, label, set(_plays_mod.load_patterns()))
         rw = r.get("resolves_when")
         if rw is not None and rw not in _plans.RESOLVES_WHEN:
             problems.append("%s: resolves_when %r not in {%s}"
@@ -1986,6 +1982,8 @@ def _main():
                 for _k in r:
                     if _k in _ali:
                         problems.append("%s: %r is a banned alias for %r" % (_l, _k, _ali[_k]))
+                    elif store_name == "plans" and _k in RETIRED_PLAN_KEYS:
+                        problems += plan_key_problems(_l, _k, _pin_of(_data_root.ROOT))     # 0.97.0: refused on a pinned profile, tolerated before it
                     elif _k not in (_sspec.get("fields") or ()):
                         problems.append("%s: unknown key %r (known: %s)"
                                         % (_l, _k, ", ".join(sorted(_sspec.get("fields") or ()))))
@@ -2010,6 +2008,7 @@ def _main():
                                                problems)
         check_title_floor(_cfg.get("screen"), problems)
         check_non_employee_comp(_cfg.get("compensation"), problems)
+        problems += _cadence_problems(_cfg, _pin_of(_data_root.ROOT))   # 0.97.0: cadence and recruiters shapes; a retired key on a pinned profile
 
     # R7 -- standing findings that never refuse a write (a separate list from `problems`)
     import datetime as _dt_main

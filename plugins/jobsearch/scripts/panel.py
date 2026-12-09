@@ -15,7 +15,7 @@ never calls `coordinator.py` as a program (that re-marks the staleness watermark
 two-minute timer would then hide) and never `inbox.py --ack`. It composes read-only FUNCTIONS:
 `coordinator.open_fit_questions`, `inbox.replay`, `runlock.read`, `check_runs.footprints`,
 `check_dashboard_fresh.publish_state`, `channels_due.review_rows`, `conversations.report`,
-`your_move.open_asks`, `knowledge.report`, `posture.load`. `test_panel.py` proves the profile's
+`your_move.open_asks`, `knowledge.report`, `scheduling.next_run.message_cron`. `test_panel.py` proves the profile's
 tree hash is identical before and after. (Importing `_root.profile_root()` records the remembered
 pointer under HOME, exactly as every other script does on every run; it touches no profile file.)
 
@@ -106,10 +106,10 @@ GATES = (
 )
 GATE_TIMEOUT_S = 25
 
-# The pursuit states the DASHBOARD renders (design section 4): `new` (a decision is owed), `not-sent`
-# (pursuing, nothing sent) and, since dev #820, `your-read` (a posting only the candidate can open).
-# Every other live role is `in_flight` here.
-DASHBOARD_STATES = ("new", "not-sent", "your-read")
+# The pursuit states the DASHBOARD renders (design section 4): `new` (a decision is owed) and, since dev #820,
+# `your-read` (a posting only the candidate can open). Since 0.97.0 (dev 1139) the page is two sections and has no
+# Applications list, so a pursued role with nothing sent (`not-sent`) is in flight here like every other live role.
+DASHBOARD_STATES = ("new", "your-read")
 
 
 # ---- root resolution ---------------------------------------------------------------------------
@@ -314,15 +314,13 @@ def next_cron(expr, after):
 
 def sec_runs(root, now):
     import check_runs
-    import posture
+    from scheduling import next_run as _next_run
     fp = check_runs.footprints(root)
     starts = fp.get("run_starts") or []
     last = starts[0] if starts else {}
-    nxt = None
-    _name, p, err = posture.load()
-    if p and p.get("cron"):
-        n = next_cron(str(p["cron"]), now)
-        nxt = n.isoformat(timespec="minutes") if n else None
+    cron = _next_run.message_cron(root)         # the message cadence's cron (0.97.0: one routine); unreadable reads as no next run, never a guess
+    n = next_cron(cron, now) if cron else None
+    nxt = n.isoformat(timespec="minutes") if n else None
     return {"last_at": last.get("at"), "last_task": last.get("kind"),
             "next_at": nxt, "next_task": TASKS["daily"],
             "next_weekly": "Sunday evening", "next_weekly_task": TASKS["weekly"]}
@@ -395,9 +393,9 @@ def sec_elsewhere(root, today, now=None):
     `scripts/check_dashboard_coverage.py` reads this object and refuses an `elsewhere:panel` record
     whose id is not in the list its kind maps to, so what is listed here is a CONTRACT:
 
-        opp:<id>      -> in_flight   every live role that is none of `new`, `not-sent` or `your-read` (the states
-                                     the dashboard renders), including the process-failure, waiting-intake,
-                                     in-progress, parked and unclassifiable ones
+        opp:<id>      -> in_flight   every live role that is neither `new` nor `your-read` (the states
+                                     the dashboard renders), including the pursued-and-unsent, process-failure,
+                                     waiting-intake, in-progress, parked and unclassifiable ones
         ask:<id>      -> asks        every open ask
         commit:<id>   -> week        every commitment still ahead, plus every one whose date cannot be placed
         chan:<id>     -> channels_due   EVERY channel, with its review state (the due ones first)

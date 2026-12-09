@@ -34,7 +34,11 @@ look, the bound and the evidence rules are on from its first run; `m_0_94_0_role
 
 jobsearch 0.96.0 (docs/design-jobsearch-0.96.0.md 4 step 1): the pin a NEW profile carries is now `RECORDS_PIN` (0.96.0), the highest pin this engine knows (a pin at 0.96.0
 satisfies every lower `require_pin`). Before this a profile created under 0.96.0 carried a 0.94.0 pin, read the 0.96.0 migration as pending until the next SessionStart hook,
-and refused every writer that calls `require_pin(root, ..., RECORDS_PIN, ...)` (`received --kind invite`, `--attachment`) in the session that created it."""
+and refused every writer that calls `require_pin(root, ..., RECORDS_PIN, ...)` (`received --kind invite`, `--attachment`) in the session that created it.
+
+jobsearch 0.97.0 (docs/design-jobsearch-0.97.0.md 5, MG1; B3 completes it): the pin a NEW profile carries is now `MESSAGING_PIN` (0.97.0), the highest pin this engine knows, so a fresh scaffold, which
+`init_profile` seeds with the cadence already, is never "pending" for the migration that exists to give an older profile that cadence (`registry.pending_for` read a new profile's missing 0.97.0
+pin as a LOST pin and offered the migration on its very first session)."""
 
 import datetime
 import os
@@ -43,7 +47,7 @@ from browser_fallback.fetch_key import key_value
 from browser_fallback.fetch_notice import NOTICE_ID, notice_row
 from journaling.row_kinds import record_profile_schema
 from migrations import stamp
-from journaling.pins import RECORDS_PIN
+from journaling.pins import MESSAGING_PIN
 from migrations.support_pins import _browser_fallback_asks
 
 
@@ -61,7 +65,7 @@ def write_notice_row(root):
 
 
 def stamp_new_profile(root, created):
-    """Stamp `root` at the engine's version, pin it at `RECORDS_PIN` and write the notice row, when it has no stamp yet.
+    """Stamp `root` at the engine's version, pin it at `MESSAGING_PIN` and write the notice row, when it has no stamp yet.
     Appends what it wrote to the list `created`; prints a warning (never raises) for what it could not write."""
     if os.path.exists(os.path.join(root, stamp.STAMP)):
         return
@@ -72,8 +76,8 @@ def stamp_new_profile(root, created):
         return
     created.append(stamp.STAMP)
     try:
-        record_profile_schema(root, RECORDS_PIN, "init_profile")
-        created.append("data/runs.jsonl (the jobsearch %s profile pin)" % RECORDS_PIN)
+        record_profile_schema(root, MESSAGING_PIN, "init_profile")
+        created.append("data/runs.jsonl (the jobsearch %s profile pin)" % MESSAGING_PIN)
     except Exception as e:              # noqa: BLE001
         print("  ⚠️ could not record the profile pin (%s) — migrate.py will record it on the next hook-firing "
               "session." % e)

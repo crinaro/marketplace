@@ -170,8 +170,8 @@ MAIL_CONNECTOR_KEY = "communications.mail_connector"
 GMAIL_MULTI = "gmail-multi"
 CLAUDE_GMAIL = "claude-gmail"
 # dev #799 — the three further claude.ai connectors. Literals, pinned equal to `mail_connectors.py` (the
-# connector table) and to `config_keys.MAIL_CONNECTOR_VALUES` by test, so a hook that cannot import them
-# still enforces the selection. Microsoft 365 is work or school accounts only (design §14 S6).
+# connector table) and to `config_keys.MAIL_CONNECTOR_VALUES` by test, so a hook that cannot import them still
+# enforces the selection. Microsoft 365: work or school, and personal Outlook on Free/Pro/Max/Ultra, not Team/Enterprise (dev #801).
 CLAUDE_M365 = "claude-m365"
 CLAUDE_FASTMAIL = "claude-fastmail"
 CLAUDE_SUPERHUMAN = "claude-superhuman"

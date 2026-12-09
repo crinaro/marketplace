@@ -18,7 +18,7 @@ WHAT THIS MODULE OWNS, PLAYS.PY OWNS THE REST
 This is the flat load/join module — `plans.py` reads and reasons about `plans`/`plays` as
 DATA (which plan governs a pursuit, which search plans are active, effective targets, the
 sourcing-ambiguity refusal of design §26.5). The predicate vocabulary, `next_step()`, and the
-whole CLI surface (`--options`/`--show`/`--adopt`/`--confirm`/`--check`/`--all`/`--brief`) live
+whole read-only CLI surface (`--options`/`--show`/`--check`/`--all`/`--brief`; 0.97.0 removed `--confirm`) live
 in `plays.py`, which imports this module rather than re-reading the stores itself — one loader,
 one reasoner, the `applications.py`/`your_move.py` split applied here.
 
@@ -40,9 +40,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 PLANS_FILE = os.path.join("data", "plans.jsonl")
 PLAYS_FILE = os.path.join("data", "plays.jsonl")
 
-# design §10/§17 — the four subject kinds and which may GOVERN a pursuit (opportunities.plan_id).
-SUBJECT_KINDS = {"opportunity", "company", "person", "search"}
-GOVERNING_SUBJECT_KINDS = {"opportunity", "company", "search"}
+# design §10/§17 — the subject kinds and which may GOVERN a pursuit (opportunities.plan_id). 0.97.0 (design-jobsearch-0.97.0.md 15.10.5 S1) adds `play`: the plan an
+# approach gives every pursuit that follows it, `play-<pattern>`, written only by `recording/play_choice_write.py`.
+SUBJECT_KINDS = {"opportunity", "company", "person", "search", "play"}
+GOVERNING_SUBJECT_KINDS = {"opportunity", "company", "search", "play"}
 OUTCOMES = {"role", "contract", "access"}
 PLAN_STATUS = {"active", "retired"}
 RESOLVES_WHEN = {"goal-reached", "access-direct"}
@@ -50,6 +51,8 @@ PLAY_STATUS = {"active", "retired"}
 # design §17 — the literal sentinel meaning "the owner decides each step", never a shipped
 # pattern's id (the `unresolved` precedent: a chosen sentinel, not a guess).
 MANUAL_PLAY = "manual"
+PLAY_KIND = "play"
+PLAY_ID_PREFIX = "play-"
 
 
 def _load_jsonl(path):
@@ -161,13 +164,34 @@ def resolve_sourcing_plan(rows, cfg, explicit_id=None):
                   % (len(cands), ids))
 
 
+def play_plan_id(subject_id):
+    """The id of the `play` plan for a pattern id or `manual` (design-jobsearch-0.97.0.md 15.10.5 S1)."""
+    return PLAY_ID_PREFIX + subject_id
+
+
+def play_plan_problems(row, label, shipped_ids):
+    """The sentences a `subject_kind: play` plan row earns (S1): `subject_id` a shipped pattern id or `manual`, `play_id` equal to it, no `outcomes`, `id` is `play-<subject_id>`.
+    `shipped_ids` is the set of shipped pattern ids (the caller reads `plays.load_patterns()`: this module may not import `plays`)."""
+    out = []
+    sid = row.get("subject_id")
+    if sid != MANUAL_PLAY and sid not in shipped_ids:
+        out.append("%s: a play plan's subject_id %r is neither a shipped pattern (%s) nor 'manual'" % (label, sid, ", ".join(sorted(shipped_ids))))
+    if row.get("play_id") != sid:
+        out.append("%s: a play plan's play_id %r must equal its subject_id %r" % (label, row.get("play_id"), sid))
+    if row.get("outcomes"):
+        out.append("%s: a play plan carries no outcomes (sourcing reads only search plans)" % label)
+    if row.get("id") != play_plan_id(str(sid)):
+        out.append("%s: a play plan's id must be %r" % (label, play_plan_id(str(sid))))
+    return out
+
+
 def governs(plan, opp):
     """Does `plan` (a plans.jsonl row) legally govern `opp` (an opportunities.jsonl row) — the
-    subject rule design §17's table states. `subject_kind: search` governs anything; `company`
+    subject rule design §17's table states. `subject_kind: search` and `play` govern anything; `company`
     governs a pursuit at that company; `opportunity` governs exactly the one it names; `person`
     governs none."""
     kind = plan.get("subject_kind")
-    if kind == "search":
+    if kind in ("search", PLAY_KIND):
         return True
     if kind == "company":
         return opp.get("company_id") == plan.get("subject_id")

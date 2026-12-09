@@ -29,7 +29,9 @@ read as this one's. A panel LinkedIn shows as removed is `REMOVED` as a posting 
 panel). INFERRED, not seen on a live page (P-F1): that the panel's details pane carries the "About the job" block the `about` expression reads; a panel whose block is not found is `UNREAD reason=no-about`.
 
 THE FIFTH KIND, `people` (jobsearch 0.96.1, dev 1128). A contact-path lookup (`linkedin-runner` §4) opens a people-search results page (`/search/results/people/`, `/search/results/all/`), a
-company page and its People tab (`/company/`), a profile (`/in/`) and the feed it starts from (`/feed/`). Before 0.96.1 no kind covered them: judged as `reply` they were `wrong-path`, so the
+company page and its People tab (`/company/`), a profile (`/in/`), the feed it starts from (`/feed/`) and (jobsearch 0.97.0, dev 1134) a posting's page when the lookup starts from its "Meet the hiring
+team" block (`/jobs/view/`, `/comm/jobs/view/`: a posting layout is a people-kind START page; a posting READ is still `--kind posting`, and `WRONG_KIND` no longer sends a `/jobs/view/` page under `--kind
+people` to `posting`). Before 0.96.1 no kind covered them: judged as `reply` they were `wrong-path`, so the
 advertised lookup could not run. Its script IS the reply script (`_EXTRA["people"]` is `_EXTRA["reply"]`: same source, same fingerprint, no new fence), and its evidence is the reply kind's
 (`main` holds `REPLY_MIN` characters). Every account signal is judged on it as on every kind, before any page rule. A page rule belongs to its kind (`KIND_REASONS`): `no-about` and `wrong-job`
 are reached only for a posting or a panel, the card reasons only for a results page, and a kind with no rule of its own raises rather than borrowing another's.
@@ -187,7 +189,7 @@ REMOVED_PHRASES = ["may not be valid or the posting has been removed", "this job
 SEVERITY = ("challenge", "unusual-activity", "usage-limit", "restricted", "sign-in")      # the most severe kind the evidence names is the verdict's
 PATH_KINDS = (("/checkpoint", "challenge"), ("/authwall", "sign-in"), ("/uas/", "sign-in"), ("/login", "sign-in"), ("/signup", "sign-in"))
 KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/"), "panel": ("/jobs/search-results/",),
-              "people": ("/search/results/people/", "/search/results/all/", "/company/", "/in/", "/feed/")}      # `people`: a contact-path lookup (0.96.1, dev 1128)
+              "people": ("/search/results/people/", "/search/results/all/", "/company/", "/in/", "/feed/", "/jobs/view/", "/comm/jobs/view/")}      # `people`: a contact-path lookup (0.96.1, dev 1128); 0.97.0 (dev 1134): also the posting layout a lookup may START from (its "Meet the hiring team" block), judged by the same `main` evidence
 RESULTS_PATH = KIND_PATHS["results"][0]
 CARD_IDS = '[componentkey^="job-card-component-ref-"], [data-occludable-job-id], [data-job-id]'     # `ready_content.CARD_ID_SELECTOR`, held equal by a test
 DISMISS = 'button[aria-label^="Dismiss"]'

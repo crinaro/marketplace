@@ -15,11 +15,40 @@
     },
     {
       "id": "named-note",
-      "when": ["replied:ask-side", "referrer-named", "!done:named-note"],
+      "when": ["done:ask-side", "referrer-named", "!done:named-note"],
       "do": {"kind": "touch", "touch_type": "first-touch", "to": "decider"},
       "say": ["named-referral", "fit", "ask-conversation"]
+    },
+    {
+      "id": "chase-side",
+      "when": ["silent:ask-side:side_wait_days", "!done:named-note", "!done:chase-side"],
+      "do": {"kind": "touch", "touch_type": "chase", "to": "side-contact"},
+      "say": ["ask-open", "ask-who"]
+    },
+    {
+      "id": "chase-named",
+      "when": ["silent:named-note:named_wait_days", "!done:chase-named"],
+      "do": {"kind": "touch", "touch_type": "chase", "to": "decider"},
+      "say": ["named-referral", "ask-conversation"]
     }
   ],
   "goal": "interview-scheduled",
-  "params": {}
+  "params": {
+    "side_wait_days": {
+      "days": 5,
+      "min": 2,
+      "max": 14,
+      "anchor": "ask-side",
+      "set_on": null,
+      "why": "a side contact who has not answered within five days gets one short follow-up asking who to talk to, never a second"
+    },
+    "named_wait_days": {
+      "days": 7,
+      "min": 2,
+      "max": 21,
+      "anchor": "named-note",
+      "set_on": null,
+      "why": "a note naming who pointed the way, left unanswered for a week, gets one short follow-up, never a second"
+    }
+  }
 }

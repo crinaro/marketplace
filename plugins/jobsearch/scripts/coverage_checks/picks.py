@@ -3,8 +3,8 @@
     check_picks(page, ledger, expected) -> (gaps, line)
 
 TICK BOX IS A ROW. A tick box (`<input class="pick">`) carries `data-pick` and `data-line`, NEVER `data-rec` or
-`data-ref`: the gate's row patterns (`_REC_RE`, `_REF_RE`) match any element, so a box carrying `data-rec` would count
-as a second primary row of its record (and one carrying `data-ref` as a reference). A box with no `data-pick`, or no
+`data-ref`: the gate's row patterns (`_REC_RE`, `_ROW_RE`) match any element, so a box carrying `data-rec` would count
+as a second primary row of its record (and one carrying `data-ref` as a reference row, which the page refuses). A box with no `data-pick`, or no
 `data-line`, is the same gap: the button could not put its record in the prompt.
 
 BUTTON WITHOUT A HEAD. Every `<button>` on the page is a group's ONE button (`class="pick-go"`), and Python writes

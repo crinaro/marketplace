@@ -193,15 +193,13 @@ def _side_door_line(f, opp, today):
         line["why"] = "ask the side contact whether the role is open and who the right person is (an intro-request, build_kind side-door)"
     elif waiting == "referrer-named":
         x = st.get("referrer")
-        line["why"] = ("%s replied on %s; if %s named someone, record them with `ties introduced via person:%s`; if not, %s's name "
-                       "must not be used" % (x, st.get("replied_on"), x, x, x))
+        line["why"] = ("%s replied on %s; if %s named someone, tell me who; if not, %s's name "
+                       "must not be used" % (x, st.get("replied_on"), x, x))
     elif waiting:
         line["why"] = "the side-door ask is out; waiting on a reply"
     else:
         line["person_ids"], line["referrer"] = st.get("named", []), st.get("referrer")
         line["why"] = "write to the person the side contact named, naming who pointed the way"
-    if not line["adopted"]:
-        line["why"] += " (adopt the play for this role: `plays.py --adopt side-door --plan <the role's plan>`)"
     return line
 
 

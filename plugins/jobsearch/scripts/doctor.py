@@ -210,11 +210,9 @@ def check_sync(root=None):
     return [(sev, "sync mode", detail.get(verdict, verdict))]
 
 
-# The dotted `need` paths --fix will attempt to seed (dev #323). Kept as doctor's OWN fact,
-# separate from config_keys.SEEDABLE_DEFAULTS's current contents — so a default missing from
-# the registry for a key named here is "the registry broke its promise" (loud, non-zero), never
-# silently read as "this was never fixable" (a quiet, ordinary MISSING row).
-_ADDITIVE_SAFE_KEYS = frozenset({"search.posture", "search.postures"})
+# The dotted `need` paths --fix will attempt to seed (dev #323), doctor's OWN fact apart from config_keys.SEEDABLE_DEFAULTS's contents: a default
+# missing from the registry for a key named here is "the registry broke its promise" (loud, non-zero), never a quiet MISSING row.
+_ADDITIVE_SAFE_KEYS = frozenset({"cadence", "recruiters"})   # 0.97.0: the two cadences replace the posture keys, which `--fix` never seeds
 
 
 def check_config_currency(fix=False):
@@ -225,8 +223,8 @@ def check_config_currency(fix=False):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import config_keys as _ck
     # (path, why the engine needs it)
-    need = [(("search", "posture"), "which budget tier the scheduled runs use (ADR-008)"),
-            (("search", "postures"), "the tier definitions themselves"),
+    need = [(("cadence",), "how often messages are checked and which boards are polled on which days (cadence.py sets it)"),
+            (("recruiters",), "the week of the month and the no-contact gap of the recruiter batch"),
             (("compensation", "tiers"), "the comp screen; without it nothing is filtered"),
             (("communications", "default_sequence"), "which channels outreach uses"),
             (("writing", "banned_characters"), "the AI-tell guard")]
@@ -338,24 +336,24 @@ def check_cost_matches_intent():
     times the daily runs is a direct correlation to cost and it should be able to be updated
     independently").
 
-    `config.json` DECLARES the tier (runs/day + a cron). The SCHEDULER holds the cron that actually
-    fires. Change one and the other silently disagrees — so you believe you are on `economy` while
-    still paying for `full`. This is the only check here that costs real money when it drifts."""
+    `config.json` DECLARES the message cadence (the days and the hours a day, one cron: `cadence.py --cron`). The SCHEDULER holds the
+    cron that actually fires. Change one and the other silently disagrees — so you believe you check messages twice a day while the
+    task fires five times. This is the only check here that costs real money when it drifts."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from scheduling import _cadence_cfg as _cc, drift as _drift
     cfg = _cfg() or {}
-    s = cfg.get("search", {})
-    name, postures = s.get("posture"), s.get("postures", {})
-    p = postures.get(name)
-    if not p:
-        return [(WARN, "posture", "unset or undefined — cost is whatever the scheduler says")]
-    want = p.get("cron")
-    out = [(OK, "posture", "%s (%s runs/day, max %s agent(s)/run)"
-            % (name, p.get("runs_per_day"), p.get("max_agents_per_run")))]
+    try:
+        m = _cc.messages(cfg)
+    except ValueError as e:
+        return [(WARN, "message cadence", "unset or unreadable (%s) — cost is whatever the scheduler says" % e)]
+    want = _drift.message_cron(m)
+    out = [(OK, "message cadence", "%s (%d check(s) a day)" % (_drift.cadence_words(m), len(m["hours"])))]
     f = os.path.expanduser("~/.claude/scheduled-tasks/search-daily/SKILL.md")
     if not os.path.exists(f):
         return out + [(WARN, "daily schedule", "no search-daily task installed")]
-    # the scheduler owns the real cron; we can only compare against what the tier asks for
+    # the scheduler owns the real cron; we can only compare against what the cadence asks for
     out.append((WARN, "declared cron", "%s — verify the search-daily task matches; "
-                "if it does not, YOU are paying a different tier than you configured" % want))
+                "if it does not, run /jobsearch:setup-routines to apply it" % want))
     return out
 
 
@@ -574,7 +572,7 @@ def main():
     sections = [("PROFILE FILES", check_profile()),
                 ("SYNC (adr-012 — does this profile push, and does it know it?)", check_sync()),
                 ("CONFIG CURRENCY (does it have what this engine reads?)", check_config_currency(args.fix)),
-                ("COST — does the schedule match the tier you chose?", check_cost_matches_intent()),
+                ("COST — does the schedule match the message cadence you chose?", check_cost_matches_intent()),
                 ("SCHEDULED RUNS", check_scheduled_tasks()),
                 ("DATA", check_data()),
                 ("SOURCING (public #83 — board/aggregator sightings with no recoverable link)",

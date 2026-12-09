@@ -35,8 +35,14 @@ const FULL_MS = 1800000
 const WATCH_MS = 60000
 const SURFACE_OF: any = { resume: 'print', linkedin: 'public-profile' }
 
-// Module state. It is lost on a reload (/reload-plugins), which re-runs session.start; the watcher
-// is then disarmed until the coordinator calls jobsearch_watch again (its startup step does).
+// The ONE value kept in $.state (hooks/types/index.d.ts, dev #1144): whether the coordinator armed the watcher in this session, and
+// the pending count it last saw. The host keeps it across a reload or update of this module's code, which loses every
+// variable below and stops the timers; session.start runs again and restoreWatch() puts the watcher back. It is only ever
+// a flag and a count, written from arm() and watchTick(), never from a render.
+const WATCH_STATE = { plugin: 'jobsearch', key: 'watch' } as const
+
+// Module state. It is lost on a reload (/reload-plugins) or a plugin update: everything below starts over, `ticking` included,
+// which is why "armed" lives in $.state and is restored at session.start, not remembered here.
 let profileRoot: string | null = null
 let snapshot: any = null
 let reviews: any = {}
@@ -44,7 +50,7 @@ let coverage: any = {}
 let reviewTabs: any = {}
 let note = ''
 let busy: any = { fast: false, full: false }
-let armed = false
+let ticking = false
 let lastSig = ''
 let lastUnacked = 0
 let pendingText: string | null = null
@@ -228,12 +234,35 @@ async function watchTick($: any): Promise<void> {
   const n = obj.inbox.unacked
   const added = n - lastUnacked
   lastUnacked = n
+  try {
+    await $.state.set(WATCH_STATE, { armed: true, unacked: n })
+  } catch (err) {
+    // the count is a convenience for the restore; the wake-up below does not depend on it
+  }
   if (added > 0) await submitPrompt($, drainText(added, obj.inbox.urgent || 0))
 }
 
+// After a reload or update: if this session had armed the watcher, start the timer again. lastSig stays empty, so the first
+// tick re-reads the panel and compares it with the count the watcher last saw: work queued while no timer ran wakes the
+// session at that tick, instead of waiting for the next change.
+async function restoreWatch($: any): Promise<void> {
+  if (ticking) return
+  let held: any
+  try {
+    held = (await $.state.get(WATCH_STATE)).value
+  } catch (err) {
+    return
+  }
+  if (!held || held.armed !== true) return
+  ticking = true
+  lastSig = ''
+  lastUnacked = typeof held.unacked === 'number' ? held.unacked : 0
+  $.clock.every(WATCH_MS, () => watchTick($))
+}
+
 async function arm($: any): Promise<string> {
-  if (armed) return 'already armed'
-  armed = true
+  if (ticking) return 'already armed'
+  ticking = true
   try {
     const st = await $.fs.stat(profileRoot + '/data/inbox.jsonl')
     lastSig = st.size + ':' + st.mtimeMs
@@ -243,6 +272,11 @@ async function arm($: any): Promise<string> {
   const r = await py($, 'panel.py', ['--json', '--fast'], 20000)
   const obj = r.exitCode === 0 ? parseJson(r.stdout) : {}
   lastUnacked = obj.inbox && typeof obj.inbox.unacked === 'number' ? obj.inbox.unacked : 0
+  try {
+    await $.state.set(WATCH_STATE, { armed: true, unacked: lastUnacked })
+  } catch (err) {
+    // armed for this module's life either way; only the restore after a reload is lost
+  }
   $.clock.every(WATCH_MS, () => watchTick($))
   return 'Armed: this session will be woken when a background run queues work.'
 }
@@ -279,6 +313,7 @@ export function register(on: any) {
       $.clock.every(FAST_MS, () => refresh($, false))
       $.clock.every(FULL_MS, () => refresh($, true))
       refresh($, true)
+      await restoreWatch($)
     }
     return next(e)
   })

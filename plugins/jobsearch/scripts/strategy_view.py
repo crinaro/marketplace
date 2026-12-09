@@ -3,7 +3,7 @@
 
 ⭐ WHY THIS EXISTS (dev #834, design-network-first §8.4, criterion G2). The search is led by
 relationships, and the owner needs the whole network on one page: the search plans, each target
-company with the people known there (0.91.0: an unconfirmed or former one says so), this week's reach-out budget, the suggestions waiting on a
+company with the people known there (0.91.0: an unconfirmed or former one says so), who is awaiting a reply, the suggestions waiting on a
 decision, the proposals out, and the summary numbers. It is NOT a dashboard section (round 2: the
 dashboard is the page of decisions and the owner removed its top region in 0.84.0 C7); the
 dashboard's "Not on this page" note names this file instead.
@@ -31,14 +31,14 @@ not read as an empty thing). Three kinds of "nothing here" are kept apart:
   * a number this view cannot compute, which prints `NOT CHECKED: <what> (<why>)` and is also
     listed once in a closing `Not checked` section. The numbers owned by other modules
     (`reachouts`, `access`, `funnel_report`, `your_move`, `graph.warmth`) are asked for, never
-    re-derived here: a second implementation of the 3B7 timing or the coverage annotation is the
+    re-derived here: a second implementation of who is awaiting a reply or the coverage annotation is the
     drift this repo keeps fighting. A module that is absent, raises, or answers in a shape this
     view does not know is NOT CHECKED, never an empty section.
   * an unreadable row (invalid JSON, not an object) is listed under `Data problems`, never
     skipped in silence.
 
 The signatures consumed are design §16.1's, and each is INFERRED where the design leaves the
-return shape open (`access.table` rows, the `reachouts.due` action keys): the view renders a row
+return shape open (`access.table` rows, the `reachouts.waiting` row keys): the view renders a row
 generically and reads only the keys named below (`person_id`, and the first of `line`, `text`,
 `action` for an action's words), so a module that answers differently produces text, not a crash.
 
@@ -231,17 +231,6 @@ def _action_words(a):
     return _t(a)
 
 
-def _unbudgeted_words(a):
-    """One unbudgeted line (a reconnect or a role-specific draft owed) in words: who, where, and why."""
-    if isinstance(a, dict) and a.get("person_id"):
-        who = _t(a.get("person_name")) or _t(a["person_id"])
-        where = _t(a.get("company_name")) or _t(a.get("company_id"))
-        roles = a.get("opp_ids")
-        return "%s (`%s`)%s: %s%s" % (who, _t(a["person_id"]), " at %s" % where if where else "", _t(a.get("why")),
-                                      " [roles: %s]" % ", ".join(_t(o) for o in roles) if roles else "")
-    return _action_words(a)
-
-
 # ---- sections ----------------------------------------------------------------------------------
 
 def _absent(run, store):
@@ -265,7 +254,7 @@ def _search_plans(run):
     return out
 
 
-def _targets(run, due_by_person, warmth):
+def _targets(run, waiting_by_person, warmth):
     out = ["## Targets", ""]
     if "companies" in run.rows.absent:
         return out + [_absent(run, "companies"), ""]
@@ -304,50 +293,45 @@ def _targets(run, due_by_person, warmth):
             out.append("- %s%s (`%s`): warmth %s; %s; cadence %s; %s"
                        % (_t(p.get("name")), word, _t(p.get("id")), warmth(p.get("id")), _ties(p),
                           _stated(p.get("cadence")), touch))
-            for a in due_by_person.get(p.get("id"), ()):
-                out.append("  - 3B7 due: %s" % _action_words(a))
+            for a in waiting_by_person.get(p.get("id"), ()):
+                out.append("  - awaiting a reply to your %s of %s (%s days)" % (_t(a.get("touch_type")), _t(a.get("since")), _t(a.get("days"))))
         out.append("")
     return out
 
 
-def _week(run, due):
-    out = ["## This week's reach-outs", ""]
-    ok, plan = run.ask("this week's reach-out budget", "reachouts", "plan", run.root, run.today)
+def _week(run, waiting, today):
+    """`## Awaiting a reply` (who has not answered, since when: information, nothing is drafted from it) and the drafts never observed
+    sent (`reachouts.unobserved`). dev #1133 (c): the weekly reach-out budget and the 3B7 follow-ups this section used to carry are gone."""
+    out = ["## Awaiting a reply", ""]
+    ok, rows = waiting
     if not ok:
-        out.append(plan)
-    elif not isinstance(plan, dict) or not isinstance(plan.get("remaining"), int):
-        out.append(run.not_checked("this week's reach-out budget",
-                                   "reachouts.plan answered without an integer `remaining`"))
+        out.append(rows)
+    elif not isinstance(rows, list):
+        out.append(run.not_checked("awaiting a reply", "reachouts.waiting did not answer with a list"))
+    elif not rows:
+        out.append("Nobody.")
     else:
-        out.append("- Budget %s, spent %s, remaining %d" % (plan["budget"], plan["spent"], plan["remaining"])
-                   if "budget" in plan and "spent" in plan else "- Remaining budget: %d" % plan["remaining"])
-        out += ["- %s: %d" % (k.capitalize(), len(plan[k])) for k in ("lines", "lookups")  # 0.90.3: no row of 0
-                if isinstance(plan.get(k), list) and plan[k]]
-        owed = [(k, plan[k]) for k in ("reconnects", "role_specific") if isinstance(plan.get(k), list) and plan[k]]
-        out += ["", "Owed and not sent yet (outside the budget, not part of spent):"] if owed else []  # dev #1023 finding
-        for key, v in owed:                                  # design 9.1 and 16.1: the unbudgeted lines, each named
-            out += ["- %s owed, unsent: %d" % (key.replace("_", " ").capitalize(), len(v))]
-            out += ["  - %s" % _unbudgeted_words(item) for item in v]
-        for u in plan.get("unobserved") or ():
+        for a in rows:
+            if isinstance(a, dict) and a.get("person_id"):
+                out.append("- %s (`%s`)%s: your %s of %s, %s days ago"
+                           % (_t(a.get("person_name")) or _t(a["person_id"]), _t(a["person_id"]),
+                              " at %s" % _t(a.get("company_name") or a.get("company_id")) if a.get("company_name") or a.get("company_id") else "",
+                              _t(a.get("touch_type")), _t(a.get("since")), _t(a.get("days"))))
+            else:
+                out.append("- %s" % _action_words(a))
+    out.append("")
+    ok, drafts = run.ask("drafts never observed sent", "reachouts", "unobserved", run.root, today)
+    if not ok:
+        out += [drafts, ""]
+    elif not (isinstance(drafts, tuple) and len(drafts) == 2 and all(isinstance(x, list) for x in drafts)):
+        out += [run.not_checked("drafts never observed sent", "reachouts.unobserved did not answer with two lists"), ""]
+    else:
+        for u in drafts[0]:
             out.append("- Send unobserved: %s" % _action_words(u))
-        for u in plan.get("age_unknown") or ():          # a draft whose age cannot be read is shown, never dropped
+        for u in drafts[1]:                                  # a draft whose age cannot be read is shown, never dropped
             out.append("- Draft age unknown: %s" % (
-                "%s (%s), %s" % (_t(u.get("ref")), _t(u.get("person")), _t(u.get("reason"))) if isinstance(u, dict)
-                else _action_words(u)))
-    out.append("")
-    ok, actions = due
-    out.append("### Follow-ups due")
-    out.append("")
-    if not ok:
-        out.append(actions)
-    elif not isinstance(actions, list):
-        out.append(run.not_checked("follow-ups due", "reachouts.due did not answer with a list"))
-    elif not actions:
-        out.append("Nothing due.")
-    else:
-        for a in actions:
-            out.append("- %s" % _action_words(a))
-    out.append("")
+                "%s (%s), %s" % (_t(u.get("ref")), _t(u.get("person")), _t(u.get("reason"))) if isinstance(u, dict) else _action_words(u)))
+        out += [""] if drafts[0] or drafts[1] else []
     return out
 
 
@@ -403,15 +387,6 @@ def _numbers(run):
         targets = [c for c in run.rows["companies"] if c.get("status") == "active-target"]
         bare = [c for c in targets if c.get("motivation") is None]
         out.append("- Targets with no stated motivation: %d of %d" % (len(bare), len(targets)))
-    ok, li = run.ask("look-into companies", "your_move", "classify_companies", run.root, run.today)
-    if not ok:
-        out.append("- " + li)
-    elif not isinstance(li, dict):
-        out.append("- " + run.not_checked("look-into companies",
-                                          "your_move.classify_companies did not answer with a mapping"))
-    else:
-        out.append("- Look-into raised: %d; waiting: %s" % (len(li.get("look-into") or ()),
-                                                           li.get("look-into-waiting", 0)))
     for what, mod, fn in (("the network funnel (reach-outs, chats, intros, follow-ups)", "funnel_report", "network_section"),
                           ("this week's measures", "build_reach", "measures_text")):          # 0.91.0: design-build-reach 8
         ok, text = run.ask(what, mod, fn, run.root, run.today)
@@ -448,13 +423,13 @@ def render(root, today=None, rows=None):
     """The whole view as text. Pure over the rows and `today`: it touches no file but the stores."""
     today = today or _today()
     run = _Run(root, today, rows)
-    due = run.ask("follow-ups due", "reachouts", "due", root, today)
-    due_by_person = {}
-    if due[0] and isinstance(due[1], list):
-        for a in due[1]:
+    waiting = run.ask("awaiting a reply", "reachouts", "waiting", root, today)
+    waiting_by_person = {}
+    if waiting[0] and isinstance(waiting[1], list):
+        for a in waiting[1]:
             if isinstance(a, dict) and a.get("person_id"):
-                s = run.rows.survivor(a["person_id"])
-                due_by_person.setdefault(s.get("id") if s else a["person_id"], []).append(a)
+                s_ = run.rows.survivor(a["person_id"])
+                waiting_by_person.setdefault(s_.get("id") if s_ else a["person_id"], []).append(a)
 
     # graph.warmth reads the data directory the PROCESS resolved, not `root`: answering for a
     # different profile would be confidently wrong, so it is asked only when the two agree.
@@ -480,7 +455,7 @@ def render(root, today=None, rows=None):
             warm_errors.append("%s: %s" % (type(e).__name__, e))
             return "NOT CHECKED"
 
-    body = _targets(run, due_by_person, warmth)
+    body = _targets(run, waiting_by_person, warmth)
     if warm_why:
         run.not_checked("warmth", warm_why)
     if warm_errors:
@@ -489,7 +464,7 @@ def render(root, today=None, rows=None):
     lines = ["> Generated by strategy_view.py from the rows in data/, as of %s. Edit the rows "
              "(record.py), not this file: every rebuild overwrites it whole." % today.isoformat(),
              "", "# Network strategy", ""]
-    lines += _search_plans(run) + body + _week(run, due) + _suggestions(run) + _proposals(run)
+    lines += _search_plans(run) + body + _week(run, waiting, today) + _suggestions(run) + _proposals(run)
     lines += _numbers(run) + _lamp(run)
     if run.unchecked:
         lines += ["## Not checked", ""]

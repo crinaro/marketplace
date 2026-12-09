@@ -68,13 +68,12 @@ A pipeline that cannot be read prints `PIPELINE NOT CHECKED (...)` on that line,
 coordinator is the BACKSTOP: when a run did not finish its roles, `skills/coordinator/SKILL.md` § Drain is
 the attended way to finish them.
 
-**That line is FIRST when it reports a failure** (a role a run failed to finish, an unclassified role, a role-count mismatch, or a
+**Since 0.97.0 (dev 1133 a) the messages-from-people block, `your_move.messages_block_lines`'s `MESSAGES FROM PEOPLE (n)` (built by `reach.owed`), prints above all of it.** **That line is FIRST among the pipeline's when it reports a failure** (a role a run failed to finish, an unclassified role, a role-count mismatch, or a
 pipeline that could not be read): a defect is the headline (dev #820 CO1). **Since jobsearch 0.86.0 (dev #834, design-network-first.md
 10.4, 3.4 row 11) a healthy pipeline no longer leads with itself:** when the run summary has a network counts line to give
 (`run_summary.network_line(recs, run_id, root)` for the journal's latest run: counts only, one line, never the guarded "no change" phrases), THAT is the first line and the
 pipeline line is the second, so a run whose work was the network is not introduced as a pipeline with nothing in it. With no network line
-(none exists yet, or the profile has not been upgraded) the pipeline line stays first, as before. `first_lines()` is the one rule.
-A pipeline with zero applications is never a failure here.
+(none exists yet, or the profile has not been upgraded) the pipeline line stays first, as before. `first_lines()` is the one rule. A pipeline with zero applications is never a failure here.
 
 Usage:
     python3 scripts/coordinator.py          # stand up the session; does NOT take the lock
@@ -106,8 +105,7 @@ from browser_fallback import hidden_passes as _hidden_passes   # dev #1026: hidd
 import journal as _journal   # 0.94.0 (dev 1065): the LinkedIn search lines of the start (`journal.search_due`)
 # dev #820 / public #175: the role lifecycle (`lifecycle.py`) and its Your Move groups (`your_move.py`), named here by file: a bare `import` is invisible to `publish_manifest.py`'s reachability closure.
 try:
-    import lifecycle as _lifecycle
-    import your_move as _your_move
+    import lifecycle as _lifecycle, your_move as _your_move
     _LIFECYCLE_IMPORT_ERROR = None
 except Exception as _e:                                         # noqa: BLE001 - the start-up screen must still print
     _lifecycle = _your_move = None
@@ -166,9 +164,10 @@ def _network_line(root):
 
 
 # gates whose GAP no regeneration can clear: the page is wrong by construction, so report it (dev #915/#902, N12;
-# dashboard-redesign §10.3). A lost RECORD, or `LEDGER PREDATES TODAY` (§12), is the other kind: regenerate.
+# dashboard-redesign §10.3). A lost RECORD, or `TWO SECTIONS MISSING` (a page from an older version), is the other kind: regenerate.
 ENGINE_GAPS = ("NO CLI", "PURSUE COUNT", "SUBJECT TWICE", "THEIRS WRAPS ENGINE MARKUP", "THEIRS SITE UNKNOWN",
-               "TODAY OVER CAP", "TODAY ROW FOLDED", "FOLD OVER CAP", "TICK BOX IS A ROW", "BUTTON WITHOUT A HEAD")
+               "THIRD SECTION", "SECTION MISSING", "ROW OUTSIDE THE SECTIONS", "OFF-PAGE KIND RENDERED", "REFERENCE ROW",
+               "JUMP BAR", "APPLIED LINE", "FOLD OVER CAP", "TICK BOX IS A ROW", "BUTTON WITHOUT A HEAD")
 
 
 def coverage_line(rc, output):
@@ -278,8 +277,9 @@ def main():
                     help="Print every deferred item. The default prints one count per kind.")
     args = ap.parse_args()
 
-    # ---- 0. the start lines: `first_lines` (dev #820 CO1, dev #834), then a hidden-pane LinkedIn streak (dev #1026) ------
+    # ---- 0. the start lines: the messages from people FIRST (0.97.0, dev 1133 a), then `first_lines` (dev #820 CO1, dev #834) and a hidden-pane LinkedIn streak (dev #1026) ------
     lc_now = datetime.datetime.now()
+    print("\n".join(_your_move.messages_block_lines(ROOT, lc_now.date().isoformat()) if _your_move else ["MESSAGES FROM PEOPLE NOT CHECKED (%s)" % _LIFECYCLE_IMPORT_ERROR]) + "\n")
     lc_data, lc_report, lc_error = None, None, None
     try:
         if _lifecycle is None:

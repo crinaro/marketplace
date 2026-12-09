@@ -120,7 +120,6 @@ Usage:
                                               # opportunity's `employer_posting` (never argv, never a flag)
                                               # turn shipped catalog boards on (nothing is on by default), and settle
                                               # a board you edited that the catalog also changed (dev #769)
-    python3 scripts/record.py raise-companies --run <id> [--on D]   # the look-into raise (0.86.0, dev #834): the ONE writer of `raised_on`
     python3 scripts/record.py company-status <company_id> active-target|watching|passed [--motivation 1-5] [--on D]
                                               # 0.86.0 (dev #834): the candidate's answer to "look into this company?"; the ONE writer
                                               # of a company's `status` + `status_on` (+ `motivation`, required for a target)
@@ -273,8 +272,8 @@ _paths.bind(_profile_root())
 #                 are sightings of known roles, not new roles, so they never consume intake. ALSO (jobsearch 0.86.0, dev #834,
 #                 design-network-first.md 3.1): every open item whose company is NOT an `active-target` company is created as
 #                 a role here, in the same locked write, before the plan: the sighting is RECORDED (the row is kept) and the
-#                 role waits as `held-for-company`; it consumes no intake and is never read, screened or researched until the
-#                 candidate targets the company. It needs no render route, because nothing is read.
+#                 role is judged on its card by the owner's criteria (0.97.0, dev 1142: `passed-by-criteria` when they fail, `waiting` when
+#                 they are met or cannot be read); it consumes no intake here. It needs no render route, because nothing is read.
 #   --admitted    after `lifecycle.py --drain-plan`: for each role the run's `drain planned` event admitted, create it from
 #                 its OLDEST item (company matched or made, `provenance: card`, `capture: {run, at, item, unverified?}`),
 #                 close that item `created:<opp>` and every SIBLING item (same `lifecycle.role_key`) `linked:<opp>`, and
@@ -332,24 +331,6 @@ _paths.bind(_profile_root())
 # `pane` is the PARSED state (`pane_probe.pane_state`, never the raw line), and `tab_active` is the reader's OWN WORD about
 # its tab, which the name says (the engine cannot check it). The verb is refused unless the pane line said hidden or the
 # reader says its tab is in the background: a displayed pane with the tab in front is a page that could have rendered.
-
-# ---- raise-companies: the "look into this company?" raise (dev #834, jobsearch 0.86.0; design-network-first.md 3.3) --------
-#
-# `record.py raise-companies --run <run id> [--on YYYY-MM-DD] [--check|--dry-run] [--already-locked]`
-#
-# A job-board sighting at a company the candidate has not decided about yields one question, "look into this company?". The
-# question is DERIVED (`your_move.classify_companies`); what is STORED is the act of raising it, `companies.raised_on`, because
-# nothing else records which companies were already asked, and "at most `search.company_intake_per_run` companies are newly
-# raised per run" (owner answers 6 and 7, 2026-11-12) needs that count. This verb is the ONE writer of the field:
-#   1. the candidates are the qualifying companies (`your_move.company_candidates`) whose `raised_on` is absent, in its rank;
-#   2. the first `search.company_intake_per_run` (default 10) get `raised_on = --on` (default: today), in ONE locked, validated,
-#      rollback-verified write of data/companies.jsonl;
-#   3. ONE `companies-raised` journal event is appended even when nothing was raised, so "ran and raised nothing" differs from
-#      "never ran";
-#   4. it prints `raised K companies to look into (N waiting)`.
-# A run that already journaled the event raises nothing more (a retried step never raises a second batch). A profile whose
-# 0.86.0 migration has not run, or that is pinned above this engine, is refused with that reason and nothing is written. The
-# step decides nothing about a company: the candidate answers with `record.py company-status`.
 
 # ---- the network-first verbs: company-status, chat, attended, intro-offered, via (dev #834, jobsearch 0.86.0) ----------------
 #
@@ -457,9 +438,6 @@ def _dispatch(args):
     if args.op == "not-attempted":
         from recording.fallback import cmd_not_attempted
         return cmd_not_attempted(args)
-    if args.op == "raise-companies":
-        from recording.network_verbs import cmd_raise_companies
-        return cmd_raise_companies(args)
     if args.op == "company-status":
         from recording.network_verbs import cmd_company_status
         return cmd_company_status(args)
@@ -506,7 +484,7 @@ def _store_verb(args):
     """The verbs that share ONE single-store write (recording/mutation.py): fields, show, create, set, set-in,
     append, decide, application-status, merge-person, link-sibling, unlink-sibling, read-jd, read-failed, the
     sourcing verbs and networking-closed."""
-    from recording import mutation
+    from recording import decide_plan, mutation
     from recording.generic import cmd_show
     refused = mutation.preflight(args)
     if refused is not None:
@@ -520,7 +498,7 @@ def _store_verb(args):
     m = _mutation(args, rows, rec)
     if isinstance(m, int):
         return m
-    return mutation.run(args, rows, rec, m)
+    return decide_plan.after(args, mutation.run(args, rows, rec, m))
 
 
 def _mutation(args, rows, rec):

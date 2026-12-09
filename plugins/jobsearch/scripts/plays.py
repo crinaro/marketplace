@@ -2,15 +2,16 @@
 """plays.py — the play engine (ADR-031 B4, design-connected-entities.md §18-§27.1).
 
 A play is data: an ordered list of steps, each gated by a conjunction of predicates drawn from
-one closed, 15-token vocabulary (§18), every one derivable from the stores as of a date.
+one closed, 18-token vocabulary (§18), every one derivable from the stores as of a date.
 "What's next" is the first step in order whose `when` holds and whose own effect is not already
 on the record — routing is order plus conditions, never a `goto`.
 
 WHAT THIS FILE OWNS
 --------------------
 The predicate vocabulary and its evaluator (`evaluate`); `next_step()`; the whole CLI surface
-(`--options` / `--show` / `--adopt` / `--confirm` / `--unconfirm` / `--manual` / `--check` /
-`--late` / `--brief` / `--all`). `plans.py` owns loading/joining the two stores; this module
+(`--options` / `--show` / `--adopt` / `--check` / `--late` / `--brief` / `--all` / `--research-owed`).
+0.97.0 removed `--confirm`, `--unconfirm` and `--manual`: the person never chooses, adopts or confirms a play (`play_choice.py` chooses it once,
+for each pursued role, and the person changes it by saying so in chat). `--adopt` stays, SESSION-RUN ONLY: the one path from a forked play back to the shipped order. `plans.py` owns loading/joining the two stores; this module
 imports it rather than re-reading them. `plays.py --brief` COMPOSES from `brief.py --json`
 (ADR-032's correction to ADR-031's own B4 row) — it never recomputes a register or a silence
 window; `check_ledger_reads.py` stays green because nothing here opens `briefs.jsonl` by name.
@@ -30,12 +31,12 @@ disagree about what parses.
 Usage:
     python3 plays.py --options
     python3 plays.py --show default-plan
-    python3 plays.py --adopt referral-first --plan default-plan [--replace]
-    python3 plays.py --confirm default-plan | --unconfirm default-plan | --manual default-plan
+    python3 plays.py --adopt referral-first --plan default-plan [--replace]     # session-run only
     python3 plays.py --check
     python3 plays.py --late
     python3 plays.py --brief <opp_id>
     python3 plays.py --all [--dry-run]
+    python3 plays.py --research-owed
 
 Python 3.9+. Standard library only.
 """
@@ -53,7 +54,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root                                     # noqa: E402
 import plans as _plans                                             # noqa: E402
 import validate_data as _vd                                        # noqa: E402
-import posture as _posture                                         # noqa: E402
 from pursuits import search_window as _sw, research_record as _rr  # noqa: E402
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from reach.recipients import (
@@ -344,8 +344,11 @@ def _evaluate_body(name, args, opp, play, ctx, as_of, _stack):
         days = _resolve_param_days(play, param, opp, ctx, as_of, _stack)
         elapsed = _elapsed_days(latest.get("date"), as_of)
         return elapsed is not None and elapsed >= days
-    if name == "role-open":
-        return (evaluate("replied:verify-open", opp, play, ctx, as_of, _stack)
+    if name == "role-open":                 # 0.97.0 (E1): the newest reply on `verify-open` or `chase-open` is not a decline
+        replies = [t for step in ("verify-open", "chase-open") for t in _matching_touches(opp_id, step, play, ctx, as_of)
+                   if t.get("responded_on") and str(t["responded_on"])[:10] <= as_of]
+        newest = max(replies, key=lambda t: str(t["responded_on"])[:10], default=None)
+        return (newest is not None and newest.get("outcome") != "declined"
                and not evaluate("pursuit-closed", opp, play, ctx, as_of, _stack))
     if name == "pitch-ready":
         return (evaluate("has-referral", opp, play, ctx, as_of, _stack)
@@ -446,18 +449,42 @@ def _next_step(plan, play, opp, ctx, as_of):
             due = _step_due(step, opp, play, ctx, as_of)
             return NextStep("step", step=step.get("id"), due=due,
                             detail=step.get("do"))
-    # Nothing runnable. Is something merely waiting on a clock, or genuinely stalled?
+    # Nothing runnable. Is something merely waiting on a clock, or genuinely stalled? The earliest close wins.
+    waits = []
     for step in play.get("steps") or []:
         for tok in step.get("when") or []:
             try:
-                _neg, name, args = parse_token(tok)
+                neg, name, args = parse_token(tok)
             except PlayError:
                 continue
             if name == "referral-resolved":
                 resolved, close, why = _referral_resolved(opp, args[0], args[1], play, ctx, as_of)
                 if not resolved and close:
-                    return NextStep("waiting", until=close, why=why)
+                    waits.append((close, why))
+            elif name == "silent" and not neg:
+                close = _silence_close(step, tok, args, opp, play, ctx, as_of)
+                if close:
+                    waits.append((close, "silent:%s:%s" % tuple(args)))
+    if waits:
+        until, why = min(waits)
+        return NextStep("waiting", until=until, why=why)
     return NextStep("stalled", why="no runnable step and no known clock will flip it")
+
+
+def _silence_close(step, tok, args, opp, play, ctx, as_of):
+    """0.97.0 (E2): the day the `silent:<step>:<param>` window of `step`'s own gate closes, or None. Only for a step whose every OTHER gate already holds, whose matching
+    touch exists and is unanswered, and whose close is after `as_of`: so a chase step waits on a date and never reads `stalled` until its window closes."""
+    try:
+        if not all(evaluate(t, opp, play, ctx, as_of) for t in step.get("when") or [] if t != tok):
+            return None
+        matches = _matching_touches(opp.get("id"), args[0], play, ctx, as_of)
+        latest = matches[-1] if matches else None
+        if latest is None or (latest.get("responded_on") and str(latest["responded_on"])[:10] <= as_of):
+            return None
+        close = _add_days(latest.get("date"), _resolve_param_days(play, args[1], opp, ctx, as_of))
+    except PlayError:
+        return None
+    return close if close and close > as_of else None
 
 
 # ---- pattern loading / adoption / fork detection (§20, §27.1, §28.2) -----------------------
@@ -534,8 +561,8 @@ def validate_when_play(play):
 
 def adopt(root, pattern_id, plan_id, replace=False):
     """§20 — copy a shipped pattern's structure into `data/plays.jsonl`, stamped. Returns
-    (ok, message). The plan's own `play_id`/`play_confirmed` are the CALLER's to set — this
-    only writes the play row (via record.py, so the write is atomic and validated)."""
+    (ok, message). The plan's own `play_id` is the CALLER's to set (`play_choice.py` does, in one write) — this
+    only BUILDS the play row; `plan_id` is not read."""
     patterns = load_patterns()
     pat = patterns.get(pattern_id)
     if pat is None:
@@ -591,139 +618,6 @@ def compose_brief(root, opp_id, plan, play, ctx, as_of):
            "approach": (plan or {}).get("approach"), "registers": registers, "research": _rr.brief(opp, ns, as_of)}   # F1: record, waiting
 
 
-# ---- --confirm / --unconfirm / --manual — the write itself, through record.py's own atomic
-# primitives (§26.1(d): "adopting is choosing"; the owner running the command IS the decision,
-# so the command performs the write rather than printing one for the owner to run — CLAUDE.md
-# "a change ships as a version, never an instruction" / "never mechanical work the engine can
-# do", applied to the ENGINE'S OWN confirmation step, not only to a migration) -----------------
-
-def _write_plan_fields(plan_id, fields):
-    """Atomically set one or more fields on one `data/plans.jsonl` row, using record.py's own
-    write primitives (take_lock/load/find/snapshot/save_atomic/validate/new_problems/restore) —
-    the same lock-read-mutate-verify-write-rollback discipline record.py's own `set` verb runs
-    inline in its `main()`, factored here as a direct IN-PROCESS call (import, not subprocess:
-    the only two subprocess calls this makes are the ones record.py's own helpers already make,
-    to `runlock.py` and `validate_data.py`, exactly as every other caller of those helpers
-    does). Returns (ok, message)."""
-    import record as _record
-    try:
-        _record.take_lock("plays.py set plan:%s %s" % (plan_id, ",".join(sorted(fields))))
-    except _record.LockError as e:
-        return False, str(e)
-    try:
-        rows = _record.load("plans")               # re-read INSIDE the lock
-        rec = _record.find(rows, plan_id)
-        if rec is None:
-            return False, "plan %r vanished between read and lock" % plan_id
-        for k, v in fields.items():
-            rec[k] = v
-        before = _record.snapshot("plans")
-        pre_rc, _o, _e, pre_problems = _record.validate()
-        _record.save_atomic("plans", rows)
-        rc, out, err, problems = _record.validate()
-        if rc != 0:
-            added = _record.new_problems(pre_problems, problems)
-            # Mirror record.py's own G9 carve-out: keep the write only when every problem after
-            # it was already there before it (added == []); anything else — a genuinely new
-            # problem, or an unknowable comparison (added is None, a validator crash) — rolls
-            # back rather than risk landing a write nobody can tell is safe.
-            if not (pre_rc != 0 and added == []):
-                _record.restore("plans", before)
-                return False, ("write refused — " +
-                               ("; ".join(added) if added else
-                                "; ".join(problems or []) or "validator failed"))
-        return True, ", ".join("%s=%r" % (k, v) for k, v in sorted(fields.items()))
-    finally:
-        _record.release_lock()
-
-
-def cmd_confirm(root, plan_id, confirmed):
-    """§26.1(d)/§26.4 — `--confirm`/`--unconfirm` PERFORM the write (never print a command for
-    the owner to run): flip `play_confirmed` on a plan whose `play_id` already names a real,
-    resolvable play. Refuses a plan with no play to (un)confirm (`play_id` null or the literal
-    `manual` — `--manual` is the separate verb for that state, §26.4 point 1) and a plan whose
-    `play_id` does not resolve in `data/plays.jsonl`. Prints what confirming unleashes: every
-    non-terminal pursuit this plan governs, with the position `next_step` now computes for it —
-    the same read `--check` gives, scoped to this one plan (§26.1's own report line, for a
-    single plan rather than the whole store)."""
-    ctx = Context(root)
-    plan = ctx.plans_by_id.get(plan_id)
-    if plan is None:
-        print("no such plan %r" % plan_id)
-        return 1
-    play_id = plan.get("play_id")
-    if play_id in (None, _plans.MANUAL_PLAY):
-        print("⛔ plan %r has no play to %s (play_id=%r) — `--adopt <pattern>` first, or "
-             "use `--manual` for a plan the owner drives by hand"
-             % (plan_id, "confirm" if confirmed else "unconfirm", play_id))
-        return 1
-    if ctx.plays_by_id.get(play_id) is None:
-        print("⛔ plan %r names play %r, which is not in data/plays.jsonl — nothing to %s"
-             % (plan_id, play_id, "confirm" if confirmed else "unconfirm"))
-        return 1
-    if plan.get("play_confirmed") == confirmed:
-        print("%s: play_confirmed already %s — nothing to do" % (plan_id, confirmed))
-        return 0
-    ok, msg = _write_plan_fields(plan_id, {"play_confirmed": confirmed})
-    if not ok:
-        print("⛔ %s" % msg)
-        return 1
-    print("%s: play_confirmed = %s" % (plan_id, confirmed))
-    if not confirmed:
-        return 0
-    # What this unleashes: the position `next_step` computes for every pursuit this plan governs (§26.1).
-    ctx = Context(root)                             # re-read after the write
-    play = ctx.plays_by_id.get(play_id)
-    as_of = _today()
-    governed = [o for o in ctx.opps if o.get("plan_id") == plan_id
-               and o.get("status") not in _vd.TERMINAL_OPP_STATUSES]
-    if not governed:
-        print("  (this plan governs no non-terminal pursuit yet)")
-        return 0
-    print("  now runnable/waiting under %s:" % plan_id)
-    warm = _warm(root, as_of)
-    for o in sorted(governed, key=lambda x: x.get("id") or ""):
-        ns = next_step(plan, play, o, ctx, as_of)
-        if ns.kind == "step":
-            print("\n".join(_fp.play_lines(o, ns, warm, ctx, prefix="    %s — " % o.get("id")) + _rr.lines(o, ns, as_of, " " * 6)))
-        elif ns.kind == "waiting":
-            print("    %s — waiting until %s (%s)" % (o.get("id"), ns.until, ns.why))
-        elif ns.kind == "stalled":
-            print("    %s — STALLED: %s" % (o.get("id"), ns.why))
-        elif ns.kind == "goal-reached":
-            print("    %s — goal reached" % o.get("id"))
-    return 0
-
-
-def cmd_manual(root, plan_id):
-    """§26.4 point 1 — `--manual` sets `play_id: "manual"` AND `play_confirmed: true` in one
-    atomic write: a manual plan is confirmed by definition (the owner has chosen to drive every
-    step by hand, which is itself the decision `play_confirmed` records — there is no
-    unconfirmed-manual state for `next_step` to distinguish: it returns `manual` regardless of
-    `play_confirmed`, and `--all`/`--late` skip `play_id == manual` outright). Refused for a
-    `person`-subject plan (design §17 — it governs no pursuit, so `play_id` must stay null)."""
-    ctx = Context(root)
-    plan = ctx.plans_by_id.get(plan_id)
-    if plan is None:
-        print("no such plan %r" % plan_id)
-        return 1
-    if plan.get("subject_kind") == "person":
-        print("⛔ plan %r is subject_kind 'person' — it governs no pursuit, so play_id must "
-             "stay null (design §17)" % plan_id)
-        return 1
-    if plan.get("play_id") == _plans.MANUAL_PLAY and plan.get("play_confirmed") is True:
-        print("%s: already manual — nothing to do" % plan_id)
-        return 0
-    ok, msg = _write_plan_fields(plan_id, {"play_id": _plans.MANUAL_PLAY,
-                                          "play_confirmed": True})
-    if not ok:
-        print("⛔ %s" % msg)
-        return 1
-    print("%s: play_id = manual, play_confirmed = True — next action is yours on every "
-         "pursuit this plan governs" % plan_id)
-    return 0
-
-
 # ---- CLI -------------------------------------------------------------------------------------
 
 def _today():
@@ -751,10 +645,6 @@ def cmd_options(root):
                      % (name, spec.get("days"), bound, spec.get("anchor")))
                 for arm in spec.get("unless") or []:
                     print("      unless %s -> %s" % (arm.get("when"), arm.get("days")))
-        print("    play                 %s · manual   (plays.py --adopt <id> | --manual)"
-             % " · ".join(sorted(patterns)))
-        print("    play_confirmed       %s   (plays.py --confirm | --unconfirm)"
-             % plan.get("play_confirmed"))
         print("    goal · approach      %r · %r   (record.py set plan:%s goal \"...\")"
              % (plan.get("goal"), plan.get("approach"), plan.get("id")))
     print("\nFIXED BY THE ENGINE — a change here is a report to the plugin team, not a setting:")
@@ -773,7 +663,7 @@ def cmd_show(root, plan_id):
     print("plan %s — subject %s:%s — outcomes %s" % (plan_id, plan.get("subject_kind"),
                                                      plan.get("subject_id"),
                                                      plan.get("outcomes")))
-    print("  play: %s (confirmed=%s)" % (plan.get("play_id"), plan.get("play_confirmed")))
+    print("  play: %s" % plan.get("play_id"))
     if not play:
         return 0
     print("  stamp: %s (pattern=%s, reconciled %s)"
@@ -819,14 +709,12 @@ def cmd_check(root, as_of=None):
             n_ok += 1
     print("\n%d runnable/goal · %d waiting · %d manual · %d stalled" % (n_ok, n_waiting,
                                                                        n_manual, n_stalled))
-    posture_name, posture_cfg, _err = _posture.load()
-    if posture_cfg:
-        gap_h = 48.0 / max(1, posture_cfg.get("runs_per_day") or 1)
-        # shortest temporal budget over every ACTIVE, CONFIRMED play's declared params
+    cadence = _message_cadence(root)
+    if cadence:
+        gap_h = 48.0 / max(1, len(cadence["hours"]))
+        # shortest temporal budget over every play a plan names (0.97.0: a plan names a play when one is chosen; nothing is confirmed)
         shortest = None
         for plan in ctx.plans:
-            if not plan.get("play_confirmed"):
-                continue
             play = ctx.plays_by_id.get(plan.get("play_id"))
             if not play:
                 continue
@@ -837,10 +725,22 @@ def cmd_check(root, as_of=None):
                         if v is not None and (shortest is None or v < shortest):
                             shortest = v
         if shortest is not None and gap_h >= (shortest * 24) / 2.0:
-            print("declared cron %r: longest gap ~%.0fh against a %dh budget — a missed run "
-                 "costs at least half the window" % (posture_cfg.get("cron"), gap_h,
-                                                     shortest * 24))
+            print("message cadence %r: longest gap ~%.0fh against a %dh budget — a missed run "
+                 "costs at least half the window" % (cadence["cron"], gap_h, shortest * 24))
     return 1 if n_stalled else 0
+
+
+def _message_cadence(root):
+    """`{hours, cron}` of the profile's message cadence (`config.cadence.messages`), or None when it cannot be read: a gap line is advice, so an
+    unreadable cadence prints nothing here (`cadence.py` says it, loudly)."""
+    import json
+    from scheduling import _cadence_cfg as _cc, drift as _drift
+    try:
+        with open(os.path.join(root, "config.json"), encoding="utf-8") as fh:
+            m = _cc.messages(json.load(fh))
+    except (OSError, ValueError):
+        return None
+    return {"hours": m["hours"], "cron": _drift.message_cron(m)}
 
 
 def cmd_late(root, as_of=None):
@@ -866,26 +766,24 @@ def cmd_research_owed(root, as_of=None):
     """F1 (0.96.0 final review): the WAITING line of every pursued role whose play's research step has no recorded attempt (`run_summary.py`)."""
     ctx, as_of = Context(root), as_of or _today()
     plans = [(o, ctx.plans_by_id.get(o.get("plan_id")) or {}) for o in ctx.opps if o.get("status") not in _vd.TERMINAL_OPP_STATUSES and _rr.past_pursue(o)]
-    print("\n".join(_rr.owed_lines([(o, next_step(p, ctx.plays_by_id.get(p.get("play_id")), o, ctx, as_of)) for o, p in plans if p.get("play_confirmed")], as_of)))
+    print("\n".join(_rr.owed_lines([(o, next_step(p, ctx.plays_by_id.get(p.get("play_id")), o, ctx, as_of)) for o, p in plans if p.get("play_id") not in (None, _plans.MANUAL_PLAY)], as_of)))
     return 0
 
 
 def cmd_all(root, dry_run=False):
-    """§26.8 — one step is one transaction; caps on research/draft steps per tick; unconfirmed
-    plays act on nothing outward (§26.1 d)."""
+    """§26.8 — one step is one transaction; no play acts outward (the engine stages, the person sends). 0.97.0 retired the postures that capped the
+    steps per tick: every research step of a pursued role on a chosen play is acted, and a `touch` step is never a draft source here (drafts come only from
+    an inbound message, the recruiter batch, a pursued role's letter or a pursued role's next step after an event), so it is counted and left."""
     ctx = Context(root)
     as_of = _today()
-    posture_name, posture_cfg, _err = _posture.load()
-    max_agents = (posture_cfg or {}).get("max_agents_per_run", 0)
-    max_drafts = (posture_cfg or {}).get("max_drafts_per_run", 0)
-    research_done = drafts_done = 0
-    deferred_research = deferred_drafts = 0
+    research_done = 0
+    skipped_touches = 0
     acted, candidates = [], []
     for o in sorted(ctx.opps, key=lambda x: x.get("id") or ""):
         if o.get("status") in _vd.TERMINAL_OPP_STATUSES or o.get("verdict") == "undecided" or o.get("status") == "backlog":
             continue                    # 0.96.0 (X1): nothing is researched or drafted before the pursue decision (CF-2, Q1)
         plan = ctx.plans_by_id.get(o.get("plan_id"))
-        if not plan or not plan.get("play_confirmed") or plan.get("play_id") in (None, "manual"):
+        if not plan or plan.get("play_id") in (None, "manual"):
             continue
         play = ctx.plays_by_id.get(plan.get("play_id"))
         if not play:
@@ -900,30 +798,15 @@ def cmd_all(root, dry_run=False):
         if kind in ("apply",):
             continue           # the owner's own act — never automated
         if kind == "research":
-            capability = "linkedin" if (ns.detail or {}).get("find") in ("insider", "recruiter") \
-                else "research"
-            if not _posture.may(capability):
-                deferred_research += 1
-                continue
-            if research_done >= max_agents:
-                deferred_research += 1
-                continue
             research_done += 1
             acted.append((o.get("id"), "\n".join([ns.step] + _rr.lines(o, ns, as_of)), "research"))   # F1: the class and its record
         elif kind == "touch":
-            if not _posture.may("drafting"):
-                deferred_drafts += 1
-                continue
-            if drafts_done >= max_drafts:
-                deferred_drafts += 1
-                continue
-            drafts_done += 1
-            acted.append((o.get("id"), ns.step, "draft"))
-    print("plays --all — posture %r" % posture_name)
+            skipped_touches += 1
+    print("plays --all")
     for oid, step, act in acted:
         print("  %s %s: %s" % (act, oid, step))
-    print("  %d research step(s), %d draft(s) — %d research and %d draft(s) deferred by "
-         "budget/posture" % (research_done, drafts_done, deferred_research, deferred_drafts))
+    print("  %d research step(s); %d touch step(s) left (a message is drafted only from an inbound message, the recruiter batch, a pursued role's letter or a pursued role's next step after an event)"
+          % (research_done, skipped_touches))
     if dry_run:
         print("  --dry-run: nothing recorded.")
     return 0
@@ -934,11 +817,8 @@ def main():
     ap.add_argument("--options", action="store_true")
     ap.add_argument("--show", metavar="PLAN_ID")
     ap.add_argument("--adopt", metavar="PATTERN_ID")
-    ap.add_argument("--plan", metavar="PLAN_ID", help="the plan --adopt/--confirm/--unconfirm/--manual targets")
+    ap.add_argument("--plan", metavar="PLAN_ID", help="the plan --adopt targets")
     ap.add_argument("--replace", action="store_true")
-    ap.add_argument("--confirm", metavar="PLAN_ID")
-    ap.add_argument("--unconfirm", metavar="PLAN_ID")
-    ap.add_argument("--manual", metavar="PLAN_ID")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--late", action="store_true")
     ap.add_argument("--brief", metavar="OPP_ID")
@@ -964,10 +844,6 @@ def main():
         return 0
     if args.all:
         return cmd_all(root, dry_run=args.dry_run)
-    for flag, run in (("confirm", lambda: cmd_confirm(root, args.confirm, True)), ("unconfirm", lambda: cmd_confirm(root, args.unconfirm, False)),
-                      ("manual", lambda: cmd_manual(root, args.manual))):
-        if getattr(args, flag):
-            return run()
     if args.adopt:
         ok, result = adopt(root, args.adopt, args.plan, replace=args.replace)
         if not ok:

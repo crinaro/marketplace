@@ -167,13 +167,11 @@ NETWORK_REPLY_OWED_DAYS = "network.reply_owed_days"
 #     is not a stated target, read matching roles first and newest first (4.1). 1..100, default 20.
 # `search.open_decisions_max` -- the bound: when this many role decisions are open or in progress, no further matching role is admitted and
 #     the run says so (4.3). 1..200, default 25 (what one page list shows).
-# `search.linkedin_search_every_days` -- how often the LinkedIn job search is due, every N days (5.3, 19.5). 1..7: a week holds at least one,
-#     default 2 (owner OD-10).
+# (How often the LinkedIn job search is due is no longer a key here as of 0.97.0: `cadence.boards.linkedin-jobsearch` holds it.)
 # `search.linkedin_queries_per_pass` -- a CEILING on the title and place searches one pass runs (5.3), 1..20, default 20 (owner OD-10; at
 #     most 20 result pages a pass, one page a search).
 SEARCH_MATCHING_ROLES_PER_RUN = "search.matching_roles_per_run"
 SEARCH_OPEN_DECISIONS_MAX = "search.open_decisions_max"
-SEARCH_LINKEDIN_SEARCH_EVERY_DAYS = "search.linkedin_search_every_days"
 SEARCH_LINKEDIN_QUERIES_PER_PASS = "search.linkedin_queries_per_pass"
 ROLE_FIRST_METADATA = {
     SEARCH_MATCHING_ROLES_PER_RUN: (20, "int", (1, 100),
@@ -182,8 +180,6 @@ ROLE_FIRST_METADATA = {
     SEARCH_OPEN_DECISIONS_MAX: (25, "int", (1, 200),
                                 "when this many role decisions are open or being worked, a run admits no further matching role and says "
                                 "so (jobsearch 0.94.0)"),
-    SEARCH_LINKEDIN_SEARCH_EVERY_DAYS: (2, "int", (1, 7),
-                                        "how often the LinkedIn job search is due, in days; a week must hold at least one (jobsearch 0.94.0)"),
     SEARCH_LINKEDIN_QUERIES_PER_PASS: (20, "int", (1, 20),
                                        "most title and place searches one LinkedIn search pass runs, a ceiling of 20 result pages a pass, "
                                        "one page a search (jobsearch 0.94.0)"),

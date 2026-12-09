@@ -42,19 +42,18 @@ or, if it was first seen strictly before the cutover, a `legacy-backlog` failure
 failures until read"). A row no rule matches is `unclassified`, a TERM of the conservation line and never
 an exception (N6).
 
-A ROLE AT A COMPANY THE CANDIDATE HAS NOT TARGETED IS HELD (0.86.0, dev #834; design-network-first.md 3.2, 3.5). Stage
-`held-for-company` (`HELD_STAGES`), `detail` one of `HELD_WHY` (`undecided`, `watching`, `passed`): the sighting is recorded,
-and its JD read, screen and research wait until the company is `active-target`. It is derived, never stored, never a failure,
-never admitted and never in pursue-or-pass, and the conservation line counts it. Only a role no read has reached is held
-(`waiting`, or `uncaptured` / `unread` / `read-failed`); work already done is never demoted. INTAKE IS COUNTED IN COMPANIES
-(`search.company_intake_per_run`): `drain_plan` admits every waiting role of each admitted company together.
-
-THE OWNER'S CRITERIA DECIDE (0.94.0, dev 1062; design-role-first.md 3, 4). On a profile with the 0.94.0 PIN (`Ctx.release_at`, the earliest pin) a
-role at an undecided or watched company that passes the first look (`reach/first_look.py`: title, pay, place, judged by the screen's own rules)
-is RELEASED: `waiting`, detail `criteria`, read first and newest first by the drain's lane (`admission/lane.py`) inside a bound on open decisions.
-A role that fails a clause stays held, its `cause` that clause (title, pay, place, `criteria` = not checked); `pursued` is a fourth why (a
-company a pursue made a target holds the roles that do not match). A released role's admissions before the instant do not count and it is never
-`legacy-backlog`. WITHOUT THE PIN every rule is 0.93.0's.
+THE OWNER'S CRITERIA DECIDE, WITH NO COMPANY APPROVAL (0.97.0, dev 1142; design-jobsearch-0.97.0.md 3.5; before, the company hold and the 0.94.0
+first look). A role no read has reached (`waiting`, `uncaptured`, `unread`, `read-failed`) at a company that is not a stated target is judged by
+the first look (`reach/first_look.py`: title, pay, place, judged by the screen's own rules), for a profile with a pin at or above 0.94.0
+(`Ctx.release_at`; the 0.97.0 migration writes one; without a pin nothing is judged, the profile is migration-pending):
+  match         `waiting`, detail `criteria`, read first and newest first by the drain's lane (`admission/lane.py`) inside a bound on open decisions.
+  off           `passed-by-criteria`, detail the clause (`title`, `pay` or `place`): settled, derived at read time and never stored, never
+                admitted, never a failure. A changed criterion takes effect at once.
+  no-criteria   `waiting`, detail `criteria not checked`: not admitted and not passed. A criterion the engine could not read never passes a role.
+A role at a company with status `passed` is `passed-by-criteria`, detail `company` (owner answer Q1). A role at a company a pursue made a target
+(no motivation) that fails the look is passed with its clause. Work done is never demoted: a role a read has reached keeps its stage. A released
+role's admissions before the instant do not count and it is never `legacy-backlog`. THE COMPANIES ONE RUN ADMITS are counted
+(`INTAKE_DEFAULT`): `drain_plan` admits every waiting role of each admitted company together.
 
 AN ENVIRONMENT FAULT IS NOT THE ROLE'S FAULT (0.85.0, dev #839 / public #182, dev #840 / public #181; design-hidden-pane-reads.md
 section 7). A browser read that cannot happen because the Browser pane is hidden, or because the reader's tab stays in the
@@ -120,7 +119,7 @@ import journal as _journal
 import pipeline_index as _pidx
 import config_keys as _ck
 import posting_check as _pc
-from admission import hold as _hold, lane as _lane, plan as _admit, release as _rel
+from admission import lane as _lane, plan as _admit, release as _rel
 from reach import first_look as _look, keys as _rk
 
 # ----------------------------------------------------------------------------------------------
@@ -161,8 +160,7 @@ ENGINE_CUTOVER = "0.82.0"
 # literal (no migration: the journal says which runs were pre-0.87.0). It names the release that first shipped the verb and so
 # never follows `plugin.json` afterwards; `test_lifecycle` ties it to the plugin version and to the group file that introduced it.
 FIT_VERB_ENGINE = "0.87.0"
-INTAKE_KEY = _ck.SEARCH_COMPANY_INTAKE_PER_RUN      # 0.86.0 (dev #834): intake is counted in COMPANIES (1..100, default 10)
-INTAKE_MIN, INTAKE_MAX, INTAKE_DEFAULT = 1, 100, _ck.SEARCH_COMPANY_INTAKE_PER_RUN_DEFAULT
+INTAKE_MIN, INTAKE_MAX, INTAKE_DEFAULT = 1, 100, 10      # 0.86.0 (dev #834): intake is counted in COMPANIES; 0.97.0: the setting is retired, the number stays
 INTAKE_ROLES_MAX = 300                  # the journal's ceiling on one plan's role intake (`journal._check_drain_row`)
 INTAKE_NEW_PERCENT_KEY = "search.intake_new_percent"
 
@@ -190,14 +188,11 @@ PROGRESS_STAGES = ("admitted", "captured", "reading", "read", "screened")
 FAILURE_STATES = ("uncaptured", "unread", "read-failed", "unscreened", "unresearched")
 PROGRESS_TO_FAILURE = {"admitted": "uncaptured", "captured": "unread", "reading": "read-failed",
                        "read": "unscreened", "screened": "unresearched"}
-# dev #834 (jobsearch 0.86.0, design-network-first.md 3.2): a role at a company the candidate has NOT targeted is HELD, not
-# admitted. Derived, never stored; not a failure; never in pursue-or-pass; counted in the conservation line. Its `detail` is
-# the `why`, one of HELD_WHY: `undecided` (the company is `watching` with no `status_on`: nobody has decided), `watching`
-# (the candidate decided to watch it) or `passed`; from 0.94.0 also `pursued` (a company a pursue made, a role that fails the owner's criteria).
-HELD_STAGES = ("held-for-company",)
-HELD_WHY = ("undecided", "watching", "passed", "pursued")
-HELD_CAUSES = _look.CAUSES + (_rel.MATCHED,)       # 0.94.0: a held role's `cause` is the first criterion it fails (`reach/first_look.py`)
-STAGES = SETTLED_STAGES + PROGRESS_STAGES + ("waiting",) + HELD_STAGES + FAILURE_STATES + ("unclassified",)
+# jobsearch 0.97.0 (dev 1142): a role no read has reached is judged by the owner's criteria, and one that fails is `passed-by-criteria` (derived,
+# never stored; settled; never admitted; never a failure). Its `detail` is the clause (`PASSED_DETAILS`).
+PASSED_STAGES = (_rel.PASSED,)
+PASSED_DETAILS = _look.CLAUSES + (_rel.COMPANY,)          # title, pay, place, company
+STAGES = SETTLED_STAGES + PROGRESS_STAGES + ("waiting",) + PASSED_STAGES + FAILURE_STATES + ("unclassified",)
 
 # cause -> (class, meaning, the action it points at). The CLOSED vocabulary (section 2.3, N4, N7).
 # `retry-stopped`, `legacy-backlog` and `unclassified` are DERIVED: `stage()` produces them, and
@@ -210,7 +205,7 @@ CAUSE_TABLE = collections.OrderedDict([
     ("not-dispatched", ("run", "it was admitted and needed a reader or researcher, and no dispatch "
                               "row names it", "report it; the run skipped a step")),
     ("deadline-reached", ("run", "the run ran out of its time bound before reaching it",
-                          "report it if it repeats; lower search.company_intake_per_run")),
+                          "report it if it repeats")),
     ("agent-returned-nothing", ("role", "a reader or researcher was dispatched for it and recorded "
                                        "nothing", "report it; an agent failure")),
     ("capture-refused", ("role", "capture-batch refused the item", "fix the item, or report it")),
@@ -939,41 +934,44 @@ class Ctx(object):
             return Stage("waiting", False, seen, None, "readmitted", key)
         return Stage("waiting", False, seen, None, "", key)
 
-    # --- the company question (dev #834, design-network-first.md 3.2) ---------------------------------
-    def company_hold(self, company_id):
-        """Why a role at this company is held, or None (`admission/hold.py`, dev 1055)."""
-        return _hold.company_hold(self.companies_by_id, company_id)
+    # --- the owner's criteria (jobsearch 0.97.0, design 3.5; no company approval) ----------------------
+    def company_status(self, company_id):
+        """`passed`, `watching` or None (`admission/release.py`)."""
+        return _rel.company_status(self.companies_by_id, company_id)
 
-    def item_company_id(self, items):
-        """The company id the open capture item(s) of one role name, or None (`admission/hold.py`)."""
-        return _hold.item_company_id(items, self.companies_by_id, item_company_title, _pidx.resolve_company)
+    def item_company_id(self, items, opp=None):
+        """The company id of a role's own row `opp`, or (no row) the one its open capture item(s) name, or None (`admission/release.py`)."""
+        return opp.get("company_id") if opp is not None else _rel.item_company_id(items, self.companies_by_id, item_company_title, _pidx.resolve_company)
 
     def look(self, opp):
         """The first look at a role's card against today's profile (`reach/first_look.py`; never stored). A snapshot with no readable profile
-        is `no-criteria`, which holds loudly."""
+        is `no-criteria`, which waits loudly (`criteria not checked`) and never passes a role."""
         pf, geo = _rules()
         return _look.look_at(opp, self.profile, pf._title_rule, pf.screen_comp, geo, _pidx.listing_places)
 
     def company_verdict(self, cid, row):
-        """`(action, detail, cause)` for a role at company `cid` (`admission/release.py`, design 3.2), or None. `row` is the opportunity, or
-        None for an open capture item that is not yet a row (no card: it keeps 0.93.0's hold, and a company a pursue made holds it as `criteria
-        not checked`). Without the 0.94.0 pin (`release_at`) it is exactly 0.93.0's: hold for the company's why."""
-        why = self.company_hold(cid)
+        """`(action, detail)` for a role at company `cid` (`admission/release.py`, design 3.5), or None. `row` is the opportunity, or None for
+        an open capture item that is not yet a row: it has no card to judge, so a `passed` company passes it and every other item is left as it is
+        (it is captured, and judged on its card). Without a pin (`release_at`) nothing is judged."""
         if self.release_at is None:
-            return _rel.verdict(why, False, None)
-        pursued = _hold.pursued_company(self.companies_by_id, cid)
+            return None
+        status = self.company_status(cid)
+        pursued = _rel.pursued_company(self.companies_by_id, cid)
         if row is None:
-            return (_rel.HOLD, why, None) if why else ((_rel.HOLD, "pursued", _look.CRITERIA) if pursued else None)
-        return _rel.verdict(why, pursued, lambda: self.look(row))
+            return (_rel.PASS, _rel.COMPANY) if status == "passed" else None
+        return _rel.verdict(status, pursued, lambda: self.look(row))
 
     def apply_verdict(self, st, v, since, key):
-        """`st` after the company verdict `v`: held with its why and cause, or a waiting role released (`criteria`; its key joins `released`)."""
+        """`st` after the verdict `v`: passed with its detail, a waiting role released (`criteria`; its key joins `released`) or left waiting with
+        `criteria not checked`."""
         if v is None:
             return st
-        if v[0] == _rel.HOLD:
-            return _hold.held_for_company(st, v[1], since, v[2])
+        if v[0] == _rel.PASS:
+            return _rel.passed(st, v[1], since)
+        if v[0] == _rel.UNCHECKED:
+            return _rel.unchecked(st)
         self.released.add(key)
-        return _hold.released(st)
+        return _rel.released(st)
 
     # --- stage of an opportunity ------------------------------------------------------------------
     def opp_ids(self, opp):
@@ -1238,10 +1236,9 @@ def _setting(cfg, key):
 
 
 def intake_setting(cfg):
-    """`search.company_intake_per_run`: the COMPANIES one run admits (1..100, default 10; dev #834, 0.86.0). The retired
-    `search.intake_per_run` (roles) is never read: a profile that still carries it reads the default here."""
-    v = _setting(cfg, INTAKE_KEY)
-    return v if isinstance(v, int) and not isinstance(v, bool) and INTAKE_MIN <= v <= INTAKE_MAX else INTAKE_DEFAULT
+    """The COMPANIES one run admits: `INTAKE_DEFAULT` (10; dev #834, 0.86.0). 0.97.0 retired the setting that carried it, so `cfg` is no longer
+    read; an attended drain may still pass `--intake`."""
+    return INTAKE_DEFAULT
 
 
 def new_percent_setting(cfg):
@@ -1392,11 +1389,11 @@ def drain_plan(data, now, intake=None, render_route="yes", attended=False, run_i
     """What this run admits, in order (section 4.5, N2, N7, N8). Pure: it writes nothing; the CLI
     appends the `planned` event under the write lock.
 
-      unit       COMPANIES (0.86.0, dev #834, design-network-first.md 3.5): `intake` is `search.company_intake_per_run`
+      unit       COMPANIES (0.86.0, dev #834, design-network-first.md 3.5): `intake` is `INTAKE_DEFAULT`
                  (1..100, default 10), and the plan admits every waiting role of each company it admits, together, so a
-                 company's roles are never split across runs. A company's class is its EARLIEST-class waiting role. Only a
-                 role at an `active-target` company is a candidate: a role at any other company is `held-for-company` and
-                 never reaches this function's buckets. A role whose company cannot be resolved counts as a company of
+                 company's roles are never split across runs. A company's class is its EARLIEST-class waiting role. A role
+                 at a company the owner has not chosen is a candidate only when the first look RELEASED it (the lane); one that fails the
+                 look is `passed-by-criteria` and one whose criteria could not be read waits, `criteria not checked`, and is not admitted. A role whose company cannot be resolved counts as a company of
                  its own (it is exactly the role it is). The journal's `intake`, `capacity` and `admitted_by_class` stay
                  ROLE counts; the company figures sit beside them in `companies`
       capacity   the roles the plan may admit: while the sum of the admitted companies' roles fits both
@@ -1439,6 +1436,8 @@ def drain_plan(data, now, intake=None, render_route="yes", attended=False, run_i
         if u.folded or st.name == "unclassified":
             continue
         if st.name == "waiting":
+            if st.detail == _rel.NOT_CHECKED:
+                continue                    # 0.97.0: the criteria could not be read; the person decides, so no run reads it
             cls = "returned" if st.detail == "returned" else "held" if st.detail == "readmitted" else "new"
         elif st.name == "your-read" and CAUSE_CLASS.get(st.cause) == "environment":
             # reached YOUR READ by the held route (an outcome of the candidate's own never has this cause): an
@@ -1729,8 +1728,8 @@ class Report(object):
         self.held_oldest = None
         self.held_by_line = 0
         self.held_by_tab = 0
-        self.held_company = collections.OrderedDict((w, 0) for w in HELD_WHY)   # dev #834: `held-for-company`, by why
-        self.held_cause = collections.OrderedDict((c, 0) for c in HELD_CAUSES)  # 0.94.0: the same roles, by the criterion they fail
+        self.passed_by_criteria = collections.OrderedDict((d, 0) for d in PASSED_DETAILS)   # 0.97.0: `passed-by-criteria`, by clause
+        self.criteria_not_checked = 0                 # 0.97.0: waiting roles whose criteria could not be read (a subset of `waiting`)
         self.bound_text = ""                          # 0.94.0: why no further matching role is admitted ("" when there is room)
         self.in_progress = 0
         self.ready = 0
@@ -1763,9 +1762,9 @@ class Report(object):
         return self.held_failures + self.held_route
 
     @property
-    def held_for_company(self):
-        """Roles at a company the candidate has not targeted (`held-for-company`, dev #834): counted, never a failure."""
-        return sum(self.held_company.values())
+    def passed_total(self):
+        """Roles the owner's criteria or a passed company let go (`passed-by-criteria`, dev 1142): counted, never a failure."""
+        return sum(self.passed_by_criteria.values())
 
     def to_json(self):
         return {"counts": dict(self.counts), "totals": self.totals, "failure": self.failure,
@@ -1774,8 +1773,8 @@ class Report(object):
                 "legacy": self.legacy, "legacy_oldest": self.legacy_oldest,
                 "held": self.held, "held_oldest": self.held_oldest, "held_your_read": self.held_route,
                 "held_by_pane_line": self.held_by_line, "held_by_tab_only": self.held_by_tab,
-                "held_for_company": self.held_for_company, "held_for_company_why": dict(self.held_company),
-                "held_for_company_cause": dict(self.held_cause), "bound_text": self.bound_text,
+                "passed_by_criteria": dict(self.passed_by_criteria), "criteria_not_checked": self.criteria_not_checked,
+                "bound_text": self.bound_text,
                 "ready": self.ready, "your_read": self.your_read, "in_progress": self.in_progress,
                 "unclassified": self.unclassified, "folded": self.folded, "mismatch": self.mismatch,
                 "did_not_look": self.coverage_rows, "skew": self.skew, "intake": self.intake,
@@ -1856,12 +1855,10 @@ def process_report(data, now, generating_run=None):
             rep.failure_roles.append((u.key, st))
             continue
         rep.counts[st.name] += 1
-        if st.name == "held-for-company":
-            # dev #834: a role at a company the candidate has not targeted. Not a failure, not waiting for intake (intake never
+        if st.name == _rel.PASSED:
+            # dev 1142: a role the owner's criteria (or a passed company) let go. Not a failure, not waiting for intake (intake never
             # admits it), not in progress: its own term of the conservation line, so every role is still accounted for.
-            rep.held_company[st.detail if st.detail in HELD_WHY else "undecided"] += 1
-            if st.cause in HELD_CAUSES:
-                rep.held_cause[st.cause] += 1
+            rep.passed_by_criteria[st.detail if st.detail in PASSED_DETAILS else _rel.COMPANY] += 1
             continue
         if CAUSE_CLASS.get(st.cause) == "environment" and (st.failure or st.name == "your-read"):
             # 0.85.0: held roles are counted in the HELD segment, never in PROCESS FAILURE. A routed one is also a
@@ -1885,6 +1882,7 @@ def process_report(data, now, generating_run=None):
                 rep.legacy += 1
         elif st.name == "waiting":
             rep.waiting += 1
+            rep.criteria_not_checked += st.detail == _rel.NOT_CHECKED
         elif st.name in PROGRESS_STAGES:
             rep.in_progress += 1
     rep.ready, rep.your_read = rep.counts["ready"], rep.counts["your-read"]
@@ -1907,7 +1905,7 @@ def process_report(data, now, generating_run=None):
         sorted(rep.failure_causes.items(), key=lambda t: (-t[1], t[0])))
     staged = (rep.counts["waiting"] + rep.in_progress + rep.failure + rep.your_read + rep.ready
               + rep.counts["decided"] + rep.counts["removed"] + rep.counts["gone"]
-              + rep.counts["ended"] + rep.unclassified + rep.held_failures + rep.held_for_company)
+              + rep.counts["ended"] + rep.unclassified + rep.held_failures + rep.passed_total)
     raw, raw_source = raw_role_count(data)
     rep.mismatch = raw != staged
     rep.totals = {"roles": staged, "raw": raw, "raw_source": raw_source, "folded": rep.folded,
@@ -2026,10 +2024,10 @@ def _compose(rep, ctx):
            _fmt_n(c["removed"]), _fmt_n(c["gone"]), _fmt_n(c["ended"]), _fmt_n(rep.unclassified)))
     if rep.held_failures:
         rep.conservation_line += " + HELD %s" % _fmt_n(rep.held_failures)
-    if rep.held_for_company:
-        rep.conservation_line += " + held %s (undecided %s · watching %s · passed %s%s)" % (
-            _fmt_n(rep.held_for_company), _fmt_n(rep.held_company["undecided"]), _fmt_n(rep.held_company["watching"]),
-            _fmt_n(rep.held_company["passed"]), " · pursued %s" % _fmt_n(rep.held_company["pursued"]) if rep.held_company["pursued"] else "")
+    if rep.passed_total:
+        rep.conservation_line += " + passed %s (title %s · pay %s · place %s · company %s)" % (
+            _fmt_n(rep.passed_total), _fmt_n(rep.passed_by_criteria["title"]), _fmt_n(rep.passed_by_criteria["pay"]),
+            _fmt_n(rep.passed_by_criteria["place"]), _fmt_n(rep.passed_by_criteria["company"]))
     if rep.folded:
         rep.conservation_line += " (+ %s folded duplicates)" % _fmt_n(rep.folded)
     lines = []
@@ -2229,7 +2227,7 @@ def _cmd_plan(args, root):
         raise LifecycleError("--drain-plan needs --render-route yes|no (the session's own declaration)")
     if args.intake is not None and not args.attended:
         raise LifecycleError("--intake is for an --attended drain: an unattended run uses "
-                             "search.company_intake_per_run")
+                             "the engine's own number of companies")
     with _Locked("lifecycle.py drain-plan %s" % args.run, args.already_locked):
         # read the journal INSIDE the lock: two plans cannot both read before either writes (N2)
         _close_the_dead(root, args.run, now, print)

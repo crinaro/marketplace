@@ -12,8 +12,23 @@
       "when": ["decider-known", "!done:contact-decider"],
       "do": {"kind": "touch", "touch_type": "first-touch", "to": "decider"},
       "say": ["fit", "ask-conversation"]
+    },
+    {
+      "id": "chase-decider",
+      "when": ["silent:contact-decider:decider_wait_days", "!done:chase-decider"],
+      "do": {"kind": "touch", "touch_type": "chase", "to": "decider"},
+      "say": ["ask-conversation"]
     }
   ],
   "goal": "interview-scheduled",
-  "params": {}
+  "params": {
+    "decider_wait_days": {
+      "days": 7,
+      "min": 2,
+      "max": 21,
+      "anchor": "contact-decider",
+      "set_on": null,
+      "why": "a note to the decider left unanswered for a week gets one short follow-up, never a second"
+    }
+  }
 }

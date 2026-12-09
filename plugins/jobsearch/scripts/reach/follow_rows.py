@@ -5,10 +5,13 @@
 already built (passed as an object, never imported); `facts` are `reach.follow_facts.facts(...)`. Per non-merged person with any
 touch or message, in order, each person ends as exactly one of: a row, in hand, not listed (one reason), or nothing.
 
-  1. T: the person's threads whose axis is reply-owed, accepted, silent or silence-unverified. Empty: nothing.
+  1. T: the person's threads whose axis is reply-owed, accepted, silent or silence-unverified. Empty: nothing. Then (jobsearch 0.97.0,
+     dev 1141) every reply-owed thread is dropped when the person was ANSWERED: any stored outbound message to them, or any
+     reply-type touch (`REPLY_TOUCH_TYPES`), dated after their newest inbound on any thread (`_answered`). Nothing left: nothing.
   2. In hand (X1): `person:<id>` in `skip` (a staged draft, or a subject an earlier group took) or an open outbox row: no row.
   3. Stopped (B5): `follow_stop.in_force` is true: not listed, `stopped`.
-  4. Drop each thread whose `ended_of` is not None (B2), and each reply-owed thread whose newest inbound is more than
+  4. Drop each thread whose `ended_of` is not None (B2) or whose linked role (step 6) has ended (0.97.0, dev 1141: a person's own
+     thread is no opportunity, so its own id never ended), and each reply-owed thread whose newest inbound is more than
      `reply_owed_days` days before today (B1; exactly N days old is still listed).
   5. Pick among what is left: axis rank, newest event, thread id. Nothing left: not listed, and the reason (`ended` or `aged`) is
      the rule that dropped the thread this step would have picked from T.
@@ -25,11 +28,16 @@ Network renderer's words for those keys. Takes rows and functions; imports no en
 
 import datetime
 
+from mailparts._classes import derived_sender_domains, receipt_ids, without_receipts
 from reach import follow_stop
 from reach.standing import standing
 
 AXES = {"reply-owed": 0, "accepted": 1, "silent": 2, "silence-unverified": 2}     # the pick, best first
 LIVE_SERVES = ("application", "pursuit", "role-undecided")
+# The touch types that ANSWER a person (dev 1141): `reply` and `thank-you` are the two of `validation.vocab.TOUCH_TYPES` a candidate writes in
+# response to a message; the others (first-touch, chase, referral-ask, intro-request, reconnect, apply-path) start or press a conversation. Spelled
+# here because `reach` cannot import `validation` (G6); tests/reach/test_follow_rows.py pins the non-reply types as not clearing.
+REPLY_TOUCH_TYPES = frozenset({"reply", "thank-you"})
 SERVES_TEXT = {"application": "your application for %(title)s", "pursuit": "the role you are pursuing",
                "role-undecided": "a role you have not decided on", "target-company": "a way in at %(company)s, a target company",
                "ended-role": "the relationship; %(title)s has ended", "relationship": "the relationship"}
@@ -45,6 +53,17 @@ def _day(value):
 
 def _newest(events, direction=None):
     return max((str(e.get("date") or "") for e in events if direction is None or e.get("direction") == direction), default="")
+
+
+def _answered(g, pid, axes):
+    """dev 1141: True when the person was answered after their newest inbound, on ANY thread. `axes` is `{thread: (axis, events)}`; the
+    newest inbound is the newest over all of them. An outbound is a stored outbound message, or an ordinary touch of a reply type (not a
+    declined one). Strictly after: an answer dated the same day is not after (a day is all the rows carry)."""
+    last_in = max((str(e.get("date") or "")[:10] for _a, evs in axes.values() for e in evs if e.get("direction") == "inbound"), default="")
+    outs = [str(m.get("sent_on") or "")[:10] for m in g.messages_for_person(pid) if m.get("direction") == "outbound"]
+    outs += [str(t.get("date") or "")[:10] for t in follow_stop.ordinary(g.touches_for_person(pid))
+             if t.get("touch_type") in REPLY_TOUCH_TYPES and t.get("status") != "declined"]
+    return bool(last_in) and max(outs, default="") > last_in
 
 
 def _ranked(axes):
@@ -135,20 +154,29 @@ def _one(g, pid, person, skip, today, failed, f):
     if "person:%s" % pid in skip:
         return None
     try:
-        axes = f["axes_of"](pid)
+        axes = {t: without_receipts(a, ev, f.get("receipt_ids") or (), None) for t, (a, ev) in f["axes_of"](pid).items()}
     except Exception as e:                                     # noqa: BLE001 - said, never an empty group
         failed.append("awaiting-reply %s: %s: %s" % (pid, type(e).__name__, str(e)[:80]))
         return None
     cands = _ranked(axes)
+    if _answered(g, pid, axes):
+        cands = [c for c in cands if c[1] != "reply-owed"]
     if not cands or pid in f["outbox_open"]:
         return None
     on, stop, reopened = follow_stop.in_force(g.touches_for_person(pid), g.messages_for_person(pid))
     if on:
         return ("hidden", _hidden(pid, person, "stopped", stop.get("date")))
-    kept = [c for c in cands if _dropped(c, f["ended_of"], today, f["reply_owed_days"]) is None]
+    def ended_of(tid):                                         # dev 1141: the thread's own opportunity, else the role step 6 links it to
+        own = f["ended_of"](tid)
+        if own is not None:
+            return own
+        oid = linked_opp(g, pid, tid, f["opps"], f["ended_of"])
+        return f["ended_of"](oid) if oid else None
+    kept = [c for c in cands if _dropped(c, ended_of, today, f["reply_owed_days"]) is None]
     if not kept:
-        why, when = _dropped(cands[0], f["ended_of"], today, f["reply_owed_days"])
-        return ("hidden", _hidden(pid, person, why, when, f["opps"].get(cands[0][0]), f["companies"]))
+        why, when = _dropped(cands[0], ended_of, today, f["reply_owed_days"])
+        shown = cands[0][0] if cands[0][0] in f["opps"] else linked_opp(g, pid, cands[0][0], f["opps"], f["ended_of"])
+        return ("hidden", _hidden(pid, person, why, when, f["opps"].get(shown), f["companies"]))
     back = {"stopped_on": stop.get("date"), "on": reopened["on"]} if stop is not None and reopened else None
     pick = kept[0]
     return ("row", (AXES[pick[1]], _inv(_newest(pick[2])), pid), _row(g, pid, person, pick, back, f, today))
@@ -194,7 +222,10 @@ def plan_people(g, people, skip, today, failed, **f):
     """`(owed_rows, awaiting_rows, not_listed)`: the reply-owed and awaiting-reply rows, each oldest last message first, and
     `{"days": N, "people": [{"id", "name", "why", "on", "title", "company"}]}` (the module docstring). `today` is an ISO day."""
     day = _day(today)
-    talked = ({t.get("person_id") for t in follow_stop.ordinary(g.stores["touches"])}
+    # dev 1140 (0.97.0, the read-side defence): a stored row whose From is an automated sender never makes someone owed a reply. `receipt_domains` is
+    # `ats.receipt_sender_domains` when the caller has it; without it the structural tests (no-reply, LinkedIn, relay domains of resolving rows) still apply.
+    f["receipt_ids"] = receipt_ids(g.stores["messages"], f.get("receipt_domains") or (), derived_sender_domains(g.stores["messages"]))
+    talked =({t.get("person_id") for t in follow_stop.ordinary(g.stores["touches"])}
               | {m.get("person_id") for m in g.stores["messages"]})
     rows, hidden = {}, []
     for pid in sorted(x for x in talked if x in people and people[x].get("status") != "merged"):

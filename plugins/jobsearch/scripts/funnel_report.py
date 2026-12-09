@@ -537,11 +537,6 @@ def _date_or_none(v):
         return None
 
 
-def _iso_week(d):
-    y, w, _wd = d.isocalendar()
-    return "%04d-W%02d" % (y, w)
-
-
 def _chat_state(c, today):
     """cancelled / held / no-show / unrecorded / upcoming for one `kind: chat` commitment. A past chat
     with no `attendance` is UNRECORDED — a fact nobody has told the engine, never "not held"."""
@@ -684,27 +679,25 @@ def _opp_created(o, commits_by_id):
     return str(o["plan_assigned_on"]) if o.get("plan_assigned_on") else None
 
 
-def _reachouts_plan(root, as_of):
-    """`reachouts.plan(...)` as of `as_of` (NF3, design §9.1); None when the engine has no `reachouts` module (an ImportError is
-    the ONLY thing treated as "not built"). Anything else it raises is loud, never an empty answer. The contract (dev #834
-    verify): `reachouts.plan` takes a `datetime.date`; this module carries ISO strings, so it converts once, here."""
+def _unobserved(root, as_of):
+    """`(unobserved, unknown)` from `reachouts.unobserved(...)` as of `as_of` (design 9.1): the open first-touch drafts older than
+    `network.draft_unobserved_days`, and those whose age cannot be read. `([], [])` when the engine has no `reachouts` module (an
+    ImportError is the ONLY thing treated as "not built"); anything else it raises is loud. `reachouts` takes a `datetime.date` or an ISO
+    string (`as_date`), and this module carries ISO strings."""
     try:
         import reachouts as _r
     except ImportError:
-        return None
-    return _r.plan(root, _iso_to_date(as_of) if isinstance(as_of, str) else as_of) or {}
+        return [], []
+    return _r.unobserved(root, as_of)
 
 
 def _unobserved_items(root, as_of):
-    """[(ref, label)] for `reachouts.plan(...)["unobserved"]`; [] when the engine has no `reachouts` module."""
+    """[(ref, label)] for `reachouts.unobserved(...)`'s first list; [] when the engine has no `reachouts` module."""
     out = []
-    for item in (_reachouts_plan(root, as_of) or {}).get("unobserved") or []:
-        if isinstance(item, dict):
-            ref = str(item.get("ref") or item.get("id") or "?")
-            out.append((ref, "%s (%s%s)" % (ref, item.get("person") or item.get("person_id") or "?",
-                                            (", %s days" % item["days"]) if item.get("days") is not None else "")))
-        else:
-            out.append((str(item).split(" ", 1)[0], str(item)))
+    for item in _unobserved(root, as_of)[0]:
+        ref = str(item.get("ref") or item.get("id") or "?")
+        out.append((ref, "%s (%s%s)" % (ref, item.get("person") or item.get("person_id") or "?",
+                                        (", %s days" % item["days"]) if item.get("days") is not None else "")))
     return out
 
 
@@ -713,10 +706,9 @@ def _unobserved_sends(root, as_of):
 
 
 def _age_unknown_drafts(root, as_of):
-    """`["<ref> (<person>): <reason>"]` for `reachouts.plan(...)["age_unknown"]` (design 9.1): open first-touch drafts whose age
+    """`["<ref> (<person>): <reason>"]` for `reachouts.unobserved(...)`'s second list (design 9.1): open first-touch drafts whose age
     cannot be read from their `**Brief:**` id. They are neither a send unobserved nor silently absent: the report names them."""
-    return ["%s (%s): %s" % (u.get("ref"), u.get("person"), u.get("reason"))
-            for u in (_reachouts_plan(root, as_of) or {}).get("age_unknown") or [] if isinstance(u, dict)]
+    return ["%s (%s): %s" % (u.get("ref"), u.get("person"), u.get("reason")) for u in _unobserved(root, as_of)[1]]
 
 
 def network_section(ctx_or_root, as_of, window_from=None):
@@ -732,7 +724,6 @@ def network_section(ctx_or_root, as_of, window_from=None):
     commits_by_id = {c["id"]: c for c in commits if c.get("id")}
     opps = _net_rows(root, "opportunities.jsonl")
     apps = _net_rows(root, "applications.jsonl")
-    companies = {c["id"]: c for c in _net_rows(root, "companies.jsonl") if c.get("id")}
     proposals = _net_rows(root, "proposals.jsonl")
     recs, jproblem = _net_journal(root)
     L = []
@@ -803,38 +794,13 @@ def network_section(ctx_or_root, as_of, window_from=None):
             partial_tags.append("PARTIAL: %s %s" % (k, gap.isoformat()))
     any_gap = bool(partial_tags or not_checked or jproblem)
 
-    # ---- weeks at budget, from the `network` events ----------------------------------------
-    net_ev = sorted((r for r in recs if r.get("event") == "network" and r.get("week")),
-                    key=lambda r: str(r.get("at") or ""))
-    first_ev = net_ev[0] if net_ev else None
-    since = str(first_ev.get("at") or "")[:10] if first_ev else None
-    by_week = {}
-    for r in net_ev:
-        by_week.setdefault(r["week"], r)                      # the week's FIRST event: its recorded budget
-    win_weeks = []
-    for d in days:
-        w = _iso_week(d)
-        if w not in win_weeks:
-            win_weeks.append(w)
-    run_weeks = [w for w in win_weeks if w in by_week]
-    sent_per_week = collections.Counter(_iso_week(_iso_to_date(t["date"])) for t in new_out if _date_or_none(t.get("date")))
-    at_budget = [w for w in run_weeks if sent_per_week[w] >= int(by_week[w].get("budget") or 0)]
-
     # ---- print ---------------------------------------------------------------------------
-    L.insert(0, "NETWORK  (window %s .. %s · %s)" % (
-        wf, as_of, ("network-first since %s" % since) if since else "network-first: no `network` event recorded"))
+    L.insert(0, "NETWORK  (window %s .. %s)" % (wf, as_of))
     line("coverage", (" · ".join(cov_text) or "no journal events") + ("   PARTIAL" if any_gap else ""))
     tag = ("   " + "; ".join(partial_tags)) if partial_tags else ""
     line("new reach-outs sent", ("at least %d (+%d send unobserved)" % (len(new_out), len(unobs)) if unobs
                                  else "%d" % len(new_out)) + tag)
-    line("role-specific first touches", "%d   (carry an opp_id; not budgeted)" % len(role_specific))
-    if run_weeks:
-        line("weeks at budget", "%d of %d run   (each week against the budget recorded that week; %d other "
-             "week%s in the window not run)" % (len(at_budget), len(run_weeks), len(win_weeks) - len(run_weeks),
-                                                "" if len(win_weeks) - len(run_weeks) == 1 else "s"))
-    else:                                     # 0.90.3: what this week holds, not "none run"
-        wk = _reachouts_plan(root, as_of)
-        line("this week", "budget %s, spent %s" % (wk.get("budget"), wk.get("spent")) if wk else "no `network` event yet")
+    line("role-specific first touches", "%d   (carry an opp_id)" % len(role_specific))
     if not_checked:
         line("replied (a win)", "; ".join(not_checked))
     else:
@@ -879,15 +845,6 @@ def network_section(ctx_or_root, as_of, window_from=None):
     app_opps = {a.get("opp_id") for a in apps}
     line("opportunity → application", "%d" % sum(1 for o in win_opps if o.get("id") in app_opps))
 
-    raised_ev = [r for r in recs if r.get("event") == "companies-raised" and in_win(str(r.get("at") or "")[:10])]
-    if raised_ev:
-        raised_ids = [c for r in raised_ev for c in (r.get("raised") or [])]
-        answered = sum(1 for c in raised_ids if (companies.get(c) or {}).get("status_on"))
-        last = sorted(raised_ev, key=lambda r: str(r.get("at") or ""))[-1]
-        line("look into", "raised %d in %d run%s · answered %d · waiting %s"
-             % (len(raised_ids), len(raised_ev), "" if len(raised_ev) == 1 else "s", answered, last.get("waiting", "?")))
-    else:
-        line("look into", "no raise recorded in the window")
     p_sent = [p for p in proposals if p.get("sent_on") and in_win(p.get("sent_on"))]
     p_acc = [p for p in p_sent if p.get("status") == "accepted"]
     line("proposals sent %d · accepted %d" % (len(p_sent), len(p_acc)), _rate(len(p_acc), len(p_sent), "sent"))
@@ -912,42 +869,22 @@ def network_section(ctx_or_root, as_of, window_from=None):
 # Only rows the owner ACTS ON — status (reach-outs against budget, chats held, intros, targets, the LAMP
 # table) is NOT here: it lives in the weekly review and `views/network_strategy.md`. Each row is
 # `net:<kind>:<id>`, in these sub-groups (each omitted when empty):
-#   look-into   a company raised for "look into this company?" (`your_move.classify_companies`, NF2)
 #   chat        a past `kind: chat` commitment with no `attendance` (the M4 "unrecorded chat")
 #   booking     a `meeting-booked` touch no chat was ever recorded for
 #   suggestion  an open `kind: suggestion` ask (the strategist's proposal, awaiting confirm or decline)
 #   send        a first-touch draft whose send was never observed (`reachouts.plan`, NF3)
 #   proposal    a proposal still `drafting`
-# A module the engine does not have yet (`your_move.classify_companies`, `reachouts`) contributes no rows;
+# A module the engine does not have yet (`reachouts`) contributes no rows;
 # any OTHER failure inside one propagates, so a broken derivation is a loud page, never an empty list.
 # ═══════════════════════════════════════════════════════════════════════════════════════════
 
-NETWORK_GROUPS = ("look-into", "chat", "booking", "suggestion", "send", "proposal")
+NETWORK_GROUPS = ("chat", "booking", "suggestion", "send", "proposal")
 SUGGESTION_STALE_DAYS = 28
-
-
-def _company_item_id(item):
-    if isinstance(item, dict):
-        return item.get("company_id") or item.get("id") or (item.get("company") or {}).get("id")
-    return str(item) if item else None
-
-
-def _look_into(root, today):
-    """([items], new_count, waiting) from `your_move.classify_companies`; ([], 0, 0) when this engine has
-    no such function (NF2 not built)."""
-    try:
-        import your_move as _ym
-        fn = _ym.classify_companies
-    except (ImportError, AttributeError):
-        return [], 0, 0
-    d = fn(root, today) or {}
-    return (list(d.get("look-into") or []), len(d.get("look-into-new") or []),
-            int(d.get("look-into-waiting") or 0))
 
 
 def network_rows(ctx_or_root, today):
     """{"rows": [{"key", "group", "title", "detail", "verbs": [str], "subject", "actions": [{"action", "rec_id",
-    "label"}]}], "look_into_new": n, "look_into_waiting": n, "sent_proposals": n} — the Network list's contents as of
+    "label"}]}], "sent_proposals": n} — the Network list's contents as of
     `today` (an ISO date). Pure over the stores; no write.
 
     `verbs` is the ENGINE's own record of the write each row asks for (a `record.py` string); it is never rendered on
@@ -955,30 +892,8 @@ def network_rows(ctx_or_root, today):
     inputs, plain words and a copy-as-prompt block, never a command. `subject` is the row's one subject
     (`person:<id>` when an unrecorded chat or a booking names a person, else the row's own key)."""
     root = _net_root(ctx_or_root)
-    companies = {c["id"]: c for c in _net_rows(root, "companies.jsonl") if c.get("id")}
     people = {p["id"]: p for p in _net_rows(root, "people.jsonl") if p.get("id")}
     rows = []
-
-    items, n_new, n_wait = _look_into(root, today)
-    li = []
-    for it in items:
-        cid = _company_item_id(it)
-        if not cid:
-            continue
-        co = companies.get(cid) or {}
-        raised = (it.get("raised_on") if isinstance(it, dict) else None) or co.get("raised_on") or ""
-        li.append((str(raised), str(cid), co.get("name") or (it.get("name") if isinstance(it, dict) else None) or cid))
-    for raised, cid, name in sorted(li):
-        rows.append({"key": "net:look-into:%s" % cid, "group": "look-into", "title": name,
-                     "detail": ("raised %s" % raised) if raised else "raised",
-                     "verbs": ["record.py company-status %s %s" % (cid, st)
-                               for st in ("active-target", "watching", "passed")],
-                     "subject": "net:look-into:%s" % cid, "next_step": "decide: yes, no or later",
-                     "actions": [{"action": "target-yes", "rec_id": "company:%s" % cid, "label": "Yes"},
-                                 {"action": "target-no", "rec_id": "company:%s" % cid, "label": "No"},
-                                 {"action": "target-later", "rec_id": "company:%s" % cid, "label": "Later"},
-                                 {"action": "company-kind-staffing", "rec_id": "company:%s" % cid,
-                                  "label": "This is a staffing firm or aggregator"}]})
 
     # a chat is "to record" whatever its age: the window here is the whole record, so an old unrecorded
     # chat is never aged off the page by a 42-day window.
@@ -1006,7 +921,7 @@ def network_rows(ctx_or_root, today):
                      "actions": [{"action": "booking-chat", "rec_id": "touch:%s" % tid, "label": "Record the chat"}]})
 
     for a in _net_rows(root, "asks.jsonl"):
-        if a.get("kind") == "suggestion" and a.get("id") and not a.get("resolved_on"):
+        if a.get("kind") == "suggestion" and a.get("id") and not a.get("resolved_on") and not a.get("suggest"):       # dev #1143 (Q4): a new-contact question (`suggest: person`) has no `confirm`: its row is the dashboard's `new-contact` line
             age = _age_days(a.get("created"), _iso_to_date(today))
             stale = age is not None and age > SUGGESTION_STALE_DAYS
             rows.append({"key": "net:suggestion:%s" % a["id"], "group": "suggestion",
@@ -1034,7 +949,7 @@ def network_rows(ctx_or_root, today):
                                       "label": "I sent it"}]})
     order = {g: i for i, g in enumerate(NETWORK_GROUPS)}
     rows.sort(key=lambda r: order[r["group"]])               # stable: each group keeps its own order
-    return {"rows": rows, "look_into_new": n_new, "look_into_waiting": n_wait,
+    return {"rows": rows,
             "sent_proposals": sum(1 for p in props if p.get("status") == "sent")}
 
 

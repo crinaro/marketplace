@@ -46,6 +46,7 @@ import _root
 import handback as _hb
 from browser_fallback import rungs as _rungs
 from searching import connector_batches as _cb
+from searching import connector_fallback as _fb
 from searching import connector_preflight as _cp
 from searching import connector_results as _cr
 from searching import query_plan as _qp
@@ -138,6 +139,8 @@ def cmd_preflight(a):
     v = _cp.verdict(block, a.tools, _read_binding(a.entry), others, os.environ, settings)
     if v.bind:
         _write_binding(a.entry, v.bind)
+    if e["access"] != "connector":                   # a board the browser can sweep (Indeed): keep the reason for the row the browser's block becomes (dev 1125)
+        _fb.note(_root_dir(), a.run, a.entry, v.code)
     for line in _cp.render(v, e["channel_id"], a.run, browser_fallback=e["access"] != "connector"):
         print(line)
     return 0 if v.covered else 1

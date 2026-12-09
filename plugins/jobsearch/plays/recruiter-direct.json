@@ -1,6 +1,6 @@
 {
   "id": "recruiter-direct",
-  "description": "go straight to the recruiter first — no insider step: find the recruiter and ask whether the role is still open, then apply, then pitch once the role is confirmed open",
+  "description": "go straight to the recruiter first — no insider step: find the recruiter and ask whether the role is still open, then apply, then pitch once the role is confirmed open, with one short follow-up to the recruiter after a silence, never a second",
   "steps": [
     {
       "id": "identify-recruiter",
@@ -11,6 +11,12 @@
       "id": "verify-open",
       "when": ["recruiter-known", "!done:verify-open", "!done:contact-recruiter"],
       "do": {"kind": "touch", "touch_type": "first-touch", "to": "recruiter"},
+      "say": ["ask-open"]
+    },
+    {
+      "id": "chase-open",
+      "when": ["silent:verify-open:open_wait_days", "!done:chase-open", "!done:contact-recruiter"],
+      "do": {"kind": "touch", "touch_type": "chase", "to": "recruiter"},
       "say": ["ask-open"]
     },
     {
@@ -34,6 +40,14 @@
       "anchor": "plan",
       "set_on": null,
       "why": "a search that finds no recruiter must not hold the application back for long — the window runs from the first attempt to find one, and the day it closes is the day the application goes out without one"
+    },
+    "open_wait_days": {
+      "days": 5,
+      "min": 2,
+      "max": 14,
+      "anchor": "verify-open",
+      "set_on": null,
+      "why": "a recruiter who has not said within five days whether the role is open gets one short follow-up; a second would read as pressure"
     }
   }
 }

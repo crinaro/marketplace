@@ -1,13 +1,12 @@
 """lane: the roles that meet the owner's criteria are read first, newest first, inside a bound on open decisions (jobsearch 0.94.0,
-step P2; dev 1062; docs/design-role-first.md 4.1, 4.3, RF6, RF7).
+step P2; dev 1062; docs/design-role-first.md 4.1, 4.3, RF6, RF7; 0.97.0, dev 1142: no company approval, so no share is kept for a chosen company).
 
-`lifecycle.drain_plan` builds its candidate buckets as before. When the profile carries the 0.94.0 pin, `build` takes out of them every role
+`lifecycle.drain_plan` builds its candidate buckets as before. When the profile carries a pin at or above 0.94.0, `build` takes out of them every role
 the first look RELEASED (`Ctx.released`; a waiting role and also its `retry`, `held` and `returned` re-admissions), so a released role never spends
 a company slot or splits a company, and chooses the lane:
 
   capacity   `cap` is what the plan may admit in all (`min(300, 10800 // per_role_s)`, 0 with no render route). The lane takes at most
-             `search.matching_roles_per_run` of it, and at most half of it while any company candidate waits, so a company the owner chose is
-             never starved by the backlog. `admit` gives the companies the rest.
+             `search.matching_roles_per_run` of it, reading matching roles as ADR-045 rows 3 and 4 say; `admit` gives the companies the rest.
   order      `retry`, `returned`, `held`, then NEW roles newest first (`posted.date`, else the first sighting, then the id): a posting loses value
              with age (OURS, the owner asked for newest first; Kanban pulls the highest priority instead).
   bound      `search.open_decisions_max` is a work-in-progress limit (Kanban's, DOCUMENTED): new lane roles are at most
@@ -23,7 +22,7 @@ on the plan, the start line and the summary. Pure: no I/O, no clock; it imports 
 import datetime
 import urllib.parse
 
-from admission import hold as _hold, plan as _plan, release as _rel
+from admission import plan as _plan, release as _rel
 
 ORDER = ("retry", "returned", "held", "new")             # the lane's own class order; `legacy` never applies to a released role
 SCRIPT_TEXT = "%d role decisions are open"
@@ -76,7 +75,7 @@ def counts(ctx, instant, progress, env_causes):
     n_open = n_fly = n_env = 0
     for u in ctx.units():
         st = u.stage
-        if u.folded or st.name == "unclassified" or _hold.stated_target(ctx.companies_by_id, _plan.company_of(u, ctx)):
+        if u.folded or st.name == "unclassified" or _rel.stated_target(ctx.companies_by_id, _plan.company_of(u, ctx)):
             continue
         if st.name == "ready":
             n_open += 1
@@ -128,7 +127,7 @@ class Lane(object):
 
 
 def build(ctx, buckets, per_run, bound, cap, progress, env_causes):
-    """The `Lane` of this plan, or None when the profile has no 0.94.0 pin (the plan is then 0.93.0's, byte for byte). Takes the released
+    """The `Lane` of this plan, or None when the profile has no pin at or above 0.94.0 (nothing is judged, so no role is released). Takes the released
     roles out of `buckets` (`{class: [(since, key, unit)]}`) in place. `cap` is what the plan may admit in all."""
     if ctx.release_at is None:
         return None
@@ -141,8 +140,7 @@ def build(ctx, buckets, per_run, bound, cap, progress, env_causes):
     lane.text = bound_text(lane.open, lane.in_flight, lane.hidden, bound)
     room_all = max(0, bound - lane.open - lane.in_flight)
     room_script = max(0, bound - lane.open - (lane.in_flight - lane.hidden))
-    company_waits = any(buckets[c] for c in buckets)
-    limit = min(per_run, cap // 2 if company_waits else cap)
+    limit = min(per_run, cap)
     n_new = 0
     for cls in ORDER:
         for entry in out[cls]:

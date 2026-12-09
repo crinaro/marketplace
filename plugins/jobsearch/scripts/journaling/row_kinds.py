@@ -1,4 +1,4 @@
-"""The profile-schema, network, companies-raised and mail-status writers.
+"""The profile-schema, network, companies-raised and mail-status writers (the `recruiter-batch` event's one writer is `recording/recruiter_event.record`).
 
 Capability module of `journal.py` (S4a, moved unedited)."""
 

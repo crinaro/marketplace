@@ -20,6 +20,7 @@ from recording.common import (
     _run_date_value,
 )
 from recording.reads import _store_screen
+from scheduling.source_schedule import schedule_line
 from recording.store_files import (
     LockError,
     STORES,
@@ -137,6 +138,9 @@ def cmd_source(args):
         out = []
         row = plan_["row"] if plan_ else None
         if verb == "on" and row is not None:
+            line = schedule_line(row, cfg_)
+            if line:
+                out.append(line)
             if row.get("board_url"):
                 out.append("      open it at %s" % row["board_url"])
             if row.get("query_template"):

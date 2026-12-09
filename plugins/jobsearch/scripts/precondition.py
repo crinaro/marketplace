@@ -116,6 +116,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 from _entry_status import STATUS_RE, SENT_RE, MOOT_RE
 import _tree, reach.follow_stop as _fstop        # 0.92.0: a stop / resume row is no sent fact (dev #951)
+# Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
+from staging.moot import (
+    _load_jsonl_rows,
+    _opp_anchor,
+    _ended_because_for_opp,
+    _status_on_for_opp,
+    MootDerived,
+    PLAN_MOVED_ON,
+    PlanSteps,
+)
 
 FIELD_RE = re.compile(r"^\*\*Blocked until:\*\*\s*(.+?)\s*$", re.M | re.I)
 TOKEN_RE = re.compile(r"(contact|outcome)\s*:\s*([A-Za-z0-9_|-]+)")
@@ -408,6 +418,7 @@ def drafts_with_preconditions(root, filename=None):
     except OSError:
         return []
     out = []
+    plan = PlanSteps(root)                                   # 0.97.0 B7c3: a staged plan message whose step is no longer the role's next one is moot-derived
     for m in ENTRY_RE.finditer(md):
         title, body = m.group(1).strip(), m.group(2)
         # public #29 — a TERMINAL Status wins outright, before any Blocked-until join is even
@@ -427,8 +438,8 @@ def drafts_with_preconditions(root, filename=None):
         # Checked here (never inside `report()` alone) so every direct caller of this function
         # — not just `report()` — sees the derived state.
         ending = _ended_because_for_opp(root, _opp_anchor(root, body))
-        if ending:
-            out.append((title, None, MootDerived(ending)))
+        if ending or (filename == FILES[0] and plan.moved_on(body)):
+            out.append((title, None, MootDerived(ending or PLAN_MOVED_ON)))
             continue
         # Query or Citation C1 (§3.4) — the brief-side gate outranks the Blocked-until join: an
         # entry that names no recipient, or cites no current brief, cannot even be asked whether
@@ -475,11 +486,14 @@ def report(root, filenames=FILES):
             elif isinstance(parsed, MootDerived):
                 rows.append({"file": filename, "title": title, "state": MOOT_DERIVED_STATE,
                              "reason": parsed.reason,
-                             "why": "the opportunity this entry is triggered by has ENDED "
-                                    "(%s, %s) — derived, not the entry's own Status line "
-                                    "(design-inbound-resolution.md §8); `--prune` relocates "
-                                    "it with a derived tombstone"
-                                    % (parsed.ending, parsed.reason)})
+                             "why": ("the plan moved on: this entry's step is no longer the role's next one — "
+                                     "derived, never stored, and the entry is left as it is (design-jobsearch-0.97.0.md 15.3)"
+                                     if parsed.reason == PLAN_MOVED_ON else
+                                     "the opportunity this entry is triggered by has ENDED "
+                                     "(%s, %s) — derived, not the entry's own Status line "
+                                     "(design-inbound-resolution.md §8); `--prune` relocates "
+                                     "it with a derived tombstone"
+                                     % (parsed.ending, parsed.reason))})
             elif parsed is PROSE_HOLD:
                 rows.append({"file": filename, "title": title, "state": "unresolved",
                              "why": "hold phrase in prose but no structured precondition — the "
@@ -603,7 +617,7 @@ def draft_checks(root):
             "header that cannot drift from the parser cannot regrow into documentation)"
             % filename)
     for r in report(root, filenames=(filename,)):
-        if r["state"] in TERMINAL:
+        if r["state"] in TERMINAL and r.get("reason") != PLAN_MOVED_ON:       # a plan message the plan moved on from is derived and left in the file: `--prune` has nothing to relocate
             problems.append(
                 "%s: %r is a TERMINAL entry (%s) still in the file — run `--prune` to "
                 "relocate it to the record (design §4)"
@@ -616,110 +630,6 @@ def draft_checks(root):
 # "SENT 2026-08-20 — ..." / "sent 2026-08-20" — the date the entry's own Status line names,
 # when it has one (a MOOT entry's status rarely carries a date at all).
 _STATUS_DATE_RE = re.compile(r"\bsent\s+(\d{4}-\d{2}-\d{2})", re.I)
-
-
-def _load_jsonl_rows(root, name):
-    out = []
-    try:
-        with open(os.path.join(root, "data", name), encoding="utf-8") as fh:
-            for line in fh:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    out.append(json.loads(line))
-                except ValueError:
-                    continue
-    except OSError:
-        pass
-    return out
-
-
-def _opp_anchor(root, body):
-    """The opportunity id a `**Triggered by:** opp:<id>` line names (the bold closes straight
-    after the colon, as `trigger.TRIGGER_FIELD_RE` requires; dev #705), but ONLY when that id
-    actually resolves in `opportunities.jsonl` — an id that does not resolve is exactly as
-    unusable as no anchor at all, and must not be guessed over. `trigger.py` is imported
-    LAZILY: it imports `precondition` at its own top level, so a top-level import here would
-    cycle (the same reason `_brief_state` imports `brief.py` lazily)."""
-    import trigger as _trigger
-    m = _trigger.TRIGGER_FIELD_RE.search(body or "")
-    if not m:
-        return None
-    try:
-        t = _trigger.parse_trigger(m.group(1))
-    except _trigger.TriggerError:
-        return None
-    opp_id = t.get("opp")
-    if not opp_id:
-        return None
-    if any(o.get("id") == opp_id for o in _load_jsonl_rows(root, "opportunities.jsonl")):
-        return opp_id
-    return None
-
-
-def _ended_because_for_opp(root, opp_id):
-    """design-inbound-resolution.md §8 — `your_move.ended_because()` for `opp_id`, or None.
-    The SAME join `cmd_format`'s own `_cell()` already performs for ordering only (its `"E"`
-    cell) — this promotes it to a REPORTED state (`MOOT_DERIVED` below) rather than leaving it
-    a display-only convenience. Fails open (None) on any error: this is advisory reporting,
-    never a reason to refuse a read of the working set."""
-    if not opp_id:
-        return None
-    try:
-        import your_move as _ym
-        import applications as _apps
-        opps = _load_jsonl_rows(root, "opportunities.jsonl")
-        opp = next((o for o in opps if o.get("id") == opp_id), None)
-        if opp is None:
-            return None
-        apps_rows, _errs, _present = _apps.load(root)
-        apps = _apps.group_by_opp(apps_rows).get(opp_id, [])
-        return _ym.ended_because(opp, apps)
-    except Exception:                                        # noqa: BLE001 — reporting only
-        return None
-
-
-def _status_on_for_opp(root, opp_id):
-    """The newest application's own `status_on` for `opp_id`, for the derived tombstone's
-    date — the same "newest application" convention `your_move.ended_because()` itself uses."""
-    try:
-        import applications as _apps
-        apps_rows, _errs, _present = _apps.load(root)
-        apps = sorted(_apps.group_by_opp(apps_rows).get(opp_id, []),
-                     key=lambda a: str(a.get("date") or ""))
-        return apps[-1].get("status_on") if apps else None
-    except Exception:                                        # noqa: BLE001
-        return None
-
-
-class MootDerived(object):
-    """design-inbound-resolution.md §8 — wraps the ENDING (`your_move.ended_because()`'s own
-    return value) so `report()`/`draft_checks()` can tell this apart from an entry's own
-    explicit MOOT Status line, the same shape `BriefHold` already uses for `brief.verdict()`.
-
-    ⭐ public #95 (the terminal-transition cascade) adds `.reason` — a coarse category over
-    `ending`, `application-terminal` (an APPLICATION itself reached a terminal status —
-    rejected / closed-silence / withdrawn) or `opportunity-ended` (the ROLE ended with no
-    terminal application driving it — expired / passed / unrecorded) — additive beside
-    #377's own `.ending`, never replacing it: a consumer that only cares which HALF ended
-    (the application side or the role side) reads `.reason`; one that wants the full
-    `ended_because()` vocabulary still reads `.ending` exactly as before."""
-    __slots__ = ("ending", "reason")
-
-    # `your_move.ended_because()`'s own precedence table (its docstring) split into the two
-    # halves public #95's issue named: "an application ... reaches a terminal status" vs.
-    # "an opportunity ... to passed/closed". `unrecorded` can arise from either half (a
-    # submitted-but-terminal opp with nothing saying why, OR a closed req with no
-    # application at all) — grouped with `opportunity-ended` because in both of
-    # `ended_because()`'s `unrecorded` branches the OPPORTUNITY's own stage/status is what
-    # triggered the check, never a specific application's own terminal status.
-    _APPLICATION_TERMINAL_ENDINGS = frozenset({"rejected", "closed-silence", "withdrawn"})
-
-    def __init__(self, ending):
-        self.ending = ending
-        self.reason = ("application-terminal" if ending in self._APPLICATION_TERMINAL_ENDINGS
-                       else "opportunity-ended")
 
 
 def _to_person(root, body):

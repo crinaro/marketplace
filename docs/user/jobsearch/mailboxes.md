@@ -5,8 +5,9 @@ separate plugin that installs alongside this one and holds the list of Gmail acc
 machine. This page says how the two lists relate, what the search will and will not touch, and
 what to do when it tells you an address is missing.
 
-You can instead pick a mail connector you added in claude.ai: Gmail, Microsoft 365 (work or school
-accounts only; personal outlook.com, hotmail.com and live.com are not covered), Fastmail or
+You can instead pick a mail connector you added in claude.ai: Gmail, Microsoft 365 (a work or school
+account, or a personal outlook.com, hotmail.com, live.com or msn.com account on the Free, Pro, Max and
+Ultra plans; Team and Enterprise plans have no way to connect a personal account), Fastmail or
 Superhuman. Then the two lists below do not apply: the connector reads the account you signed in
 to there. See [Mail connector](your-data.md#mail-connector--configjsoncommunicationsmail_connector).
 

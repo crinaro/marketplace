@@ -5,9 +5,10 @@ THE PLAN (5.3). One entry per (title, geography) pair, `{n, geo, title, do, last
 order and the `do` entries come first. Titles are `targets.titles`, geographies `remote` and, when the profile has a commute anchor, `local`
 (the caller passes both, from the profile; `journal.jobsearch_geos`).
 
-  do      `ceil(pairs / floor(7 / every_days))`, never above `per_pass` (`search.linkedin_queries_per_pass`) or the number of pairs, so at the defaults (every
-          2 days, 20) every pair of up to 60 runs within the week: 28 pairs are 10 a pass, each pair every 6 days. Beyond 60 the cap holds and the late
-          pairs wait longer: the summary counts them (`coverage_line`), the plan never hides them.
+  do      `ceil(pairs / passes_per_week)`, never above `per_pass` (`search.linkedin_queries_per_pass`) or the number of pairs, so at the defaults (Tuesday and
+          Friday, 20) every pair of up to 40 runs within the week: 28 pairs are 14 a pass. Beyond 40 the cap holds and the late pairs wait longer: the
+          summary counts them (`coverage_line`), the plan never hides them. `passes_per_week` is the number of days the board's own schedule
+          (`cadence.boards.linkedin-jobsearch`) names (jobsearch 0.97.0; it was seven days over a number of days a setting named).
   order   the pair whose last REACHED run is oldest goes first (a pair with none is `not-recorded` and goes before any with one), taken from whichever
           geography has the older next pair; a tie goes to the geography picked fewer times so far, then to the first geography, so a cold start
           alternates remote, local, remote, local. Taking the oldest across both geographies, not the oldest of a fixed alternation, is what keeps an
@@ -35,9 +36,11 @@ import math
 SURFACE = "linkedin-jobsearch"
 NOT_RECORDED = "not-recorded"
 F_TPR_DAILY, F_TPR_WIDE = "r86400", "r604800"
-WEEK_DAYS = 7
-EVERY_DAYS_KEY, PER_PASS_KEY = "search.linkedin_search_every_days", "search.linkedin_queries_per_pass"
-EVERY_DAYS_DEFAULT, EVERY_DAYS_RANGE = 2, (1, 7)
+SCHEDULE_PASSES = {"every-weekday": 5, "tue-fri": 2, "weekly": 1}      # the slot days of each schedule word (`scheduling.slots.EVERY_DAYS`, held equal by the test)
+LINKEDIN_BOARD = "linkedin-jobsearch"
+WEEK_DAYS = 7                      # the coverage window, and the week a `cadence.boards` schedule repeats in (`journaling.tables.WIDE_EVERY_DAYS`, held equal by the test)
+PER_PASS_KEY = "search.linkedin_queries_per_pass"
+PASSES_PER_WEEK_DEFAULT = 2        # the seeded schedule, Tuesday and Friday: also what an attended search with no schedule entry sizes itself by
 PER_PASS_DEFAULT, PER_PASS_RANGE = 20, (1, 20)
 
 
@@ -75,9 +78,12 @@ def _setting(cfg, key, default, bounds):
 
 
 def settings(cfg):
-    """`(every_days, per_pass)` from a loaded `config.json`: `search.linkedin_search_every_days` (1..7, default 2) and `search.linkedin_queries_per_pass`
-    (1..20, default 20). A key that is absent, not an integer or out of its range reads its default."""
-    return (_setting(cfg, EVERY_DAYS_KEY, EVERY_DAYS_DEFAULT, EVERY_DAYS_RANGE), _setting(cfg, PER_PASS_KEY, PER_PASS_DEFAULT, PER_PASS_RANGE))
+    """`(passes_per_week, per_pass)` from a loaded `config.json`: the slot days of `cadence.boards.linkedin-jobsearch` (every weekday 5, Tuesday and Friday 2,
+    weekly 1; an entry that is absent, `off` or unreadable reads the default 2, so an attended search with no schedule still sizes itself) and
+    `search.linkedin_queries_per_pass` (1..20, default 20; absent, not an integer or out of range reads its default)."""
+    entry = _dotted(cfg, "cadence.boards." + LINKEDIN_BOARD)
+    passes = SCHEDULE_PASSES.get(entry.get("every")) if isinstance(entry, dict) else None
+    return (passes or PASSES_PER_WEEK_DEFAULT, _setting(cfg, PER_PASS_KEY, PER_PASS_DEFAULT, PER_PASS_RANGE))
 
 
 def titles_of(cfg):
@@ -91,11 +97,11 @@ def titles_of(cfg):
     return out
 
 
-def do_count(pairs, every_days=EVERY_DAYS_DEFAULT, per_pass=PER_PASS_DEFAULT):
-    """How many of `pairs` one pass runs: `ceil(pairs / floor(7 / every_days))`, at most `per_pass` and at most `pairs`; 0 for no pair."""
+def do_count(pairs, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=PER_PASS_DEFAULT):
+    """How many of `pairs` one pass runs: `ceil(pairs / passes_per_week)`, at most `per_pass` and at most `pairs`; 0 for no pair."""
     if pairs <= 0:
         return 0
-    passes = max(1, WEEK_DAYS // max(1, every_days))
+    passes = max(1, passes_per_week)
     return min(max(1, per_pass), math.ceil(pairs / passes), pairs)
 
 
@@ -114,7 +120,7 @@ def last_reached(recs):
     return out
 
 
-def plan(titles, geos, last, every_days=EVERY_DAYS_DEFAULT, per_pass=PER_PASS_DEFAULT):
+def plan(titles, geos, last, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=PER_PASS_DEFAULT):
     """The plan: `[{"n", "geo", "title", "do", "last"}, ...]` in run order, `do` entries first (see the module docstring). `titles` and `geos` are
     lists of text, `last` is `last_reached(recs)`. An empty list when there is no title or no geography."""
     titles = [t for t in titles if str(t or "").strip()]
@@ -128,7 +134,7 @@ def plan(titles, geos, last, every_days=EVERY_DAYS_DEFAULT, per_pass=PER_PASS_DE
         indexed.sort(key=lambda it: (last.get(pair_key(g, it[1]), ""), it[0]))
         queues[g] = [t for _i, t in indexed]
     taken = {g: 0 for g in geos}
-    run, k = [], do_count(total, every_days, per_pass)
+    run, k = [], do_count(total, passes_per_week, per_pass)
     while len(run) < total:
         live = [g for g in geos if taken[g] < len(queues[g])]
         g = min(live, key=lambda x: (last.get(pair_key(x, queues[x][taken[x]]), ""), taken[x], geos.index(x)))

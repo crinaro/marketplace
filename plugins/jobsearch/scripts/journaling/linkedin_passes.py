@@ -1,13 +1,14 @@
-"""LinkedIn passes: which surfaces were reached, refusals excused, the quota split, crashed passes, and the probe and
-gap writers.
+"""LinkedIn passes: the one free refusal a day, crashed passes, and the probe and gap writers.
 
 Capability module of `journal.py` (S4a; `record_gap` takes the 0.90.0 `fallback` key, dev 858)."""
 
 import re
 import jd_read as _jd
 from journaling.coverage_claims import coverage_echo
-from journaling.journal_file import append, normalize_citation, now_iso
+from journaling.journal_file import append, normalize_citation, now_iso, read
 from journaling.passes import record_verdict
+from journaling.pins import MESSAGING_MIGRATION, MESSAGING_PIN, require_pin
+from journaling.row_shapes import MESSAGES_SCOPE, check_linkedin_accepted_row, check_messages_pass_row
 from journaling.tables import (
     COVERED_REASON_MAX,
     COVERED_REASON_MIN,
@@ -31,44 +32,19 @@ def pass_rows(recs, kind=None, today_only=False):
     return rows
 
 
-def linkedin_passes_reached(recs, today=None):
-    """design-script-first.md §2 item 2 — how many of TODAY's LinkedIn passes count against the
-    quota: a `returned` row dated today whose `reached` carries at least one surface (#75 — the
-    count comes from surfaces the pass actually REACHED, never from a `dispatched` row, so a
-    browserless launch that read nothing never consumes the quota). A `dispatched` row with no
-    matching `returned` row is a crashed pass (see `crashed_passes` below) and is not counted
-    here either.
-
-    ⭐ dev #812 / public #169 (design §4) -- ONE FREE REFUSAL A DAY (owner ruling, 2026-11-05). A
-    `returned` pass is not counted when its run's LATEST `recorded` row (by `at`, ties by file
-    order) says `refused`, for at most `LINKEDIN_FREE_REFUSALS_PER_DAY` such passes a day, oldest
-    `returned` first; any later one counts. The pairing is by run id and the latest row, never by
-    position, so the order in which the dispatcher writes `returned` and `record` writes `recorded`
-    does not matter. A `returned` row with NO `recorded` row counts (a record not yet run, or a
-    journal from before 0.82.0: the conservative reading), and so does one whose latest verdict is
-    anything but `refused` -- including `pass-failed` and `pane-held`: the account was driven. Raises
-    `JournalError` on a `recorded` row whose verdict is unreadable (`record_verdict`)."""
-    counted, _excused = _linkedin_quota_split(recs, today)
-    return len(counted)
-
-
-def linkedin_refusals_excused(recs, today=None):
-    """dev #812 / public #169 -- how many of TODAY's `returned` passes the quota did NOT count
-    because their record was refused (0 or `LINKEDIN_FREE_REFUSALS_PER_DAY`). `posture.py --may
-    linkedin` prints it, so an admitted rerun is never silent about why."""
-    _counted, excused = _linkedin_quota_split(recs, today)
-    return len(excused)
-
-
 def linkedin_excused_rows(recs, today=None):
-    """The `returned` pass rows `linkedin_refusals_excused` counts: `run_summary` asks whether THIS
-    run's refusal was the excused one, and must not re-derive the rule."""
+    """dev #812 / public #169 -- ONE FREE REFUSAL A DAY (owner ruling, 2026-11-05): TODAY's `returned` LinkedIn passes with a
+    reached surface whose run's LATEST `recorded` row (by `at`, ties by file order) says `refused`, at most
+    `LINKEDIN_FREE_REFUSALS_PER_DAY` of them, oldest `returned` first. Pairing is by run id and the latest row, never by
+    position. A `pass-failed` or `pane-held` verdict is never excused: the account was driven. `run_summary` asks whether
+    THIS run's refusal was the excused one, and must not re-derive the rule. Raises `JournalError` on a `recorded` row whose
+    verdict is unreadable (`record_verdict`). (0.97.0 removed the per-day quota count that read the other half.)"""
     return _linkedin_quota_split(recs, today)[1]
 
 
 def latest_recorded_row(recs, run_id):
     """The LinkedIn `recorded` pass row of `run_id` with the latest `at` (ties by file order), or
-    None. The one definition of "the run's outcome" the quota and the run summary both read."""
+    None. The one definition of "the run's outcome" the run summary reads."""
     best = None
     for i, r in enumerate(recs):
         if (r.get("event") == "pass" and r.get("kind") == "linkedin"
@@ -110,8 +86,47 @@ def crashed_passes(recs):
                  and r.get("phase") == "dispatched"}
     returned = {r.get("run_id") for r in recs
                if r.get("event") == "pass" and r.get("kind") == "linkedin"
-               and r.get("phase") == "returned"}
+               and r.get("phase") == "returned" and r.get("scope") != MESSAGES_SCOPE}      # a message check's row (B10) is not the dispatched pass returning
     return sorted((dispatched & ended) - returned)
+
+
+def record_messages_pass(root, run_id, threads_new, read, reason, pane=None, ext=None, at=None):
+    """B10 (design 3.10, 4.2): the ONE writer of a `scope: messages` pass row, `linkedin_sweep.py inbox`'s verdict. `read` says whether the list was read
+    (`reason` is then None), `threads_new` how many threads had a new inbound line, `pane` the pane line the session passed (recorded, never deciding)
+    and `ext` the `EXTENSION_CODES` word of a `no-browser` row. Validated by `row_shapes.check_messages_pass_row` and held to the pin before anything is
+    appended; the row carries no surface, so it is never an excused pass (the rule reads only rows with a surface) and never a returned dispatch
+    (`crashed_passes` skips its scope). Returns the row."""
+    if not run_id:
+        raise JournalError("record_messages_pass requires run_id")
+    require_pin(root, "a LinkedIn message check (`scope: messages`)", MESSAGING_PIN, MESSAGING_MIGRATION)
+    rec = {"event": "pass", "run_id": run_id, "kind": "linkedin", "phase": "returned", "reached": [], "unreachable": [], "not_attempted": [],
+           "at": at or now_iso(), "scope": MESSAGES_SCOPE, "threads_new": threads_new, "read": read, "reason": reason, "pane": pane}
+    if ext is not None:
+        if ext not in _jd.EXTENSION_CODES:
+            raise JournalError("a message check's ext must be one of %s -- %r" % (", ".join(_jd.EXTENSION_CODES), ext))
+        rec["ext"] = ext
+    check_messages_pass_row(rec)
+    return append(root, rec)
+
+
+def last_messages_read(recs):
+    """The newest `scope: messages` pass row that READ, or None (the "last read" of the NOT READ line)."""
+    rows = [r for r in recs if r.get("event") == "pass" and r.get("scope") == MESSAGES_SCOPE and r.get("read") is True]
+    return rows[-1] if rows else None
+
+
+def record_accepted(root, run_id, person_id, touch_id, on, at=None):
+    """jobsearch 0.97.0 (owner ruling 2026-12-08, dev #1143; review 3 items 2-4) -- one `linkedin-accepted` event: the reply sweep saw `person_id` accept the connection invitation
+    `touch_id` (a pending `linkedin-connection-note` touch this plugin recorded), on `on` (None or "?": the day it was seen). Idempotent on the person and the invitation, never on the day:
+    a second sighting on any day writes nothing and returns None. A profile not pinned at 0.97.0 writes nothing (`JournalError` naming the migration)."""
+    require_pin(root, "a LinkedIn acceptance (`linkedin-accepted`)", MESSAGING_PIN, MESSAGING_MIGRATION)
+    at = at or now_iso()
+    on = on if on and on != "?" else at[:10]
+    rec = {"event": "linkedin-accepted", "at": at, "run_id": run_id, "person_id": person_id, "touch_id": touch_id, "on": on}
+    check_linkedin_accepted_row(rec)
+    if any(r.get("event") == "linkedin-accepted" and r.get("person_id") == person_id and r.get("touch_id") == touch_id for r in read(root)):
+        return None
+    return append(root, rec)
 
 
 def record_probe(root, subject, thread, result, medium="linkedin", mailbox=None, by=None,

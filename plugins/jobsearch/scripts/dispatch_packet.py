@@ -37,6 +37,13 @@ every other section 1500 — #77) prints its first `<cap>` characters and then `
 Usage:
     python3 dispatch_packet.py --agent outreach-drafter --opp acme-cto --contact pat-example
 
+THE DRAFTER'S ONE BRIEF: `--drafts [--today D] [--now] [--contact ID] [--source KIND:ID ...]` (jobsearch 0.97.0, dev 1133 b and c, design 3.3)
+Drafts come from events only; this prints ONE brief for ONE `outreach-drafter` dispatch: every owed reply (no draft staged, at most 10), the month's recruiter
+batch when due (`--now`: outside its week), the plan's next messages (`play_drafts.py --json`, as a child) and each `--source` line. `reach/draft_sources.py` accepts exactly
+`inbound:<message id>`, `recruiter-batch:<YYYY-MM>` and `play:<opp id>:<step id>`; any other line is refused. `--contact ID` drafts one person's reply now, with no
+play source. EXIT 0 printed · 1 NOTHING TO DISPATCH (stdout empty; the run's reply step is gated on it) · 2 refused · 3 NOT CHECKED (a store the replies or the batch read; a plan path
+that cannot be read only costs the play sources, PL17). A part that cannot be read, and a missed recruiter week, are one line each on stderr.
+
 Python 3.9+. Standard library only.
 """
 
@@ -55,26 +62,23 @@ import brief as _brief  # noqa: E402
 import config_keys  # noqa: E402
 import graph as _graph  # noqa: E402
 import profile as _profile  # noqa: E402
+from reach import draft_sources as _sources, follow_stop as _follow_stop, owed as _owed  # noqa: E402
+from scheduling import recruiters as _recruiters  # noqa: E402
+_ym = _brief._ym        # brief.py already imports your_move: a second import here would be a second entry-point import (G5.L2, a ratchet)
 
 PY = sys.executable
 
 
 def _run(script_name, *args):
-    """One shipped script, by its own CLI, in a subprocess — the literal composition
-    mechanism: this module never imports another script's private machinery to re-derive what
-    the script's own `main()` already prints. Inherits the parent's environment (so
-    `CLAUDESEARCH_ROOT`, set the same way for every caller — a real run, a test, or
-    `run_shipped.py` — reaches the child unchanged)."""
+    """One shipped script, by its own CLI, in a subprocess: this module never imports another script's machinery to re-derive what its `main()` prints. Inherits the
+    parent's environment (so `CLAUDESEARCH_ROOT` reaches the child unchanged)."""
     return subprocess.run([PY, os.path.join(HERE, script_name)] + list(args),
                           capture_output=True, text=True)
 
 
 def _dotted(cfg, dotted):
-    """The same one-`.get()`-per-part walk `config_keys._get_dotted` uses, duplicated here
-    (never imported past the underscore) for the one key this packet reads that is NOT a
-    registered reader key — `positioning.default_to_one_employer_is_a_known_failure` is the
-    candidate's own profile fact, read the same way `outreach-drafter.md` names it, not a
-    tunable this engine's behaviour branches on."""
+    """`config_keys._get_dotted`'s walk, duplicated (never imported past the underscore) for the one key this packet reads that is NOT a registered reader key:
+    `positioning.default_to_one_employer_is_a_known_failure` is the candidate's own profile fact, not a tunable the engine branches on."""
     node = cfg or {}
     for part in dotted.split("."):
         if not isinstance(node, dict):
@@ -178,8 +182,7 @@ def _section_rules(root, cfg, opp, person_id):
         lim = ("%d chars" % con["max_chars"]) if "max_chars" in con \
             else ("%d words" % con.get("max_words", 0))
         lines.append("  %-28s %s" % (med, lim))
-    lines.append("  default_to_one_employer_is_a_known_failure: %r"
-                % _dotted(cfg, "positioning.default_to_one_employer_is_a_known_failure"))
+    lines.append("  default_to_one_employer_is_a_known_failure: %r" % _dotted(cfg, "positioning.default_to_one_employer_is_a_known_failure"))
     return lines, None
 
 
@@ -188,10 +191,8 @@ SECTION_BUILDERS = {
     "pitch": _section_pitch, "voice": _section_voice, "rules": _section_rules,
 }
 
-# Per-`--agent` section list (design-script-first.md §3.2). ⭐ #88a — this SHOULD be derived
-# from each agent definition's own READS block, not hand-kept; that derivation is
-# `gate-keeper`'s test to write (§3.2 "complete and bounded against the agent definition"),
-# not yet built here — see the hand-back for what remains.
+# Per-`--agent` section list (design-script-first.md §3.2). ⭐ #88a — this SHOULD be derived from each agent definition's own READS block, not hand-kept;
+# that derivation is `gate-keeper`'s test to write (§3.2), not yet built here.
 AGENT_SECTIONS = {
     "outreach-drafter": ("record", "brief", "play", "pitch", "voice", "rules"),
 }
@@ -203,8 +204,7 @@ def _today():
 
 def cmd_packet(root, agent, opp_id, contact_raw):
     if agent not in AGENT_SECTIONS:
-        print("⛔ PACKET REFUSED — unknown --agent %r (known: %s)"
-             % (agent, ", ".join(sorted(AGENT_SECTIONS))), file=sys.stderr)
+        print("⛔ PACKET REFUSED — unknown --agent %r (known: %s)" % (agent, ", ".join(sorted(AGENT_SECTIONS))), file=sys.stderr)
         return 2
 
     g = _graph.Graph(os.path.join(root, "data"))
@@ -245,16 +245,53 @@ def cmd_packet(root, agent, opp_id, contact_raw):
     return 0
 
 
+def _plans(today):
+    def child(owed, room, hand_in):
+        r = _run("play_drafts.py", "--json", "--today", today, "--owed", ",".join(owed), "--cap", str(room), *(["--only", hand_in] if hand_in else []))
+        return _sources.plan_result(r.returncode, r.stdout, r.stderr)
+    return child
+
+
+def cmd_drafts(root, args):
+    """`--drafts`: the drafter's one brief (module docstring)."""
+    today = args.today or datetime.date.today()
+    contact = None
+    if args.contact:
+        contact, ok, why = _brief.resolve_to(root, args.contact if args.contact.startswith("contact:") else "contact:%s" % args.contact)
+        if not ok:
+            print("⛔ DRAFTS REFUSED — %s" % why, file=sys.stderr)
+            return _sources.REFUSED
+    g = _graph.Graph(os.path.join(root, "data"))
+    try:
+        sources, left, notes, failed = _sources.gather(_ym.messages_block(root, today.isoformat()), g, _owed.inbound,
+                                                       lambda: _recruiters.decision_for(root, today, _follow_stop.ordinary, now=args.now), args.source, contact, _plans(today.isoformat()))
+    except _sources.Refused as e:
+        print("⛔ DRAFTS REFUSED — %s" % e, file=sys.stderr)
+        return _sources.REFUSED
+    for line in notes + failed + ([] if sources else [_sources.left_text(r) for r in left]):
+        print(line, file=sys.stderr)
+    if not sources:
+        return _sources.UNREADABLE if failed else _sources.NOTHING
+    print("\n".join(_sources.render(today.isoformat(), sources, left)))
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--agent", required=True, metavar="NAME")
-    ap.add_argument("--opp", required=True, metavar="ID")
+    ap.add_argument("--agent", metavar="NAME")
+    ap.add_argument("--opp", metavar="ID")
     ap.add_argument("--contact", metavar="ID")
+    ap.add_argument("--drafts", action="store_true", help="the drafter's one brief (inbound, recruiter-batch, play)")
+    ap.add_argument("--source", action="append", default=[], metavar="KIND:ID", help="with --drafts: a source line handed in")
+    ap.add_argument("--today", type=datetime.date.fromisoformat, metavar="YYYY-MM-DD")
+    ap.add_argument("--now", action="store_true", help="with --drafts: the recruiter batch outside its week")
     args = ap.parse_args()
 
+    if not (args.drafts or (args.agent and args.opp)):
+        ap.error("--agent and --opp are required (or --drafts)")
     root = profile_root()
-    return cmd_packet(root, args.agent, args.opp, args.contact)
+    return cmd_drafts(root, args) if args.drafts else cmd_packet(root, args.agent, args.opp, args.contact)
 
 
 if __name__ == "__main__":

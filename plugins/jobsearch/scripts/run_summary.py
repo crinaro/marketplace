@@ -69,6 +69,9 @@ OTHER sessions' commits counts too. That over-states, which fails safe: a quiet 
 refused when in doubt. Untracked files are not listed by git diff; they still count through
 `tree_dirty`.
 
+⭐ MESSAGES FROM PEOPLE COME FIRST (0.97.0, dev 1133 a): the printed summary opens with `your_move.messages_block_lines` above the headline; the posted row is
+unchanged, because `check_runs.py` runs `disagrees()` over that stored text and a person's own words are not this run's claim about its footprint.
+
 Usage:
     python3 run_summary.py --run <id>                       # print the generated summary
     python3 run_summary.py --run <id> --post                # ...and post it to the inbox
@@ -100,6 +103,7 @@ import handback as _handback        # handback.py: the hand-back contract (dev #
 # dev #820 / public #175: `lifecycle.py` owns the text of process state (`process_report().headline`).
 # Named here by file because a bare `import` is invisible to `publish_manifest.py`'s reachability closure.
 import lifecycle as _lifecycle
+import your_move as _your_move        # 0.97.0 (dev 1133 a): `messages_block_lines`, the messages-from-people block, printed before the headline
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from browser_fallback.roles_parts import (
     _quarantine_clause,
@@ -356,8 +360,8 @@ def footprint(root, run_id, recs=None, at=None):
 
 def network_actions(recs, run_id):
     """⭐ dev #834 (M5) — how many NETWORK actions this run took: the reach-outs its `network` event planned
-    (`reachouts.py --plan --journal`, design 7) plus the companies its `companies-raised` event raised for
-    the owner to look into (`record.py raise-companies`). Counted from the journal, attributed by `run_id`
+    (until 0.97.0 the reach-out planner wrote that event, design 7; kept so an older journal still counts) plus the companies its `companies-raised` event raised for
+    the owner to look into (a row no run has written since 0.97.0, kept for the same reason). Counted from the journal, attributed by `run_id`
     like `notes`, never from narrative. A run with no applications and a network action is not a quiet run:
     zero applications in flight is a normal state, and the network is the work."""
     planned = sum(int(r.get("planned") or 0) for r in recs
@@ -370,41 +374,36 @@ def network_actions(recs, run_id):
 def network_line(recs, run_id, root):
     """⭐ dev #834 (M5; design 10.4) — the run's network line, COUNTS ONLY:
 
-        network: drafted 3 · replies 0 · chats to record 1 · look into 10 (+10 raised)
+        network: drafted 3 · replies 0 · chats to record 1
 
     It never says "no replies" or any other `NO_CHANGE_PHRASES` entry: `--post` refuses a headline that
     contains one over a run that changed files, and a run that only drafted changed `outreach/drafts.md`.
     `replies 0` is a count, not the phrase. `drafted` is what the run's `network` event planned,
-    `+N raised` what its `companies-raised` event raised, `chats to record` and `look into` are the
-    Network list's own rows (`funnel_report.py`'s `network_rows`, the derivation the dashboard also renders)
-    and `replies` the wins whose `responded_on` is the run's day. A figure that cannot be derived prints
+    `chats to record` is the Network list's own rows (`funnel_report.py`'s `network_rows`, the derivation the dashboard also renders)
+    and `replies` the wins whose `responded_on` is the run's day. (0.97.0, dev 1142: there is no company raise, so no `look into` count.) A figure that cannot be derived prints
     `not checked`, never a zero."""
     import funnel_report as _funnel                 # named by file: publish_manifest's closure reads it
     start_at, _as_of, _kind = _run_window(recs, run_id)
     day = start_at[:10]
     planned = sum(int(r.get("planned") or 0) for r in recs
                   if r.get("event") == "network" and r.get("run_id") == run_id)
-    raised = sum(len(r.get("raised") or []) for r in recs
-                 if r.get("event") == "companies-raised" and r.get("run_id") == run_id)
     try:
         rows = _funnel.network_rows(root, day)["rows"]
         chats = str(sum(1 for r in rows if r["group"] in ("chat", "booking")))
-        look = str(sum(1 for r in rows if r["group"] == "look-into"))
     except Exception:                                           # noqa: BLE001 - said, never a zero
-        chats = look = "not checked"
+        chats = "not checked"
     try:
         replies = str(sum(1 for t in _funnel._net_rows(root, "touches.jsonl")
                           if t.get("responded_on") == day and _funnel.touch_is_win(t)))
     except Exception:                                           # noqa: BLE001
         replies = "not checked"
-    return ("network: drafted %d · replies %s · chats to record %s · look into %s (+%d raised)"
-            % (planned, replies, chats, look, raised))
+    return "network: drafted %d · replies %s · chats to record %s" % (planned, replies, chats)
 
 
 UPGRADE_NOTICE_DAYS = 7
 
 
-def upgrade_notice(recs, run_id, report=None):
+def upgrade_notice(recs, run_id):
     """⭐ dev #834 (M5; design 10.4) — the ONE line a migration that landed unattended gives the owner: for
     `UPGRADE_NOTICE_DAYS` days after the profile's 0.86.0 `profile-schema` pin, the RUN SUMMARY says the
     profile is on network-first. It is news, not a decision and not a pipeline alert, so it is NOT on the
@@ -412,9 +411,8 @@ def upgrade_notice(recs, run_id, report=None):
     run, never stored: the age is the pin's own date (no acknowledgement state; a stored "seen" flag would
     be a second fact for one line). Returns None outside the window or with no pin.
 
-    Only what this run can derive is stated: the company setting and the waiting count come from the last
-    `companies-raised` event; the held-role count only when the pipeline report exposes one (NF4's `held`),
-    otherwise it is left out, never guessed."""
+    Only what this run can derive is stated: the date of the pin. (0.97.0, dev 1142: no company is raised and no role is held for a company's
+    approval, so the notice no longer counts either.)"""
     def key(v):
         try:
             return tuple(int(x) for x in str(v).split("."))
@@ -432,14 +430,6 @@ def upgrade_notice(recs, run_id, report=None):
     if not 0 <= age < UPGRADE_NOTICE_DAYS:
         return None
     text = "upgraded to network-first on %s" % pins[0][:10]
-    held = getattr(report, "held", None)
-    if isinstance(held, int) and not isinstance(held, bool):
-        text += ": %d role%s held for your company decision" % (held, "" if held == 1 else "s")
-    raises = sorted((r for r in recs if r.get("event") == "companies-raised"), key=lambda r: str(r.get("at") or ""))
-    if raises:
-        setting, waiting = raises[-1].get("setting"), raises[-1].get("waiting")
-        text += "; up to %s companies a run are raised for you to look into (%s waiting); intake is now %s " \
-                "companies a run" % (setting, waiting, setting)
     return text + "; your roles-per-run setting is left in place for older engines and no longer read"
 
 
@@ -865,9 +855,8 @@ def expiry_line(recs, run_id, root, kind=None):
         return None
     start_at = _run_window(recs, run_id)[0]
     try:
-        import trigger as _trigger
-        rows = _trigger.expired_between(root, expiry_since(recs, run_id), start_at)
-        days = _trigger.owed_window_days(root)
+        rows = _your_move._trig.expired_between(root, expiry_since(recs, run_id), start_at)      # one entry-point import serves both (segmentation G5.L2)
+        days = _your_move._trig.owed_window_days(root)
     except Exception as e:                                      # noqa: BLE001 - said, never silent
         return "EXPIRED: not checked (%s: %s)" % (type(e).__name__, str(e)[:100])
     if not rows:
@@ -879,6 +868,13 @@ def expiry_line(recs, run_id, root, kind=None):
             % (days, len(rows), shown, " (+%d more)" % more if more > 0 else ""))
 
 
+def _plan_lines(root, start_at, as_of, day):
+    """The summary's lines about the plans (`play_drafts.py --summary`, a child: `journal.py` imports this module and the plan path imports half the engine, so an import would grow the segmentation cycle, G6)."""
+    argv = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "play_drafts.py"), "--summary", "--from", start_at, "--to", as_of, "--today", day]
+    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root))) if root else None
+    return [] if r is None else r.stdout.splitlines() if r.returncode == 0 else ["Next messages from your plans could not be worked out this run (the check did not run); replies were drafted as usual."]
+
+
 def render_detail(recs, run_id, fp, root=None, at=None, report=None):
     start_at, as_of, _kind = _run_window(recs, run_id)
 
@@ -888,8 +884,9 @@ def render_detail(recs, run_id, fp, root=None, at=None, report=None):
 
     lines = ["  %s" % ln for ln in roles_lines(recs, run_id, root=root, kind=_kind, at=at) + _fallback_lines.browser_fallback_lines(root, run_id)]
     lines[:0] = ["  %s" % ln for ln in _hidden_passes.start_lines(recs) + _hidden_passes.note_lines(recs, run_id)]   # dev #1026: first, it blocks; a hidden pass that read every list is a note (0.94.0)
-    lines[:0] = ["  %s" % n for n in [upgrade_notice(recs, run_id, report)] if n]   # dev #834 (M5): run summary only, never the page
+    lines[:0] = ["  %s" % n for n in [upgrade_notice(recs, run_id)] if n]   # dev #834 (M5): run summary only, never the page
     lines += ["  %s" % ln for ln in _research.summary_lines(root)]   # 0.96.0 F1: a play waiting on a search nobody recorded
+    lines += ["  %s" % ln for ln in _plan_lines(root, start_at, as_of, (at or datetime.date.today().isoformat())[:10])]   # 0.97.0 B7c2: the next messages drafted, named or told (no ids, no commands)
     swept = [r for r in recs if r.get("event") == "swept" and _in_window(r)]
     if swept:
         parts = ["%s ok" % r.get("mailbox") if r.get("ok")
@@ -1033,7 +1030,7 @@ def main():
               "real change; the summary carries a marker in its place." % w_phrase,
               file=sys.stderr)
 
-    print(text)
+    print("\n".join(_your_move.messages_block_lines(root, (args.at or datetime.date.today().isoformat())[:10])) + "\n\n" + text)    # the people first (dev 1133 a), above the headline
 
     if args.post:
         # ⭐ deterministic id: a re-post for this run replaces the row (inbox folds by id; public #85). dev #1026 below.

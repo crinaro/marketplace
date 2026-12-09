@@ -10,7 +10,7 @@ forever and the role on its research step. So:
     (`command()`): `record.py append <opp> research_log '{"date":"<as_of>","note":"<what was searched>","find":"<class>",
     "result":"found|none"}'`;
   * a research step whose window has not opened (no entry naming its class since the plan was assigned) carries a WAITING line
-    (`waiting_line()`), in `plays.py --brief`, `--late`, `--confirm`, `--all` and, through `plays.py --research-owed`, the run summary
+    (`waiting_line()`), in `plays.py --brief`, `--late`, `--all` and, through `plays.py --research-owed`, the run summary
     (`summary_lines()`);
   * `check_entries()` refuses a `find` that is not a class the plays search for and a `result` that is not `found` or `none`.
 
@@ -99,10 +99,11 @@ def owed_lines(pairs, as_of):
     return [ln for ln in out if ln]
 
 
-def _confirmed_plan(root):
+def _chosen_plan(root):
+    """True when some plan names a play (0.97.0: `play_id` is set once a play is chosen for a role; nothing is confirmed)."""
     try:
         with open(os.path.join(root, "data", "plans.jsonl"), encoding="utf-8") as fh:
-            return any(_row(ln).get("play_confirmed") is True for ln in fh if ln.strip())
+            return any(_row(ln).get("play_id") not in (None, "") for ln in fh if ln.strip())
     except OSError:
         return False
 
@@ -111,14 +112,14 @@ def _row(line):
     try:
         row = json.loads(line)
     except ValueError:
-        return {"play_confirmed": True}         # an unreadable row is plays.py's to refuse, loudly, never read as "no plan"
+        return {"play_id": "unreadable"}        # an unreadable row is plays.py's to refuse, loudly, never read as "no plan"
     return row if isinstance(row, dict) else {}
 
 
 def summary_lines(root, runner=subprocess.run):
-    """The run summary's research lines: `plays.py --research-owed` over `root`, or nothing when no plan is confirmed (no play acts).
+    """The run summary's research lines: `plays.py --research-owed` over `root`, or nothing when no plan names a play yet (none is chosen).
     A failed call is said, never read as nothing owed."""
-    if not root or not _confirmed_plan(root):
+    if not root or not _chosen_plan(root):
         return []
     try:
         r = runner([sys.executable, PLAYS_PY, "--research-owed"], capture_output=True, text=True, timeout=60,

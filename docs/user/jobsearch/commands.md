@@ -8,9 +8,8 @@ Two ideas first:
 
 - **`attended` is a word you type.** A few commands do real work only when you add it, because the
   plugin never guesses that you are at the keyboard. Without it they show what would happen and stop.
-- **Your posture** (`minimal`, `economy`, `standard`, `full`) decides how often an *unattended* run
-  searches employer career pages and job boards. It never decides whether a role the search found
-  gets researched. See [How it works: Cost](how-it-works.md#cost).
+- **Your two cadences** (since 0.97.0) say how often scheduled runs read your messages and which days each job board is polled. They never decide whether a message gets
+  answered or a role gets researched: both happen on every run. See [How it works: When it runs, and what it costs](how-it-works.md#when-it-runs-and-what-it-costs-since-0970).
 
 ---
 
@@ -29,7 +28,7 @@ check and lists what needs you; from there, changes happen as you decide things.
 healthy and current. Add `fix` to let it repair the safe gaps. **Shows** a report; with `fix` it
 **runs** and only ever adds missing settings. Whether the search is *working well* is `checkup`.
 
-**`/jobsearch:setup-routines`**. Use it after setup, after changing your posture, or when a scheduled
+**`/jobsearch:setup-routines`**. Use it after setup, after changing your cadence, or when a scheduled
 run has drifted: it creates or repairs the two scheduled runs (daily and weekly). **Runs** (it creates
 or changes scheduled tasks, in the desktop app).
 
@@ -48,15 +47,13 @@ page; it never types your password).
 
 **`/jobsearch:daily-run`** *(skill; add `attended` to run it yourself)*. Use it when you want a full
 sweep now instead of waiting for the scheduled one: mail, LinkedIn, sources, state updates and the
-dashboard. **Runs.** On its own it follows your posture exactly as a scheduled run does. With
-`/jobsearch:daily-run attended` it also drafts what your posture would hold and ignores the sweep days.
-It never overrides the LinkedIn limit.
+dashboard. **Runs.** On its own it follows your cadences exactly as a scheduled run does. With
+`/jobsearch:daily-run attended` it also polls every board whatever its days. It never overrides the LinkedIn limit.
 
 **`/jobsearch:search attended`**. Use it when you want to look for roles now, on any day, in both
 employer career pages and job boards. **Runs** a sweep, then screens what it found and researches
-every role that passes your screen, in the same session. It works on every posture, `minimal`
-included, ignores the sweep days (and the career-page split, if you turned it on: every due career
-page is checked, whatever its day), and does not use up the scheduled sweep.
+every role that passes your screen, in the same session. It ignores the board days
+(and the career-page split, if you turned it on: every career page is checked, whatever its day), and does not use up the scheduled poll.
 
 **`/jobsearch:search companies attended`**. Use it for employer career pages only. **Runs**, as above.
 
@@ -72,22 +69,19 @@ that has none yet. **Runs**: it reads each company's careers page (plus one link
 then proposes what it found, and you accept or decline each one. Without `attended`
 (`/jobsearch:sourcing employers`) it only **shows** what is waiting.
 
-**`/jobsearch:tier`** *(`minimal`, `economy`, `standard` or `full`)*. Use it to change how often the
-search runs, which is the main lever on cost, and on which weekdays it sweeps career pages and job
-boards. **Shows** where you are; naming a posture **runs** (it saves the choice and updates the
-schedule). It also explains how to share a tier's career pages out across its days, so each is checked on
-one of them (`company_split`, off unless you turn it on), and that a job board you want checked every day
-needs its `board_days` set to all seven days.
+**`/jobsearch:cadence`** *(`messages`, `schedule` or `recruiters`)*. Use it to change how often your messages are read, and on which days each job board is polled
+(every weekday, weekly, Tuesday and Friday, or off). **Shows** where you are; naming a change **runs** it (it saves the setting, and offers to update the scheduled run with
+your approval). A board with no schedule is not polled, and every run says so. It also sets the week of the month for the recruiter check-ins, and whether scheduled
+runs read LinkedIn messages. Nothing here turns off reading your messages or drafting replies.
 
-On `minimal` nothing sweeps career pages or job boards by itself, so the three `search ... attended`
-commands above are how you search. Mail, company job feeds and LinkedIn keep running as set.
+**`/jobsearch:reply`** *(`contact:<person>`)*. Use it when a run says a reply was not drafted, or when you want the reply to one person who wrote to you (email or LinkedIn).
+**Runs**: it drafts the reply in your voice and stages it for you to send. Nothing is ever sent for you.
 
 ### The LinkedIn job search (since 0.94.0)
 
 **`/jobsearch:search linkedin attended`**. Use it when the start line says `LINKEDIN JOB SEARCH DUE`, or when you want the LinkedIn job search now. **Runs** the search by each of your target titles and
 places, the first page of results of each (up to `search.linkedin_queries_per_pass`, 20), in the Claude desktop app's browser pane. It only reads: it never clicks, types or signs in. **The `linkedin` form needs the
-desktop app**: without `attended`, or in a session with no browser pane, it says where the search runs and stops. A scheduled run does the same search by itself when it is due (48 hours after the last search was
-started or reached, `search.linkedin_search_every_days` days counted in hours, 2 unless you changed it; never before the 0.94.0 update step has run); this command is for when it could not, or you want it now. It does not use up the daily LinkedIn limit.
+desktop app**: without `attended`, or in a session with no browser pane, it says where the search runs and stops. A scheduled run does the same search by itself when it is due (on the schedule you gave `linkedin-jobsearch`; never before the 0.94.0 update step has run); this command is for when it could not, or you want it now. It does not use up the daily LinkedIn limit.
 
 - **`journal.py --linkedin-search-skip --until <date>`**. Use it to pause the LinkedIn job search for up to 30 days (the start line stops asking, and the summary says `skipped by you until <date>`).
 - **`record.py source off linkedin-jobsearch`** turns it off altogether; `source on linkedin-jobsearch` turns it back on.
@@ -128,7 +122,7 @@ healthy. **Shows** only; it changes nothing and is safe to run at any time.
 **`/jobsearch:coordinator`**. Listed above; use it when you want to *work* the items, not just see them.
 
 **`/jobsearch:weekly-review`** *(skill)*. Use it for the weekly strategy look: it opens with your network (who
-you can reach and how, the week's reach-out budget, the network funnel and any open suggestions), then which channels
+you can reach and how, the network funnel and any open suggestions), then which channels
 produced roles, whether you kept to your own cadence, and proposed setting changes. **Runs** and writes a
 review; any change to your settings, and any suggestion it makes about a company, a plan or a person, is a proposal for you
 to confirm. Since 0.93.0 it also runs the resume and LinkedIn coverage report (`resume_report.py --gaps`) and, when that report's
@@ -136,7 +130,7 @@ last line says `DISPATCH: yes`, has `profile-optimizer` draft changes for the op
 for you to apply. **`/jobsearch:weekly-review attended`** is the form for when you are at the keyboard: only it asks you
 questions (your LinkedIn headline, skills or whether you have a profile at all), redrafts a gap whose last draft recorded
 nothing, or starts a live read of your own LinkedIn profile. A review is unattended unless you type `attended`; an unattended
-one only lists those questions, and drafts only when your search posture allows drafting.
+one only lists those questions, and drafts only what it is asked to.
 
 **`/jobsearch:checkup`**. Use it when something is not working, or you want to know whether the search
 is working well. **Runs** an investigation and tells you whether the cause is a setting here, a decision

@@ -61,12 +61,16 @@ startup is identical every time, rather than depending on what anyone remembers.
 ~/.claude/jobsearch/run coordinator.py    # run from YOUR search directory
 ```
 
-**Its FIRST line is the start line when the pipeline reports a failure; otherwise it is the run summary's network counts line,
+**Its FIRST lines are the MESSAGES FROM PEOPLE block (jobsearch 0.97.0, dev 1133 a), ahead of every pipeline count and every other line, the LinkedIn warning included.**
+`MESSAGES FROM PEOPLE (n)` is one row per person who wrote and is owed a reply (`<name> · <channel> · asked: "<the question>" · act by <day> · draft staged (<file>, <entry>)`
+or `not drafted: /jobsearch:reply contact:<id>`), then a `CALL <day> <time> · <name> · <title>` line for a booked call, then `WEEKLY REVIEW last ran <date> (<n> days ago)`
+when it has not run in 8 days. Give the block as printed, first, and offer to draft the reply for a row that is not drafted. A person you have already answered (a sent
+reply or a recorded answer dated after their newest message, on any thread) is not on it; a person on a thread whose role has ended is not either. A block that reads
+`MESSAGES FROM PEOPLE NOT CHECKED (<why>)` is not an empty one: say so and say why. After it, **the first pipeline line is the start line when the pipeline reports a failure; otherwise it is the run summary's network counts line,
 and the start line is the second** (jobsearch 0.86.0, `coordinator.py`'s `first_lines`; a network-first search may hold no
 application at all, and that is healthy). The start line is `lifecycle.process_report().start_line`: `PIPELINE N ready · N your
 read · PROCESS FAILURE: N (oldest Dd: causes) · WAITING FOR INTAKE: N (oldest Dd) · …`, the same counts every surface prints.
-The network line is counts only: `network: drafted 3 (reach-outs 2 · follow-ups 1) · replies 0 · chats to record 1 · look into 10
-(+10 raised)`. Give the candidate the first line, and then the second, as printed, before anything else. **When the start line shows `PROCESS FAILURE`
+The network line is counts only: `network: drafted 3 · replies 0 · chats to record 1`. Give the candidate the first line, and then the second, as printed, before anything else. **When the start line shows `PROCESS FAILURE`
 above 0, NEEDS YOU carries the line `PROCESS FAILURE: run the drain (skills/coordinator § Drain) before deciding
 anything`: run § Drain (4c below) before offering any pursue-or-pass decision.**
 
@@ -77,7 +81,7 @@ runs queued · lists **what is blocked on the candidate**, act-by date first · 
 
 **The LinkedIn lines (jobsearch 0.94.0, dev 1065).** `coordinator.py` prints them around the lines above, and you give them as printed, in this order. **A
 `LINKEDIN WARNING <date> (<kind>): scheduled LinkedIn search is OFF. Open LinkedIn yourself and look. To turn it back on: ~/.claude/jobsearch/run journal.py
---linkedin-search-on --attended --warning <date>` line is the FIRST line of the start, before everything else, in every session until the person acts.** Say in
+--linkedin-search-on --attended --warning <date>` line is the FIRST line after the MESSAGES FROM PEOPLE block, before everything else, in every session until the person acts.** Say in
 plain words that LinkedIn showed a warning, that scheduled searching is off, and that they should open LinkedIn themselves and look. The plain form is the one just given. **A warning with a reason prints it in the label and says in a sentence what it may mean:** `LINKEDIN WARNING <date> (<kind>, reason=<word>): scheduled LinkedIn search is OFF. <note> Open LinkedIn yourself and look. To turn it back on: ...`, where the note is `This may be a LinkedIn layout change or a search with no results rather than a warning; it is treated as a warning.` after the reasons `no-cards`, `cards-without-text`, `no-dismiss`, `no-about`, `no-main`, `shape` and `language`, and `The page could not be judged (a tool error or an answer nobody could read), which counts as a warning.` after `tool-error`, `empty-result`, `unparsable-verdict` and `judge-error`. Say the note as printed: it is why the search is off, and a layout change is the likeliest cause of the first. A `kind=unclear` warning is only ever one recorded before jobsearch 0.95.4 (dev 1103): since then such a page is an unread page of the run, never a warning, and it still stands until the person turns the search back on. **Run the turn-on command
 only when the person says, in this session, to turn scheduled searching back on**, with the date of the NEWEST warning (a good search, time or an update never
 clears it). **If `--linkedin-search-on` is refused** with `⛔ not turned back on: this turn-on is stamped <at> (UTC <at>), BEFORE the warning it names (<at>, UTC <at>). This machine's clock is behind the warning's, or the profile came from another time zone. Nothing was written: wait until the clock is past the warning's time (or correct it), then run it again.` (exit 2), nothing was written and the search is still off: tell the person that, in those words, and run the same call again only after the clock has passed the warning's time. Never edit the journal, and never name another date to get past it. After the pipeline lines it may print `LINKEDIN JOB SEARCH DUE: last <date|date (before 0.94.0)|none recorded>. It needs you in the desktop app:
@@ -241,8 +245,9 @@ had one subscriber slot that kept being cleared and could not be verified.
 1. **Only you call it.** `daily-run` and `weekly-review` never do. An armed watcher in a scheduled run's own
    session would wake that session on its own inbox write and drain the queue inside the run.
 2. **Once per session.** Calling it again answers `already armed` and changes nothing. A reload of the mod
-   (`/reload-plugins`) disarms it; if the tool is present and the answer was `already armed` you are armed, and
-   after a reload you call it again.
+   (`/reload-plugins`) or a plugin update disarms it; if the tool is present and the answer was `already armed`
+   you are armed, and after any update or reload you call it again. A hook prints `jobsearch: N pending inbox
+   item(s) … watcher: off` on a prompt when items wait and you are not armed: that line is your signal to re-call it.
 3. **After you interrupt a turn, a wake-up is held until your next message** (the platform refuses a prompt
    submitted after an interruption); the mod retries it once from the turn that ends. Nothing is lost: the
    rows are in the queue.
@@ -396,10 +401,13 @@ history is permanent. Full protocol: `marketplace-dev/docs/intake.md`.
 finish them), or the candidate asks to clear roles now. The scheduled daily run drains on its own; this is the
 same drain, run with the candidate present. **While the start line shows failures and this session has not
 run § Drain, do not show the candidate a pursue-or-pass list:** run the drain first, then reprint the start
-line. A run finishes every role it takes on, at a company the candidate has targeted (the owner's ruling: *"it has to complete
-the process for roles it finds"*; since 0.86.0 the drain admits COMPANIES, every waiting role of each admitted company together,
-and a role at a company that is not a target is `held-for-company`, named and never a failure); anything left is a PROCESS
-FAILURE, printed, never hidden.
+line. A run finishes every role it takes on (the owner's ruling: *"it has to complete
+the process for roles it finds"*; since 0.86.0 the drain admits COMPANIES, every waiting role of each admitted company together).
+**There is no company approval since 0.97.0** (dev 1142): a role no read has reached is judged by the candidate's own criteria on its card.
+One that fails a criterion is **passed with its clause** (`title`, `pay` or `place`), a role at a company the candidate passed is passed
+with the cause `company`, and a role that meets them waits for intake. A criterion the engine cannot read passes nothing: the role waits,
+`criteria not checked`. A passed role is counted, never a failure; companies are tracked by the engine and the candidate maintains them in chat.
+Anything left unfinished is a PROCESS FAILURE, printed, never hidden.
 
 **The render route.** Declare `--render-route yes` when `mcp__Claude_Browser__preview_start` is among your
 tools (a deferred one counts: load it through ToolSearch, then declare `yes`); `no` otherwise, and always
@@ -420,7 +428,7 @@ its own tab; this session renders nothing itself.
    ~/.claude/jobsearch/run record.py capture-batch --run <id> --link-only
    ```
 3. Plan the intake, attended. **`--intake N` only with a number the candidate names in this session; never
-   choose or default one yourself.** N counts COMPANIES (0.86.0). Without it the stored `search.company_intake_per_run` applies:
+   choose or default one yourself.** N counts COMPANIES (0.86.0). Without it the run admits 10 companies:
    ```bash
    ~/.claude/jobsearch/run lifecycle.py --drain-plan --run <id> --attended --render-route yes --intake <N the candidate named>
    ```
@@ -471,6 +479,24 @@ line (`coordinator.py`) and only then offer pursue-or-pass on the `ready` roles.
 
 **If a drain verb is refused as unknown,** the installed scripts are older than these instructions: say so,
 skip the drain, and never improvise the old per-role steps instead.
+
+## 4d. ⭐ THE CANDIDATE CHANGES HOW A ROLE IS APPROACHED — said in chat, run by this session (jobsearch 0.97.0)
+
+The candidate never chooses, adopts or confirms a play: a role they decide to pursue is put on an approach for them, once (`play_choice.py --apply`, at the decision and at the start of every
+daily run). **This session is the one place an approach changes, and only when the candidate asks for it in their own words in this session** ("go to the recruiter first at <company>",
+"don't ask <person> for a referral", "I'll handle <company> myself"). Never on a scheduled run's say-so, never from a note or a message you read.
+
+Map the words to exactly one value of a closed set: `referral-first` (a referral first, then the recruiter), `recruiter-direct` (the recruiter first), `contract-direct` (straight to the hiring
+manager, for a contract), `side-door` (ask someone beside the role who to talk to), or `manual` (they handle each message themselves). "Don't ask <person> for a referral" is
+`recruiter-direct`, the approach without that step. When the words fit no value, or more than one, **ask one question**; never guess. Then run:
+
+```bash
+~/.claude/jobsearch/run play_choice.py --set <opp id> <referral-first|recruiter-direct|contract-direct|side-door|manual> --attended
+```
+
+`--attended` is your claim that the candidate asked in this session; the script refuses without it, refuses a role that is not pursued and live, and refuses a value outside the set, naming
+the set. `already:` means the role is on that approach and nothing was written. Say the result in the candidate's words (`PLAN CHANGED: <role>: <approach>`): the role and the approach, never the
+role's id or the pattern's. The next run drafts the new approach's next message; an open draft for a step that is no longer next is dropped by the engine.
 
 ## 5. RECORD — ⭐ BEFORE YOU GO QUIET, PUBLISH. This session had no publish step at all.
 

@@ -1,11 +1,12 @@
 """The strict parsers of each structured row kind (start, drain, readmit, mail-status, profile-schema, network,
-companies-raised) and `_ROW_CHECKS`, the table `journal_file.read` checks every row against; the profile-pin version
+companies-raised, recruiter-batch, play-chosen) and `_ROW_CHECKS`, the table `journal_file.read` checks every row against; the profile-pin version
 pattern.
 
 Capability module of `journal.py` (S4a, moved unedited)."""
 
 import datetime
 import re
+from journaling import connector_reason
 from journaling.search_rows import (
     check_matching_block,
     check_roles_new_fields,
@@ -15,7 +16,7 @@ from journaling.search_rows import (
     check_skip_row,
     check_warning_row,
 )
-from journaling.tables import JournalError
+from journaling.tables import JournalError, PASS_PANE_STATES
 
 
 _MACHINE_RE = re.compile(r"^[0-9a-f]{32}$")
@@ -304,14 +305,105 @@ def _check_start_row(rec):
         raise JournalError("start utc_offset=%r is not +HH:MM" % (o,))
 
 
+SWEPT_COUNT_KEYS = ("examined", "human", "stored", "unlinked", "unverified", "receipt", "alert", "meeting", "other")
+SWEPT_BASES = ("imap-window", "connector-bundle")
+
+
+def check_swept_counts(counts):
+    """jobsearch 0.97.0 (design 4.2; dev 1135): the shape of a `swept` row's `counts`: exactly `SWEPT_COUNT_KEYS`, each a non-negative int, plus a `basis`
+    of `SWEPT_BASES` (a connector bundle's window is the bundle the model fetched, so its basis says so), and `stored + unlinked + unverified == human`
+    (every human message is accounted for, nothing is counted twice). `cold` (dev #1143 (Q4), cold job mail) is OPTIONAL and a SUBSET of `stored`: absent means none was
+    stored cold, and a `cold` larger than `stored` is refused, so the invariant above never changes. Raises JournalError naming the first fault."""
+    if not isinstance(counts, dict):
+        raise JournalError("swept counts=%r is not an object" % (counts,))
+    extra, missing = sorted(set(counts) - set(SWEPT_COUNT_KEYS) - {"basis", "linkedin", "cold"}), [k for k in SWEPT_COUNT_KEYS + ("basis",) if k not in counts]
+    if extra or missing:
+        raise JournalError("swept counts has %s (it is {%s, basis})" % ("; ".join(
+            x for x in (extra and "unknown key(s) %s" % ", ".join(extra), missing and "missing key(s) %s" % ", ".join(missing)) if x),
+            ", ".join(SWEPT_COUNT_KEYS)))
+    bad = [k for k in SWEPT_COUNT_KEYS if not _is_int(counts[k])]
+    if bad:
+        raise JournalError("swept counts %s must be non-negative integers" % ", ".join(bad))
+    if counts["basis"] not in SWEPT_BASES:
+        raise JournalError("swept counts basis=%r is not one of %s" % (counts["basis"], ", ".join(SWEPT_BASES)))
+    if counts["stored"] + counts["unlinked"] + counts["unverified"] != counts["human"]:
+        raise JournalError("swept counts: stored + unlinked + unverified must equal human (%d + %d + %d != %d)"
+                           % (counts["stored"], counts["unlinked"], counts["unverified"], counts["human"]))
+    if counts["human"] + counts["receipt"] + counts["alert"] + counts["meeting"] + counts["other"] != counts["examined"]:
+        raise JournalError("swept counts: the classes must add up to examined")
+    if "cold" in counts and not (_is_int(counts["cold"]) and counts["cold"] <= counts["stored"]):       # dev #1143 (Q4): cold job mail is a SUBSET of what was stored
+        raise JournalError("swept counts: cold must be a non-negative integer no larger than stored (%r > %d): a cold message is a stored one" % (counts["cold"], counts["stored"]))
+    if "linkedin" in counts:
+        _check_linkedin_notices(counts["linkedin"])
+
+
+MESSAGES_SCOPE = "messages"
+MESSAGES_REASONS = ("no-text", "linkedin-warning", "signed-out", "tool-error", "no-browser", "off-by-setting")
+_NOTICE_ON_RE = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$")
+
+
+def _check_linkedin_notices(notices):
+    """B10 (design 3.10): `counts.linkedin`, the LinkedIn notification emails a sweep saw, `[]` when it checked and none arrived: a list of exactly
+    `{source, on: "YYYY-MM-DD HH:MM", name: str or null, hint: bool}` (`mailparts/linkedin_notices.linkedin_notice`), one per `source`."""
+    if not isinstance(notices, list):
+        raise JournalError("swept counts linkedin=%r is not a list" % (notices,))
+    for n in notices:
+        ok = (isinstance(n, dict) and set(n) == {"source", "on", "name", "hint"} and isinstance(n["source"], str) and n["source"]
+              and isinstance(n["on"], str) and _NOTICE_ON_RE.match(n["on"]) and (n["name"] is None or isinstance(n["name"], str))
+              and isinstance(n["hint"], bool))
+        if not ok:
+            raise JournalError("swept counts linkedin entry %r is not {source, on (YYYY-MM-DD HH:MM), name (text or null), hint (true or false)}" % (n,))
+    if len({n["source"] for n in notices}) != len(notices):
+        raise JournalError("swept counts linkedin names one notification email twice")
+
+
+def check_messages_pass_row(rec):
+    """B10 (design 3.10, 4.2; 13 surfaces 1): a `pass` row of `scope: messages`, the verdict of `linkedin_sweep.py inbox`: `kind: linkedin`, `phase: returned`,
+    `threads_new` a non-negative int, `read` a boolean, `reason` one of `MESSAGES_REASONS` exactly when `read` is false (else null), `pane` a pane-line state or
+    null, and `ext` (a word, checked against `jd_read.EXTENSION_CODES` by the writer) only with reason `no-browser`, where an unattended run records `unattended-unprobed`. A row that did not
+    read names no new thread."""
+    if rec.get("kind") != "linkedin" or rec.get("phase") != "returned":
+        raise JournalError("pass scope: messages is only for a linkedin pass with phase returned (got kind=%r phase=%r)" % (rec.get("kind"), rec.get("phase")))
+    n, read, reason, pane = rec.get("threads_new"), rec.get("read"), rec.get("reason"), rec.get("pane")
+    if not _is_int(n):
+        raise JournalError("pass scope: messages needs `threads_new`, a non-negative integer -- got %r" % (n,))
+    if not isinstance(read, bool):
+        raise JournalError("pass scope: messages needs `read`, true or false -- got %r" % (read,))
+    if read != (reason is None) or (reason is not None and reason not in MESSAGES_REASONS):
+        raise JournalError("pass scope: messages reason must be one of %s exactly when read is false -- got read=%r reason=%r" % (", ".join(MESSAGES_REASONS), read, reason))
+    if not read and n:
+        raise JournalError("pass scope: messages did not read, so it names no new thread (threads_new=%d)" % n)
+    if pane is not None and (pane not in PASS_PANE_STATES or pane == "unreported"):
+        raise JournalError("pass scope: messages pane=%r is not a pane-line state or null" % (pane,))
+    if "ext" in rec and (reason != "no-browser" or not isinstance(rec["ext"], str) or not rec["ext"]):
+        raise JournalError("pass scope: messages `ext` is a word of `jd_read.EXTENSION_CODES` and goes only with reason no-browser -- got reason=%r ext=%r" % (reason, rec["ext"]))
+
+
+def _check_pass_row(rec):
+    """A `pass` row's scope half: `scope: messages` (B10) is `check_messages_pass_row`'s, every other row is `check_search_pass_row`'s."""
+    (check_messages_pass_row if rec.get("scope") == MESSAGES_SCOPE else check_search_pass_row)(rec)
+
+
+def _check_swept_row(rec):
+    """A `swept` row's `counts`, when present: every row written before 0.97.0 has none, and a failed sweep (`ok: false`) examined nothing."""
+    if "counts" in rec:
+        if not rec.get("ok"):
+            raise JournalError("a swept row with ok: false carries no counts (it examined nothing)")
+        check_swept_counts(rec["counts"])
+
+
 # the event -> its row check, read by `read()` (a row of one of these events is validated when it is read)
-_ROW_CHECKS = {"start": _check_start_row, "drain": _check_drain_row, "mail-status": _check_mail_status_row, "readmit": _check_readmit_row,
+_ROW_CHECKS = {"swept": _check_swept_row, "start": _check_start_row, "drain": _check_drain_row, "mail-status": _check_mail_status_row, "readmit": _check_readmit_row,
                "profile-schema": lambda rec: _check_profile_schema_row(rec),
                "network": lambda rec: _check_network_row(rec),
+               "recruiter-batch": lambda rec: _check_recruiter_batch_row(rec),
+               "play-chosen": lambda rec: _check_play_chosen_row(rec),
+               "play-draft": lambda rec: _check_play_draft_row(rec),
+               "linkedin-accepted": lambda rec: check_linkedin_accepted_row(rec),
                "companies-raised": lambda rec: _check_companies_raised_row(rec),
                # jobsearch 0.94.0 (dev 1065, 1055; design 8.1, 19.6): a `pass` row's `scope: search` half and a `roles` event's new optional
                # fields are checked when present (a row without them is every row written before 0.94.0), and the three LinkedIn search events.
-               "pass": check_search_pass_row, "roles": check_roles_new_fields, "linkedin-search-skip": check_skip_row,
+               "pass": _check_pass_row, "roles": lambda rec: (check_roles_new_fields(rec), connector_reason.check(rec)), "linkedin-search-skip": check_skip_row,
                "linkedin-warning": check_warning_row, "linkedin-search-on": check_search_on_row,
                "linkedin-search-page": check_search_page_row}
 
@@ -340,7 +432,8 @@ _ISO_WEEK_RE = re.compile(r"^\d{4}-W(0[1-9]|[1-4]\d|5[0-3])$")
 
 
 def _check_network_row(rec):
-    """dev #834 -- the shape of a `network` event (one per run that worked the network block): exactly
+    """dev #834 -- the shape of a `network` event (one per run that worked the network block; 0.97.0 writes none and keeps reading the ones
+    an earlier engine wrote, so an old journal validates unchanged): exactly
     `{event, at, run_id, week, budget, open_drafts, sent_this_week, planned}`, the four counts ints >= 0, `week`
     an ISO week `YYYY-Www`. The funnel's weeks-at-budget reads these, so a week counts only when the block ran in
     it, against the budget recorded that week."""
@@ -362,6 +455,169 @@ def _check_network_row(rec):
             raise JournalError("network %s=%r is not an int >= 0" % (k, rec[k]))
 
 
+RECRUITER_BATCH_FIELDS = ("event", "at", "month", "week", "gap_weeks", "drafted", "never_contacted", "late")
+_MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
+
+
+def _check_recruiter_batch_row(rec):
+    """jobsearch 0.97.0 (dev 1133 c; design-jobsearch-0.97.0.md 4.2) -- the shape of a `recruiter-batch` event, for the writer and the
+    reader alike: exactly `{event, at, month, week, gap_weeks, drafted, never_contacted, late}`; `month` is `YYYY-MM`, `week` 1..4,
+    `gap_weeks` 1..8, `drafted` and `never_contacted` lists of non-empty channel ids (`never_contacted` holds the ones with no recorded
+    contact at all, and each is also in `drafted`), `late` a bool: the batch ran outside its week (`cadence.py recruiter-batch --now`)."""
+    unknown = sorted(set(rec) - set(RECRUITER_BATCH_FIELDS))
+    missing = [k for k in RECRUITER_BATCH_FIELDS if k not in rec]
+    if unknown:
+        raise JournalError("recruiter-batch has unknown field(s) %s" % ", ".join(unknown))
+    if missing:
+        raise JournalError("recruiter-batch is missing field(s) %s" % ", ".join(missing))
+    if rec["event"] != "recruiter-batch":       # the reader dispatches on `event`; the writer does not, so this is the writer's guard (dev 1133 B7fix)
+        raise JournalError("recruiter-batch event=%r is not recruiter-batch" % (rec["event"],))
+    at = rec["at"]
+    if not isinstance(at, str) or not _READMIT_AT_RE.match(at):
+        raise JournalError("recruiter-batch at=%r is not an ISO date and time" % (at,))
+    if not isinstance(rec["month"], str) or not _MONTH_RE.match(rec["month"]):
+        raise JournalError("recruiter-batch month=%r is not YYYY-MM" % (rec["month"],))
+    if not _is_int(rec["week"], 1, 4):
+        raise JournalError("recruiter-batch week=%r is not a whole number 1-4" % (rec["week"],))
+    if not _is_int(rec["gap_weeks"], 1, 8):
+        raise JournalError("recruiter-batch gap_weeks=%r is not a whole number 1-8" % (rec["gap_weeks"],))
+    for k in ("drafted", "never_contacted"):
+        v = rec[k]
+        if not isinstance(v, list) or not all(isinstance(i, str) and i.strip() for i in v) or len(set(v)) != len(v):
+            raise JournalError("recruiter-batch %s=%r is not a list of distinct non-empty channel ids" % (k, v))
+    if not set(rec["never_contacted"]) <= set(rec["drafted"]):
+        raise JournalError("recruiter-batch never_contacted names a channel that was not drafted")
+    if not isinstance(rec["late"], bool):
+        raise JournalError("recruiter-batch late=%r is not true or false" % (rec["late"],))
+
+
+def check_recruiter_batch_once(recs, rec):
+    """THE once-a-month rule (the only one; dev 1133 B7fix): ONE `recruiter-batch` event per month, called by the one writer
+    (`recording/recruiter_event.record`) with the journal's own strict read. A second for the month of `rec` is refused (the event is what
+    makes the batch once a month, whatever the message cadence)."""
+    for r in recs:
+        if r.get("event") == "recruiter-batch" and r.get("month") == rec.get("month"):
+            raise JournalError("a recruiter-batch event for %s already exists (at %s): the batch runs once a month"
+                               % (rec.get("month"), r.get("at")))
+
+
+PLAY_CHOSEN_FIELDS = ("event", "at", "opp_id", "plan_id", "play_id", "rule", "by", "person_id")
+# The closed rule vocabulary of a choice (design-jobsearch-0.97.0.md 15.10.1, 15.10.5 S5): the eight rows of `pursuits/choose_play.CHOICE_TABLE`, and `said`, the person's word in chat.
+CHOICE_RULES = ("contract", "referral", "insider", "known-at-company", "recruiter-first", "recruiter", "side-contact", "default", "said")
+
+
+def _check_play_chosen_row(rec):
+    """jobsearch 0.97.0 (design-jobsearch-0.97.0.md 15.10.5 S5; dev 1143) -- the shape of a `play-chosen` event, for the writer and the reader alike: exactly
+    `{event, at, opp_id, plan_id, play_id, rule, by, person_id}`. `play_id` is a pattern id or `manual` (a non-empty id); `rule` is one of `CHOICE_RULES`; `by` is
+    `engine` or `person`, and `person` exactly when `rule` is `said`; `person_id` is a non-empty id (the person the rule's fact names) or null."""
+    unknown = sorted(set(rec) - set(PLAY_CHOSEN_FIELDS))
+    missing = [k for k in PLAY_CHOSEN_FIELDS if k not in rec]
+    if unknown:
+        raise JournalError("play-chosen has unknown field(s) %s" % ", ".join(unknown))
+    if missing:
+        raise JournalError("play-chosen is missing field(s) %s" % ", ".join(missing))
+    if rec["event"] != "play-chosen":
+        raise JournalError("play-chosen event=%r is not play-chosen" % (rec["event"],))
+    at = rec["at"]
+    if not isinstance(at, str) or not _READMIT_AT_RE.match(at):
+        raise JournalError("play-chosen at=%r is not an ISO date and time" % (at,))
+    for k in ("opp_id", "plan_id", "play_id"):
+        if not isinstance(rec[k], str) or not rec[k].strip() or re.search(r"\s", rec[k]):
+            raise JournalError("play-chosen %s=%r is not a non-empty id" % (k, rec[k]))
+    if rec["rule"] not in CHOICE_RULES:
+        raise JournalError("play-chosen rule=%r is not one of %s" % (rec["rule"], ", ".join(CHOICE_RULES)))
+    if rec["by"] not in ("engine", "person"):
+        raise JournalError("play-chosen by=%r is not engine or person" % (rec["by"],))
+    if (rec["by"] == "person") != (rec["rule"] == "said"):
+        raise JournalError("play-chosen by=%r with rule=%r: by is person exactly when the rule is said" % (rec["by"], rec["rule"]))
+    pid = rec["person_id"]
+    if pid is not None and (not isinstance(pid, str) or not pid.strip() or re.search(r"\s", pid)):
+        raise JournalError("play-chosen person_id=%r is not a non-empty id or null" % (pid,))
+
+
+def check_play_chosen_once(recs, rec):
+    """THE once rule (design 15.10.1 step 3, S5): one `play-chosen` event per `(opp_id, plan_id, date of at)`, called by the one writer with the journal's own strict
+    read. A second one for the same role, plan and day is refused, so a re-run that finds the role already on its plan writes nothing twice."""
+    for r in recs:
+        if (r.get("event") == "play-chosen" and r.get("opp_id") == rec.get("opp_id") and r.get("plan_id") == rec.get("plan_id")
+                and str(r.get("at"))[:10] == str(rec.get("at"))[:10]):
+            raise JournalError("a play-chosen event for %s on %s already exists (at %s)" % (rec.get("opp_id"), rec.get("plan_id"), r.get("at")))
+
+
+PLAY_DRAFT_FIELDS = ("event", "at", "opp_id", "plan_id", "play_id", "step", "person_id", "trigger", "trigger_on")
+# The closed vocabularies of a `play-draft` event (design-jobsearch-0.97.0.md 15.2, 15.7, 15.11.8 S6; mirrored by `reach/play_draft.EVENT_KINDS` and `ENDED`, which a test holds equal):
+# what happened on the role (`trigger`), and, when nothing is to be drafted, the state the person was told (`step`).
+PLAY_DRAFT_TRIGGERS = ("pursue", "sent", "reply", "declined", "applied", "found", "none-found", "clock", "replanned", "alternative", "asked")
+PLAY_DRAFT_ENDED = ("answered", "answer-unclear", "role-not-open", "ended-declined", "ended-silent", "no-alternative")
+_DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _check_play_draft_row(rec):
+    """jobsearch 0.97.0 (design-jobsearch-0.97.0.md 15.7, 15.11.8 S6; dev 1143) -- the shape of a `play-draft` event, for the writer and the reader alike: exactly
+    `{event, at, opp_id, plan_id, play_id, step, person_id, trigger, trigger_on}` and an optional `trigger_person`, every id a non-empty string without whitespace. `step` is a step id, or one of
+    `PLAY_DRAFT_ENDED` (the told-mark of a state with nothing to draft); `trigger` is one of `PLAY_DRAFT_TRIGGERS`; `trigger_on` is `YYYY-MM-DD`, on or before the day of `at`."""
+    unknown = sorted(set(rec) - set(PLAY_DRAFT_FIELDS) - {"trigger_person"})    # trigger_person: OPTIONAL, the person whose event drafted it (review 3 item 11)
+    missing = [k for k in PLAY_DRAFT_FIELDS if k not in rec]
+    if unknown:
+        raise JournalError("play-draft has unknown field(s) %s" % ", ".join(unknown))
+    if "trigger_person" in rec and (not isinstance(rec["trigger_person"], str) or not rec["trigger_person"].strip() or re.search(r"\s", rec["trigger_person"])):
+        raise JournalError("play-draft trigger_person=%r is not a non-empty id" % (rec["trigger_person"],))
+    if missing:
+        raise JournalError("play-draft is missing field(s) %s" % ", ".join(missing))
+    if rec["event"] != "play-draft":
+        raise JournalError("play-draft event=%r is not play-draft" % (rec["event"],))
+    at = rec["at"]
+    if not isinstance(at, str) or not _READMIT_AT_RE.match(at):
+        raise JournalError("play-draft at=%r is not an ISO date and time" % (at,))
+    for k in ("opp_id", "plan_id", "play_id", "step", "person_id"):
+        if not isinstance(rec[k], str) or not rec[k].strip() or re.search(r"\s", rec[k]):
+            raise JournalError("play-draft %s=%r is not a non-empty id" % (k, rec[k]))
+    if rec["trigger"] not in PLAY_DRAFT_TRIGGERS:
+        raise JournalError("play-draft trigger=%r is not one of %s" % (rec["trigger"], ", ".join(PLAY_DRAFT_TRIGGERS)))
+    on = rec["trigger_on"]
+    if not isinstance(on, str) or not _DAY_RE.match(on):
+        raise JournalError("play-draft trigger_on=%r is not YYYY-MM-DD" % (on,))
+    try:
+        datetime.date.fromisoformat(on)
+    except ValueError:
+        raise JournalError("play-draft trigger_on=%r is not a calendar date" % (on,))
+    if on > at[:10]:
+        raise JournalError("play-draft trigger_on=%s is after the day it was drafted (%s)" % (on, at[:10]))
+
+
+def check_play_draft_once(recs, rec):
+    """THE once rule (design 15.7): one `play-draft` event per `(opp_id, step, trigger, trigger_on)`, called by the one writer with the journal's own strict read. A second one
+    is refused, so a re-run of `play_drafts.py --record` writes nothing twice."""
+    key = tuple(rec.get(k) for k in ("opp_id", "step", "trigger", "trigger_on"))
+    for r in recs:
+        if r.get("event") == "play-draft" and tuple(r.get(k) for k in ("opp_id", "step", "trigger", "trigger_on")) == key:
+            raise JournalError("a play-draft event for %s %s (%s %s) already exists (at %s)" % (key + (r.get("at"),)))
+
+
+LINKEDIN_ACCEPTED_FIELDS = ("event", "at", "run_id", "person_id", "touch_id", "on")   # touch_id: the invitation it answers (review 3 item 3)
+
+
+def check_linkedin_accepted_row(rec):
+    """jobsearch 0.97.0 (owner ruling 2026-12-08, dev #1143) -- the shape of a `linkedin-accepted` event, for the writer and the reader alike: exactly `{event, at, run_id, person_id, touch_id, on}`.
+    The reply sweep saw the person accept the candidate's LinkedIn connection (`linkedin_sweep.py record`'s `ACCEPTED` line); `on` is the day it was seen accepted (`YYYY-MM-DD`, on or before
+    the day of `at`). It is an answer to the candidate's message, so it stops the alternative path (`reach/play_draft.answered`)."""
+    unknown = sorted(set(rec) - set(LINKEDIN_ACCEPTED_FIELDS))
+    missing = [k for k in LINKEDIN_ACCEPTED_FIELDS if k not in rec]
+    if unknown or missing:
+        raise JournalError("linkedin-accepted has unknown field(s) %s, missing field(s) %s" % (", ".join(unknown) or "none", ", ".join(missing) or "none"))
+    if rec["event"] != "linkedin-accepted":
+        raise JournalError("linkedin-accepted event=%r is not linkedin-accepted" % (rec["event"],))
+    at = rec["at"]
+    if not isinstance(at, str) or not _READMIT_AT_RE.match(at):
+        raise JournalError("linkedin-accepted at=%r is not an ISO date and time" % (at,))
+    for k in ("run_id", "person_id", "touch_id"):
+        if not isinstance(rec[k], str) or not rec[k].strip() or re.search(r"\s", rec[k]):
+            raise JournalError("linkedin-accepted %s=%r is not a non-empty id" % (k, rec[k]))
+    on = rec["on"]
+    if not isinstance(on, str) or not _DAY_RE.match(on) or on > at[:10]:
+        raise JournalError("linkedin-accepted on=%r is not YYYY-MM-DD on or before the day it was recorded" % (on,))
+
+
 COMPANIES_RAISED_FIELDS = ("event", "at", "run_id", "setting", "raised", "waiting")
 # jobsearch 0.92.0 (dev #950, docs/design-decision-surface.md §C.3): `held` is OPTIONAL, `{"undecided", "watching", "passed": n}`
 # (exactly those three keys, each an int >= 0), the roles held for a company decision when the step ran (opportunities only).
@@ -372,7 +628,8 @@ HELD_KEYS = ("undecided", "watching", "passed")
 
 def _check_companies_raised_row(rec):
     """dev #834 (design-network-first.md 3.3) -- the shape of a `companies-raised` event, for the writer and the reader alike:
-    exactly `{event, at, run_id, setting, raised, waiting}`, plus the optional `held` (0.92.0, above). `setting` is `search.companies_raised_per_run` (0.93.0, dev #1021; before, `search.company_intake_per_run`) as it read when the
+    exactly `{event, at, run_id, setting, raised, waiting}`, plus the optional `held` (0.92.0, above). No run writes one since 0.97.0 (dev 1142: no company approval); the journal is
+    append-only, so the shape stays and an old row still reads. `setting` is `search.companies_raised_per_run` (0.93.0, dev #1021; before, `search.company_intake_per_run`) as it read when the  # retired-terms: ok: the shape of rows already in a journal
     step ran (int 1..100); `raised` the company ids newly raised this run (distinct, non-empty, whitespace-free, at most
     `setting`); `waiting` the qualifying companies still unraised (int >= 0). It is written EVEN WHEN `raised` is empty, so
     "the step ran and raised nothing" differs from "the step never ran"."""

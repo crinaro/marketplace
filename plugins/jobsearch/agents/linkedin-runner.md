@@ -1,7 +1,7 @@
 ---
 name: linkedin-runner
 color: cyan
-description: 'Execute work on LinkedIn''s own surfaces in a browser — reply checks, messages and InMail, invitations and message requests, notifications, LinkedIn job search, and finding a contact path into a company. **Use for the daily LinkedIn pass, whenever a reply or invitation might be waiting there, and when a named company needs a way in.** Prefers Claude''s in-app Browser pane, which can hold a logged-in session; falls back to the Chrome extension. Not for sweeping non-LinkedIn job boards or employer career pages (board-sweeper), not for reading one posting or researching one company in depth (opportunity-researcher); reads the candidate''s own headline and skills when asked in an attended run; not for drafting profile copy (profile-optimizer). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
+description: 'Execute work on LinkedIn''s own surfaces in a browser — reply checks, messages and InMail, invitations and message requests, notifications, LinkedIn job search, and finding a contact path into a company. **Use to read the LinkedIn message threads the message check (`linkedin_sweep.py inbox`) found new, to run the LinkedIn job search when its schedule says due, and to find a contact path from a people search or a job posting''s hiring team.** Prefers Claude''s in-app Browser pane, which can hold a logged-in session; falls back to the Chrome extension. Not for sweeping non-LinkedIn job boards or employer career pages (board-sweeper), not for reading one posting or researching one company in depth (opportunity-researcher); reads the candidate''s own headline and skills when asked in an attended run; not for drafting profile copy (profile-optimizer). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: sonnet
 effort: medium
 disallowedTools: Agent
@@ -68,7 +68,7 @@ dispatching session's context (dev #482 / public #111).
 
 ## When to invoke
 
-- **The daily LinkedIn pass.** Reply checks driven by outreach state, new recruiter messages, pending invitations and message requests, and the notifications surface — which carries job-relevant items the inbox and job search never show.
+- **The reply pass, for the threads the message check named (0.97.0, decision 1).** The session runs `linkedin_sweep.py inbox` on the list text first and dispatches this agent only when it names a thread, at most 10, and the brief names them: read those threads and no other. Beyond them the pass keeps its reply checks driven by outreach state, pending invitations and message requests, and the notifications surface — which carries job-relevant items the inbox and job search never show.
 - **A role needs a way in.** Find a Talent, Recruiting or People contact at a named company via people search.
 - **LinkedIn job search specifically, as its OWN dispatch (jobsearch 0.94.0, dev 1055, 1064, 1065).** The search pass: its own results pages, remote and in-radius on-site/hybrid, first page of each search only. A brief carrying `pass: search` is this one (§"THE SEARCH PASS"). The reply pass no longer searches on a profile that carries the 0.94.0 pin.
 - **The candidate asks to read their own headline and skills,** in an attended run (§"OWN-PROFILE READ").
@@ -236,7 +236,7 @@ and return — a COMPLETE answer, never a partial one:
 Then hand back `PANE HELD by <run_id> since <taken_at>`. **Never `deferred.py --add` here** —
 the holding run is already doing this work; queuing a duplicate would run it again next session.
 **One exception (jobsearch 0.94.0):** a REPLY pass refused by the lock of a SEARCH run (the holder's run id begins `search-`) files
-`~/.claude/jobsearch/run deferred.py --add-linkedin-pass`, as for any refused reply pass, because the holder is not doing the reply work.
+`~/.claude/jobsearch/run linkedin_sweep.py record ...` with the refusal, which queues the owed pass itself (0.97.0 removed the hand-typed queue flag), because the holder is not doing the reply work.
 A search pass refused by any lock queues nothing (§"THE SEARCH PASS").
 
 **Keep the NONCE `--take` prints.** Every later pane-lock call this pass (`--verdict` above,
@@ -298,8 +298,9 @@ row at all while one is already pending**; never write the queue text yourself):
 ```bash
 ~/.claude/jobsearch/run journal.py --run <id> --gap linkedin:<what> --reason browser-unavailable \
   --closes-when "a run with a working browser completes the sweep"
-~/.claude/jobsearch/run deferred.py --add-linkedin-pass
 ```
+
+The owed pass is queued by `linkedin_sweep.py record` when it records the failed pass (0.97.0 removed the hand-typed queue flag): you queue nothing.
 <!-- pass-branch:end -->
 
 <!-- non-pass-branch:begin -->
@@ -443,7 +444,7 @@ From that call on, in hidden mode:
   navigate nothing. Every other `javascript_tool` call stays forbidden.
 - **Never a stall.** No `runlock.py --resource pane --stalled`, no `RENDER STALLED` first line, no
   `--reason render-stalled`: a hidden pane is not a stalled pane.
-- **No re-queue.** Write no `deferred.py --add-linkedin-pass` for a hidden pass. The script that
+- **No re-queue.** Queue no owed pass for a hidden pass. The script that
   records your block opens the gap and prints the remedy.
 - **Say so.** Your SWEEP block's `PANE` line says `mode=hidden`, and your report's first block says
   the pane was hidden and the lists were read by text.
@@ -1035,8 +1036,8 @@ hidden pane; a hidden pane is never a stall and never gets this section):
    re-claim the same still-stalled pane.
 3. `~/.claude/jobsearch/run journal.py --run <id> --gap linkedin:pane --reason render-stalled`,
    plus **one `--gap linkedin:<token> --reason render-stalled` per surface this stall kept you
-   from reaching** (the coverage vocabulary below — `inbox`, `requests`, `invitations`,
-   `connections`, `notifications`).
+   from reaching** (the coverage vocabulary below — `inbox`, `invitations`, `connections`,
+   `notifications`).
 4. **Stop every click-dependent surface for the rest of THIS pass — no click is re-issued after a confirmed stall verdict.**
    A read (`read_page`, `get_page_text`, `find`) may still be
    retried; a click may not — the DOM may have taken the click without painting, and "landed"
@@ -1049,7 +1050,7 @@ hidden pane; a hidden pane is never a stall and never gets this section):
    real Chrome fixes nothing here.
 6. Queue what the stall blocked, for a session whose probe finds the pane usable again, per §5.1's
    own state gate. **A pass:**
-   <!-- pass-branch:begin -->`~/.claude/jobsearch/run deferred.py --add-linkedin-pass`<!-- pass-branch:end -->
+   <!-- pass-branch:begin -->`linkedin_sweep.py record` queues the owed pass<!-- pass-branch:end -->
    (the same script-built item as above; no row if one is already pending). **Not a pass:** the
    free-text form under "When you conclude the browser is unusable" above.
 7. Release the pane lock and end the journal run as usual (§"What you hand back") — a stalled
@@ -1081,12 +1082,12 @@ before `get_page_text`, `read_page`, `find` or any click:
      reason to move to the extension: the page loaded, the check could not read it.
    - **`STOP LINKEDIN UNREAD pages=3 reason=<word>. ...` (exit 3): the third unreadable LinkedIn page in a row in this run.** Not a warning, and the scheduled search stays on, but this run opens
      no other LinkedIn page: close the tab, file the SWEEP block for the lists you had already read (every surface you did not reach is `NOT-ATTEMPTED`), release the lock, end the journal run as
-     usual and hand back with the STOP line as printed for your first line. Queue no `--add-linkedin-pass`, file no `--gap` and do not move to the Chrome extension.
+     usual and hand back with the STOP line as printed for your first line. Queue no owed pass, file no `--gap` and do not move to the Chrome extension.
    - **`STOP LINKEDIN WARNING kind=<sign-in|challenge|unusual-activity|usage-limit|restricted>. ...` (exit 3): STOP.** (A judge older than 0.95.4 could also say `kind=unclear reason=<word>`: obey it the same way.) Take nothing from the page (no `VIEW`, no row, no
      name, no date), and do not retry it, reopen it, wait on it, sign in, answer it or click on it. Clear the size and close your tab. **Open no other LinkedIn page in this run.** The script has
      written the warning (the scheduled LinkedIn search is now off until the owner turns it on) and ended the run's LinkedIn work. File the SWEEP block for the lists you had already read;
      **every surface you did not reach is `NOT-ATTEMPTED`**, never `UNREACHABLE` and never a "no change". Release the lock and end the journal run as usual (the last two calls), and hand back with the STOP
-     line as printed for your first line. **This is not "the browser is unusable":** do not queue `deferred.py --add-linkedin-pass`, file no `--gap` for it and do not move to the Chrome extension.
+     line as printed for your first line. **This is not "the browser is unusable":** queue no owed pass, file no `--gap` for it and do not move to the Chrome extension.
      A page judged after a warning prints the same STOP whatever it shows, so do not call the script again to see.
 4. **The feed check and a one-off's profile page are judged too.** The feed is judged before its name is read; a STOP there ends the pass, and only an ORDINARY feed without the candidate's
    name falls to the extension. The profile page of a one-off degree check (`/in/...`) is judged as a reply page like every other.
@@ -1104,14 +1105,17 @@ asks for (§"REPLY CHECKS: DEGREE, NOT JUST THREADS"). For each `SURFACE` line, 
 the top until a row is dated at or before its `back-to`, the list ends, or you cannot go further,
 then report what you reached. A `THREAD` line is the one place a person's own thread is opened
 directly. **A WORKLIST with no `WATCH` line is still a pass:** read each list's first view and
-report it. The coverage vocabulary (`journal.LINKEDIN_SWEEP_SURFACES`) is the four LIST surfaces
+report it. The coverage vocabulary (`journal.LINKEDIN_SWEEP_SURFACES`) is the three LIST surfaces
 the sweep reads — **`invitations`** (sent invitations: **replies attached to invitations**, and
-which are still pending); **`requests`** (message requests — a separate surface from the inbox);
-**`inbox`** (BOTH Focused and Other tabs); **`connections`** (the Connections list, newest first:
+which are still pending); **`inbox`** (BOTH Focused and Other tabs, and any message request the
+messaging page shows); **`connections`** (the Connections list, newest first:
 where an acceptance is read) — plus **`notifications`** (the bell) and **`degree`** (a one-off's
-profile visit, never part of a routine pass).
+profile visit, never part of a routine pass). **`requests` is not a list surface (dev 1147):**
+LinkedIn's messaging page has no separate requests list, so the worklist names none and you report
+no `SURFACE requests` line and file no gap for it. A reply you see in a message request is still a
+reply: report it `SEEN … on=requests state=reply`.
 ⭐ **A 3rd-degree recipient can REPLY TO AN INVITATION WITHOUT ACCEPTING IT** — that response
-appears on `invitations`/`requests` and NEVER in the inbox, which is exactly how a 3rd-degree
+appears on `invitations` or as a message request and NEVER in the inbox thread list, which is exactly how a 3rd-degree
 hiring-line response (<an employer>) went unseen on 2026-08-04 while the sweep read "no new
 replies." **A mailbox may receive some LinkedIn mail (seen in one: invitations, message notices, InMail replies, job alerts,
 application-viewed notices) and never all of it, because it depends on each member's LinkedIn email settings and on which address
@@ -1119,20 +1123,19 @@ LinkedIn has. Mail is one partial source beside this browser pass: a notice is p
 nothing.** Silence is concluded by `linkedin_sweep.py record` alone, never by an empty mailbox. (Per the candidate, 2026-08-04: "if our
 process has me sending messages & connection requests, it should be checking linkedin messages.")
 
-**⭐ PER-SURFACE COVERAGE IS PART OF THE REPORT — name each token (the four list surfaces and
+**⭐ PER-SURFACE COVERAGE IS PART OF THE REPORT — name each token (the three list surfaces and
 `notifications`) as REACHED, UNREACHABLE, or NOT-ATTEMPTED, every pass (public #15),** as
-`SURFACE` lines of the SWEEP block below. `requests` was unreachable in three
+`SURFACE` lines of the SWEEP block below. A surface once stayed unreachable in three
 consecutive runs while the others stayed reachable in the same runs — so "the reply check ran"
-is NOT evidence that `requests` was covered, and inbound messages landing there are invisible
-while the gap stands. **Treat any token with a history of failing as a declared blind spot, not
+is NOT evidence that every list was covered. **Treat any token with a history of failing as a declared blind spot, not
 a covered surface:** still attempt it every pass (the failure may be UI drift and a later run
 may get through), and when any token is unreachable while the browser otherwise works — or a
 confirmed render-stall (§"A CONFIRMED RENDER STALL" above) kept you from reaching it — record it
 exactly like a browser outage, scoped to the surface:
 
 ```bash
-~/.claude/jobsearch/run journal.py --run <id> --gap linkedin:requests --reason surface-unreachable \
-  --closes-when "a run reads the requests surface and reports what it found"
+~/.claude/jobsearch/run journal.py --run <id> --gap linkedin:connections --reason surface-unreachable \
+  --closes-when "a run reads the connections surface and reports what it found"
 ```
 
 (`--reason render-stalled` instead of `surface-unreachable` when a confirmed stall, not UI
@@ -1155,8 +1158,14 @@ date, or listed in full): a list that showed 10 of 25 proves nothing about the o
 `record` refuses to say it did (`!! INCOMPLETE COVERAGE`, a `partial-results` gap, exit 3). Report
 what each list SHOWED, honestly: `shown=` what you could see, `total=` what the page says it
 holds (`?` when it does not say), `oldest=` the date of the last row you read (`?` when rows carry
-no date). When `requests` is unreachable this pass, still file the `--gap linkedin:requests`
-record above, and still report the SURFACE line as UNREACHABLE.
+no date). When a list is unreachable this pass, still file the `--gap linkedin:<token>`
+record above, and still report the SURFACE line as UNREACHABLE. **Sent invitations shows a
+window** (dev 1147): report its `oldest=` as the date of the oldest row you could see, and its order
+as the rows' own dates show it (review 3 item 5): `order=newest-first` when every row you read is
+dated no later than the row above it, `order=mixed` when one is not, and no `order=` when the rows
+carry no dates. Never assume the order. On a newest-first list, a contact invited before `oldest=`
+is BEYOND THE LIST to `record`, a known limit it prints, never a gap; on any other, that contact's
+invitations slot is a gap. Page further back only when the page offers it.
 
 **2. INBOX SCAN** — new recruiter InMail/messages not in the tracker.
 
@@ -1206,7 +1215,8 @@ record above, and still report the SURFACE line as UNREACHABLE.
 
 **4. CONTACT PATH** — for a company, find a Talent/Recruiting/People person via people search.
 **Every page of the lookup is judged with `--kind people` (jobsearch 0.96.1, dev 1128):** the feed you start from, the people-search results (`/search/results/people/`), the company page
-and its People tab (`/company/`), and each profile (`/in/`). Before you read each one, run the fenced reply script (`<!-- page-warning-reply:begin -->`, the same script: the people kind has no
+and its People tab (`/company/`), and each profile (`/in/`), **and a posting's page when the lookup starts from its "Meet the hiring team" block (`/jobs/view/`; jobsearch 0.97.0, dev 1134): that
+page is a lookup page too, so it too is judged `--kind people`, never `--kind posting`**. Before you read each one, run the fenced reply script (`<!-- page-warning-reply:begin -->`, the same script: the people kind has no
 script of its own) and hand its whole result to `~/.claude/jobsearch/run linkedin_sweep.py page-warning --run <id> --kind people --result '<that result>'`. Obey its first words exactly as
 §"THE REPLY PAGE IS JUDGED BEFORE YOU TAKE ANYTHING FROM IT" says (a `STOP LINKEDIN WARNING` is a real account signal: stop). A line that begins `page-warning:` (exit 2) is a wrong call, not a
 warning and not an unread page: nothing was recorded, so do what it says (a page of another kind names the `--kind` to use) and judge the page once more. Never use `--kind reply` or
@@ -1306,8 +1316,8 @@ One task beside the daily pass: read the candidate's own **headline and skills l
 the profile says now. **It edits nothing.** The engine never edits a LinkedIn profile: click nothing in the profile
 editor (no pencil, no "Add section", no Save) and type into no field. Navigate and read; nothing else.
 
-**Its gate is the brief and the browser, not the unattended posture.** Do not run `posture.py --may linkedin` for it:
-that refuses on any posture whose `unattended` list lacks `linkedin`, the shipped `minimal` among them. The read uses
+**Its gate is the brief and the browser, not the message cadence.** Do not run `cadence.py --may linkedin` for it:
+that answers whether the LinkedIn jobs board is due by its schedule, which a person's own request is not. The read uses
 no quota slot and writes no pass row (no SWEEP block, no `linkedin_sweep.py record`).
 
 | case | line, and what follows |
@@ -1368,11 +1378,10 @@ knowing which of these applies, and a reader cannot tell from the findings alone
 Then, per capability you ran: what you found, or an explicit "nothing new". ⚠️ **A capability you
 did NOT run is named as not run** — a silent omission and a genuine zero are indistinguishable,
 and this agent covers the only surface where LinkedIn replies exist. **For the REPLY CHECK, that
-resolution goes down to the surface: name each token — `invitations`, `requests`, `inbox`
+resolution goes down to the surface: name each token — `invitations`, `inbox`
 (Focused+Other), `connections`, `notifications` — individually as REACHED, UNREACHABLE, or
-NOT-ATTEMPTED** (a one-off adds `degree` through its `VIEW` line). `requests` is a known repeat
-offender (public #15), and an unreached `requests` folded into "reply check: done" is the exact
-defect that issue records.
+NOT-ATTEMPTED** (a one-off adds `degree` through its `VIEW` line). An unreached list folded into
+"reply check: done" is the exact defect public #15 records.
 
 **⭐ THE SWEEP BLOCK — your reply-check result is a block a script parses, not prose (dev #484 /
 public #109, dev #488 / public #105).** Write it, byte for byte in this grammar, into your hand-back
@@ -1397,7 +1406,7 @@ THREAD contact:<id> url=<messaging thread url>
 
 --- SWEEP v1 run=<run-id> ---                         (what you hand back, in your hand-back file)
 PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden> [fallback=<extension|none> ext=<code|->]
-SURFACE <token> REACHED shown=<n> total=<m|?> oldest=<YYYY-MM-DD|?>
+SURFACE <token> REACHED shown=<n> total=<m|?> oldest=<YYYY-MM-DD|?> [order=<newest-first|mixed>]
 SURFACE <token> UNREACHABLE reason=<journal.REASONS code>
 SURFACE <token> NOT-ATTEMPTED
 SEEN contact:<id> on=<token> state=<accepted|reply|pending> date=<YYYY-MM-DD|?>
@@ -1431,7 +1440,9 @@ line, so this hand-back line is the human-readable copy, never the record.
 `back-to=none` means no one is watched: read each list's first view and report it. `positive-only`
 (sent invitations) means presence is pending and absence proves nothing. `state=accepted` is read
 only on `connections`, `state=reply` only on `inbox`, `requests` or `invitations` and always with its
-date, `state=pending` only on `invitations`. `match=` appears only in a one-off. A line that
+date, `state=pending` only on `invitations`. `match=` appears only in a one-off. **Your `PANE` line is information (dev 1147):** a
+subagent reads a shown pane as hidden, so the dispatching session records the pane as its own `tabs_context` reads it
+(`record --pane-state`); still write the line exactly as you read it. A line that
 fits none of these forms is dropped, filed as a gap, and withholds the "no change" conclusion from
 the people it could have named, so write nothing else inside the block. The `JOBSEARCH`
 line is what you are given for capability 3 (never write one); a one-off worklist has none.

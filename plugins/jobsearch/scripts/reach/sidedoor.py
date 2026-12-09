@@ -21,7 +21,8 @@ WHAT THIS MODULE ANSWERS, each from stored rows and a date, never from prose:
                                         adopted side-door play that has not finished, else None
 
 `state` walks the play's three steps in the order `plays.next_step` does and reads the same facts (`done:ask-side` is a sent touch
-naming the step, or one with no step to a side contact; `replied:ask-side` is such a touch with `responded_on` by the date), so the
+naming the step, or one with no step to a side contact; a reply is such a touch with `responded_on` by the date; 0.97.0: `named-note` is gated on
+`done:ask-side` and a named person, so a reply is only the wording of a wait; the follow-up steps `chase-side` and `chase-named` are `plays.py`'s alone), so the
 step it names is the step `plays.py` would run (`tests/reach/test_sidedoor.py` holds the two to each other on the play itself). Where
 `plays.py` has nothing runnable, `state` says what it is waiting on (`replied:ask-side`, `referrer-named`), so a pending note is never
 hidden by a path that opened another way.
@@ -133,11 +134,11 @@ def state(opp, touches, involvements, people, as_of):
     if any(_sent_by(t, day) and (t.get("play_step") == NOTE_STEP or (t.get("play_step") in NO_STEP
                                                                       and touch_class(t, ctx) == NOTE_TO)) for t in touches or ()):
         return None
+    found = named(people, opp.get("company_id"), asked_ids(touches, side, day), day)       # 0.97.0: `named-note` is gated on `done:ask-side`, so a named person is enough
+    if found:
+        return dict(base, step=NOTE_STEP, named=[y for y, _x in found], referrer=found[0][1])
     replied = [t for t in asks if date_or_none(t.get("responded_on")) is not None and date_or_none(t["responded_on"]) <= day]
     if not replied:
         return dict(base, step=NOTE_STEP, waiting_on="replied:%s" % ASK_STEP)
-    found = named(people, opp.get("company_id"), asked_ids(touches, side, day), day)
-    if not found:
-        return dict(base, step=NOTE_STEP, waiting_on="referrer-named", referrer=replied[0].get("person_id"),
-                    replied_on=str(replied[0].get("responded_on"))[:10])
-    return dict(base, step=NOTE_STEP, named=[y for y, _x in found], referrer=found[0][1])
+    return dict(base, step=NOTE_STEP, waiting_on="referrer-named", referrer=replied[0].get("person_id"),
+                replied_on=str(replied[0].get("responded_on"))[:10])

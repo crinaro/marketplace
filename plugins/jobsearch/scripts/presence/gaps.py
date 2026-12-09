@@ -9,20 +9,15 @@ gaps are the draftable ones that are `open`, plus `refused` ones under `--attend
 why (§R3-4: only an attended row clears `refused`). The order is the key table's (`KIND_ORDER`), then by key; the
 dispatch carries the first `MAX_GAPS`.
 
-**The posture** arrives as `(name, posture, err)` from `presence/posture_cfg.read(root)`, never from `posture.may()`,
-which cannot tell "not granted" from "unreadable". "Grants" means `drafting` is in the posture's `unattended` list.
+**No setting holds a dispatch** (0.97.0 retired the postures that could): drafting is on in every setting.
 
-| dispatchable | posture | attended | last line |
-|---|---|---|---|
-| none, every input checked | any | any | `DISPATCH: no (no open draftable gap)` |
-| none, an input unchecked | any | any | `DISPATCH: no (NOT CHECKED: <inputs>)` |
-| one or more | grants | any | `DISPATCH: yes <key> ...` |
-| one or more | does not grant | no | `DISPATCH: held (posture <name> does not grant drafting unattended; <n> open)` |
-| one or more | unreadable | no | `DISPATCH: held (NOT CHECKED: posture unreadable: <err>)` |
-| one or more | does not grant, or unreadable | yes | `DISPATCH: yes <key> ...` |
+| dispatchable | last line |
+|---|---|
+| none, every input checked | `DISPATCH: no (no open draftable gap)` |
+| none, an input unchecked | `DISPATCH: no (NOT CHECKED: <inputs>)` |
+| one or more | `DISPATCH: yes <key> ...` |
 
-Pure: every function takes what the caller read. Nothing here reads a file or writes; a held dispatch is printed,
-never queued."""
+Pure: every function takes what the caller read. Nothing here reads a file or writes."""
 
 from presence import changes, report_text
 from presence.union_text import is_public, sha8
@@ -85,7 +80,7 @@ def gap_line(g):
     return line if g["draftable"] else "%s (not draftable: %s)" % (line, g["why_not"])
 
 
-def dispatch(judged, unchecked_names, posture_read, attended):
+def dispatch(judged, unchecked_names):
     """`(the DISPATCH: line, the keys it carries)`."""
     disp = [g["key"] for g in judged if g["dispatchable"]]
     if not disp:
@@ -93,27 +88,17 @@ def dispatch(judged, unchecked_names, posture_read, attended):
             return "DISPATCH: no (NOT CHECKED: %s)" % ", ".join(unchecked_names), []
         return "DISPATCH: no (no open draftable gap)", []
     keys = disp[:MAX_GAPS]
-    yes = "DISPATCH: yes " + " ".join(keys)
-    if attended:
-        return yes, keys
-    name, posture, err = posture_read
-    unattended = posture.get("unattended") if isinstance(posture, dict) else None
-    if err or not isinstance(unattended, list):
-        why = err or "posture %r has no unattended list" % (name,)
-        return "DISPATCH: held (NOT CHECKED: posture unreadable: %s)" % why, []
-    if "drafting" in unattended:
-        return yes, keys
-    return "DISPATCH: held (posture %s does not grant drafting unattended; %d open)" % (name, len(disp)), []
+    return "DISPATCH: yes " + " ".join(keys), keys
 
 
-def block(judged, counts, unchecked, questions, posture_read, attended):
+def block(judged, counts, unchecked, questions, attended):
     """`--gaps`: the `scanned:` line, one `GAP` line per gap, the question lines, a `LISTED: refused` line per refused
     key (§R3-4), then exactly one `DISPATCH:` line. Returns `(lines, the keys the line carries)`."""
     lines = [report_text.scanned_line(counts, unchecked)]
     lines.extend(gap_line(g) for g in judged)
     lines.extend(report_text.question_line(q, attended) for q in questions)
     lines.extend(report_text.refused_line(g["key"]) for g in judged if g["state"] == "refused")
-    line, keys = dispatch(judged, report_text.unchecked_names(unchecked), posture_read, attended)
+    line, keys = dispatch(judged, report_text.unchecked_names(unchecked))
     return lines + [line], keys
 
 

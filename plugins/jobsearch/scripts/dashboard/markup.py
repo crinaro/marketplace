@@ -1,6 +1,6 @@
 """Markup helpers every renderer shares (dashboard-redesign A, moved from generate_dashboard.py): escaping,
 `plain()` (the page carries no command), the `data-theirs` wrappers and their closed `THEIRS_SITES`, inline
-markdown, and the primary-row and reference attributes (`rec_id`, `links_for`)."""
+markdown, and the primary-row attributes (`rec_id`, `key_attr`)."""
 import hashlib
 import html
 import re
@@ -93,27 +93,17 @@ def md_inline(s: str) -> str:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# ⭐ ONE PRIMARY ROW PER RECORD, AND A LINK TO IT (dev #496 / public #48, dev #540 / public
-# #132, design-one-dashboard-surface.md r3 §2). A record has ONE primary row, in its kind's one
-# list: it carries `data-rec="<kind>:<id>"` and `id="rec-<h>"`. Anywhere else the record is
-# mentioned, the mention is a REFERENCE row: `data-ref="<kind>:<id>"` plus an `<a href=
-# "#rec-<h>">` to the primary. `check_dashboard_coverage.py` refuses a second `data-rec` for
-# one key (EXACTLY ONCE), a `data-ref` whose primary is not on the page (LINKED) and any
-# `href="#x"` with no `id="x"` (ANCHOR). `<h>` is the first 12 hex digits of sha1(key): a draft
-# title has spaces and is not unique, so it cannot be the id (design D5), and the same key
-# (see `your_move.entry_keys`) is the ledger's, `data-rec`'s, the id's and every `data-ref`'s.
+# ⭐ ONE PRIMARY ROW PER RECORD (dev #496 / public #48, dev #540 / public #132, design-one-dashboard-surface.md r3 §2). A record has ONE
+# primary row, in its kind's one list: it carries `data-rec="<kind>:<id>"` and `id="rec-<h>"`. `check_dashboard_coverage.py` refuses a
+# second `data-rec` for one key (EXACTLY ONCE) and any `href="#x"` with no `id="x"` (ANCHOR). `<h>` is the first 12 hex digits of
+# sha1(key): a draft title has spaces and is not unique, so it cannot be the id (design D5), and the same key (see
+# `your_move.entry_keys`) is the ledger's, `data-rec`'s and the id's. Since jobsearch 0.97.0 (dev 1139) the page has no reference row
+# (`data-ref` and its link to a primary went with the Network list and Today), so a record is mentioned once, as its one row.
 # ─────────────────────────────────────────────────────────────────────────────
 
 def rec_id(key: str) -> str:
     """The HTML id of the primary row for `key` (`opp:x`, `draft:Title#2`, ...)."""
     return "rec-" + hashlib.sha1(str(key).encode("utf-8")).hexdigest()[:12]
-
-
-def links_for(key: str) -> str:
-    """ADR-024's LINKED side, named in r2 §4 and built here: the in-page href of a record's
-    primary row. The row's `:target` reveal rule (`.flist [data-rec]:target`) makes the link
-    land even when the row's own filter would hide it."""
-    return "#" + rec_id(key)
 
 
 def key_attr(key: str) -> str:
@@ -127,11 +117,3 @@ def _rec_attrs(key: str) -> str:
     """` id="rec-…" data-rec="…"` - the primary row's attributes, id FIRST so the checker's
     `data-rec="…" data-full="1"` pairing is untouched."""
     return ' id="%s" data-rec="%s"' % (rec_id(key), key_attr(key))
-
-
-def _ref_attrs(key: str) -> str:
-    return ' data-ref="%s"' % key_attr(key)
-
-
-def _ref_link(key: str, text: str = "the full row ↓") -> str:
-    return '<a class="ref" href="%s">%s</a>' % (links_for(key), esc(text))

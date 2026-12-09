@@ -18,7 +18,19 @@ EVENTS = ("fired", "start", "note", "gap", "gap-closed", "end", "dispose", "swep
          # jobsearch 0.94.0 (dev 1065, design-role-first.md 8.1, 19.6): the LinkedIn job search's own events. All three are pinned
          # (an engine older than 0.94.0 stops at the pin before it reads an event it does not know).
          "linkedin-search-skip", "linkedin-warning", "linkedin-search-on",
-         "linkedin-search-page")      # the per-page gate's count of what a search opened and took (dev 1065, review 2026-11-25)
+         "linkedin-search-page",      # the per-page gate's count of what a search opened and took (dev 1065, review 2026-11-25)
+         # jobsearch 0.97.0 (design 3.4, 4.2; dev 1133, 1143 decision 4): the month's one recruiter-batch row, pinned at 0.97.0. Its one writer is
+         # `recruiter_batch.py` through `recording/recruiter_event.record`; its one shape is `journaling/row_shapes._check_recruiter_batch_row`.
+         "recruiter-batch",
+         # jobsearch 0.97.0 (design 15.10.5 S5; dev 1143): which approach a pursued role was put on, and by whom (the engine, or the person's word in chat). Pinned at
+         # 0.97.0. Its one writer is `recording/play_choice_write.py`; its one shape is `journaling/row_shapes._check_play_chosen_row`.
+         "play-chosen",
+         # jobsearch 0.97.0 (design 15.7; dev 1143): when a pursued role's next message was drafted (or a state with nothing to draft was told). Pinned at 0.97.0.
+         # Its one writer is `recording/play_draft_event.py`; its one shape is `journaling/row_shapes._check_play_draft_row`.
+         "play-draft",
+         # jobsearch 0.97.0 (owner ruling 2026-12-08; dev #1143): a LinkedIn connection acceptance the reply sweep saw, an answer that stops the alternative path. Pinned at 0.97.0.
+         # Its one writer is `journaling/linkedin_passes.record_accepted`; its one shape is `journaling/row_shapes.check_linkedin_accepted_row`.
+         "linkedin-accepted")
 
 # dev #751 (sourcing-feeds; design §3.6 as amended by review B1/B3/B6) -- the company feed poller's
 # failure vocabulary, CLOSED and validated by `record_feeds`: a code, not a sentence, each mapped to
@@ -103,7 +115,7 @@ ROLES_GAP_SCOPE = "jobsearch:roles:%s"
 #
 # dev #812 / public #169 (design-sweep-partial-failure.md §4) -- a FOURTH phase, `recorded`: written by
 # `linkedin_sweep.py record` after it has judged a SWEEP hand-back, carrying a `verdict`. It is how the
-# quota (`linkedin_passes_reached`) and the run summary learn whether a `returned` pass was actually
+# run summary learns whether a `returned` pass was actually
 # recorded. A row older than 0.82.0 never has one, and every reader treats "no `recorded` row" as the
 # conservative case (the pass counts).
 #
@@ -123,9 +135,8 @@ OWNED_RULES = ("link", "channel-id", "host-label")
 RECORD_VERDICTS = ("clean", "incomplete", "line-faults", "refused", "pass-failed", "pane-held")
 
 # dev #812 / public #169 -- owner ruling (2026-11-05), verbatim: "One free refusal a day." A `returned`
-# pass whose run's latest `recorded` row says `refused` is not counted against `linkedin_runs_per_day`,
-# for at most this many such passes a day (oldest first); any later one counts. The worst case is
-# `linkedin_runs_per_day + 1` passes per day per synced journal.
+# pass whose run's latest `recorded` row says `refused` is excused (`linkedin_excused_rows`, read by
+# the run summary), for at most this many such passes a day (oldest first); any later one is not.
 LINKEDIN_FREE_REFUSALS_PER_DAY = 1
 
 # Where a `recorded` row's `kept` value points: the kept raw hand-back (`handback.HANDBACK_DIR`),

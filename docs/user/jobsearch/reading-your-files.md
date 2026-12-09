@@ -26,7 +26,7 @@ you before you notice.
 
 | file | what it is | format |
 |---|---|---|
-| `views/dashboard_artifact.html` | **the one published page.** Since 0.71.0 it is cut to what is waiting on a decision from you. Since 0.89.0 it opens with *Today*, the few things that need you now, and every list shows a few rows open, the next ones folded, and the rest counted — see *The page since 0.89.0*, below. Everything else it used to carry has a new home — see *What is on the page since 0.71.0*, below. **A record is shown in full in exactly one place; anywhere else it is a one-line reference that links to that place** | HTML |
+| `views/dashboard_artifact.html` | **the one published page.** Since 0.97.0 it holds two lists and nothing else of substance: *Opportunities to review* (roles waiting for you to pursue or pass) and *Messages to send* (messages the plugin has drafted for you), with one line saying how many applications are out. Everything else it used to carry is in `/jobsearch:status` or in the coordinator session; see *The page since 0.97.0*, below. **A record is shown in full in exactly one place; anywhere else it is a one-line reference that links to that place** | HTML |
 | `views/dashboard_artifact_url.txt` | the URL of the published dashboard Artifact above — a link, not a page | plain text |
 | `views/presence_set_url.txt` | **retired in 0.71.0.** If you have one it is a leftover: the upgrade queues a "this page is retired" note at that address and then removes the file once the note is confirmed published. Nothing to read there | plain text |
 | `presence/rules.md` | **authored by you, not generated** — the settled decisions shown on the *Rules* tab of the resume and LinkedIn reviews. Created once, seeded with three starting rules, the first time you open a session after upgrading to 0.39.0. Unchanged by 0.71.0 | markdown |
@@ -50,143 +50,42 @@ the whole page republishes together every run so no section's URL can go stale w
 stays current. The root `dashboard.html` that the split left behind as a pointer is not part of
 this any more — it is retired; see *Two things that moved out of the profile root*, below.
 
-### What is on the page since 0.71.0
+### The page since 0.97.0: two lists
 
-The dashboard is now a **review-now page**: it holds only what is waiting on a decision from you,
-in three lists, each reached from the summary at the top and from a bar pinned to the top of the
-page:
+The page is cut to the two things you act on, and each one is always there, with one sentence when it is empty so an empty list never looks like a missing one. A bar pinned
+to the top has two entries, one for each list. Under the title the page says when it was made, may carry one alert line when the search itself needs attention (it links to
+the *Pipeline state* block, collapsed at the bottom of the page), and says `N applications out - see /jobsearch:status`. Nothing else sits above the lists.
 
-- **Drafts to review** — staged messages, shown in full, plus touches that are due and **people
-  who are due** (their own section is gone; they are listed here).
-- **Opportunities to pursue** — roles where a pursue-or-pass decision is owed. A role the run has not
-  finished is not here; it is counted as waiting or as a process failure (see *One lifecycle per role*).
-- **Applications to finish** — roles you are pursuing that nothing has been sent for yet, **with
-  their cover letters**, which are now shown here and nowhere else.
+**Opportunities to review.** Roles waiting for you to pursue or pass, at most ten, with the rest counted in one line ("+ N more that are not on this page"). Each row is one of:
 
-Everything else that used to be on the page moved. Nothing was deleted from your files; only the
-place you read it changed.
+- **Pursue or pass**: a role the plugin has read, screened and researched.
+- **Open it yourself, then pursue or pass**: a role that needs your own read of the posting.
+- **Reconsider**: a role removed or decided on a pay rule that today's rule would not repeat. It only flags; each entry says in plain words what to tell Claude to reopen it.
+- **Criteria not checked**: a role whose title, pay or place the plugin could not compare with your criteria (for example you have no target titles set). It is never passed
+  for that reason; it is shown so that you decide.
+- **Possibly a role you already have**: a role that looks like one you already decided on (shortened, reworded, copied by an aggregator, or re-posted), with one question under
+  it: is it the same role, or a different one? Nothing is merged until you say so.
 
-| it used to be on the page as | now |
-|---|---|
-| in-flight roles (applied, in process, parked) and each one's knowledge file path | the status pane, *In flight*; as text, `/jobsearch:status` |
-| conversations and commitments, this week and what is owed | the status pane, *This week* and *Preps owed* |
-| a call prep's body | the file itself, `views/conversations.md` names it; the page no longer shows a prep body |
-| open asks, and the "configure" and "pipeline" asks | the status pane, *Needs you* (soonest act-by date first) and *Open asks* |
-| channels | the status pane, *Channel reviews (cadence)* (every channel is listed, the ones due for review first; "due" here means by each channel's own review cadence, not that a sweep will pick it up today) |
-| the knowledge index | the status pane, *Knowledge index* |
-| stale resume or LinkedIn text | the *Open items* tab of the two review panes. The status band does not count them |
-| the second page (your resume layer and public-profile layer) | `/jobsearch:review-resume` and `/jobsearch:review-linkedin` |
-| the router with a count per phase | removed. Under the jump bar the page goes straight to *Drafts*; the status band carries how many items need you, the inbox, the lock and the last run |
+A role that does not meet your criteria is not here: it is passed, with the clause it failed, and counted in `/jobsearch:status`.
 
-**The status pane** is a mod panel inside Claude Code: a one-line band under the prompt and a pane
-you open with `/jobsearch:status`. It needs a terminal or the Desktop app on your own machine
-(see the README's *Where this runs*). Anywhere a pane cannot be drawn, or with mods turned off,
-`/jobsearch:status` prints the same content as plain text, from the same script. The pane draws
-nothing in a directory that is not a job-search profile.
+**Messages to send.** What the plugin has drafted for you to send, at most twelve rows and then a counted line. Nothing is ever sent for you. Each row is one of:
 
-The pane's sections, in order: *Needs you*, **Roles to reconsider**, *Inbox*, *Write lock*, *Runs*
-and whether they did anything, and then (in the full view) the dashboard, gate health and *Elsewhere*.
-*Roles to reconsider* lists roles whose stored pay removal today's rule would not repeat, each with
-its old verdict, its new verdict, why, and the command that reopens it; it reads "none" when there
-are none, and the band shows "N to reconsider" only when there are some. It only reads: nothing is
-reopened for you (see *The pay re-screen* in [Your data](your-data.md)).
+- **A reply** to someone who wrote to you, with the draft in a closed fold; or, if no draft could be made, the person and the one command that makes it (`/jobsearch:reply`).
+- **A new contact**, after the replies: someone you have not written to who wrote to you about a job (a recruiter, say). It shows who wrote, the subject and the date, and two commands:
+  `/jobsearch:reply message:<message id>` adds them as a contact and drafts a reply for you to send, and `/jobsearch:reply message:<message id> --ignore` closes the question and keeps the message on file. Nothing is drafted until you choose.
+- **The next message of a role you are pursuing**, staged because something happened on that role (it shows who it is to, which role, and one line saying why it is next).
+  A draft whose step is no longer next, because the plan moved on, is not shown.
+- **This month's recruiter check-ins**, under one heading with the names, up to eight, then a count.
+- **A cover letter or a form answer** for a role you chose to pursue. A letter marked sent, submitted, applied or moot is over and is not listed.
 
-**On a phone.** The dashboard Artifact still opens there, with its three lists. The status pane
-and the review panes are not drawn on a phone. Whether `/jobsearch:status` typed from a phone
-works over Remote Control has not been tested, so do not rely on it. One loss is real: a call
-prep's text is no longer on the page, so before a call you need a chat turn (ask for the prep by
-date or company) or the file itself.
+Every button on the page copies text to paste into your jobsearch session; nothing is recorded by the click.
 
-### The page since 0.92.0: why each row is there, and what is left out
+**Where the rest went.** Today, the old Drafts, Network, Targets, Held roles, Applications and Your read lists, and upcoming calls with their prep, are no longer sections. A
+person who wrote to you and is owed a reply is in *Messages to send*. Your applications, your companies, your plans and your upcoming calls are in `/jobsearch:status` and
+the coordinator session, which lists the calls that are coming and which still need prep. The weekly review has the network's numbers, and `views/network_strategy.md`
+(generated; edit your records, never that page) has the targets and the people at them.
 
-0.92.0 keeps the 0.89.0 layout (below) and changes what the lists hold and how they explain themselves.
-
-**Buttons copy text, and say so.** Every button now reads *Copy <what> for N* (for example *Copy Work through for 5*, *Copy
-Yes for 10*), or *for the ticked ones* once you tick rows. After a click it reads "Copied. Paste it into your jobsearch session
-in Claude Code." One note, placed once after *Today*, says the rest: nothing is recorded until you paste the text into your
-jobsearch session in Claude Code, on your computer or its Remote Control session; a plain claude.ai chat cannot record it. A
-click on the page itself records nothing.
-
-**Network: who is listed, and why.** Each row under *They wrote back* and *Awaiting a reply* now says when they wrote (and how
-many days ago), the role it is about and whether that role is still live (or "about no role"), what a reply serves (your
-application, a role you are pursuing, a way in at a target company, or the relationship), and the next step.
-
-- **A reply owed ages out.** Someone who wrote back more than `network.reply_owed_days` days ago (60 unless you change it),
-  with no reply drafted, is no longer listed. Exactly 60 days old is still listed.
-- **An ended role drops out.** A thread about a role that has ended is not listed.
-- **Not listed is named, not hidden.** After *Awaiting a reply*, one closed fold, *Not listed*, counts and names everyone left
-  out and why: who wrote back more than N days ago, whose role has ended, and whom you stopped following. These are plain lines,
-  with no tick box.
-- **A possible duplicate is one row, never merged.** When two records look like the same person (same email, or the same name,
-  with or without the same employer), the page shows one row with a line "possible duplicate of {name} (same email, different
-  name; ...)". Nothing is merged for you. To settle it, merge the records (`record.py merge-person`) or record that they are
-  different people (`not_same_as`); either removes the flag.
-- **Stopping and resuming.** To stop following up with someone, say so to the coordinator: it runs `record.py stop-following`
-  (dry run first), and they leave both groups until they write again or you write to them. If they come back, their row says
-  "back on this list: they wrote on {date}, after you stopped following on {date}". `--undo` resumes. See *Stopping follow-up
-  with a person* in [Your data](your-data.md).
-- Someone with a draft staged, or a message queued in the outbox, is not listed here: their draft is on the page instead.
-
-**Targets.** Each company row lists up to three of its open role titles, the ones that match your target titles first, then
-"+K more", and how many match. A company whose every sighting came through a recruiter channel, with no role on its own
-postings, is left out as a staffing firm and never raised; it carries a tick box under **These are employers**, so a wrong
-call costs one tick. The heading says "Companies the engine can identify as aggregators or staffing firms are not listed."
-only when that check ran on every listed company; when a sighting's channel is unknown it says how many could not be checked
-instead.
-
-**Held roles** (called *Roles waiting on a company decision* until 0.93.0) is a section after Targets. Since 0.94.0 a role is held for its title, its pay, its place or its company, and the section says which. It lists, role first, each held role whose title matches your target titles, with the first question it failed (*pay below your floor*, *place outside your criteria*, *criteria not checked*) or, for a role at a company you have not decided about or are watching, why that company holds it: title, company, when it was first seen and the reason. A role at a company you passed on is only counted. The first row of each company has a tick box for that company under *Copy the "Target these companies" request for N*. Above the rows, one line gives the held count, split by company answer (not yet decided, watching, passed on, or pursued with a role that does not meet your criteria) and then by the first question failed (*off title*, *pay*, *place*, *company passed*, *criteria not checked*), and its change since a week ago ("+9 since {date}", "no change since {date}"). Until there is a count from a week ago it says "counting since {date}" (the first week after the upgrade), or "no count from a week ago yet". With no target titles configured nothing is listed and the line says why. A closed fold states the three caps between a find and a decision, in order. Companies holding a matching held role are also put to you first. A role that meets your criteria is **not** on this list: it is read and comes to you to decide (see [How it works](how-it-works.md#a-role-that-meets-your-criteria-is-shown-whatever-its-company-since-0940)).
-
-### The page since 0.89.0: Today first, three levels, tick boxes
-
-**A LinkedIn warning, since 0.94.0.** While the scheduled LinkedIn search is off because LinkedIn showed a warning, one line at the top of Today says so: *LINKEDIN WARNING {date} ({kind}[, reason={word}]): scheduled LinkedIn search is OFF.* followed, where the plugin was in doubt rather than sure, by a sentence in words (for example that it may be a layout change or a search with no results, and is treated as a warning), then *Open LinkedIn yourself and look.* It is there only while the search is off, and it stays until you tell Claude you have looked and name that warning's date. The same line is the first line of every run summary and of the coordinator's start. See [How it works](how-it-works.md#the-linkedin-job-search-since-0940).
-
-**Today leads the page**, and `Today` is the first entry in the bar pinned to the top. It shows at most five things,
-in a fixed order: someone is waiting on you first (they wrote back, they accepted, a draft is ready, a chat only you
-can record), then what unblocks the search (a role to decide, a posting only you can read, an application to finish,
-companies to answer), then upkeep. Each line links to its row further down. When one kind has more than two members,
-it is one line ("Did it happen? Coffee with ... and 14 more"); what does not fit is one *Also below* line with each
-remaining kind's count. The heading says when the page was made (`Today · as of 18 Nov, 09:12`), because on a phone
-you may read it hours later. When nothing needs you, Today is one sentence instead, made only of counts above zero,
-for example "Nothing needs a decision from you right now. 41 unread roles are at companies not yet put to you."
-
-**Every list has three levels.** The first few rows are open (5 drafts, 3 per Network group, 5 opportunities, 5
-applications, 3 roles to read, 3 to reconsider; Targets shows your weekly number). The next 20 are one-line rows in
-one closed fold under the list. Past that, a line says "+ N more ... that are not on this page" and gives the
-sentence to say to the coordinator to see them. A row Today links to is always open, never folded. Each heading says
-"showing N of M", and the bar shows each list's whole count. The filter chips are gone: with short lists there is
-nothing left to filter.
-
-**Drafts are grouped by who they wait on:** *Ready to send*, *Needs you* (with the reason in plain words), and one
-closed fold for drafts **waiting, with nothing for you to do** ("2 held, waiting on their reply · 7 queued, waiting
-for a mailbox check"). Every draft's text is on the page once, in a closed fold on its row.
-
-**Network groups:** *They wrote back* (a person replied and no reply is drafted; since 0.92.0, within the last
-`network.reply_owed_days` days, above), *To record*, *Applied, no one
-contacted yet*, *Awaiting a reply*, *Introductions* and *Relationships due this week*. A person who wrote back is
-under *They wrote back* even when they are also an introduction you are waiting on. *Awaiting a reply* is split by
-how long it has been: *They accepted*, *Went quiet recently* (your last message is at most 21 days old with the default
-settings),
-*Quiet for a long time* (a fold and a count only, never on Today), and *Not checked yet* (one line: those wait for a
-mailbox check, and there is nothing for you to do).
-
-**Targets** is one line per company: its name, its open roles (since 0.92.0, with up to three titles) and when it was raised. The staffing question is asked
-only when there is a reason to doubt the company is an employer (every sighting came through a job board or a
-recruiter, or it has many open roles in unrelated kinds of job). Then the rows it applies to carry one extra button,
-**These are staffing firms**. Companies already left out as staffing firms or aggregators are one counted, closed fold;
-those left out only because of their name, or since 0.92.0 because every sighting came through a recruiter, carry a tick box
-and one button, **These are employers**. **Yes asks how
-motivated you are about each company, 1 to 5**, before anything is recorded: the coordinator asks you, and never
-picks the number (on 0.88, every Yes from the page failed and recorded nothing).
-
-**Acting on the page: tick boxes and one button per list.** Each row you can act on has a tick box, and each list or
-group has one button (*Work through* for most lists, *Draft replies* or *Draft messages* in the Network, *Yes*, *No*
-and *Later* in Targets; since 0.92.0 each reads *Copy ... for N*). With nothing ticked, the button takes the open rows; tick rows, including folded ones, and it
-takes exactly those. Today's items start ticked. The button copies one block naming every record, and records nothing. Paste it into your
-coordinator session: for *Work through*, the coordinator goes through the records one at a time, asks the one
-question each needs, and records your answer; for a write such as *No*, it ends with one line, for example
-`applied 3 of 4 (1 refused)`, and tells you why the refused one was refused. Rows past the fold are not in the block,
-and the block says how many. If your browser will not let the page copy, the block appears in a box below, already
-selected: "Copy the selected text, then paste it into your session." Nothing is sent from the page.
+**Why each row is on the page.** Every row says what it is about and why it is listed, from what is recorded, and a fact that is not known says so rather than staying silent.
 
 ### The resume and LinkedIn reviews (since 0.71.0)
 
@@ -203,81 +102,34 @@ page: say the correction in chat or use **Revise with Claude**.
 If you published the old presence page, its address now serves a short "this page is retired" note
 naming both commands. The upgrade queues that note, and the next coordinator session publishes it.
 
-### What the page follows (0.71.0)
+### What the page follows
 
-One rule runs through the whole page: **a role, a draft, a channel or a person is shown in full in
-exactly one list, its own. Anywhere else it comes up, you get a one-line reference with a link to
-that row**, never a second copy that could disagree with the first. Every link on the page lands on
-something that is on the page.
+One rule runs through the whole page: **a role, a draft or a letter is shown in full in exactly one list, its own. Anywhere else it comes up, you get a one-line reference with a
+link to that row**, never a second copy that could disagree with the first. Every link on the page lands on something that is on the page.
 
-- **A bar pinned to the top of the page** has three entries, **Drafts to review (N)**,
-  **Opportunities to pursue (N)** and **Applications to finish (N)**, and jumps to a list from
-  anywhere on the page. A list with nothing in it shows its entry greyed, with no link. Since
-  0.88.0, **Network (N)** and **Targets (N)** follow the first entry and, like **Reconsider (N)**
-  (only when a role is flagged, below), appear only while their list exists. Since 0.89.0 **Today**
-  comes first; it is greyed, with no link, when Today is the one sentence.
-- **Roles to reconsider** (since 0.74.0) is a fourth section that exists only when there is
-  something to say. Each entry shows a removed or decided role, the verdict stored on it, the
-  verdict today's pay rule would give, why, and, in plain words, what to tell Claude to reopen it
-  (as pursue or parked) and to record that you screened it. The page
-  changes nothing itself. If the check could not run, or could not read a role, the section says so
-  rather than disappearing.
-- **Drafts to review** shows each staged message, its full text in a closed fold, grouped by who it
-  waits on since 0.89.0 (see *The page since 0.89.0*, above). Since 0.88.0 it lists drafts only: the "no draft yet, <why>" rows for a
-  touch that is due, an application with no follow-up drafted, and a person who is due are gone,
-  and **People due** is retired. Who needs a next step is the **Network** list. The filter chips that narrowed the list are
-  gone since 0.89.0.
-- **Network** (since 0.88.0) is your communication plan: one row for each person or role that
-  needs a next step, in groups (since 0.89.0: They wrote back; To record; Applied, no one
-  contacted yet; Awaiting a reply, split four ways; Introductions; Relationships due this week),
-  each with who, why, the last touch and a suggested next step. Contact with a person by any route clears an owed follow-up on an
-  application, and one that nobody answers expires after `network.owed_followup_days` days
-  (7 to 90, default 30). An expiry is listed once under that week's "Expired" line and said once in
-  the first run summary after it. How the network is going (reach-outs against budget, chats held,
-  introductions) is in the weekly review, not here. Nothing on the page sends anything.
-- **Targets to review** (since 0.88.0) is a short weekly list of companies you have not yet
-  answered: tick companies, then **Yes**, **No** or **Later** (Yes asks how motivated you are, 1 to
-  5). The staffing question is asked only when there is a reason to doubt (see above).
-  Aggregators and staffing firms are left out, **later** hides a company for the rest of the
-  week, and a counted line says how many more are waiting or snoozed.
-- **Every action on the page is plain words, never a command.** A button copies a block that names
-  the records (since 0.89.0, the rows you ticked), says what you are asking, and starts by naming
-  the jobsearch coordinator. Paste it
-  into Claude Code on the machine that holds your search. Pasted anywhere else (claude.ai, or a
-  second machine on an older version), nothing is written, because that session cannot see your
-  files.
-- **Opportunities to pursue** lists only roles where a pursue-or-pass decision is owed. Since 0.87.0 that means roles the plugin has finished reading and researching (*ready*); a role held (for its title, pay, place or company), a duplicate of another role, or one still being read or researched is not listed. Since 0.94.0 each role carries **one short line saying why it is here**, in place of the pay-and-place line and the posting line: the title it matched, the pay and who stated it, the setting, how long ago it was posted, and whether the employer's own posting was checked, for example *Head of Widgets matches "Head of Widgets" · 300-350K stated ≥ 250K · remote · 2 days · not checked*. Anything that was not read says so (`pay not stated`, `setting not stated`, `employer posting: not checked`); nothing is guessed. The full form is one click away in the card's closed detail. The older
-  **Show** and **Whose** choices (your move, in live conversation, sent, in interviews, parked,
-  ended) are gone, because those roles are not on this page: roles in flight are in the status
-  pane, *In flight*, and an ended role is simply not shown.
-- **Applications to finish** lists roles you are pursuing with nothing sent, then the cover
-  letters. A letter held on a condition shows as a **Held** row and is not ready to submit.
-
-The page republishes whole every run, and a check run with it reads your files and the page
-together and fails if a record appears in full twice, a reference points at nothing, a link has no
-destination, or a record the page no longer shows is missing from the place it was moved to.
+- **The bar pinned to the top** has two entries, **Opportunities to review (N)** and **Messages to send (N)**, and jumps to a list from anywhere on the page.
+- **A published page is a snapshot.** The whole page is republished together on every run, so no list can serve a stale copy while another is current. Anything you decide
+  in a session is recorded there, not by the page.
+- **The page's own check.** Every record is either on the page, in a counted line, ended, or named as something the page does not show and where it is shown instead. A check
+  that fails is loud: the run says which record the page owes you.
 
 ### One lifecycle per role (since 0.82.0)
 
 Every role the search finds goes through the same steps, in order: it is **found**, its **job description is
 read**, it is **screened** against your rules, and if it passes it is **researched**. Where a role is in that
 sequence is worked out from what is recorded about it; nothing is typed in by hand. A role reaches
-**Opportunities to pursue** only when all of that is done. Until then it is not waiting on you, and it is
+**Opportunities to review** only when all of that is done. Until then it is not waiting on you, and it is
 not hidden either.
 
-**How a run works.** A daily run takes on up to `search.company_intake_per_run` target companies (10 unless you
-changed it, since 0.86.0; before it the count was roles, in `search.intake_per_run`) and finishes every waiting role
-of each company it takes on. While older unread roles are still waiting, part of those places is held for roles found
-since, so new finds are never starved by a backlog. Every role at a target company that is not removed gets its
-job description read. A role at a company you have not chosen to target is **held for company**: kept and counted,
-not read (see *Held roles and the Network list*, below). Only the roles the screen keeps (*keep*) are researched. Pay, work setting and
-location that come off a search-result card are **provisional** until the description is read: a card's
+**How a run works.** A daily run reads the roles that meet your criteria, newest first, at most `search.matching_roles_per_run` (20 unless you changed it), and finishes
+every role it takes on. A role that does not meet your criteria is **passed**, with the clause it failed, and is not read (see *A role passed on your criteria*, below). Only the
+roles the screen keeps (*keep*) are researched. Pay, work setting and location that come off a search-result card are **provisional** until the description is read: a card's
 screen never says *keep*, and the description's own pay and setting replace the card's.
 
 **Anything a run took on and did not finish is a process failure, not a quiet delay.** It is shown, with its
 cause and how old it is, in these places:
 
-- the **dashboard**: a healthy pipeline shows nothing between the jump bar and *Drafts*; an unhealthy one adds a
+- the **dashboard**: a healthy pipeline shows nothing between the jump bar and the first list; an unhealthy one adds a
   single alert line at the top that links to the *Pipeline state* block, collapsed at the bottom of the page beside
   the conservation line. Open it for the *Process failure* group, the oldest failed roles and each one's cause, and
   every open run. `PIPELINE NOT CHECKED` always shows at the top. (`/jobsearch:status` is unchanged.)
@@ -369,32 +221,20 @@ note "your screening rules changed" and a later run re-screens them. That is not
 were waiting on a read and never got one appear as old unread roles, as above. What the upgrade changes in
 your files is described in [Your data](your-data.md#one-lifecycle-per-role--since-0820).
 
-### Held roles and the Network list (since 0.86.0)
+### A role passed on your criteria (since 0.97.0)
 
-**Held for company.** Before 0.94.0 every role a board showed you at a company you had not chosen to target was recorded and then left alone. **Since 0.94.0 only a role that does not meet your criteria, or sits at a company you passed on, is held**; a role that meets them is read whatever its company. A held role is recorded and left alone: it is not read, screened or researched, and it is **not a failure**. The conservation line (the last line of the *Pipeline state* block) counts it as `held N (undecided U · watching W · passed P · pursued Q)`, so the roles still add up (*pursued* is a role that fails your criteria at a company you targeted by pursuing another of its roles). A held role comes back to life when you target its company, or when it meets your criteria after you change them.
+Before 0.97.0 a role that failed your criteria, or sat at a company you had not chosen, was *held for company* until you answered a "look into this company?" question. That step
+is gone. Now a role is judged by your own criteria alone, the first time a run meets it: if its title, its stated pay and its stated place fit, it is read and comes to you
+to pursue or pass; if one does not, it is **passed**, and its row says which one (*title*, *pay* or *place*). A role at a company you passed on is passed too, because of the
+company; change the company's status back and its roles are read again at the next run. A role whose criteria could not be read is never passed for that reason: it waits, and
+the page shows it as *criteria not checked*. The check is made each time against today's settings, so changing a criterion takes effect at once, and a role a run has already
+read keeps its place whatever the criteria say now.
 
-**The Network list.** Below *Drafts* the page has a **Network** list, with its own entry in the jump bar. It holds only
-what you act on. The groups below are 0.86.0's; the current ones are in *The page since 0.89.0*, above. In 0.86.0 there
-were up to five groups, each shown only when it has something in it:
-
-- **Look into these companies**: companies a board find raised, oldest first, with how many more are waiting, each row
-  with the three answers (`record.py company-status <company> active-target`, optionally with `--motivation <1-5>` (optional since 0.94.0), `watching`, `passed`);
-- **Chats to record**: a chat that is past and that you have not recorded as held or not, and a booking with no chat
-  noted, each with the command that answers it;
-- **Suggestions to confirm**: a company, plan or cadence the strategist suggested, with `record.py confirm` and
-  `record.py decline`;
-- **Sends unobserved**: a reach-out draft older than `network.draft_unobserved_days` (14 unless you changed it) that the
-  plugin could not see you send, with the two ways to settle it. A draft's age is counted from the date in the
-  `**Brief:**` line the plugin wrote into it. A draft whose age cannot be read (`**Brief:** none`, no such line, or one
-  that has been edited into something else) is never guessed to be old and never left out: the weekly review and
-  `views/network_strategy.md` list it as "age unknown", with the reason, and it still counts against the week's budget;
-- **Proposals to finish**: a proposal still in drafting.
-
-Nothing was added above the lists: a healthy page still shows only the title and the *Generated* line between the jump
-bar and *Drafts*. The numbers that are status rather than decisions (reach-outs against the weekly budget, chats booked
-and held, introductions, the table of how well you know each target) are in the weekly review and in
-`views/network_strategy.md`, a page the plugin generates from your records. **Edit your records, never that page.**
-`outreach/network.md` is your own notes and is never written by the plugin.
+**What to see about the network.** Chats to record, suggestions to confirm (`record.py confirm` and `record.py decline`), a message you drafted that the plugin could not see you
+send, and proposals to finish are no longer a list on the page. They are in `/jobsearch:status` and the coordinator session. The numbers that are status rather than decisions
+(chats booked and held, introductions, how well you know each target) are in the weekly review and in `views/network_strategy.md`, a page the plugin generates from your
+records. **Edit your records, never that page.** `outreach/network.md` is your own notes and is never written by the plugin. A draft older than `network.draft_unobserved_days`
+(14 unless you changed it) is listed as "send unobserved"; one whose age cannot be read is listed as "age unknown", never guessed to be old.
 
 ### A sweep that was held, and the counts under it (since 0.69.0)
 
@@ -488,7 +328,7 @@ artifact or a bare public link. **Where any of that is missing, paste the correc
 session instead** (*"in the Corvid Labs draft, change 'next week' to 'this month'"*) and it goes
 through the same before-and-after and the same yes.
 
-**Or use the page's button.** Since 0.89.0, tick the draft and press *Work through* under *Drafts*.
+**Or use the page's button.** Since 0.89.0, tick the draft and press *Work through* under *Messages to send*.
 Paste the block into your session: the coordinator shows you each draft and asks whether to send,
 change or drop it, and records what you decide. If your
 browser blocks copying, the block appears selected below; copy it and paste it. The button only
@@ -648,7 +488,7 @@ machine-checkable: nothing has said **what** it is waiting on.
 
 **What this means for you:** a letter carrying an unmet `**Blocked until:**` line — `unresolved` or
 anything else not satisfied yet — renders on the dashboard as a **"Held"** row among the
-cover letters under *Applications to finish*, with no inline body, not in the ready rows, even if
+cover letters under *Messages to send*, with no inline body, not in the ready rows, even if
 you consider the letter itself finished. To clear it:
 
 - replace `unresolved` with the real condition once you know it —
@@ -694,10 +534,10 @@ text, `/jobsearch:review-resume` or `/jobsearch:review-linkedin`.
 ### 2. The published Artifacts — best on a phone
 
 Every daily run republishes **one** claude.ai Artifact, the dashboard, at its **stable URL**
-(`views/dashboard_artifact_url.txt`). Open it and the summary at the top names the three lists and
+(`views/dashboard_artifact_url.txt`). Open it and the summary at the top names the two lists and
 a count for each; each name is a link down to its list on the same page. This is the one route that
 needs neither the desktop app nor the local folder, which makes it the practical way to check from
-a phone **what is waiting on a decision**. **A pending message's full text lives in *Drafts to review*** —
+a phone **what is waiting on a decision**. **A pending message's full text lives in *Messages to send*** —
 a role is shown in full only in its own list and is a one-line reference anywhere else. Everything
 that is not a decision (roles in flight, the week, asks, channels, call preps) is not on this page:
 use the status pane at a computer, or ask the session.

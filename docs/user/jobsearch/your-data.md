@@ -98,7 +98,7 @@ copied twelve times.
 | `note` | free text of your own about the company as a whole — a remark that is not a dated finding (those go in `research_log`) |
 | `ats` | since 0.72.0 — the company's public job-board feed, so the daily run can read its openings with a script instead of a browser turn. Three states: **absent** (no feed found yet), **`null`** (you declined a feed for this company; nothing rewrites it) and **an object** `{vendor, slug, region, source, since}`. `vendor` is `greenhouse`, `lever` or `ashby`; `slug` is the board's short name; `region` (`global` or `eu`) is required for Lever only. **Since 0.76.0** a fourth vendor, `workday`, has the shape `{vendor, tenant, wd, site, source, since}` instead, with no `slug` and no `region`: `tenant` and `wd` are the two parts of the company's `<tenant>.wd<N>.myworkdayjobs.com` address and `site` is the career site's name.  `source` says how it was found (`career-url`, `posting-url` or `candidate`). Set it, decline it or clear it with `record.py ats` (see *Company feeds* in [How it works](how-it-works.md)) |
 | `backed_by` | since 0.75.0, optional: a list of company ids of the firms that back this company (an investment firm is an ordinary company row). Use it to state a backing a board sighting cannot show. A non-empty list of non-empty strings, each naming a company you track, never the company's own id, no repeats. Where a role was seen on a firm's portfolio board, the firm link is worked out from that sighting and is not stored. People you know at a backing firm become a `backer-intro` route on the role card, see *Portfolio boards* in [How it works](how-it-works.md) |
-| `raised_on` | since 0.86.0, optional: the date the daily run first asked you "look into this company?" about it. A job-board find at a company you have not decided about is recorded but held, and the run asks you about the company instead of reading the role; it asks about at most `search.company_intake_per_run` new companies a run. You never write this field (`record.py set` refuses it); answer the question with `record.py company-status` and the company leaves your list, while `raised_on` stays as the history. A date, never in the future |
+| `raised_on` | optional, **no longer written since 0.97.0**: the date a version before 0.97.0 first asked you "look into this company?" about it. The question is gone (see *One lifecycle per role*), so nothing sets it; the date stays as history. A date, never in the future |
 | `status_on`, `motivation` | since 0.86.0, optional: what you decided about the company and how much you want to work there. **`status: active-target` means the company is on your target list**, and the daily run reads, screens and researches every role at a company on it (since 0.94.0 a role at any other company is read too when it meets your criteria, and held when it does not). `record.py company-status <company> active-target --motivation <1-5>` (or `watching`, or `passed`) writes the status, the day you decided it (`status_on`) and, for a target, `motivation`, a whole number from 1 (would not mind) to 5 (the company you most want), together. Since 0.94.0 a motivation is optional (a target with none shows `?`); when there is one it is always your own number, and nothing guesses it. Since 0.89.0 a **Yes** on the dashboard's Targets list asks you for that number, company by company, before anything is written (on 0.88 a Yes from the page recorded nothing). `record.py set <company> status ...` is refused for that reason. A company with no `status_on` is one you have not decided about yet, which is what lets the run ask you about it; a target from before 0.86.0 with no `motivation` is fine and is simply counted as having none stated |
 | `kind` | since 0.88.0, optional: what you say this company is: `employer`, `staffing` or `aggregator`. Written only by `record.py company-kind <company> employer\|staffing\|aggregator` (since 0.89.0, the **These are staffing firms** button on the Targets to review list, shown only when a listed company looks like one, and the **These are employers** button on its folded list of companies left out by their name). Absent means it is worked out: a channel of that name that is an aggregator or recruiter, then a staffing-firm name, otherwise `employer`. What you say wins. Staffing firms and aggregators never appear as targets to review |
 | `target_from` | since 0.94.0, optional: `{opp, on}`, the role you pursued (`opp`, its id) and the day (`on`). It says this target came from pursuing that role (`record.py decide <role> pursue` makes its company a target in the same step, with no `motivation`) and that you have not yet given the company a number. A target made this way reads its other roles only when they meet your criteria. You never write this field: `record.py company-status <company> active-target`, your own whole-company yes, removes it, and so does stating a motivation. Absent means you targeted the company yourself |
@@ -241,14 +241,12 @@ The facts it stores:
   already passed. When the job description is read it replaces the card's pay and setting, except
   anything you set yourself. A role stored before 0.82.0 carries no provenance and is not rewritten.
 
-A run takes on up to `search.company_intake_per_run` target companies (since 0.86.0; before that
-`search.intake_per_run` roles) and **finishes every waiting role of each company it takes on**: capture it,
-read the description, screen it, and research it if it is a keeper. Every role that is not removed gets its
-description read; only a keeper (screen *keep*) is researched. **A role at a company you have not chosen to target
-is held** (stage *held for company*) **when it does not meet your criteria** (since 0.94.0; before it, whatever the role): the row is kept, and nothing further is done until you
-decide about the company or the role meets your criteria. Anything a run took on and did not finish is
-a **process failure**, shown with its cause and age, never hidden; a held role is counted and is not a failure: see
-[Reading what the search produces](reading-your-files.md#one-lifecycle-per-role-since-0820).
+A run reads the roles that meet your criteria, newest first, at most `search.matching_roles_per_run` of them, and **finishes every role it takes on**: capture it,
+read the description, screen it, and research it if it is a keeper. Every role that is not removed gets its description read; only a keeper (screen *keep*) is
+researched. **A role that does not meet your criteria is passed, and the card says which one it failed** (title, pay or place; since 0.97.0, before it the role was
+held until you decided about its company), and so is a role at a company you passed on. A role whose criteria the run could not read is not passed: it waits and is
+shown as `criteria not checked`. Anything a run took on and did not finish is a **process failure**, shown with its cause and age, never hidden; a passed role is
+counted and is not a failure: see
 
 **What the 0.82.0 upgrade does.** It runs the migration `m_0_82_0_role_lifecycle` once, and it is built so
 that nothing is lost or guessed.
@@ -462,7 +460,7 @@ either way.
 **The one-time re-screen.** A stored screen records `title_keys`, a fingerprint of
 `screen.title_floor`, your `targets.titles` and the title-field signals. When the fingerprint no
 longer matches today's settings, or the screen has none and a floor is now set, the role goes back to
-*waiting* and a daily run re-screens it as part of its intake, within the `search.company_intake_per_run` count
+*waiting* and a daily run re-screens it as part of its intake, within its reading bound
 (this is not counted as a failure: you changed your settings, nothing went wrong). So setting a floor
 re-screens the existing pile over the next daily runs, once, and changing the floor or those phrases
 later does it again. With no floor set, an old
@@ -478,7 +476,7 @@ pay inputs: the engagement vocabulary, `compensation.non_employee`, the role's e
 period and basis, and whether your current decision accepts the pay. A screen computed without those
 inputs is stale where it could matter. A stale screen on an **undecided** role re-screens
 automatically: it goes back to *waiting* and a daily run re-screens it within the
-`search.company_intake_per_run` count. Roles you
+reading bound. Roles you
 already decided, or that an earlier screen already removed, do not drain on their own. Count them
 with:
 
@@ -573,13 +571,12 @@ you're working it. `data/plans.jsonl` and `data/plays.jsonl` are the two new fil
   `opportunity`) and `subject_id` say what it's *about*; the plan's own `id` is what `plan_id` on a role names, to
   say which plan *governs* it. `outcomes` (`role`/`contract`/`access`) matters only on a `search` plan — several
   can be active at once, e.g. a themed search alongside your main one. `goal`/`approach` are your
-  own words; nothing writes them for you. `targets` is an optional override of the targets in your
+  own words; nothing writes them for you, and `note` is a free line of your own that nothing reads. `targets` is an optional override of the targets in your
   `config.json`, meaningful only on a `search` plan — set it when a themed search should chase
   something different from your main one.
 - **A plan names its play in `play_id`** — a play's id, the literal `manual` when you decide each
-  step yourself, or `null` when none is chosen yet. **`play_confirmed` is the switch**: while it is
-  `false` the play acts on nothing outward, and it is what `plays.py --confirm` / `--unconfirm`
-  flip. A plan also carries `resolves_when`, `resolved_on` and `resolution`, which work exactly as
+  step yourself, or `null` when none is chosen yet. From 0.97.0 the plan is chosen for you, per
+  role, and you change it by saying so in chat; there is no switch to flip. A plan also carries `resolves_when`, `resolved_on` and `resolution`, which work exactly as
   they do on an ask (see *Asks and commitments* below): the recorded action that answers it, set
   together with the resolution.
 - **A play** is the sequence a plan is worked by — steps, each gated on a condition the engine
@@ -589,7 +586,7 @@ you're working it. `data/plans.jsonl` and `data/plays.jsonl` are the two new fil
   recorded and tells you the next step, instead of asking you to keep a position field current by
   hand.
   A play row has an `id` (what a plan's `play_id` names) and holds `steps` — the ordered list, each gated — and `params`, the adjustable knobs
-  (see *Adjusting a play* below). It also records where it came from: `pattern` is the shipped
+  (see *Adjusting a play* below), and an optional `note` of your own. It also records where it came from: `pattern` is the shipped
   pattern it was copied from (`null` for a play you built by hand), `pattern_sha` is the version
   of that pattern at the moment of the copy, and `pattern_reconciled_on` is the date you last
   reconciled the copy against the shipped one. **The play is a full copy on purpose**, so an
@@ -597,14 +594,14 @@ you're working it. `data/plans.jsonl` and `data/plays.jsonl` are the two new fil
   change to your play; if you edit `steps` or `params` yourself the play counts as forked from
   its pattern, and `plays.py --check` says so.
 
-**On upgrade,** the 0.49.0 migration adopts the shipped `referral-first` pattern into a play,
-seeds a `default-plan` (a `search` plan, `outcomes: [role]`) and assigns it to every role you
-have — even closed ones, so history stays attributable. **That plan starts UNCONFIRMED: nothing
-acts outward on it until you look and confirm it.** Any `play_stage` text you had set by hand is
-compared against what the play would derive, and if your hand-set position was *ahead* of what
-the record can prove, the migration prints a **demotion** — the gap, and the `record.py touch
-...` command that would close it. Your old free-text `next_action` moves onto the role's own
-`note`, prefixed so you can find it, never dropped.
+**Which play a role gets, and who chooses it (since 0.97.0).** You never choose, adopt or confirm a play. When you decide to pursue a role, the plugin puts it on one
+of four approaches, once, from what it already knows, the first of these that fits: a contract, fractional, interim or advisory engagement goes straight to the hiring
+manager (`contract-direct`); a referral already agreed, or someone you know there, starts with a referral and then the recruiter (`referral-first`); a recruiter you
+already wrote to, or know, starts with the recruiter (`recruiter-direct`); someone beside the role who can point you to the right person starts with a side-door ask
+(`side-door`); and with nobody known yet it starts by finding someone inside (`referral-first`). It never changes its mind on its own: facts that arrive later are
+handled inside the approach, which waits for an answer and moves on when none comes. **You change it only by saying so in chat**, for example "go to the recruiter first
+at Quillmoor" or "I'll handle Quillmoor myself" (`manual`, where you decide each step); the coordinator session makes the change and tells you the next step. Nothing a
+plan does reaches anyone: it stages a message for you to read and send, one at a time, with a line saying why it is next.
 
 **Reading your plan and play:**
 
@@ -615,27 +612,25 @@ the record can prove, the migration prints a **demotion** — the gap, and the `
 - `plays.py --late` — which pursuits are overdue their next step, and by how many days.
 - `plays.py --brief <opp_id>` — what the drafter should say next for one role, and to whom. Since 0.96.0, for a role a job board showed, it lists the networking proposals first (a warm path, a recruiter at the
   firm, a current employee, a side-door ask) and only then the application, which is yours to make.
-- `plays.py --all` — drafts the due next steps across every confirmed plan in one pass (this is
-  what a scheduled run calls); how many it's allowed to draft unattended depends on your posture
-  (`posture.py --may drafting`) and the play's own `max_drafts_per_run` setting — 0 below `full`
-  posture, up to 5 at `full`. **Since 0.96.0 it acts only on a role you have already decided to pursue**: a role
-  whose `verdict` is `undecided`, or whose `status` is `backlog`, gets no research and no draft from it (its networking action is shown first, and drafted when you choose to pursue it).
+- `plays.py --all` — what a scheduled run calls for the research steps of every role you are pursuing: it reads and records what it finds and sends nothing. It acts
+  only on a role you have already decided to pursue: a role whose `verdict` is `undecided`, or whose `status` is `backlog`, gets no research from it (its networking
+  action is shown first, and drafted when you choose to pursue it).
 
 **Networking comes before applying (since 0.96.0).** The two shipped plays, `referral-first` and `recruiter-direct`, put the networking step before the application: find the insider and ask for a referral, or find the recruiter
 and ask whether the role is still open, then apply. Where a board showed you a role, networking is the first thing proposed whatever play governs it: if it's on a board, a lot of people have already seen it.
-The upgrade rewrites your adopted copies of those two plays to the new order (see *What the 0.96.0 upgrade writes*); a copy you changed yourself is left as it is.
+The upgrade rewrites your adopted copies of those two plays to the new order (see *What the 0.96.0 upgrade writes*); a copy you changed yourself is left as it is. Since 0.97.0 each of the four shipped plays also waits for an answer and then follows up once: its `referral_wait_days`, `insider_search_days`, `open_wait_days`, `pitch_wait_days`, `recruiter_search_days`, `decider_wait_days`, `side_wait_days` and `named_wait_days` say how many days (the ones a play has are listed by `plays.py --options`).
 
 **Adjusting a play:** `record.py --file plays set <play_id> params.<name> <value>` — it refuses a
 value outside the parameter's bound, or a parameter name that doesn't exist, naming the legal set
 either way, so you can never silently set something the engine will never read.
-`plays.py --adopt <pattern_id> --plan <plan_id>` swaps in a different shipped pattern (or
-`--manual <plan_id>` to drop the play and decide each step yourself); `--confirm <plan_id>` /
-`--unconfirm <plan_id>` turn outward action on and off.
+To use a different shipped pattern for a role, or to drop the play and decide each step yourself,
+say so in chat: the session records your choice and the new plan applies from the next run. There
+is no command for you to run, and nothing to confirm.
 
 **Weekly assessments.** A plan can carry `assessments` — a list with one entry per weekly look at how it is
 going. `date` is the day the entry was recorded, `as_of` is the date the assessment was computed to and `window_from` the start of the
 period it covered (the previous entry's `as_of`, or six weeks back for the first); `engine_version`
-records which plugin version computed it. `working`, `not_working` and `next_steps` are **your
+records which plugin version computed it. `working`, `not_working`, `next_steps` and an optional `note` are **your
 words only** — the engine never writes them, and the next assessment prints them beside the
 funnel that followed. `proposals` is the list of what the assessment suggests, each either a `parameter`
 (a setting you own; accepting it means changing that value) or a `construct` (the plan's shape
@@ -996,6 +991,14 @@ never a draft that can drift.
   | `state` | `saved` (the file is in your profile), `not-fetched` (the run saw the attachment and did not fetch it: call prep lists it and the call reads as partly prepared until it is fetched) or `not-fetchable` (this mailbox connection has no way to fetch an attachment) |
 
   Absent means none were recorded, which is every message before 0.96.0.
+
+- **`join`** (since 0.97.0, optional, written only by the mail sweep) says how the sweep tied an inbound message to a person you have on record: `address` (the sender's
+  address is theirs), `thread` (it answers a thread you were already in) or `company-domain` (the sender writes from a company address that belongs to only one person you
+  know there) or `cold` (a stranger's job mail kept with one question about its sender; see below). Absent means the message was written before 0.97.0, or by another writer.
+- **`sender_class`** (since 0.97.0, optional, written only by the mail sweep) is `unverified` on a message that came through a relay service's address, such as an application
+  system's, and was kept as a person writing to you only because it answers a thread you were already in. Absent means the sender was verified, or the message is older.
+
+Mail from a sender the search does not know (no person, thread or tracked company) is stored only when it is about a job: its subject or the start of its text reads like a recruiter: a phrase about a role offered to you ("a role that fits your background", "the position we discussed", "job description", "open position at", a short fixed list, in English), or a link to an applicant-tracking or job site (Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Workable, iCIMS, Jobvite, BambooHR careers, LinkedIn jobs, Indeed). It is not a mailing list or bulk mail. No single word counts, alone or in pairs: "interview", "hiring", "candidate", "CV", "opportunity", "job", "role" and "the resume" all turn up in ordinary mail ("great job on the marathon", "interview with grandma tomorrow", "we are hiring a babysitter"), so a stranger's mail with only those is counted and not stored. The cost: a recruiter's one-line note with no role phrase and no posting link ("are you open to a chat?") is counted and named, not kept. Such a message has `join: cold` and no person, role or channel, and the sweep raises one question about its sender (see `suggest` under *Asks and commitments*): reply to add them as a contact, or ignore them. Ignoring removes the text and the subject of that sender's stored messages (each row stays, with a note where the text was and an empty subject, and the question no longer quotes the subject), and replying to an ignored sender later still adds them. Any other message from an unknown sender is counted and named in the sweep's one line, and is not stored.
 
 How one message points at another — `answers`, and the ATS sweep's `resolves`/`resolved_by` —
 is described under *Touches* and *ATS receipt matching*.
@@ -1624,8 +1627,10 @@ data rather than kept up to date by hand.
 | field | what it is |
 |---|---|
 | `id`, `created` | the ask's stable handle (a fixed slug on a system ask, such as `system-application-endings`), and the date it was raised |
-| `kind` | `role` (about one opportunity), `system` (tooling, a credential, a setting — for example `system-application-endings`, the one row naming every ended pursuit with no recorded ending, described under *Endings* above) or, since 0.86.0, `suggestion` (a row the weekly review proposes and **you** confirm — see `suggests` below) — decides which group it shows in |
+| `kind` | `role` (about one opportunity), `system` (tooling, a credential, a setting — for example `system-application-endings`, the one row naming every ended pursuit with no recorded ending, described under *Endings* above) or, since 0.86.0, `suggestion` (a row the weekly review proposes and **you** confirm — see `suggests` below) — decides which group it shows in or, since 0.97.0, `sibling` (a role that may be one you already decided on; see below) |
 | `suggests` | since 0.86.0, only on a `kind: suggestion` ask: the one write it stands for — which store (`companies`, `plans` or `people`), whether it would `set` fields of an existing row or `create` a new one, the row's id, the fields, and what those fields held when it was suggested. **Nothing is written until you say yes:** `record.py confirm <ask>` writes the row (a company you target gets the motivation you give it with `--set motivation=<1-5>`) and resolves the ask in the same write; `record.py decline <ask> --why "..."` closes it and writes nothing else. If the row changed after the suggestion, `confirm` refuses and names what changed. The weekly review can suggest making a company a target, starting a plan, or setting a person's cadence; it never suggests a person, because finding people is yours |
+| `a`, `b`, `shape`, `ratio` | since 0.97.0, only on a `kind: sibling` ask: `a` is the role you are being asked about and `b` the role it may repeat (both role ids), `shape` how the two resemble each other (`abbreviation`, `subset`, `overlap`, `aggregator` or `repost`) and `ratio` how close the two titles are, a number from 0 to 1. Answer it with `record.py link-sibling <a> --into <b>` (they are the same role: `a` is folded into `b`, nothing is deleted) or by saying they are different (`distinct`, remembered, so the pair is never asked again). Nothing is merged without your word |
+| `suggest`, `message_id`, `sender_name`, `sender_address` | since 0.97.0, only on the question the message sweep raises about someone who wrote to you about a job and is not on file (`kind: suggestion`, `suggest: person`): `message_id` is the stored message, `sender_name` and `sender_address` who wrote it. It is not a write waiting for your yes. Answer it with `/jobsearch:reply message:<message id>` (the sender is added as a contact, the message becomes theirs, a reply is drafted for you to send yourself) or `/jobsearch:reply message:<message id> --ignore` (the question closes, the text and subject of that sender's stored messages are removed and each row stays, and the same sender is not asked about again; `/jobsearch:reply message:<message id>` on it later still adds them) |
 | `title`, `ask` | what it is, and what is actually being asked |
 | `opp_id`, `channel_id` | the role or channel it concerns, if any |
 | `act_by` | the date by which it needs an answer, if it has one. Open asks sort by it (undated last), so the one with a real deadline leads your queue instead of hiding in prose |
@@ -1944,7 +1949,7 @@ profile already carries both; a profile that has not set one gets the default be
 
 | key | what it is |
 |---|---|
-| `chase_after_days` | days after your last message before a thread with no reply stops reading as *waiting* (too soon to chase) and reads as *silent*. Defaults to **7**; accepted range 1–60. **Lower it** and a thread is chase-able sooner, so a follow-up is proposed earlier; **raise it** and you wait longer first. Silence still has to be *verified* against your mailbox before it counts — the number is the earliest a thread can qualify, not a promise a chase will be drafted that day. **Not used for reach-outs the network block times** (since 0.86.0, on an upgraded profile): a new reach-out, and a chase to its person after it, follow the business-day timetable in `network.followup_business_days` while the reach-out is inside its window, and the follow-up check does not flag them on this clock; a thread gone cold past that window is an ordinary silent thread again |
+| `chase_after_days` | days after your last message before a thread with no reply stops reading as *waiting* (too soon to chase) and reads as *silent*. Defaults to **7**; accepted range 1–60. **Lower it** and a thread is chase-able sooner, so a follow-up is proposed earlier; **raise it** and you wait longer first. Silence still has to be *verified* against your mailbox before it counts — the number is the earliest a thread can qualify, not a promise a chase will be drafted that day. |
 | `no_response_after_days` | once a thread is verified silent, the days of silence at which the suggested move stops being a **chase** (a nudge on the same thread) and becomes a **reconnect** (a fresh, warmer approach). Defaults to **14**; accepted range 1–90. **Lower it** and you move to a reconnect sooner; **raise it** and the drafter keeps chasing for longer. Read by the brief (see *The brief ledger* above), so changing it changes the `register` on every brief computed afterwards — never a row already written |
 
 Both are written in full as `communications.chase_after_days` and
@@ -2027,16 +2032,25 @@ it did before this key existed, so nothing needed changing when it arrived.
 
 `/jobsearch:mailboxes` shows the current selection.
 
-## Search posture — `config.json.search`
+## Search settings — `config.json.search`
 
-How much the plugin is allowed to do on its own — your cost tier. See *Cost* in
-[How it works](how-it-works.md) for the four shipped tiers side by side.
+How often the search looks, and which days it polls each board, is **not** in this section: since 0.97.0 it is two cadences, `config.json.cadence` (see *Settings added in
+0.97.0* below) and `config.json.recruiters`, changed with `/jobsearch:cadence`. Messages from people are read, and replies drafted, at every setting. There is no cost
+tier to choose. See *When it runs* in [How it works](how-it-works.md) for what each cadence buys.
 
-| key | what it is |
+**What 0.97.0 removed from this section** (an upgrade carries your old setting to the new one, keeps the original `config.json` and says what it did; see *What the 0.97.0
+upgrade writes*):
+
+| removed key | where its job went |
 |---|---|
-| `search.posture` | the **name** of the tier in force, one of the names defined under `search.postures`. Defaults to `economy` on a new install. **Changing it changes what every scheduled run may do**: how often it fires, how many agents it may start, which weekdays it searches career pages and job boards, whether it may draft unattended, whether it may touch LinkedIn. **It does not change how much of what a run finds is processed, or whether a found role is researched**: every role a run sees is accounted for and minimally screened under every tier, every role the screen keeps is researched in that run, and drafting a tier refuses is queued, not dropped (see *Deferred items* below). `posture.py` shows the effect (`posture.py --may drafting`, `--cron`). A name that is unset, or that is not defined in `search.postures`, permits **nothing** — the run reads the cheapest interpretation rather than guessing you meant a larger one |
-| `search.postures` | the table of tiers, keyed by name. Each tier holds `runs_per_day`, a `cron` line, `max_agents_per_run`, `max_drafts_per_run`, an `unattended` list of what it may do without you (`sweeps`, `linkedin`, `drafting` and, since 0.78.0, `board`; a `research` word may still be present in an older list and no longer changes anything), a `company_days` list and a `board_days` list (since 0.78.0) naming the weekdays an employer career-page sweep and a job-board sweep may start on their own, an optional `company_split` (since 0.81.0, absent means off) that shares the career pages out across the company days, and a `_for` note describing it. **Retune a tier** by editing its numbers, or **add your own** by adding a name with the same keys and pointing `search.posture` at it. The engine reads the numbers and the permission list, never the name. `doctor.py --fix` puts the shipped four back if the table is missing, and only ever adds |
-| `linkedin_runs_per_day` | lives **inside a tier** — `search.postures.<tier>.linkedin_runs_per_day` — not at the top of `config.json`. How many LinkedIn passes per day may actually reach a page, **independent of `runs_per_day`**: a run over its tier's quota still does everything else and only skips the LinkedIn pass. A tier that does not set it gets **1**; accepted range 0–20. **`0` switches LinkedIn passes off for that tier** (the pass is refused as skipped-for-cost and the work is queued, not lost). **Raise it** for more LinkedIn coverage at more cost — a LinkedIn pass is the most expensive thing a scheduled run does |
+| `search.posture`, `search.postures` (the tier table, its `cron`, `unattended` list, `company_days`, `board_days` and `company_split`) <!-- retired-terms: ok: names the removed key so an old config.json can be mapped to its successor --> | `cadence.messages` and `cadence.boards` |
+| `linkedin_runs_per_day`, inside a tier <!-- retired-terms: ok: names the removed key so an old config.json can be mapped to its successor --> | `cadence.messages.linkedin` (`on` or `off`) |
+| `max_agents_per_run` and `max_drafts_per_run`, inside a tier <!-- retired-terms: ok: names the removed key so an old config.json can be mapped to its successor --> | `cadence.board_batches_per_run`; drafting is on at every setting |
+| `search.linkedin_search_every_days` <!-- retired-terms: ok: names the removed key so an old config.json can be mapped to its successor --> | the `linkedin-jobsearch` entry of `cadence.boards` |
+| `search.company_intake_per_run`, `search.companies_raised_per_run` <!-- retired-terms: ok: names the removed key so an old config.json can be mapped to its successor --> | nothing: a role is no longer held for a company decision |
+| `network.new_reachouts_per_week`, `network.followup_business_days` <!-- retired-terms: ok: names the removed key so an old config.json can be mapped to its successor --> | nothing: drafts come from events, not a budget or a timetable |
+
+A profile that still carries one of these after the upgrade is refused by the data check, with the key named.
 
 ### Settings added in 0.67.0 (all under `config.json.search`)
 
@@ -2054,9 +2068,9 @@ The upgrade does not write these into your file (absent means the default).
 
 | key | what it is |
 |---|---|
-| `search.intake_per_run` | **not read since 0.86.0**, replaced by `search.company_intake_per_run` below. The upgrade leaves it in your file untouched, because a machine that has not updated yet still reads it; changing it does nothing on 0.86.0 |
+| `search.intake_per_run` | **not read since 0.86.0**, retired in 0.86.0 and with it its replacement in 0.97.0. The upgrade leaves it in your file untouched, because a machine that has not updated yet still reads it; changing it does nothing on 0.86.0 |
 | `search.posting_fetch` | `on` or `off`; **off unless you turn it on**, and no upgrade ever sets it. With it on, a LinkedIn role the Browser pane could not read (hidden pane, or the page did not draw) is read once from LinkedIn's public posting page, at most 40 requests per run per machine and 3 seconds apart. Set it only with `posting_fetch.py --set on` (or `off`), which prints the terms first. It is automated access that LinkedIn's User Agreement section 8.2 restricts, and turning it on is your decision. See [Posting fetch](posting-fetch.md) |
-| `search.intake_new_percent` | while older unread roles are still waiting, how much of `search.company_intake_per_run` is held back for roles found since. A whole number from 0 to 100; defaults to **50**, so half. With no older unread roles every slot goes to whoever is next |
+| `search.intake_new_percent` | while older unread roles are still waiting, how much of a run's reading is held back for roles found since. A whole number from 0 to 100; defaults to **50**, so half. With no older unread roles every slot goes to whoever is next |
 
 ### Settings added in 0.86.0 (`config.json.search`, `config.json.network`, `config.json.access`)
 
@@ -2064,13 +2078,9 @@ The 0.86.0 upgrade seeds each of these where it is missing and never overwrites 
 
 | key | what it is |
 |---|---|
-| `search.company_intake_per_run` | how many target companies one daily run takes on, every waiting role of each company together. A whole number from 1 to 100; defaults to **10** |
-| `search.companies_raised_per_run` | since 0.93.0: how many companies a run newly raises for you to look into. A whole number from 1 to 100. If you never set it, it is whatever `search.company_intake_per_run` is, which is how one setting worked for both before. |
-| `network.new_reachouts_per_week` | how many new reach-outs the daily run may draft in a calendar week (Monday to Sunday): first messages to people you have not contacted, at companies you target. An open draft counts until you send or delete it, or until it is older than `network.draft_unobserved_days`; then it is listed as a send unobserved and no longer counts. A whole number from 0 to 50; defaults to **5**; 0 turns new reach-outs off. The run only drafts: it never sends |
-| `network.followup_business_days` | the business days after a reach-out at which a second contact and then a follow-up are due, two whole numbers from 1 to 30, increasing; defaults to **[3, 7]** |
 | `network.workdays` | which weekdays count as business days (1 is Monday, 7 is Sunday), a list of unique numbers; defaults to **[1, 2, 3, 4, 5]**. Holidays are not modelled |
-| `network.reachout_max_words` | the word cap on a network reach-out draft, from 25 to 200; defaults to **75** |
-| `network.draft_unobserved_days` | an open reach-out draft older than this many days is listed as "send unobserved" (send it and record it, or delete it; since 0.93.0 it no longer counts against the week's budget), from 7 to 60; defaults to **14**. The draft's age is read from the date in its `**Brief:**` line; a draft whose age cannot be read is listed as "age unknown" instead |
+| `network.reachout_max_words` | the word cap on a message the plugin drafts to someone you have not met, from 25 to 200; defaults to **75** |
+| `network.draft_unobserved_days` | an open reach-out draft older than this many days is listed as "send unobserved" (send it and record it, or delete it), from 7 to 60; defaults to **14**. The draft's age is read from the date in its `**Brief:**` line; a draft whose age cannot be read is listed as "age unknown" instead |
 | `access.warm_days` | the days within which a recorded touch makes a person warm, from 30 to 365; defaults to **180** |
 
 ### Settings added in 0.88.0 (`config.json.network`, `config.json.runs`)
@@ -2110,10 +2120,20 @@ No upgrade step writes these. If you have not set one, it uses its default.
 
 | key | what it is |
 |---|---|
-| `search.matching_roles_per_run` | the most roles a run reads that meet your criteria at a company you have not chosen, newest first, never more than half of what the run has time for while a company you chose is waiting. A whole number from 1 to 100; defaults to **20** |
+| `search.matching_roles_per_run` | the most roles a run reads that meet your criteria, newest first. A whole number from 1 to 100; defaults to **20** |
 | `search.open_decisions_max` | when this many role decisions are open for you or being read, a run reads no further matching role and says so. A whole number from 1 to 200; defaults to **25** |
-| `search.linkedin_search_every_days` | how often the LinkedIn job search is due, in days, counted as elapsed hours (2 is 48 hours) since the later of the last search started and the last one that reached LinkedIn. A whole number from 1 to 7; defaults to **2** |
 | `search.linkedin_queries_per_pass` | the most title-and-place searches one LinkedIn job search runs, the first page of each. A whole number from 1 to 20; defaults to **20** |
+
+### Settings added in 0.97.0 (`config.json.cadence`, `config.json.recruiters`)
+
+A new profile has them; `doctor.py --fix` adds them to an older one. Change them with `cadence.py`, not by hand.
+
+| key | what it is |
+|---|---|
+| `cadence.messages` | how often messages from people are checked: `days` (`every-weekday` or `every-day`), `hours` (one to eight hours of the day, 0 to 23, ascending) and `linkedin` (`on` or `off`). Defaults to every weekday at 8 and 15, LinkedIn on. `cadence.py messages` sets it and prints the cron the routine needs |
+| `cadence.boards` | for each job board, how often it is polled: `every` is `every-weekday`, `weekly` (with `on`, a weekday), `tue-fri` or `off`; career pages also take `split`. A board with no entry is not polled, and `cadence.py schedule --list` says so. `cadence.py schedule` sets one |
+| `cadence.board_batches_per_run` | how many batches of boards one run works through. A whole number from 1 to 5; defaults to **1** |
+| `recruiters` | the monthly recruiter check-in: `batch_week` (the week of the month, 1 to 4; defaults to **2**) and `gap_weeks` (how many weeks without contact before a recruiter is included, 1 to 8; defaults to **3**) |
 
 ## Action modes — `config.json.actions` (since 0.91.0)
 
@@ -2159,11 +2179,8 @@ more, and tries again next session; it never reports "0 done" for work it could 
 **The proposals file** (`m_0_86_0_proposals`) creates `data/proposals.jsonl`, empty, if it is not there. It is safe to run
 again and says so rather than failing if `data/` cannot be written.
 
-**What the upgrade does not do.** It does not ask about, raise or change any company. The first daily runs after it raise
-the first `search.companies_raised_per_run` companies that have a live role and that you have not yet decided about (each
-gets a `raised_on` date, written only by `record.py raise-companies`), and the rest follow on later runs. For the first 7
-days the run summary carries one line saying the profile was upgraded, how many roles are held for your company decision and
-how many companies are waiting to be raised. A profile that has not been upgraded yet reads as *upgrade pending*, never as an
+**What the upgrade does not do.** It does not ask about or change any company. (0.86.0 raised companies for you to look into on later runs; since 0.97.0 the
+question is gone, and a run reads a role that meets your criteria whatever its company.) A profile that has not been upgraded yet reads as *upgrade pending*, never as an
 empty network.
 
 **If you use more than one machine.** A machine still on a version older than 0.86.0 stops at its first read of the run
@@ -2229,98 +2246,34 @@ One step (`m_0_76_1_legacy_placeholders`), automatic, repairing placeholder valu
 
 Nothing else is changed: no other store, no setting, and no row it did not need to repair. Going forward, `record.py create auto` is refused for a store that cannot mint ids, and `validate_data.py` refuses `auto` or an empty id as a stored id.
 
-### The sweep days — `company_days` and `board_days` (0.78.0)
+### Which days a board is polled — `cadence.boards` (since 0.97.0)
 
-A tier that lists `board` under `unattended` may search for roles without you, but only on the weekdays
-it names (`mon`, `tue`, `wed`, `thu`, `fri`, `sat`, `sun`), in two lists with a day of their own each:
+Each job board has its own schedule in `config.json.cadence.boards`. A schedule is one of `every-weekday` (Monday to Friday), `weekly` (one weekday, named by `on`),
+`tue-fri` (Tuesday and Friday) or `off`. **A board is due when one of its own days has passed since the last poll that reached it.** A Tuesday-and-Friday board your
+machine slept through on Tuesday is therefore polled on Wednesday, and one already polled on Tuesday is not polled again until Friday. A poll that crashed before it
+reached the board does not count, so the next run tries again.
 
-- `company_days`: employer career pages (channels of kind `company-site`);
-- `board_days`: job boards and aggregators (channels of kind `job-board` or `aggregator`).
+- **A board with no schedule is not polled**, and every run says so with a `NOT SCHEDULED` line. A board never falls back to a default.
+- **Employer career pages** are one entry, `company-pages` (weekly on Monday by default). Its `split` key (`true` or `false`; off unless you turn it on) shares the career
+  pages out across the schedule's days, so each page is checked on one of them, always the same one, instead of every page on every day.
+- **The LinkedIn job search** is the `linkedin-jobsearch` entry (Tuesday and Friday by default).
+- **To see or change them,** use `/jobsearch:cadence` (`cadence.py schedule --list` shows each board with its schedule, its last reached poll and its next day;
+  `cadence.py schedule <board> every-weekday|weekly|tue-fri|off [--on mon] [--split on|off]` changes one). Do not edit the entries by hand: the setter checks
+  them first and writes atomically.
+- **If you start a search yourself** (`/jobsearch:search ... attended`, or `/jobsearch:daily-run attended`), the schedule does not apply, and it does not use up the
+  scheduled poll.
+- **A machine that cannot reach a due board** (no browser pane, no Chrome, no connector for it) answers "no route on this machine" and leaves the day open for a run
+  on a machine that can.
 
-Each kind is due on the first run on or after one of its days, once per day listed. A machine that was asleep
-on the day does not catch up one sweep per missed day: it does one. A sweep that crashed before it finished
-does not count, so the next run tries again. Mail, company job feeds and LinkedIn are not on these lists and
-run as before.
-
-| tier | `company_days` | `board_days` |
-|---|---|---|
-| `minimal` | none | none |
-| `economy` | `mon` | `tue` |
-| `standard` | `mon`, `wed` | `tue`, `thu` |
-| `full` | `mon`, `wed`, `fri` | `tue`, `thu`, `sat` |
-
-- **A new install** gets those days.
-- **An existing profile** moves to those days when it upgrades to 0.78.0. Every tier except `minimal` that can
-  start an agent (`max_agents_per_run` of 1 or more) gets `board` added to its `unattended` list, and each tier
-  that has `board` gets the days above by its name; a tier you named yourself gets `economy`'s days. A tier that
-  has no `board` gets empty lists. A days list you had already set is left alone. A copy of your
-  `config.json` is kept first as `config.json.pre-0.78.0`. If a tier is shaped in a way the upgrade cannot
-  read, it is left as it is and one item in your asks list names it.
-- **To change the days**, run `~/.claude/jobsearch/run posture.py --set-company-days mon,wed` or
-  `~/.claude/jobsearch/run posture.py --set-board-days tue,thu` (add `--posture <name>` for a tier other
-  than the one in force; `none` turns that sweep off). They check the days before they write. Do not edit
-  the lists by hand.
-- **If you start a search yourself** (`/jobsearch:search ... attended`, or `/jobsearch:daily-run attended`), the
-  days do not apply, and a tier whose `max_agents_per_run` is 0 (`minimal`) can still run it. An on-demand search
-  does not use up the scheduled sweep.
-- **A machine that cannot reach the due boards** (no browser pane, no Chrome, no connector for them)
-  answers "no route on this machine" and leaves the day open for a run on a machine that can.
-
-**What the run journal records.** `data/runs.jsonl` gets one `dispatched` row per sweep. It carries
-`sweep: company` or `sweep: board` saying which kind it was (a row without that field, written before 0.78.0,
-counts as having spent both kinds' days). A search you started yourself carries `attended: true`, and that
-row spends no scheduled day: an on-demand board search on a Monday leaves Tuesday's scheduled one due.
-When career pages are split across days (next section), that row also carries `split_days`, the list of days
-whose pages it covered. A row without that field, written before 0.81.0 or by an unsplit sweep, counts as
-having covered every day.
-
-**Which job boards are checked on which day.** The queue (`channels_due.py`) now shows only what its sweep
-can pick up today. A channel that is due by its own review cadence but whose sweep day has not come is listed
-under **WAITING FOR ITS SWEEP DAY**, with the date it opens, instead of under *DUE NOW*. A job board you want
-checked every day needs `board_days` set to all seven days, because no tier ships that way (`full` is Tue,
-Thu and Sat): `~/.claude/jobsearch/run posture.py --set-board-days mon,tue,wed,thu,fri,sat,sun`. A tier
-that has no unattended sweep at all (`minimal`) lists its due boards under **DUE, NO UNATTENDED SWEEP**;
-`/jobsearch:search attended` still checks them.
-
-### Sharing career pages across the days — `company_split` (0.81.0)
-
-`search.postures.<name>.company_split` is `true` or `false`, beside `company_days`. With it on, a tier
-with more than one company day shares its career pages out among those days instead of checking every
-due page on every one of them. Each page gets one day, always the same one, and is checked on that day.
-
-- **Absent means off.** A profile that never sets it behaves exactly as before, and nothing needs to be done
-  when you upgrade. No upgrade step writes it.
-- **The same day each time.** A page's day depends only on the page and on the list of days. Adding or
-  removing a page moves no other page. Changing the list of days moves only the pages the change gives or
-  takes away. The day is worked out each time and never stored in `channels.jsonl`.
-- **A few pages share unevenly.** With fewer than about ten pages a day, a day can get none, and that is
-  expected. A day with nothing due does nothing and writes no row.
-- **A late run does not lose a week.** If a run is a day or two late for a page's day, the page is checked
-  on that late run when it is nearer that day's due date than its next day is. Otherwise it waits for its day.
-- **Turn it on or off** with `~/.claude/jobsearch/run posture.py --set-company-split on` (or `off`; add
-  `--posture <name>` for a tier other than the one in force). It checks the value before it writes, and prints
-  how many pages landed on each day, for example `company_split on (posture standard): 20 career pages: 11 on
-  mon, 9 on wed (not split: 1 retired, 1 not browsable)`. Changing the company days with a split on prints
-  that line again. Do not edit the key by hand.
-- **A value it cannot read stops the sweep and says why.** Anything other than `true` or `false` (the words
-  `"true"` or `"on"`, a number, an empty value) is refused. The sweep does not run, no row is written and the
-  daily run carries on with mail and LinkedIn. The queue lists the affected pages under **SCHEDULE UNREADABLE**
-  until it is fixed. A damaged `split_days` field in the journal does the same.
-- **A shared profile needs every machine on 0.81.0 for the split to hold.** Another machine on an older version
-  ignores the key and checks every due page on each company day. It never checks less, but a run can be
-  longer than the split promises. The key reaches the other machines after the next run ends and they pull.
-  While two machines each find the same day unspent, both can sweep it before either pulls.
-- **Attended searches ignore the split.** `/jobsearch:search companies attended` checks every due career page,
-  whatever its day, and spends no day, so each page's own day still comes.
-- **Job boards are not split**, and mail, company job feeds and LinkedIn are not on these days at all.
+**What the run history records.** `data/runs.jsonl` gets one `dispatched` row per sweep, carrying `sweep: company` or `sweep: board`. A search you started yourself carries
+`attended: true`, and that row spends no scheduled day. `cadence.py drift` prints one `CADENCE DRIFT` line when a scheduled run started at an hour the message cadence does not
+name; it changes nothing.
 
 ### Attended and unattended
 
-A tier's `unattended` list is for **unattended** runs. A run is treated as unattended **unless
-you start it in an explicit attended form**, for example `/jobsearch:daily-run attended`. The
-engine never works out that you are at the keyboard from a missing scheduler marker. An attended
-run may draft, and may search outside the tier's sweep days, even when its tier would hold that work. It **never** gains LinkedIn
-access that way: `linkedin` stays governed by the tier's `linkedin_runs_per_day` and by whether a
+A run is treated as unattended **unless you start it in an explicit attended form**, for example `/jobsearch:daily-run attended`. The engine never works out that you are at
+the keyboard from a missing scheduler marker. An attended run may search outside a board's days, and is the only form that asks you questions or looks people up. It
+**never** gains permission to read LinkedIn that way: LinkedIn is read only when `cadence.messages.linkedin` is `on` (messages) or the board is due (the job search), and a
 signed-in browser is available.
 
 ## Deferred items — `data/pending_actions.jsonl`
@@ -2334,30 +2287,24 @@ the queue refuses free text that reads like a send.
 | field | what it is |
 |---|---|
 | `id` | the item's id |
-| `kind` | what procedure drains it: `action` (free text written with `deferred.py --add`, and the owed LinkedIn pass), `capture-role`, `research-role`, `draft-message` or, since 0.69.0, `read-jd`. The `capture-role`, `research-role` and `draft-message` kinds are new in 0.61.0, so that a role a run saw, or research a tier held, is a structured row rather than a free-text sentence |
+| `kind` | what procedure drains it: `action` (free text written with `deferred.py --add`), `capture-role`, `research-role` or, since 0.69.0, `read-jd`. The structured kinds are new in 0.61.0, so that a role a run saw, or research a run could not finish, is a structured row rather than a free-text sentence. A `draft-message` item, which a version before 0.97.0 queued when a tier refused drafting, is closed by the upgrade: drafts now come from events, never from the queue |
 | `ref` | since 0.61.0, optional: what the item is *about*. For `capture-role` it is the posting's canonical URL (tracking parameters removed, a LinkedIn posting reduced to its job id). For `research-role` and `draft-message` it is the role's id. Adding the same `(kind, ref)` while one is pending writes no second row. Older rows have no `ref` and behave as before |
 | `what`, `why` | the instruction in plain words, and why it was deferred |
 | `channel_id` | since 0.83.0, on every `capture-role` item: the source the role was seen on (for example your LinkedIn job search), written when the item is queued. Capture uses it to file the role under that source. An item queued before 0.83.0 gets it from the upgrade below |
-| `requires` | what a worker needs to take it: `research`, `drafting`, `sweeps`, or a machine capability such as a browser. Empty means any worker under any tier |
+| `requires` | what a worker needs to take it: `research`, or a machine capability such as a browser. Empty means any worker. Every run has `research`; a signed-in browser is a capability only some machines have |
 | `status` | `pending` until it is done |
 | `quarantine` | since 0.69.0, only on a `capture-role` item queued from a degraded sweep: `{run_id, because, queries}` — the run that saw the role, why it is held (one or more of `filter-dropped`, `param-added`, `window-unapplied`, `truncated`, `query-unparsed`), and which of that sweep's queries showed it. While present, no worker is served the item. Absent on every other item and once released. A release is a separate appended row of kind `_unquarantine`, never a rewrite of the item |
 | `queued_run` | since 0.69.0, only on a `read-jd` item: the run that queued it, so that run is never handed back the job it could not do |
 
-**Held by posture.** A `draft-message` item requires `drafting`. Under a tier that does not permit
-drafting the item is **held**: it is listed as *held by posture* in `deferred.py --claimable`, counted in the
-run summary, and stays pending. It is not failed and not dropped. The first run whose tier (or whose attended
-form) permits the work claims it, does it, and marks it done. **A `research-role` item is never held** (since
-0.78.0): any run on any tier can claim it. It exists only for a role over the batch of 10 that one run
-researches, so the next run picks up the rest. It is refused, with the reason printed, when the role no
-longer passes the screen (`VERDICT keep`), because only a kept role is researched. Only the names `drafting`
-and `sweeps` can be granted by a tier (`linkedin` and `board` have their own gates); an unknown name in a tier's `unattended`
-list is ignored and reported, never granted. `linkedin` is never granted that way. A browserless
-machine can never claim a LinkedIn item, under any tier.
+**Nothing is held by a setting.** Since 0.97.0 no cadence stops a run from researching or drafting, so no item waits for permission. A `research-role` item exists only for a role
+over the batch of 10 that one run researches, so the next run picks up the rest; it is refused, with the reason printed, when the role no longer passes the screen
+(`VERDICT keep`), because only a kept role is researched. An item that needs the signed-in LinkedIn pane waits for a machine that has it: a browserless machine can never claim
+a LinkedIn item.
 
 **Carried roles.** When a LinkedIn or board pass sees a role that is not yet captured, known or
 passed on, it becomes one `capture-role` item. The run captures it, screens it, and
 `deferred.py --settle` closes the item once the role exists in your pipeline. Whatever is not
-captured stays pending and is listed on the next run, under any tier.
+captured stays pending and is listed on the next run, whatever the cadence.
 
 **What the 0.83.0 upgrade does.** Before 0.83.0, a role found by the LinkedIn job search was queued without
 saying which source it came from. In a profile with several boards, capture could not tell and refused it on
@@ -2518,6 +2465,35 @@ everything else in [the documents table above](#the-documents): `focus.md` →
 automatic, no-action-needed move as the rest of the tree.
 
 ---
+
+### What the 0.97.0 upgrade writes
+
+One automatic step (`m_0_97_0_messaging_first`), in this order, writing nothing more if any part cannot be sure of itself and trying again next session:
+
+1. **Copies first.** `config.json` is copied to `migrations/config.0.96.json` (never over a copy already there), and `plans.jsonl`, `plays.jsonl` and `asks.jsonl` to
+   `plans.0.96.jsonl`, `plays.0.96.jsonl` and `asks.0.96.jsonl` in `data/`.
+2. **The mark.** It adds one `profile-schema` line to `data/runs.jsonl` saying the profile needs 0.97.0 or later, so an older copy of the plugin on another of your machines
+   stops at its first read and tells you to update.
+3. **Your settings.** The cost tier you had in force becomes the two cadences: its cron becomes the message days and hours, its board and career-page days become a schedule
+   per board, the LinkedIn search interval becomes the `linkedin-jobsearch` schedule, and its agent budget becomes the number of board batches a run works through. A setting
+   you had already put in `cadence` is kept. The old tier keys are then removed in the same write. If your old schedule cannot be said exactly in the new words (for example a
+   cron on Monday, Wednesday and Friday), the nearest one is used and one question in your asks says what it was and what it became. **If your old setting kept LinkedIn off
+   scheduled runs, `cadence.messages.linkedin` is set to `off`** and the upgrade says so: scheduled runs read your email and not LinkedIn messages until you turn it on with
+   `/jobsearch:cadence`.
+4. **Roles.** Nothing is written to a role. A role that was held for a company decision is read again from its own card: it is released to review if it meets your criteria,
+   passed with the clause it failed if it does not, and passed because of the company if you passed on the company. The upgrade prints how many roles that is.
+5. **Questions and queue.** Every open "look into this company?" question in your asks is resolved (`company approval retired`), and every queued item the retired tier work
+   wrote (a draft, or the owed LinkedIn pass) is closed. An item of a kind it does not know is left as found and named.
+6. **Plans and plays.** A plan whose play nobody chose (the default every profile was given) becomes "not chosen yet", and the plugin chooses for each role you pursue; a play
+   you chose or set to `manual` is kept. Every plan loses the old `play_confirmed` key. An unedited copy of a shipped play gets the new steps and wait windows (keeping the
+   days you tuned); a play you edited is kept exactly as it is and named in one question. Open questions about reordered plays are resolved.
+7. **Verified, or put back.** The disk is re-read; if anything differs from what was meant, the step reports **pending** and tries again next session.
+
+**To undo it,** copy `migrations/config.0.96.json` back over `config.json`; the mark stays, as every mark does. **After the upgrade,** run `/jobsearch:setup-routines` once: it
+compares the scheduled run's times with your message cadence and offers to update them, with your approval.
+
+**If you use more than one machine.** A machine still on a version older than 0.97.0 refuses the profile: it names 0.97.0, says "Update the plugin on this machine before running
+it here", and writes nothing.
 
 ### What the 0.96.0 upgrade writes
 

@@ -112,8 +112,10 @@ import pipeline_index as _pidx                                       # noqa: E40
 # `jd_read.py` (the read record its deprecated `triage_missing` shim asks). Named here by file because a
 # bare `import` is invisible to `publish_manifest.py`'s reachability closure.
 import lifecycle as _lc                                              # noqa: E402
+import graph as _graph                                               # noqa: E402  (module level since 0.97.0 B6fix: one statement, not one per function)
+import trigger as _trig                                              # noqa: E402  (`run_summary.py` reads its expiry through this name)
 import jd_read as _jd                                                # noqa: E402
-from reach import held_roles as _held, follow_facts as _ffacts, follow_rows as _frows, follow_stop as _fstop, staffing as _staff, standing_rows as _rows, why_here as _why  # noqa: E402
+from reach import follow_facts as _ffacts, follow_rows as _frows, follow_stop as _fstop, owed as _owed, why_here as _why  # noqa: E402
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from pursuits.app_endings import ended_because
 from mailparts import depth as _depth       # dev #1122: `conversation_messages` drops a `kind: invite` row, which is no one waiting for an answer
@@ -421,7 +423,6 @@ def conversation_axis(root, subject, counterpart=None, today=None, window=None):
     thread-scoped probe covers it) · `silent` (verified, via `journal.probe_covered_through`,
     through at least `window` days past the send) · `nothing-sent` (no outbound event at all,
     or the only one bounced)."""
-    import graph as _graph
     import journal as _journal
     today = today or datetime.date.today().isoformat()
     window = config_keys.CHASE_AFTER_DAYS_DEFAULT if window is None else window
@@ -677,7 +678,6 @@ def opportunity_conversation_scan(root, opp_id, today=None, window=None):
     ⭐ A SEPARATE FUNCTION, NOT A THIRD RETURN VALUE. `opportunity_conversation_axis` below keeps
     its two-tuple: `record.py` unpacks exactly two and is not this change's to edit. The old
     function is now a one-line projection of this one, so the two cannot disagree."""
-    import graph as _graph
     g = _graph.Graph(os.path.join(root, "data"))
     opp = g.by_id["opportunities"].get(opp_id)
     none = {"token": "nothing-sent", "newest_outbound_on": None, "inbound_ever": False,
@@ -817,8 +817,8 @@ def workflow_state(root, opp, apps, today=None, window=None):
 #   in-progress     a PARTITION option: an open run holds it.
 #   removed, gone   PARTITION options: the screen removed it / the posting is closed. The row is still
 #                   an undecided backlog row, and nothing is asked about it.
-#   held-for-company, folded   PARTITION options (dev #899): the question is the company's / the role is a
-#                   duplicate of a counted one. Undecided rows, and nothing is asked about them as roles.
+#   passed-by-criteria, folded   PARTITION options (dev #899, 0.97.0 dev 1142): your own criteria (or a company you passed) let the role go / the
+#                   role is a duplicate of a counted one. Undecided rows, and nothing is asked about them as roles.
 #                   `pursuit_state` still projects each of these roles as `new` (it is an undecided
 #                   role); `pursuit_with_stage` moves it to its token, because only the lifecycle
 #                   knows the role is not a decision owed. It is an ALLOW-list (dev #899): a role stays
@@ -848,7 +848,7 @@ PURSUIT_STATES = {
     "in-progress": ("in-progress",),
     "removed": ("removed",),
     "gone": ("gone",),
-    "held-for-company": ("held-for-company",),
+    "passed-by-criteria": ("passed-by-criteria",),
     "folded": ("folded",),
     "new": ("new",),
     "conversation": ("reply-owed", "accepted-your-move", "awaiting-reply+inbound-ever"),
@@ -959,7 +959,7 @@ def pursuit_with_stage(p, st):
     """`p` (a `pursuit_state` dict) with a pursuit-`new` role kept `new` ONLY when the lifecycle stage is
     `ready`; every other stage moves it to its own partition token (`stage_token`). An ALLOW-list, not
     the deny-list it replaced (dev #899): a role is a decision owed when `lifecycle.stage()` says so and
-    never because no rule named it. `held-for-company`, `folded`, `ended` and a role with no stage are
+    never because no rule named it. `passed-by-criteria`, `folded`, `ended` and a role with no stage are
     therefore never `new`; a stage nobody mapped is a loud `unclassifiable`, not a silent `new`. Every
     other pursuit state is returned unchanged. The dashboard and the status panel both call this, so a
     role is on one side or the other of the pursue-or-pass line for both."""
@@ -1328,9 +1328,8 @@ def role_group(st):
       any failure, unclassified     -> process-failure (never asked pursue-or-pass)
       admitted..screened            -> in-progress     (an open run holds it)
       decided                       -> None            (the owner/date rules below decide)
-      held-for-company              -> None            (dev #834: the question is the COMPANY's, not the role's; it is
-                                                        `classify_companies`' "look into this company?" item, and
-                                                        `process_report` counts the role in its `held` term)
+      passed-by-criteria            -> None            (dev 1142: your own criteria, or a company you passed, let the role go;
+                                                        `process_report` counts it in its `passed_by_criteria` term)
       folded, ended, removed, gone  -> None            (settled; nothing is asked)"""
     if st.name == "ready":
         return "decide"
@@ -1352,7 +1351,7 @@ def stage_token(st):
 
       your-read, waiting, any failure, a progress stage -> `role_group` (your-read, waiting-intake,
                                                            process-failure, in-progress)
-      removed, gone, held-for-company, folded, ended     -> the stage name
+      removed, gone, passed-by-criteria, folded, ended   -> the stage name
       decided                                            -> not-sent (see `pursuit_with_stage`)
       None, or any stage not named above                 -> unclassifiable (loud)"""
     if st is None:
@@ -1360,7 +1359,7 @@ def stage_token(st):
     g = role_group(st)
     if g in PRE_DECISION_GROUPS:
         return g
-    if st.name in ("removed", "gone", "held-for-company", "folded", "ended"):
+    if st.name in ("removed", "gone", "passed-by-criteria", "folded", "ended"):
         return st.name
     if st.name == "decided":
         return "not-sent"
@@ -1716,7 +1715,6 @@ def classify_people(root, today=None, warm_days=180):
     `_last_touch_date` so a person touched only through a since-closed role is judged on
     what is left once that touch is excluded (never touched at all — `elapsed is None` —
     or, when a LIVE pursuit also touched them, that live touch alone)."""
-    import graph as _graph
     today = today or datetime.date.today().isoformat()
     g = _graph.Graph(os.path.join(root, "data"))
     ended_ctx = build_ended_context(root)
@@ -1756,89 +1754,8 @@ def classify_people(root, today=None, warm_days=180):
     return out
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# "LOOK INTO THIS COMPANY?" - dev #834 (jobsearch 0.86.0; design-network-first.md 3.3, owner answers 6 and 7).
-#
-# A job-board sighting at a company the candidate has not decided about yields ONE question, "look into this company?", never
-# a pile of roles to read. `company_candidates` is the one definition of WHICH companies qualify and in WHAT ORDER; `record.py
-# raise-companies` (the single writer of `companies.raised_on`) takes the first `search.company_intake_per_run` unraised ones,
-# and `classify_companies` is the one owner of the grouping the surfaces render. Both are PURE READS of the stores. The item is
-# DERIVED; only the act of raising it is stored (`raised_on`), because nothing else records which companies were already asked.
-# ─────────────────────────────────────────────────────────────────────────────
-
-def company_candidates(root, today=None, with_excluded=False):
-    """Every company that QUALIFIES for a "look into this company?" question, ranked, as a list of item dicts. A company
-    qualifies exactly when its `status` is `watching`, its `status_on` is absent (no owner decision is recorded), and at least one
-    of its opportunities is non-terminal, not folded into another and carries a sighting.
-
-    Rank (the order `raise-companies` takes them in; 0.92.0, `reach.held_roles.candidate_key`): a title match first, Alumni desc (non-merged CURRENT employees with a stated `ties`, design
-    4.2 and, since 0.91.0, design-build-reach.md 5.3), live roles desc, newest sighting desc, id. Each item:
-
-        {"id", "name", "roles": n, "titles": [title...], "title_match": n | None, "titles_matching": [title...], "newest_sighting": "YYYY-MM-DD" | None, "alumni": n,
-         "alumni_former": n, "alumni_unconfirmed": n (tied people formerly there / unconfirmed there: words, never Alumni),
-         "backers": [firm ids], "raised_on": "YYYY-MM-DD" | None, "raised_days_ago": n | None}
-
-    dev #915 (0.88.0): a company whose `company_kind` is `aggregator` or `staffing` NEVER qualifies, so `raise-companies`
-    never raises one. `with_excluded=True` returns `(items, excluded)`, `excluded` being `[{"id","name","kind","how"}]`
-    for the companies that would have qualified but for their kind (0.92.0: recruiter-only, `reach.staffing`, how `sightings`).
-
-    Pure: it reads the stores under `root` and writes nothing, so it answers the same on every call."""
-    import graph as _graph
-    import portfolio_boards as _pb
-    today_d = _parse_date(today) if today else datetime.date.today()
-    g = _graph.Graph(os.path.join(root, "data"))
-    opps_by_co = {}
-    for o in g.stores["opportunities"]:
-        if (o.get("status") in _lc.NON_TERMINAL_STATUSES and not _pidx.is_folded(o) and o.get("company_id")
-                and any(isinstance(s, dict) for s in (o.get("sightings") or []))):
-            opps_by_co.setdefault(o["company_id"], []).append(o)
-    alumni = _rows.tie_counts(g.stores["people"], today_d)      # {cid: {"alumni", "alumni_former", "alumni_unconfirmed"}}
-    match = _held.title_matcher(_profile.title_matches, _root_cfg(root))
-    out, excluded = [], []
-    for c in g.stores["companies"]:
-        cid = c.get("id")
-        if c.get("status") != "watching" or c.get("status_on") or cid not in opps_by_co:
-            continue
-        kind, how = _staff.kind_of(company_kind(c, g.stores["channels"]), opps_by_co[cid], g.stores["channels"],
-                                   lambda o: role_link(o)[1])
-        if kind in ("aggregator", "staffing"):
-            excluded.append({"id": cid, "name": c.get("name") or cid, "kind": kind, "how": how})
-            continue
-        roles = opps_by_co[cid]
-        newest = _held.newest_sighting(roles)
-        raised = c.get("raised_on") or None
-        try:
-            days = (today_d - _parse_date(raised)).days if raised else None
-        except ValueError:
-            days = None
-        out.append(({"id": cid, "name": c.get("name") or cid, "roles": len(roles),
-                     **_held.title_fields([str(o.get("title") or o.get("id")) for o in roles], match),
-                     "newest_sighting": newest.isoformat() if newest else None, **alumni.get(cid, _rows.NO_TIES),
-                     "backers": [b["firm_id"] for b in _pb.backers_of(cid, g.stores["companies"], g.stores["channels"],
-                                                                        g.stores["opportunities"])],
-                     "raised_on": raised, "raised_days_ago": days},
-                    newest.toordinal() if newest else 0))
-    out.sort(key=_held.candidate_key)
-    items = [item for item, _ordinal in out]
-    return (items, sorted(excluded, key=lambda e: e["id"])) if with_excluded else items
-
-
-def classify_companies(root, today=None):
-    """The ONE owner of the "look into this company?" grouping (ADR-031 14; dev #834). A pure read:
-
-        {"look-into": [item],          qualifying AND raised (`raised_on` present): UNCAPPED, a raised question stays
-                                       visible until the owner answers it; oldest raise first, then the rank
-         "look-into-waiting": n,       qualifying and never raised (rendered as `N more waiting`, never as rows)
-         "look-into-new": [id]}        the `look-into` companies raised on `today`
-
-    Answering is the act that removes an item: `record.py company-status <id> active-target|watching|passed` writes `status_on`
-    (and for a target `motivation`), so the first condition of `company_candidates` fails. `raised_on` stays on the row (history)."""
-    today_s = (today.isoformat() if isinstance(today, datetime.date) else today) or datetime.date.today().isoformat()
-    cands = company_candidates(root, today_s)
-    raised = [c for c in cands if c["raised_on"]]
-    raised.sort(key=_held.look_into_key)                            # a title match first; stable: the rank breaks a tie
-    return {"look-into": raised, "look-into-waiting": sum(1 for c in cands if not c["raised_on"]),
-            "look-into-new": [c["id"] for c in raised if c["raised_on"] == today_s]}
+# "LOOK INTO THIS COMPANY?" is retired (jobsearch 0.97.0, dev 1142): there is no company approval, so no question is raised about a company.
+# `company_candidates`, `classify_companies` and the raise that fed them are gone; `companies.raised_on` stays on disk, unwritten.
 
 
 def network_people_due(root, today=None, warm_days=180):
@@ -1853,7 +1770,6 @@ def network_people_due(root, today=None, warm_days=180):
     Returns `{"due": [(person, state, why)], "fresh": N}`: `due` the person-only people whose
     state is `due` or `awaiting-intro`, sorted state then name; `fresh` the count of the
     person-only people still within their cadence."""
-    import graph as _graph
     g = _graph.Graph(os.path.join(root, "data"))
     with_opp = set()
     for inv in g.stores["involvements"]:
@@ -2028,34 +1944,18 @@ def _cfg_int(root, key):
 
 
 def targets_review(root, today=None, per_week=None):
-    """The weekly "Targets to review" list (dev #915 C7, design 6.3): `classify_companies`' raised companies, minus the
-    ones snoozed this ISO week (`later_on`), capped at `network.targets_per_week` (oldest raise first). Pure.
+    """The weekly "Targets to review" list (dev #915 C7, design 6.3), empty since 0.97.0 (dev 1142): it listed the companies a run RAISED as a
+    "look into this company?" question, and no run raises one now (no company approval). The shape is kept for the Targets section until the
+    two-section dashboard removes it. Pure.
 
-        {"rows": [item],            what the page lists (capped)
-         "waiting": [item],         raised, not snoozed, over the cap: counted, never hidden
-         "snoozed": [item],         a `later_on` in the current ISO week
-         "excluded": [{"id","name","kind","how"}],   aggregator / staffing companies `company_candidates` dropped
-         "per_week": n}"""
-    today_s = (today.isoformat() if isinstance(today, datetime.date) else today) or datetime.date.today().isoformat()
+        {"rows": [], "waiting": [], "snoozed": [], "excluded": [], "per_week": n}"""
     cap = _cfg_int(root, config_keys.TARGETS_PER_WEEK) if per_week is None else per_week
-    wk = _parse_date(today_s).isocalendar()[:2]
-    later = {c.get("id"): c.get("later_on") for c in _load_jsonl(root, "companies.jsonl") if c.get("id")}
-    rows, snoozed = [], []
-    for item in classify_companies(root, today_s)["look-into"]:
-        lo = later.get(item["id"])
-        try:
-            in_week = bool(lo) and _parse_date(lo).isocalendar()[:2] == wk
-        except ValueError:
-            in_week = False                       # an unreadable snooze never hides a company
-        (snoozed if in_week else rows).append(item)
-    excluded = company_candidates(root, today_s, with_excluded=True)[1]
-    return {"rows": rows[:cap], "waiting": rows[cap:], "snoozed": snoozed, "excluded": excluded, "per_week": cap}
+    return {"rows": [], "waiting": [], "snoozed": [], "excluded": [], "per_week": cap}
 
 
 def drafted_subjects(root):
     """The subjects a STAGED draft already covers (Drafts is their one home): `opp:<id>` from a `**Triggered by:**` line
     and `person:<id>` from a `**To:** contact:<id>` line. A subject with a draft is never a Network row too."""
-    import trigger as _trig
     subjects = set()
     for fname in _pre.FILES:
         for _title, body in _trig.entries(root, fname):
@@ -2196,8 +2096,6 @@ def communication_plan(root, today=None, net=None, owed=None):
     never dropped). A subject that has a staged draft is dropped from every other group (Drafts is its home). Two
     seams (`net`, `owed`) let the renderer pass what it already computed."""
     import funnel_report as _fr
-    import graph as _graph
-    import trigger as _trig
     today = today or datetime.date.today().isoformat()
     g = _graph.Graph(os.path.join(root, "data"))
     people = {p["id"]: p for p in g.stores["people"] if p.get("id")}
@@ -2453,6 +2351,73 @@ def main():
         # function's own `--check` stays scoped to blocked_until and channel plans.
         return 1 if bad else 0
     return 0
+
+
+# ── the MESSAGES FROM PEOPLE block (0.97.0, dev 1133 a; moved here from reach/owed.py by B6fix) ───────────────────────────────────────
+# `reach/owed.py` builds the block from what it is given; this is the reader that opens the profile, because it composes entry points
+# (`graph`, `trigger`, `conversations`, `journal`) that a package module may not import. `coordinator.py` and `run_summary.py` print `messages_block_lines`.
+
+def _message_workdays(root, failed):
+    try:
+        return config_keys.resolve_workdays(_root_cfg(root))
+    except ValueError as e:
+        failed.append("network.workdays unreadable, Monday to Friday used: %s" % str(e)[:100])
+        return set(config_keys.NETWORK_WORKDAYS_DEFAULT)
+
+
+def _message_rows(root, today, failed):
+    if not os.path.isdir(os.path.join(root, "data")):            # a missing profile reads as empty stores otherwise: "nobody wrote"
+        raise FileNotFoundError("no data directory under %s" % root)
+    g = _graph.Graph(os.path.join(root, "data"))
+    people = {p["id"]: p for p in g.stores["people"] if p.get("id")}
+    companies = {c["id"]: c for c in g.stores["companies"] if c.get("id")}
+    facts = _ffacts.facts(root, g, today, failed, conversation_axis, ended_because, has_submitted_application, build_ended_context(root),
+                          companies, _cfg_int(root, config_keys.CHASE_AFTER_DAYS), _cfg_int(root, _ffacts.REPLY_OWED_KEY))
+    in_hand, facts["outbox_open"] = facts["outbox_open"], {}          # a person with a draft is still owed a reply: the block says so
+    owed, _awaiting, _not_listed = _frows.plan_people(g, people, set(), today, failed, **facts)
+    drafts = _owed.drafts_from((fname, title, body) for fname in _pre.FILES for title, body in _trig.entries(root, fname))
+    return _owed.rows_from(owed, g, drafts, in_hand, _message_workdays(root, failed))
+
+
+def _message_calls(root, today, failed):
+    import conversations as _conv
+    try:
+        found = _conv.report(root, today=_owed.day_of(today))
+    except Exception as e:                                       # noqa: BLE001 - said under the header, never an empty list
+        failed.append("calls: %s: %s" % (type(e).__name__, str(e)[:100]))
+        return []
+    return [dict(c, needs_prep=c.get("state") in ("owed", "owed-partial")) for c in found
+            if c.get("state") not in ("unresolved-date", "unreadable-date")]
+
+
+def _message_weekly(root, today, failed):
+    import journal as _journal
+    try:
+        return _owed.weekly_line(_journal.read(root), today)
+    except Exception as e:                                       # noqa: BLE001 - said under the header: an unreadable journal hides no person
+        failed.append("weekly review: %s: %s" % (type(e).__name__, str(e)[:100]))
+        return None
+
+
+def messages_block(root, today):
+    """`{"rows", "calls", "weekly", "failed", "lines", "checked"}` for the profile at `root` on ISO day `today`. Never raises. A person read that
+    fails is the header `MESSAGES FROM PEOPLE NOT CHECKED (<why>)`, so the start of a session is never an empty block that reads as "nobody
+    wrote"; a calls or journal read that fails is one `NOT CHECKED` line under the header and hides no person."""
+    failed, rows, head = [], [], None
+    try:
+        rows = _message_rows(root, today, failed)
+    except Exception as e:                                       # noqa: BLE001 - said, never an empty block
+        head = _owed.not_checked(e)
+    return _owed.block(rows, _message_calls(root, today, failed), _message_weekly(root, today, failed), failed, head)
+
+
+def messages_block_lines(root, today):
+    """The block's printed lines, for the two callers (`coordinator.py`, `run_summary.py`): `messages_block(...)["lines"]`, and the one `NOT CHECKED`
+    line if even rendering raised. Never an empty list."""
+    try:
+        return messages_block(root, today)["lines"]
+    except Exception as e:                                       # noqa: BLE001 - said, never an empty block
+        return [_owed.not_checked(e)]
 
 
 if __name__ == "__main__":

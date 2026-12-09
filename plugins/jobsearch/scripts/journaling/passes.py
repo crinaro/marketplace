@@ -7,7 +7,8 @@ import re
 from journaling.instants import _coverage_field, _journal_at, _parse_iso
 from journaling.journal_file import append, now_iso
 from journaling.search_pass import record_search_pass
-from journaling.pins import pin_missing_line
+from journaling.pins import MESSAGING_MIGRATION, MESSAGING_PIN, pin_missing_line, require_pin
+from journaling.row_shapes import check_swept_counts
 from journaling.tables import (
     AGENT_PASS_KINDS,
     BATCH_END_STATES,
@@ -29,7 +30,12 @@ from journaling.tables import (
 )
 
 
-def record_swept(root, mailbox, frm, through, by, ok, reason=None, at=None, source=None):
+# Writers whose `swept ok` row says what it EXAMINED (0.97.0, dev 1135): the human-mail sweep. A positive row from one of them without `counts` is
+# refused, so a "swept ok" with no examined count cannot be written. The other sweeps (alert, meeting, ATS) record a window only, as before.
+COUNTED_WRITERS = ("people_mail",)
+
+
+def record_swept(root, mailbox, frm, through, by, ok, reason=None, at=None, source=None, counts=None):
     """⭐ dev #321 (V0) — the ONE writer for positive mailbox coverage. `ok=True` needs `frm`
     and `through` (the window this sweep actually searched, ISO timestamps) — a positive
     coverage row with no window is not verifiable, so that shape is refused rather than stored
@@ -48,10 +54,22 @@ def record_swept(root, mailbox, frm, through, by, ok, reason=None, at=None, sour
     an ISO string that carries a numeric offset. A naive value is REFUSED, because a naive local time in
     the fall-back hour names two instants and the reader cannot tell which one the writer meant. `at`
     keeps the journal-wide naive-local convention (`reconcile.first_swept_at` sorts it as a string), so
-    an aware `at` is converted to naive host-local here."""
+    an aware `at` is converted to naive host-local here.
+
+    ⭐ jobsearch 0.97.0 (design 3.7, 4.2; dev 1135) — `counts`, optional and ADDITIVE: what the sweep EXAMINED, `{examined, human, stored, unlinked,
+    unverified, receipt, alert, meeting, other, basis}` (`row_shapes.check_swept_counts`), written only on a 0.97.0-pinned profile (`require_pin`). It
+    is REQUIRED on an `ok: true` row from a `COUNTED_WRITERS` caller, and refused on an `ok: false` one, so "swept ok" never implies coverage that
+    was not read. `counts.cold` (dev #1143 (Q4)) is optional, a subset of `stored`: `row_shapes.check_swept_counts` refuses a `cold` above `stored`, at write and at read."""
     at = _journal_at(at) if at else now_iso()
     if not mailbox:
         raise JournalError("record_swept requires a mailbox")
+    if ok and counts is None and by in COUNTED_WRITERS:
+        raise JournalError("record_swept(ok=True) by %s requires counts: a swept ok with no examined count says nothing was read" % by)
+    if counts is not None:
+        if not ok:
+            raise JournalError("record_swept(ok=False) carries no counts: a failed sweep examined nothing")
+        check_swept_counts(counts)
+        require_pin(root, "a swept row with counts", MESSAGING_PIN, MESSAGING_MIGRATION)
     if ok:
         if not (frm and through):
             raise JournalError(
@@ -62,6 +80,8 @@ def record_swept(root, mailbox, frm, through, by, ok, reason=None, at=None, sour
                "at": at, "by": by or "", "ok": True}
         if source:
             rec["source"] = source
+        if counts is not None:
+            rec["counts"] = dict(counts)
     else:
         if reason not in REASONS:
             raise JournalError(
@@ -232,12 +252,25 @@ def _check_owned_elsewhere(owned):
 # refused, never read as "not given".
 
 
+PANE_SOURCES = ("dispatcher", "runner")
+
+
+def _pane_source(src):
+    """jobsearch 0.97.0 (review 3 item 7) -- where a recorded LinkedIn row's pane state came from: `dispatcher` (the dispatching session's own `tabs_context`, `record --pane-state`)
+    or `runner` (the runner's `PANE` line). Optional, with the pane fields only; `{}` when not given (every row written before it)."""
+    if src is None:
+        return {}
+    if src not in PANE_SOURCES:
+        raise JournalError("record_pass pane_source=%r is not one of %r" % (src, PANE_SOURCES))
+    return {"pane_source": src}
+
+
 def record_pass(root, run_id, kind, phase, reached=None, unreachable=None, not_attempted=None,
                 reason=None, at=None, jobsearch=None, sweep=None, attended=None,
                 split_days=None, *, verdict=None, faults=None, kept=None, concluded=None,
                 not_concluded=None, channels=None, ids=None, unreached=None,
                 pane=None, mode=None, partial=None, batch=None, of=None, t0_utc=None, state=None,
-                code=None, handed=None, worklist=None, owned_elsewhere=None, scope=None, plan=None):
+                code=None, handed=None, worklist=None, owned_elsewhere=None, scope=None, plan=None, pane_source=None):
     """design-script-first.md §2 (public #75/#87/#110) — the ONE writer for a `pass` row.
     `phase` is validated against `PASS_PHASES`, `kind` against `PASS_KINDS`, `reason` against
     `REASONS` (required for `phase="refused"`, refused otherwise — a reason on a row that is not
@@ -486,7 +519,7 @@ def record_pass(root, run_id, kind, phase, reached=None, unreachable=None, not_a
     if owned_elsewhere is not None:
         rec["owned_elsewhere"] = {c: dict(v) for c, v in sorted(owned_elsewhere.items())}
     if given_pane:
-        rec.update(pane=pane, mode=mode, partial=list(partial))
+        rec.update(pane=pane, mode=mode, partial=list(partial), **_pane_source(pane_source))
     if ids is not None:
         rec["ids"] = list(ids)
     if kind in UNREACHED_PASS_KINDS:

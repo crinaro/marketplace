@@ -4,7 +4,6 @@ The LinkedIn reply sweep's two script halves: the WORKLIST it works from, and th
 hands back (`record`).
 
 WHY THIS EXISTS (dev #484 / public #109, dev #488 / public #105, dev #481 / public #112)
----------------------------------------------------------------------------------------
 Three defects shared one shape: the model was asked to make a judgement a script can make.
 
 * **#488: acceptance was inferred from ABSENCE on a truncated list.** Sent Invitations rendered 10
@@ -26,12 +25,12 @@ Three defects shared one shape: the model was asked to make a judgement a script
 Usage:
     python3 scripts/linkedin_sweep.py worklist --run <id> [--one-off contact:<id>]
     python3 scripts/linkedin_sweep.py record   --run <id> [--one-off contact:<id>] [--file PATH] [--check]
-
+    python3 scripts/linkedin_sweep.py inbox    --run <id> (--page-file PATH | --tool-error TEXT | --no-browser) [--pane-line S] [--attended] [--json]   (0.97.0, `journaling/inbox_read.py`)
 `record` reads the runner's hand-back from `--file` (or stdin). Exit codes (precedence 4 > 2 > 5 > 3 > 0):
     0  every watched person concluded            3  some person NOT concluded (pass still closes)
     2  STRUCTURAL refusal (no block, two blocks, a bad header, a run that is not this call's, no END
-       line) or an unreadable --file; no sighting journaled; the raw hand-back is kept (an unreadable
-       file cannot be); the owed pass stays owed
+       line), a kept line's date that cannot be stored, `--pane-state displayed` from a daily run, or an unreadable --file; no sighting
+       journaled; the raw hand-back is kept (an unreadable file cannot be) and `--check` prints the `verdict:` line; the owed pass stays owed
     4  the pass FAILED (a reserved first line, or no list surface REACHED, with or without line faults);
        the owed row stands, the raw hand-back is kept when a block was present
     5  RECORDED WITH LINE FAULTS: every readable line is journaled, the owed pass is closed, and each
@@ -40,7 +39,6 @@ Usage:
 line (`verdict: clean` only with exit 0), and exits with the code the real call would.
 
 ## One rule, stated once (dev #811 / public #170, dev #812 / public #169)
-
 `handback.py` holds the contract this file shares with `deferred.py --add-roles`: a hand-back block is
 refused whole only for a STRUCTURAL fault, every other fault is a LINE fault (the line is dropped, it
 is a `partial-results` gap naming the line, its text and the rule, everything else that parsed is
@@ -50,7 +48,6 @@ function that writes. Every dropped line gets one taint class (`taint_of`): T1 t
 the contacts it names, T3 taints the block, and a tainted contact or block is NEVER concluded `empty`.
 
 ## The JOB SEARCH window rides the same worklist (dev #489 / public #102, dev #692, R5)
-
 A routine worklist also prints one `JOBSEARCH` line: `window=daily f_TPR=r86400 titles=configured`
 when every pair this pass would run was reached within 24 hours and `window=wide f_TPR=r604800 titles=all` otherwise
 (`searching/query_plan.window`, dev 1055; the weekly "due" state retired in 0.94.0), both LinkedIn UI buckets ("Past 24 hours",
@@ -60,7 +57,6 @@ hard-coded `r86400`; what it searched comes back as a `ROLES v1` block that
 four list surfaces). A one-off worklist carries no `JOBSEARCH` line.
 
 ## What closes the owed pass row (dev #481, NAMED CHANGE 2)
-
 `record` closes the owed LinkedIn pass rows ONLY when the SWEEP block has at least one LIST surface
 (`inbox`, `requests`, `invitations`, `connections`) REACHED. An all-UNREACHABLE block, with or
 without WATCH lines, reached nothing and concluded nothing: it leaves the row pending, queues one
@@ -70,12 +66,10 @@ still the pass that was owed. A failed or garbled `record --one-off` hand-back N
 daily pass: the one-off runs with the owner present and is not the daily pass.
 
 ## The pane rides the block (dev #826 / public #177, jobsearch 0.83.0)
-
 A SWEEP block carries a required `PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>` line, and (0.90.0, dev 858) an optional tail (`browser_fallback/pane_line.py`).
 A hidden Browser pane is not a stalled pane (public #96): the runner reads the harness's own display line,
 and when the pane is hidden it reads the lists by text only (HIDDEN MODE). `record` then stores `pane`,
 `mode` and `partial` on the pass row and decides what that means, in `_judge_pane`:
-
 * `mode=hidden`: every reached surface is `partial`, a `pane-hidden` gap opens (scope `linkedin:pane-hidden`,
   or `linkedin:chrome-tab-hidden` for the extension) with the user's remedy, and a hidden pass NEVER closes
   one. A hidden pass that reaches a list still closes the owed pass row (the text rows are real rows) and is
@@ -85,7 +79,6 @@ and when the pane is hidden it reads the lists by text only (HIDDEN MODE). `reco
   reads `displayed` or `hidden`;
 * no readable line: a block-level fault, `pane: unreported`, every reached surface `partial`;
 * a `RENDER STALLED` first line over a block whose PANE line says hidden is a contradiction, not a stall.
-
 THE STATE IS SELF-REPORTED (PARTIAL), and a pane that reads `displayed` but is not painting keeps the
 pre-0.83 outcome (UNVERIFIED). One scope per reason, never `linkedin:pane` for the new gaps: that scope
 already carries `render-stalled` and `pane-held`, and `journal.record_gap` derives the gap id from (run,
@@ -99,7 +92,6 @@ the rule, filed as a gap, and the rest of the block is recorded. Before 0.82.0 i
 block (exit 2) and every sighting in it was lost with the dispatch. A `contact:<id>` absent from the
 watch set is a line fault that taints the block, `VIEW` included. Principle 4 (a fact a run knows goes
 into the queryable store, never narrative; an unparseable value is loud).
-
 Python 3.9+. Standard library only.
 """
 
@@ -119,26 +111,21 @@ import handback  # noqa: E402     # handback.py: the hand-back contract (dev #81
 from browser_fallback import pane_line as _pane_line  # noqa: E402     # the optional `fallback=` / `ext=` tail (dev 858)
 import journal  # noqa: E402
 from searching import jobsearch_line as _jsl  # noqa: E402
-_sp, _ss, _sw, _sl = journal.search_plan, journal.search_state, journal.search_warning, journal.search_links     # the LinkedIn search dispatch and the page warning (0.94.0, dev 1065), through `journal`
+_sp, _ss, _sw, _sl, _ib = journal.search_plan, journal.search_state, journal.search_warning, journal.search_links, journal.inbox_read     # the LinkedIn search dispatch and the page warning (0.94.0, dev 1065), through `journal`
 from searching.jobsearch_line import JOBSEARCH_CHANNEL, job_search_is_off  # noqa: E402,F401  (moved: dev 1055)
 
-# The four LIST surfaces a reply sweep reads. `notifications` and `degree` are coverage vocabulary
-# (journal.LINKEDIN_SWEEP_SURFACES) a SWEEP block may name, but `record` measures neither.
-LIST_SURFACES = ("inbox", "requests", "invitations", "connections")
+# The three LIST surfaces a reply sweep reads. `notifications`, `degree` and `requests` are coverage vocabulary (journal.LINKEDIN_SWEEP_SURFACES) a SWEEP block may name, but `record` measures
+# none of them: dev 1147 (ruling 3) dropped `requests`, since LinkedIn's messaging page has no separate requests list; it never counts as unreachable and makes no pass incomplete.
+LIST_SURFACES = ("inbox", "invitations", "connections")
 
-# Whether a surface lists newest-first, so that reading back to a row dated at or before S covers
-# everyone since S. `connections` is documented as sortable by Recently added; `inbox` is
-# newest-first by construction. ⚠️ UNDETERMINED for `requests` and `invitations` (a probe of one
-# read of each, recording no identifiers, settles it): until then their `covers` falls back to
-# `shown >= total`, which is the conservative answer either way.
+# Whether a surface lists newest-first, so that reading back to a row dated at or before S covers everyone since S. `connections` is documented as sortable by Recently added; `inbox` is
+# newest-first by construction. `invitations` (sent) shows a WINDOW whose order is UNVERIFIED (review 3 item 5): it counts as newest-first only when the runner read the dates of the rows it
+# showed and they were (`order=newest-first`); otherwise its slot is a gap, and a person invited before its oldest row is BEYOND THE LIST only on a newest-first list (`_beyond`).
 RECENCY_SORTED = {"inbox": True, "connections": True, "requests": False, "invitations": False}
 
-# ⚠️ The in-page position of `requests` is UNDETERMINED (a filter on the messaging page, no
-# verified deep link), so it shares the messaging URL and the runner navigates by the UI, as it
-# always has. `invitations` is the sent list (verified in reconcile.py's own instructions).
+# `invitations` is the sent list (verified in reconcile.py's own instructions).
 SURFACE_URLS = {
     "inbox": "https://www.linkedin.com/messaging/",
-    "requests": "https://www.linkedin.com/messaging/",
     "invitations": "https://www.linkedin.com/mynetwork/invitation-manager/sent/",
     "connections": "https://www.linkedin.com/mynetwork/invite-connect/connections/",
 }
@@ -169,7 +156,7 @@ THREAD contact:<id> url=<messaging thread url>
 
 --- SWEEP v1 run=<run-id> ---                         (what you hand back, in your hand-back file)
 PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden> [fallback=<extension|none> ext=<code|->]
-SURFACE <token> REACHED shown=<n> total=<m|?> oldest=<YYYY-MM-DD|?>
+SURFACE <token> REACHED shown=<n> total=<m|?> oldest=<YYYY-MM-DD|?> [order=<newest-first|mixed>]
 SURFACE <token> UNREACHABLE reason=<journal.REASONS code>
 SURFACE <token> NOT-ATTEMPTED
 SEEN contact:<id> on=<token> state=<accepted|reply|pending> date=<YYYY-MM-DD|?>
@@ -179,7 +166,7 @@ VIEW contact:<id> kind=<thread|profile> at=<ISO time> saw=<empty|message:<YYYY-M
 _DATE = r"\d{4}-\d{2}-\d{2}"
 _SURF_REACHED = re.compile(
     r"^SURFACE (?P<tok>[a-z]+) REACHED shown=(?P<shown>\d+) total=(?P<total>\d+|\?) "
-    r"oldest=(?P<oldest>%s|\?)$" % _DATE)
+    r"oldest=(?P<oldest>%s|\?)(?: order=(?P<order>newest-first|mixed))?$" % _DATE)
 _SURF_UNREACHABLE = re.compile(r"^SURFACE (?P<tok>[a-z]+) UNREACHABLE reason=(?P<reason>[a-z-]+)$")
 _SURF_NOT_ATTEMPTED = re.compile(r"^SURFACE (?P<tok>[a-z]+) NOT-ATTEMPTED$")
 _SEEN = re.compile(r"^SEEN contact:(?P<id>\S+) on=(?P<on>[a-z]+) "
@@ -282,8 +269,8 @@ def watch_set(root):
     merges followed. `since` (S) is the date of the person's newest open outbound touch, or None
     when no touch carries a readable date (then no `oldest` can ever cover them)."""
     g = _graph.Graph(os.path.join(root, "data"))
-    out = {}
-    all_by_person = {}
+    out, all_by_person = {}, {}
+    answered = {r.get("touch_id") for r in journal.read(root) if r.get("event") == "linkedin-accepted"}   # review 3 item 3: a recorded acceptance closes that invitation
     for t in g.stores["touches"]:
         person = _person(g, t.get("person_id"))
         pid = person["id"] if person else t.get("person_id")
@@ -291,7 +278,7 @@ def watch_set(root):
             all_by_person.setdefault(pid, []).append(t)
     for pid, rows in all_by_person.items():
         open_rows = [t for t in rows if str(t.get("medium") or "").startswith("linkedin-")
-                     and t.get("outcome") in OPEN_OUTCOMES]
+                     and t.get("outcome") in OPEN_OUTCOMES and t.get("id") not in answered]
         if not open_rows:
             continue
         person = g.by_id["people"].get(pid) or {}
@@ -306,13 +293,21 @@ def watch_set(root):
                 threads.append(src)
         out[pid] = {
             "threads": threads,
-            "name": person.get("name") or open_rows[0].get("to") or pid,
-            "linkedin": person.get("linkedin"),
-            "since": max(dates) if dates else None,
+            "name": person.get("name") or open_rows[0].get("to") or pid, "linkedin": person.get("linkedin"), "since": max(dates) if dates else None,
             "touches": sorted(open_rows, key=lambda t: (str(t.get("date") or ""), t.get("id") or "")),
             "note_touch": any(t.get("medium") == "linkedin-connection-note" for t in rows),
+            **_invitation(open_rows, rows),
         }
     return out
+
+
+def _invitation(open_rows, rows):
+    """review 3 items 2 and 5: `invite`, the id of the person's newest PENDING invitation this plugin recorded (a connection note, outcome awaiting, no acceptance recorded for it), the
+    only thing an ACCEPTED can answer; `invite_on`, the date of their newest invitation touch, the one the sent-invitations window is compared with (never their newest touch of any kind)."""
+    key = lambda t: (str(t.get("date") or ""), t.get("id") or "")  # noqa: E731
+    pend = sorted((t for t in open_rows if t.get("medium") == "linkedin-connection-note" and t.get("outcome") == "awaiting" and t.get("id")), key=key)
+    notes = sorted((t for t in rows if t.get("medium") == "linkedin-connection-note" and _is_date(t.get("date"))), key=key)
+    return {"invite": pend[-1]["id"] if pend else None, "invite_on": str(notes[-1]["date"])[:10] if notes else None}
 
 
 def one_off_watch(root, token):
@@ -329,7 +324,7 @@ def one_off_watch(root, token):
     if pid in full:
         return {pid: full[pid]}
     return {pid: {"name": person.get("name") or pid, "linkedin": person.get("linkedin"),
-                  "since": None, "touches": [], "note_touch": False, "threads": []}}
+                  "since": None, "touches": [], "note_touch": False, "threads": [], "invite": None, "invite_on": None}}
 
 
 def _contact_id(token):
@@ -373,14 +368,11 @@ def build_worklist(root, run_id, one_off=None):
         url = _normalise_profile_url(w["linkedin"])
         if not url:
             raise SweepRefused("--one-off %s: people.linkedin holds no profile URL "
-                               "(https://www.linkedin.com/in/...), so there is no profile to visit"
-                               % one_off)
-        for tok in ("requests", "invitations"):
-            lines.append("SURFACE %s url=%s back-to=all%s"
-                         % (tok, SURFACE_URLS[tok], " positive-only" if tok in POSITIVE_ONLY else ""))
+                               "(https://www.linkedin.com/in/...), so there is no profile to visit" % one_off)
+        for tok in ("invitations",):
+            lines.append("SURFACE %s url=%s back-to=all%s" % (tok, SURFACE_URLS[tok], " positive-only" if tok in POSITIVE_ONLY else ""))
         newest = w["touches"][-1] if w["touches"] else {}
-        lines.append('WATCH contact:%s since=%s medium=%s name="%s" match=%s'
-                     % (pid, w["since"] or "?", newest.get("medium") or "?", _q(w["name"]), url))
+        lines.append('WATCH contact:%s since=%s medium=%s name="%s" match=%s' % (pid, w["since"] or "?", newest.get("medium") or "?", _q(w["name"]), url))
     else:
         watch = watch_set(root)
         sinces = [w["since"] for w in watch.values()]
@@ -508,15 +500,12 @@ def parse_sweep(text, run_id, watch, pinned=False):
     if not begins:
         raise SweepRefused("no `--- SWEEP v1 run=%s ---` block in the hand-back" % run_id)
     if len(begins) > 1:
-        raise SweepRefused("more than one SWEEP block in the hand-back (lines %s)"
-                           % ", ".join(str(i + 1) for i in begins))
+        raise SweepRefused("more than one SWEEP block in the hand-back (lines %s)" % ", ".join(str(i + 1) for i in begins))
     m = _BEGIN.match(lines[begins[0]].strip())
     if not m:
-        raise SweepRefused("line %d: %r is not a `--- SWEEP v1 run=<run-id> ---` header"
-                           % (begins[0] + 1, lines[begins[0]]))
+        raise SweepRefused("line %d: %r is not a `--- SWEEP v1 run=<run-id> ---` header" % (begins[0] + 1, lines[begins[0]]))
     if m.group("run") != run_id:
-        raise SweepRefused("the block says run=%s but this record is for --run %s"
-                           % (m.group("run"), run_id))
+        raise SweepRefused("the block says run=%s but this record is for --run %s" % (m.group("run"), run_id))
     try:
         end = next(i for i in range(begins[0] + 1, len(lines)) if lines[i].strip() == _END)
     except StopIteration:
@@ -536,8 +525,7 @@ def parse_sweep(text, run_id, watch, pinned=False):
 
     def put_surface(tok, n, raw, info):
         if tok not in journal.LINKEDIN_SWEEP_SURFACES:
-            drop(n, raw, "%r is not a surface token (%s)"
-                 % (tok, ", ".join(sorted(journal.LINKEDIN_SWEEP_SURFACES))), "T1")
+            drop(n, raw, "%r is not a surface token (%s)" % (tok, ", ".join(sorted(journal.LINKEDIN_SWEEP_SURFACES))), "T1")
             return
         rule = "surface %s is reported twice (both lines dropped)" % tok
         if tok in doubled:
@@ -579,7 +567,7 @@ def parse_sweep(text, run_id, watch, pinned=False):
                 continue
             put_surface(sm.group("tok"), n, raw, {
                 "status": "REACHED", "shown": shown, "total": total,
-                "oldest": None if sm.group("oldest") == "?" else sm.group("oldest")})
+                "oldest": None if sm.group("oldest") == "?" else sm.group("oldest"), "order": sm.group("order")})
             continue
         sm = _SURF_UNREACHABLE.match(raw)
         if sm:
@@ -682,19 +670,22 @@ def covers(surface, token, since):
     if total is not None and shown is not None and shown >= total:
         return True
     oldest = surface.get("oldest")
-    return bool(RECENCY_SORTED.get(token) and oldest and since and oldest <= since)
+    in_order = surface.get("order") == "newest-first" or (RECENCY_SORTED.get(token) and surface.get("order") != "mixed")   # review 3 item 5: read from the rows shown
+    return bool(in_order and oldest and since and oldest <= since)
+
+
+def _beyond(surface, since):
+    """dev 1147 (ruling 4): the sent-invitations list shows a window; a person invited (`since`: their invitation's date) before its oldest row shown is BEYOND THE LIST, a known limit,
+    never a gap. Only on a list whose rows were read newest first (review 3 item 5): of a list in no known order, the oldest row says nothing."""
+    return bool(surface and surface.get("status") == "REACHED" and surface.get("order") == "newest-first" and surface.get("oldest") and since and since < surface["oldest"])
 
 
 def _slot_gaps(pid, w, surfaces, thread_viewed, profile_viewed):
-    """The surfaces whose slot is NOT satisfied for a person with no sighting (§3.2). `[]` means
-    all four slots are covered and `empty` may be concluded."""
-    s = w["since"]
-    missing = []
+    """The surfaces whose slot is NOT satisfied for a person with no sighting (§3.2). `[]` means every slot is covered (an invitation beyond the list's window counts, `_beyond`)."""
+    s, missing, inv, i_on = w["since"], [], surfaces.get("invitations"), w.get("invite_on")   # the invitations slot reads the INVITATION's date, never the newest touch (review 3 item 5)
     if not (covers(surfaces.get("inbox"), "inbox", s) or pid in thread_viewed):
         missing.append("inbox")
-    if not covers(surfaces.get("requests"), "requests", s):
-        missing.append("requests")
-    if not (covers(surfaces.get("invitations"), "invitations", s) or not w["note_touch"]):
+    if not (covers(inv, "invitations", i_on) or not w.get("invite") or _beyond(inv, i_on)):   # only a PENDING invitation needs the slot (review 4 B)
         missing.append("invitations")
     if not (covers(surfaces.get("connections"), "connections", s) or pid in profile_viewed):
         missing.append("connections")
@@ -715,34 +706,20 @@ class Verdict(object):
     gaps to open or close)."""
 
     def __init__(self, one_off=False):
-        self.name = None
-        self.exit = None
-        self.detail = None
-        self.faults = []
-        self.lines = []
-        self.probes = []
-        self.gaps = []
-        self.owed = None
-        self.keep = False
-        self.judged = False
-        self.reached = []
-        self.unreachable = []
-        self.not_attempted = []
-        self.concluded = 0
-        self.not_concluded = 0
+        self.name = self.exit = self.detail = self.owed = None
+        self.faults, self.lines, self.probes, self.gaps = [], [], [], []
+        self.keep = self.judged = False
+        self.reached, self.unreachable, self.not_attempted = [], [], []
+        self.concluded = self.not_concluded = 0
         self.one_off = one_off
-        self.not_measured = False
-        self.summary = False
-        # dev #826 / public #177: the pane account of a judged block (None until a block is parsed), and the
-        # gap writes it implies: [("open"|"close", scope, reason, closes_when)], run by `apply` only.
-        self.pane = None
-        self.mode = None
-        self.partial = []
+        self.not_measured = self.summary = False
+        # dev #826 / public #177: the pane account of a judged block (None until parsed), the gap writes it implies, run by `apply` only. `accepted`: [(pid, invitation touch id, day)].
+        self.pane = self.mode = None
+        self.partial, self.accepted = [], []
         self.pane_actions = []
 
     def verdict_line(self):
-        """The one `verdict:` line (§3.4), through `handback.verdict_line`. `verdict: clean` is
-        returned only for exit 0."""
+        """The one `verdict:` line (§3.4), through `handback.verdict_line`; `verdict: clean` only for exit 0."""
         n = len(self.faults)
         if self.name == "clean":
             return handback.verdict_line("clean")
@@ -767,7 +744,7 @@ def _block_says_hidden(lines):
     return False
 
 
-def _judge_pane(v, pane, surfaces):
+def _judge_pane(v, pane, surfaces, pane_state=None):
     """dev #826 / public #177 (design-sweep-misfires.md section 2.4) -- what a block's `PANE` line means:
     fill `v.pane`, `v.mode`, `v.partial`, print the loud lines, and list the pane gaps to open or close.
     PURE, like `judge`: it writes nothing (`apply` runs `v.pane_actions`).
@@ -780,7 +757,13 @@ def _judge_pane(v, pane, surfaces):
       * no readable line: `pane` / `mode` are `unreported` and every reached surface is `partial`. A missing
         line is not evidence of a hidden pane, so no pane gap opens or closes (the block fault is the signal).
     `covers()` is untouched: rows read by text from a non-painting pane are real rows, and a lazily-loaded
-    list only ever makes `covers` refuse more."""
+    list only ever makes `covers` refuse more. dev 1147 (ruling 1): `pane_state` is the DISPATCHING session's own read of the pane (`record --pane-state`); it is what is recorded, and the
+    runner's line (a subagent reads a shown pane as hidden) is printed as information only. It never applies to the Chrome extension (`not-pane`)."""
+    if pane_state and (pane or {}).get("state") != "not-pane":
+        mode = "normal" if pane_state == "displayed" else "hidden"
+        if pane and (pane["state"], pane["mode"]) != (pane_state, mode):
+            v.lines.append("PANE the runner reported state=%s mode=%s; the dispatching session read the pane as %s, which is recorded" % (pane["state"], pane["mode"], pane_state))
+        pane, v.pane_source = dict(pane or {}, state=pane_state, mode=mode), "dispatcher"   # review 3 item 7: where the recorded state came from
     if pane is None:
         v.pane = v.mode = "unreported"
         v.partial = sorted(v.reached)
@@ -812,7 +795,13 @@ def _judge_pane(v, pane, surfaces):
         v.pane_actions.append(("close", PANE_UNREADABLE_SCOPE, "pane-unreadable", None, None))
 
 
-def judge(text, run_id, watch, one_off=False, recs=None):
+def _refused(one_off, why):
+    """A `refused` verdict: the raw hand-back is kept and the owed pass queued; nothing it carries is journaled (every exit-2 path, review 4 A)."""
+    v = Verdict(one_off); v.name, v.exit, v.keep, v.owed, v.detail = "refused", EXIT_REFUSED, True, "queue", why   # noqa: E702
+    return v.lines.append("⛔ REFUSED — %s. No sighting or conclusion was journaled." % why) or v
+
+
+def judge(text, run_id, watch, one_off=False, recs=None, pane_state=None):
     """⭐ dev #812 / public #169 -- PURE: judge one hand-back and return a `Verdict`; write nothing.
     `recs` is the journal's records (for the gaps already open). Precedence, highest first: 4 > 2 > 5 >
     3 > 0. A reserved first line is a pass outcome the runner meant to report and wins over a refusal;
@@ -847,9 +836,7 @@ def judge(text, run_id, watch, one_off=False, recs=None):
     try:
         parsed = parse_sweep(text, run_id, watch, pinned=journal.earliest_pin_at(recs or []) is not None)
     except SweepRefused as e:
-        v.name, v.exit, v.keep, v.owed, v.detail = "refused", EXIT_REFUSED, True, "queue", str(e)
-        v.lines.append("⛔ REFUSED — %s. No sighting or conclusion was journaled." % e)
-        return v
+        return _refused(one_off, str(e))
 
     v.judged = True
     surfaces, seen, views = parsed["surfaces"], parsed["seen"], parsed["views"]
@@ -877,10 +864,10 @@ def judge(text, run_id, watch, one_off=False, recs=None):
             "the SWEEP block has no `PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>` line: "
             "every reached surface is recorded partial, because nothing says the pane was painting"))
     v.lines += [handback.describe(f) for f in v.faults]
-    for tok, info in sorted(surfaces.items()):
-        {"REACHED": v.reached, "UNREACHABLE": v.unreachable,
-         "NOT-ATTEMPTED": v.not_attempted}[info["status"]].append(tok)
-    _judge_pane(v, pane, surfaces)
+    for tok, info in sorted(surfaces.items()):          # dev 1147 (ruling 3): `requests` is never unreachable or not attempted
+        if tok != "requests" or info["status"] == "REACHED":
+            {"REACHED": v.reached, "UNREACHABLE": v.unreachable, "NOT-ATTEMPTED": v.not_attempted}[info["status"]].append(tok)
+    _judge_pane(v, pane, surfaces, pane_state)
 
     out = v.lines
     exit_incomplete = False
@@ -895,23 +882,22 @@ def judge(text, run_id, watch, one_off=False, recs=None):
     for pid in sorted(watch):
         w = watch[pid]
         mine, vws = seen_by.get(pid, []), views_by.get(pid, [])
-        accepted = [s for s in mine if s["state"] == "accepted"]
-        accepted_view = [x for x in vws if x["kind"] == "profile" and x["saw"] == "degree:1"]
+        accepted = [s for s in mine if s["state"] == "accepted"] if w.get("invite") and not one_off else []   # review 3 item 2: only a pending invitation this plugin recorded is accepted
         reply_dates = [s["date"] for s in mine if s["state"] == "reply"]
         reply_dates += [x["saw"][len("message:"):] for x in vws
                         if x["kind"] == "thread" and x["saw"].startswith("message:")]
         sighting = False
         for x in vws:                                # a view that proves neither is only printed
-            if x["kind"] == "profile" and x["saw"] != "degree:1":
+            if x["kind"] == "profile":                # a 1st-degree profile is not an acceptance (review 3 item 2)
                 out.append("VIEWED contact:%s kind=profile %s" % (pid, x["saw"]))
         for s in mine:
-            if s["state"] == "pending":
-                out.append("PENDING contact:%s on=%s (an invitation still listed; no reply attached)"
-                           % (pid, s["on"]))
-        if accepted or accepted_view:
+            if s["state"] == "pending" or (s["state"] == "accepted" and not accepted):
+                out.append(("PENDING contact:%s on=%s (an invitation still listed; no reply attached)" if s["state"] == "pending" else "CONNECTED contact:%s on=%s (no pending invitation of ours, so not an acceptance)") % (pid, s["on"]))
+        if accepted:
             sighting = True
-            on = (accepted[0]["date"] or "?") if accepted else accepted_view[0]["at"][:10]
+            on = accepted[0]["date"] or "?"
             out.append("ACCEPTED contact:%s on=%s" % (pid, on))
+            v.accepted.append((pid, w["invite"], on))
         if reply_dates:
             sighting = True
             newest = max(reply_dates)
@@ -928,13 +914,16 @@ def judge(text, run_id, watch, one_off=False, recs=None):
         if gaps:
             v.not_concluded += 1
             for tok in gaps:
-                incomplete.setdefault(tok, []).append((pid, w["since"]))
+                incomplete.setdefault(tok, []).append((pid, w.get("invite_on") if tok == "invitations" else w["since"]))
             continue
         if pid in tainted or block_taint:
             # ⭐ a dropped line may have carried a reply for this person: NEVER a NO CHANGE
             v.not_concluded += 1
-            out.append("NOT CONCLUDED contact:%s — a faulted line may name this contact, so no "
-                       "`empty` probe is written for them" % pid)
+            out.append("NOT CONCLUDED contact:%s — a faulted line may name this contact, so no `empty` probe is written for them" % pid)
+            continue
+        if w.get("invite") and _beyond(surfaces.get("invitations"), w.get("invite_on")) and not covers(surfaces.get("invitations"), "invitations", w.get("invite_on")):
+            out.append("BEYOND THE LIST contact:%s — invited %s, before the oldest sent invitation shown (%s): a known limit of that list, not a gap; nothing is concluded"
+                       % (pid, w.get("invite_on"), surfaces["invitations"]["oldest"]))
             continue
         v.concluded += 1
         out.append("NO CHANGE contact:%s (covered through %s)" % (pid, w["since"] or "?"))
@@ -1030,8 +1019,7 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
                 "daily pass row is untouched. The faulty lines are gaps: %s" % (where or "(not kept)"))
         else:
             out("RECORDED WITH LINE FAULTS (exit 5): every readable line is journaled and the owed "
-                "pass is closed. Do not re-dispatch the runner. The faulty lines are gaps: %s"
-                % (where or "(not kept)"))
+                "pass is closed. Do not re-dispatch the runner. The faulty lines are gaps: %s" % (where or "(not kept)"))
     for ln in v.lines:
         out(ln)
     if v.name in ("refused", "pass-failed", "pane-held") and where:
@@ -1048,9 +1036,13 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
         if key in have:
             out("= already recorded: contact:%s %s" % (pid, result))
             continue
-        journal.record_probe(root, "contact:%s" % pid, "contact:%s" % pid, result,
-                             medium="linkedin", by="linkedin-runner", at=at)
+        journal.record_probe(root, "contact:%s" % pid, "contact:%s" % pid, result, medium="linkedin", by="linkedin-runner", at=at)
         have.add(key)
+    for pid, invite, on in v.accepted:            # an acceptance answers the invitation it names; a profile not migrated to 0.97.0 writes none and says why (review 3 items 3, 4)
+        try:
+            journal.record_accepted(root, run_id, pid, invite, on, at=at)
+        except journal.JournalError as e:
+            out("⛔ NOT RECORDED: the acceptance of contact:%s -- %s" % (pid, e))
 
     if v.judged:
         scope_fmt = ONE_OFF_LINE_GAP_SCOPE if v.one_off else SWEEP_LINE_GAP_SCOPE
@@ -1059,8 +1051,7 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
             what = ("line %d %r broke: %s" % (f["line"], f["text"], f["rule"])
                     if f["line"] is not None else "block check broke: %s" % f["rule"])
             return ("%s -- fixed when a corrected hand-back for this run is accepted by "
-                    "linkedin_sweep.py record%s"
-                    % (what, (" (raw hand-back kept at %s)" % where) if where else ""))
+                    "linkedin_sweep.py record%s" % (what, (" (raw hand-back kept at %s)" % where) if where else ""))
 
         current = handback.file_line_gaps(root, run_id, scope_fmt, v.faults, closes, out)
         handback.close_stale_line_gaps(root, run_id, scope_fmt % "", current, out)
@@ -1100,8 +1091,7 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
 
     if not v.one_off:
         try:
-            pane_row = ({"pane": v.pane, "mode": v.mode, "partial": v.partial}
-                        if v.pane is not None else {})        # a block that was never read has no pane account
+            pane_row = {"pane": v.pane, "mode": v.mode, "partial": v.partial, "pane_source": getattr(v, "pane_source", "runner")} if v.pane is not None else {}   # a block never read has no pane account
             journal.record_pass(root, run_id, "linkedin", "recorded", reached=v.reached,
                                 unreachable=v.unreachable, not_attempted=v.not_attempted, at=at,
                                 verdict=v.name, faults=len(v.faults), kept=rel,
@@ -1112,11 +1102,17 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
     return v.exit
 
 
-def record(root, run_id, text, watch, one_off=False, at=None, out=print, check=False):
-    """Judge one hand-back and (unless `check`) journal what it proves; return the exit code. See the
-    module docstring for the codes and for what closes the owed pass row. `judge` decides and `apply`
-    writes (dev #812 / public #169)."""
-    v = judge(text, run_id, watch, one_off=one_off, recs=journal.read(root))
+def record(root, run_id, text, watch, one_off=False, at=None, out=print, check=False, pane_state=None):
+    """Judge one hand-back and (unless `check`) journal what it proves; return the exit code (module docstring). `judge` decides, `apply` writes (dev #812)."""
+    at, recs = at or journal.now_iso(), journal.read(root)
+    try:                                                         # review 4 E: only the lines the grammar keeps are date-checked
+        dropped = {d[0] for d in parse_sweep(text, run_id, watch, pinned=journal.earliest_pin_at(recs) is not None)["dropped"]}
+    except SweepRefused:                                         # judge refuses the block itself; only the recording time is checked here
+        dropped = None
+    bad = journal.sweep_date_refusals(text if dropped is not None else "", at, dropped or ())   # review 3 item 9: a date that cannot be stored refuses the whole pass
+    if pane_state == "displayed" and any(r.get("event") == "start" and r.get("run_id") == run_id and r.get("kind") == "daily" for r in recs):   # review 3 item 7
+        bad.insert(0, "--pane-state displayed from a scheduled run (%s, kind daily); record without it, and the runner's PANE line is recorded" % run_id)
+    v = _refused(one_off, "; ".join(bad)) if bad else judge(text, run_id, watch, one_off=one_off, recs=recs, pane_state=pane_state)   # review 4 A: kept and printed like every exit 2
     return apply(root, run_id, text, v, at=at, out=out, check=check)
 
 
@@ -1145,31 +1141,36 @@ def main(argv=None):
     sp.add_argument("--scheduled", action="store_true", help="the scheduled dispatch (refused unless due, not skipped, not stopped, no warning)")
     sp.add_argument("--browser", help="yes|no: your own declaration from your tool list")
     sw = sub.add_parser("search-warning", help="judge one results page of the search by script and record what a warning ends (0.94.0)")
-    sw.add_argument("--run", required=True, help="the journal run id")
     sw.add_argument("--n", type=int, required=True, help="the plan entry (SEARCH n=) this page belongs to")
     pw = sub.add_parser("page-warning", help="judge a posting, reply or search-panel page of any run by script; a warning ends the run's LinkedIn work (0.94.0; panel 0.96.0)")
-    pw.add_argument("--run", required=True, help="the journal run id")
     pw.add_argument("--kind", required=True, help="posting, reply, panel or people (a contact-path lookup page); another word prints what is supported, exit 2")   # no `choices` (dev 1128)
     pw.add_argument("--url", default="", help="the address the page was opened from: a posting's job view (a failed one is retried in the panel), a panel's own address (0.96.0)")
-    for one in (sw, pw):
+    ib = sub.add_parser("inbox", help="judge the LinkedIn message list's text and name the threads with a new inbound line (0.97.0, `journaling/inbox_read.py`)")
+    ib.add_argument("--page-file", metavar="PATH", help="the get_page_text text of the messaging list, UTF-8 (- reads stdin)")
+    ib.add_argument("--tool-error", metavar="TEXT", help="the read tool's own error")
+    ib.add_argument("--no-browser", action="store_true", help="no pane and no extension tool exists in the session")
+    ib.add_argument("--pane-line", help="the pane line's state; recorded only, it decides nothing")
+    ib.add_argument("--ext", help="with --no-browser: why the extension did not read (an EXTENSION_CODES word)")
+    ib.add_argument("--attended", action="store_true", help="the run was asked for by a person (an unattended run never uses the extension)")
+    ib.add_argument("--json", action="store_true")
+    ib.add_argument("--today", metavar="YYYY-MM-DD", help="the day relative dates in the list are read against (for tests and replays)")
+    sl = sub.add_parser("search-links", help="the ids of a judged results page within the owner's limits (what `search_page.py links` runs; 0.94.0)")
+    sl.add_argument("--match", required=True)
+    sl.add_argument("--n", type=int, required=True)
+    for one in (sw, pw, ib, sl):
+        one.add_argument("--run", required=True, help="the journal run id (an open run for `inbox`)")
+    for one in (sw, pw, sl):
         one.add_argument("--result", default="", help="what page_warning's WARN_JS returned (JSON)")
         one.add_argument("--tool-error", action="store_true", help="the javascript_tool call itself failed")
-    sl = sub.add_parser("search-links", help="the ids of a judged results page within the owner's limits (what `search_page.py links` runs; 0.94.0)")
-    for flag in ("--run", "--match"):
-        sl.add_argument(flag, required=True)
-    sl.add_argument("--n", type=int, required=True)
-    sl.add_argument("--result", default="")
-    sl.add_argument("--tool-error", action="store_true")
     for p in (w, r):
         p.add_argument("--run", required=True, help="the journal run id (journal.py --start)")
         p.add_argument("--one-off", metavar="contact:<id>",
                        help="the explicit degree check: one person's profile, journaled as a probe")
     r.add_argument("--file", metavar="PATH", help="the hand-back (default: stdin)")
     r.add_argument("--at", help="ISO timestamp; for tests and for replaying a known time")
+    r.add_argument("--pane-state", choices=("displayed", "hidden"), help="the pane as YOUR OWN tabs_context reads it (dev 1147): recorded instead of the runner's PANE line")
     r.add_argument("--check", action="store_true",
-                   help="judge the hand-back with the same code as the real call, print each fault and "
-                        "one `verdict:` line, write NOTHING, and exit with the code the real call "
-                        "would")
+                   help="judge the hand-back with the same code as the real call, print each fault and " "one `verdict:` line, write NOTHING, and exit with the code the real call " "would")
     args = ap.parse_args(argv)
     root = profile_root()
     try:
@@ -1180,6 +1181,8 @@ def main(argv=None):
         if args.cmd == "search-links":
             with open(args.match, encoding="utf-8") as fh:
                 return _sl.run(root, args.run, args.n, fh.read(), args.result, args.tool_error)
+        if args.cmd == "inbox":
+            return _ib.run(root, args, PANE_LINE_STATES)
         if args.cmd == "page-warning":
             return _sw.run_page(root, args.run, args.kind, args.result, args.tool_error, url=args.url)
         if args.cmd == "worklist":
@@ -1189,13 +1192,10 @@ def main(argv=None):
         try:
             text = _read_input(args.file)
         except SweepRefused as e:
-            # dev #812 / public #169 (N14) -- nothing was read, so there is nothing to judge or keep:
-            # exit 2 at once, writing nothing (no `recorded` row, no copy, no queue). The pass still
-            # counts against the quota (no row, §4 rule 4).
+            # dev #812 / public #169 (N14): nothing was read, so nothing is judged or kept: exit 2, no row, no copy, no queue (the pass still counts, §4 rule 4)
             print("⛔ %s; raw NOT kept" % e, file=sys.stderr)
             return EXIT_REFUSED
-        return record(root, args.run, text, watch, one_off=bool(args.one_off), at=args.at,
-                      check=args.check)
+        return record(root, args.run, text, watch, one_off=bool(args.one_off), at=args.at, check=args.check, pane_state=args.pane_state)
     except (SweepRefused, journal.JournalError) as e:
         print("⛔ %s" % e, file=sys.stderr)
         return EXIT_REFUSED

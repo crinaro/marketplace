@@ -117,3 +117,23 @@ def active_retired_keys():
         active[_b4_key_1] = RETIRED_KEYS[_b4_key_1]
         active[_b4_key_2] = RETIRED_KEYS[_b4_key_2]
     return active
+
+
+# jobsearch 0.97.0 (design-jobsearch-0.97.0.md 15.10.2, 15.10.5 S2): nothing is confirmed any more, so `plans.play_confirmed` is retired. It is gone from
+# `docs/data_model.json`, and `validate_data.py` refuses it on a profile pinned at 0.97.0 or later. On a profile not yet pinned (the migration has not run, or is
+# in the middle of its own steps) the key is TOLERATED and says nothing: the older migrations and the older fixtures still write it, and `m_0_97_0` step 5b
+# deletes it from every row. A write on a pinned profile whose 5b is still pending refuses only the problems it introduced (`recording/row_checks.new_problems`).
+RETIRED_PLAN_KEYS = ("play_confirmed",)
+PLAN_KEYS_PIN = (0, 97, 0)
+
+
+def plan_key_problems(label, key, have):
+    """`[sentence]` when `key` is a retired plan key and the profile's highest pin `have` (`X.Y.Z` or None) is at or above 0.97.0, else `[]`."""
+    if key not in RETIRED_PLAN_KEYS or have is None:
+        return []
+    try:
+        pinned = tuple(int(x) for x in have.split(".")) >= PLAN_KEYS_PIN
+    except ValueError:
+        return []
+    return ["%s: %s is retired in 0.97.0: no play is confirmed, the plan is chosen per role; the migration removes the key (the original plans.jsonl is in the "
+            "migrations backup directory, plans.0.96.jsonl)" % (label, key)] if pinned else []

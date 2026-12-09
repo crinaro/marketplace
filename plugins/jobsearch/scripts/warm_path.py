@@ -2,8 +2,13 @@
 """The warm-path next action for every role that passed screening (dev #751; design-sourcing-feeds.md §4).
 
     warm_path.py                       # one line per action (read-only)
-    warm_path.py --opp <opp_id>        # the action covering that role: what `outreach-drafter` is given
+    warm_path.py --opp <opp_id>        # the action covering that role
     warm_path.py --json [--opp <id>]   # the same, as data (the dashboard and any future mod read this)
+
+⭐ READ-ONLY INFORMATION, NEVER A DRAFT SOURCE (jobsearch 0.97.0, dev 1133 c). This script prints who could introduce whom: no verb here
+drafts, and no state here is an obligation. A message is drafted only from an inbound message from a person, the monthly recruiter batch
+or a pursued role's letter (`dispatch_packet.py --drafts`); the `draft-owed` state, which handed the drafter a line for every pursued
+role, is gone (it is `ready` now), and `outreach-drafter` reads none of this.
 
 ⭐ WHY A SCRIPT, AND WHY DERIVED. Referrals are the evidenced lever: eleven ATS applications produced nine
 auto-acks, one rejection and no human contact, while warm outreach replied half the time and produced
@@ -28,11 +33,8 @@ holds is "the candidate looked and found nobody": `companies[].warm_lookup` (`re
                              within `warm_days` (180): the relationship was just worked, so no second ask
               drafted        an open (not sent, not moot) draft in outreach/drafts.md is addressed `**To:**` to
                              that person
-              draft-owed     a person is chosen and a role is `verdict: pursue` or has a submitted application:
-                             `outreach-drafter` is owed a draft
-              ready          a person is chosen and every role is still undecided: the action is SHOWN and
-                             drafting waits for the decision (design Q1: a draft per screened-in role would fill
-                             drafts.md with asks for roles the candidate may pass on)
+              ready          a person is chosen: the route is SHOWN (an ask for a referral or an introduction is the candidate's to
+                             make, or to leave); nothing is owed and nothing is drafted
               looked-none    kind lookup, and `companies[].warm_lookup.on` is within `search.warm_lookup_days`
               lookup-owed    kind lookup otherwise
 
@@ -55,12 +57,11 @@ someone else is its own action.
 candidate opens, built only from a `linkedin.com/company/<x>` URL already in the company row's
 `research_log`; with none, the line says to search LinkedIn for the company's people and builds no URL from
 a guess. This script opens nothing, reads nothing from LinkedIn, and writes nothing at all. NOTHING IN THIS
-GROUP SENDS: a draft is saved to outreach/drafts.md for the candidate to send, as every draft is.
+NOTHING HERE SENDS OR DRAFTS: a route is a line for the candidate to read.
 
 ⭐ THE REFERRAL WORDING STAYS LICENSED ONLY BY THE EXISTING has-referral PREDICATE (`plays.py`, the `say`
-list): this script decides WHO and WHICH KIND; what a draft may SAY to that person is still the play's
-licence, read by `outreach-drafter` from its `play` packet section. A `referral-ask` is an ask for one, never
-a claim that one exists.
+list): this script decides WHO and WHICH KIND, never what is said to that person. A `referral-ask` is an ask for
+one, never a claim that one exists.
 
 Eligible roles: `status` not terminal, not folded (`duplicate_of`), a STORED `screen` whose verdict is not
 `remove:*` (read off the stored screen, never re-derived), and `verdict` not `pass`. An applied role is
@@ -89,7 +90,7 @@ from reach import standing_rows as _rows
 ROOT = _profile_root()
 
 KINDS = ("referral-ask", "hm-note", "lookup", "backer-intro")
-STATES = ("ready", "draft-owed", "drafted", "touched", "lookup-owed", "looked-none")
+STATES = ("ready", "drafted", "touched", "lookup-owed", "looked-none")
 PATH_RANK = {"warm-referral": 0, "internal": 0, "hiring-manager": 1, "hiring-context": 2}
 NOT_WARM = ("recruiter", "cold")
 OTHER_ROLE_PENALTY = 10         # a sibling-role involvement ranks below any involvement on this role
@@ -196,9 +197,6 @@ def derive(root=None, today=None, warm_days=WARM_DAYS, lookup_days=90):
     companies = {c.get("id"): c for c in _load(os.path.join(data, "companies.jsonl"))}
     channels = _load(os.path.join(data, "channels.jsonl"))
     import portfolio_boards as _pb
-    apps =_load(os.path.join(data, "applications.jsonl"))
-    import validate_data as _vd
-    applied = {a.get("opp_id") for a in apps if a.get("status") in _vd.SUBMITTED_APP_STATUS}
     all_opps = _load(os.path.join(data, "opportunities.jsonl"))
     opp_company = {o.get("id"): o.get("company_id") for o in all_opps}
     drafts_to_resolved = {}
@@ -320,24 +318,13 @@ def derive(root=None, today=None, warm_days=WARM_DAYS, lookup_days=90):
             act["state"] = "drafted"
             act["why"] = "a draft to %s is waiting in outreach/drafts.md (%s)" % (
                 pname, drafts_to_resolved[person_id][0])
-        elif any(by_id[i].get("verdict") == "pursue" or i in applied for i in opp_ids):
-            act["state"] = "draft-owed"
-            if via:
-                act["why"] = ("an introduction ask to %s at %s, into %s: a draft is owed "
-                              "(`outreach-drafter`; nothing is sent)" % (pname, vname, cname))
-            else:
-                act["why"] = "%s for %s at %s: a draft is owed (`outreach-drafter`; nothing is sent)" % (
-                    "a note to the hiring manager" if act["kind"] == "hm-note" else "a referral ask",
-                    pname, cname)
         else:
             act["state"] = "ready"
             if via:
-                act["why"] = ("%s is a known contact at %s, which backs %s; the draft waits for your "
-                              "pursue/pass decision on %s" % (pname, vname, cname, roles))
+                act["why"] = ("%s is a known contact at %s, which backs %s: a route in for %s" % (pname, vname, cname, roles))
             else:
-                act["why"] = "%s is %s at %s; the draft waits for your pursue/pass decision on %s" % (
-                    pname, "the hiring manager" if act["kind"] == "hm-note" else "a known contact",
-                    cname, roles)
+                act["why"] = "%s is %s at %s: a route in for %s" % (
+                    pname, "the hiring manager" if act["kind"] == "hm-note" else "a known contact", cname, roles)
         actions.append(act)
     return actions
 

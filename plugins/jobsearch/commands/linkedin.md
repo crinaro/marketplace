@@ -1,5 +1,5 @@
 ---
-description: Check whether LinkedIn is signed in for the job search, and walk the user through signing in if it is not.
+description: Check whether LinkedIn is signed in for the job search, walk the user through signing in if it is not, then run and record one LinkedIn reply pass with the Browser pane shown (what clears a hidden-pane block).
 ---
 
 # LinkedIn sign-in
@@ -92,6 +92,30 @@ look. This command writes nothing about it: a warning is recorded by the passes 
 
 The LinkedIn job search is a step of its own: `/jobsearch:search linkedin attended` in the desktop app, or the scheduled search of the daily run when it can
 read. This sign-in is what both need; this command never starts a search.
+
+## 4. ⭐ Run and record one reply pass (dev 1147)
+
+Signed in, and with the Browser pane shown, run ONE LinkedIn reply pass and record it. This is what clears the `LINKEDIN SWEEP NOT RUNNING` block, which
+names this command; checking the sign-in alone records nothing. Not signed in, or no browser: stop at the steps above; nothing is recorded.
+
+```bash
+~/.claude/jobsearch/run journal.py --start linkedin            # prints the run id; use it below
+~/.claude/jobsearch/run linkedin_sweep.py worklist --run <id>
+~/.claude/jobsearch/run journal.py --run <id> --pass linkedin --phase dispatched
+```
+
+Dispatch `linkedin-runner` with that WORKLIST for the reply check only (no job search, no message), exactly as the daily run's LinkedIn reply sweep
+does (`skills/daily-run/SKILL.md`). From its hand-back's `SURFACE` lines write the `returned` row, then judge and record the block:
+
+```bash
+~/.claude/jobsearch/run journal.py --run <id> --pass linkedin --phase returned --reached <tokens> --unreachable <tokens> --not-attempted <tokens>
+~/.claude/jobsearch/run linkedin_sweep.py record --run <id> --file <the hand-back file's path> --pane-state <displayed|hidden> --check
+~/.claude/jobsearch/run linkedin_sweep.py record --run <id> --file <the hand-back file's path> --pane-state <displayed|hidden>
+```
+
+**`--pane-state` is what YOUR OWN `tabs_context` says about the pane, read in this session right after the runner returns,** never the runner's `PANE`
+line: a subagent reads a shown pane as hidden. A pass that read every list it attempted clears the block whatever either says; one that left a list unread
+clears it when the pane was shown. Tell the person in one line what was recorded, and close the run with `journal.py --run <id> --end`.
 
 ## When to suggest this
 

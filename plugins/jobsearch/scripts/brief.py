@@ -59,10 +59,10 @@ import config_keys
 import credentials
 import deferred as _deferred
 import graph as _graph
+from mailparts import _classes
 import inbox as _inbox
 import journal as _journal
 import mail_client
-import posture as _posture
 import precondition as _pre
 import your_move as _ym
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
@@ -417,12 +417,9 @@ def _scoped_query(term):
 
 
 def _is_automated_sender(addr, configured_domains, derived_domains):
-    """§4.3 ask 2 (dev #485/public #108) -- is this address an ATS receipt, a LinkedIn notification,
-    or a generic no-reply/job-board automated sender? Since dev #708 / public #150 (A1) the body
-    lives in ONE place, `reconcile.is_automated_sender()`, because the weekly reconcile audit's
-    reply path needs the same answer and two predicates would drift (contract rule 20). This stays
-    as the one-line delegate the probe and its tests have always called. `reconcile` is imported
-    lazily: it imports a great deal, and the probe is the rare caller."""
+    """§4.3 ask 2 (dev #485/public #108): is this address an ATS receipt, a LinkedIn notification or a no-reply sender? The ONE predicate
+    (contract rule 20; 0.97.0: `mailparts/_classes.py`, re-exported as `reconcile.is_automated_sender`); this is its one-line delegate.
+    `reconcile` is imported lazily: it imports a great deal, and the probe is the rare caller."""
     import reconcile as _reconcile
     return _reconcile.is_automated_sender(addr, configured_domains, derived_domains)
 
@@ -478,13 +475,7 @@ def run_email_probe(root, person_id, accounts=None):
     scoped (`_scoped_query`) and every hit is filtered against automated-sender identity
     (`_filter_human_hits`) before it is counted or written — dev #485/public #108.
 
-    ⭐ C1 is the FIRST caller of `posture.py --may` in this plugin (§5.1) — a posture whose
-    `unattended` list omits `sweeps` refuses before anything touches a mailbox, returning
-    `not-permitted(<posture>)`. Every posture the plugin ships (the fixture's `minimal`
-    included) permits `sweeps`; this exists for a user-defined posture that does not."""
-    name, p, err = _posture.load()
-    if not err and "sweeps" not in (p.get("unattended") or []):
-        return [], "not-permitted(%s)" % name
+    Reading mail is on in every setting (0.97.0 retired the postures that could refuse it): nothing here asks a permission list."""
     addresses = address_set(root, person_id)
     terms = name_terms(root, person_id)
     if not (addresses or terms):
@@ -713,6 +704,9 @@ def compute(root, person_id, opp_id=None, channel_id=None, today=None, medium=No
     counterpart = ("opp:%s" % opp_id) if opp_id else ("channel:%s" % channel_id) if channel_id else None
     axes = _ym.conversation_axis(root, person_id, counterpart=counterpart, today=today,
                                  window=chase_after_days)
+    msgs = _ym._load_jsonl(root, "messages.jsonl")
+    ids = _classes.receipt_ids(msgs, (cfg.get("ats") or {}).get("receipt_sender_domains") or [], _classes.derived_sender_domains(msgs))  # dev 1140: an automated row never counts as waiting
+    axes = {t: _classes.without_receipts(a, ev, ids, lambda e: _ym._outbound_axis(e, today, chase_after_days, _journal.read(root), person_id)) for t, (a, ev) in axes.items()}
     if opp_id or channel_id:
         tid = opp_id or channel_id
         axis, events = axes.get(tid, ("nothing-sent", []))
@@ -779,12 +773,9 @@ def post_store_behind_mailbox(root, person_id, probe_results):
     ever held WITHIN one calendar day: the same unresolved contact was re-posted as a fresh
     PENDING finding on every later run day, even after the owner had explicitly acked it —
     the exact bug this ask reports. Keying on `person_id` alone, and checking every existing
-    id regardless of status (not `status == "pending"` alone), means an already-acked finding
-    for this contact is never re-queued while it stays unresolved — the owner's ack is a
-    durable answer, not a one-day snooze. A profile carrying acks against the OLD dated id
-    needs `m_0_57_0_probe_dedup_key` (migrate.py) to carry that fact forward BEFORE this
-    lands, or the changed key would re-queue every one of them once — the exact symptom,
-    caused by the fix (brief-485's own warning); see that migration's docstring."""
+    id regardless of status, means an already-acked finding for this contact is never
+    re-queued while it stays unresolved — the owner's ack is a durable answer, not a one-day
+    snooze. Acks against the OLD dated id were carried forward by `m_0_57_0_probe_dedup_key`."""
     hits = [r for r in probe_results if r.get("state") == "hit"]
     if not hits:
         return None

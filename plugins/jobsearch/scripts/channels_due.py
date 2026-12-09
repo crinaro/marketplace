@@ -3,15 +3,14 @@
 
 Turns sourcing from "remember to check Dice" into a data-driven loop. Run at the
 start of every daily/weekly run: it lists the active-search channels that are due
-(cadence + last_reviewed), the recruiter relationships that have gone quiet, and
-after reviewing a channel you stamp its last_reviewed so it drops off the queue.
+(cadence + last_reviewed); after reviewing a channel you stamp its last_reviewed so it drops off the queue.
 
     python3 scripts/channels_due.py                 # what's due today
     python3 scripts/channels_due.py --stamp <id>    # mark <id> reviewed today (--date YYYY-MM-DD to override)
     python3 scripts/channels_due.py --board-decision --run <id> [--attended] [--kind company|board] [--today D]
                                                     # may a board sweep start? Decides PER KIND (company
-                                                    # career pages on company_days, job boards on
-                                                    # board_days; O4) AND writes one `pass board
+                                                    # career pages, job boards; O4) from each board's own
+                                                    # schedule (cadence.boards) AND writes one `pass board
                                                     # dispatched` row per dispatched kind (dev #770-4);
                                                     # --dry-run asks without writing. Exit 0 dispatch,
                                                     # 1 not today, 3 refused.
@@ -24,7 +23,7 @@ after reviewing a channel you stamp its last_reviewed so it drops off the queue.
 
 IMPORTANT — what "review a channel" means (the 2026-07-20 clarification): active-search channels are reviewed by DIRECT SEARCH on the
 source's own job pages (LinkedIn Jobs, Dice, Indeed, BuiltIn) plus organizations' own career pages/ATS — NOT by reading the source's
-algorithmic ALERT EMAILS, which are noise. Recruiters are reviewed on-inbound and by not letting an open thread go silent.
+algorithmic ALERT EMAILS, which are noise. Recruiters are reviewed on-inbound and in the monthly recruiter batch (`cadence.py recruiter-batch`).
 
 Date handling: pass --today YYYY-MM-DD (the runtime forbids Date.now-style calls
 being assumed; scripts should be handed the date). Defaults to the system date.
@@ -40,7 +39,6 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 from _atomic import write_jsonl, write_json
 from browser_fallback import channel_reach as _channel_reach   # dev #1025: a due channel no agent reaches
-import touches as _touches
 from searching import connector_batches as _cb       # jobsearch 0.96.0 (dev 784): connector boards in the board loop
 # public #98 — your_move.py is the SINGLE OWNER of "which group does a channel plan belong
 # in" (ADR-031 §14, your_move.py's own docstring: "generate_dashboard.py must never
@@ -58,7 +56,6 @@ CADENCE_DAYS = {"daily": 1, "weekly": 7, "biweekly": 14, "monthly": 30}
 # "monthly" added 2026-08-02 with the anchor-employer cadence cut. Without it the
 # lookup missed and `if not d: continue` dropped the channel from the queue SILENTLY —
 # a cadence change would have read as full coverage while nothing was ever swept.
-QUIET_RECRUITER_DAYS = 10  # a recruiter relationship untouched this long is worth a nudge
 
 
 def load():
@@ -452,7 +449,7 @@ def _board_admissible_base(c):
     `relationship_status` is not `retired`; and (3) `route.parse_access(access)` succeeds and is not in `route.NOT_BROWSABLE` (`human`,
     `n/a`, `manual-candidate`). An UNREADABLE `access` is not admitted and carries a printable `warning` (named, never silently
     dropped); every other refusal has `warning` None. `board_worklist` (rules 1-3) and `schedule_due` both call this, so "what the
-    sweeper is offered" and "what the schedule gates" cannot drift apart; `posture._career_pages` calls it too, by a lazy import."""
+    sweeper is offered" and "what the schedule gates" cannot drift apart."""
     import route as _route
     if c.get("type") not in BOARD_TYPES or c.get("relationship_status") == "retired":
         return False, None
@@ -470,8 +467,8 @@ def _board_admissible(c):
     """The ONE predicate for "is this channel board-sweeper work" (see `_board_admissible_base`, whose rules 1-3 are
     the channel's own fields), plus (dev #830 / public #180, round-2 M11) a fourth: ANOTHER AGENT DOES NOT OWN IT
     (`owner_elsewhere`). Ownership lives HERE, not in the worklist alone, so the three callers (`board_worklist`,
-    `schedule_due`, `posture._career_pages`) agree: an owned channel is not gated by the sweep schedule (it stays DUE in
-    the printed queue like any channel the sweeper never takes), and it is not counted in the career-page share line."""
+    `schedule_due`) agree: an owned channel is not gated by the sweep schedule (it stays DUE in
+    the printed queue like any channel the sweeper never takes)."""
     admitted, warning = _board_admissible_base(c)
     if admitted and owner_elsewhere(c, _elsewhere_entries()) is not None:
         return False, None
@@ -494,7 +491,7 @@ def owned_elsewhere_of(channels):
 def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
     """dev #785 / public #167 (design-sourcing-schedule.md §5.2, §5.3) -- THE one owner of "is this
     channel due TODAY, given its pass". The bare listing, `board_worklist` and `--board-decision` all
-    call it; none decides a sweep day itself. `sched` is `posture.sweep_schedule(...)`'s `{kind: K}`
+    call it; none decides a sweep day itself. `sched` is `scheduling.slots.board_schedule(...)`'s `{kind: K}`
     (required: `None` is a `ValueError`, never read as "no schedule").
 
     Returns `due_state()`'s dict, with `due`/`upcoming`/`cadence_warnings` adjusted, plus
@@ -502,35 +499,36 @@ def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
       due        [(channel, why)]  DUE NOW: due by cadence or feed AND (not gated, or its pass is open)
       waiting    [(channel, kind, day_or_None, opens_on, why)]  gated, due, its pass closed today;
                  `day` is its split day (None unsplit), `opens_on` that bucket's next slot
-      no_pass    [(channel, kind, why)]  gated, due, its kind is `off` on this posture
+      no_pass    [(channel, kind, why)]  gated, due, but nothing in `cadence.boards` schedules it (its kind is `off`, or it has no entry)
       blocked    [(channel, kind, why)]  gated, due, its kind is `unreadable` / `journal`
       schedule_problem  a printable line, or None, when any kind is `unreadable` / `journal`
 
     GATED = `_board_admissible` admits it. Every other due channel (`manual-candidate`, `human`,
     `n/a`, an unreadable `access`, a recruiter) stays in `due` EXACTLY as today: a person's task is
     never moved behind a sweep day. A gated channel's pass is its kind's bucket
-    (`posture.split_day(id, K.split)` when the career-page split is on, else `"*"`); it is open when that
-    bucket is due, or -- split channels only -- when `posture.nearer_chance` says today is strictly
+    (a board channel's own id; `slots.split_day(id, K.split)` when the career-page split is on, else `"*"`); it is open when that
+    bucket is due, or -- split channels only -- when `slots.nearer_chance` says today is strictly
     nearer its due date than its next split day (a `current` channel is then moved from `upcoming` to
     `due`). `attended=True` lifts the whole schedule: every kind open, no split, nothing waiting."""
     if sched is None:
-        raise ValueError("schedule_due needs the sweep schedule (posture.sweep_schedule); None is "
+        raise ValueError("schedule_due needs the sweep schedule (slots.board_schedule); None is "
                          "never read as 'no schedule'")
-    import posture as _posture
+    import config_keys as _ck
+    from scheduling import slots as _slots
     state = due_state(chans, companies, recs, cfg, today)
     due, upcoming = [], []
     waiting, no_pass, blocked = [], [], []
     warnings = list(state["cadence_warnings"])
 
-    def bucket(c, K):
-        """(day, key) of a gated company/board channel in K, or None when a split channel has no
-        usable id. Unsplit: `(None, "*")`."""
+    def bucket(c, K, kind):
+        """(day, key) of a gated company/board channel in K, or False when a split channel has no
+        usable id. Unsplit: a board channel's own id, a career page's `"*"`."""
         if not K["split"]:
-            return None, "*"
+            return None, (c.get("id") if kind == "board" else "*")
         cid = c.get("id")
         if not isinstance(cid, str) or not cid:
             return False
-        day = _posture.split_day(cid, K["split"])
+        day = _slots.split_day(cid, K["split"])
         return day, day
 
     for c, why in state["due"]:
@@ -544,12 +542,15 @@ def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
         elif K["state"] in ("unreadable", "journal"):
             blocked.append((c, kind, why))
         else:
-            b = bucket(c, K)
+            b = bucket(c, K, kind)
             if b is False:
                 warnings.append("  !! WARNING: career-page channel %r has no usable id — NOT in any "
                                 "split day, so NOT offered to any sweep." % (c.get("label") or "?",))
                 continue
             day, key = b
+            if key not in K["buckets"]:                  # a board with no live entry in cadence.boards: polled by nobody, loudly
+                no_pass.append((c, kind, why))
+                continue
             B = K["buckets"][key]
             if B["due"]:
                 due.append((c, why))
@@ -560,12 +561,12 @@ def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
         if not attended and _board_admissible(c)[0]:
             K = sched[sweep_kind(c)]
             if K["state"] in ("open", "closed") and K["split"]:
-                b = bucket(c, K)
+                b = bucket(c, K, sweep_kind(c))
                 if b is not False:
                     B = K["buckets"][b[1]]
-                    if B["due"] and _posture.nearer_chance(next_due, today, B["next_slot"]):
+                    if B["due"] and _slots.nearer_chance(next_due, today, B["next_slot"]):
                         due.append((c, "due %s, nearer than its next split day %s %s"
-                                    % (next_due.isoformat(), _posture.weekday_name(B["next_slot"]),
+                                    % (next_due.isoformat(), _ck.WEEKDAYS[B["next_slot"].weekday()],
                                        B["next_slot"].isoformat())))
                         continue
         upcoming.append((c, next_due))
@@ -587,7 +588,7 @@ def board_worklist(chans, companies, recs, cfg, today, caps, *, sched, attended=
     `due_state()`'s, shared with the printed queue. A connector board (access `connector`, 0.96.0) is a board: all five rules hold.
 
     dev #785 (design-sourcing-schedule.md §5.2): and (6) its pass is OPEN today -- `schedule_due`
-    decides that, from `sched` (`posture.sweep_schedule`'s `{kind: K}`), a REQUIRED keyword argument:
+    decides that, from `sched` (`slots.board_schedule`'s `{kind: K}`), a REQUIRED keyword argument:
     omitting it is a `TypeError` and `None` a `ValueError`, so a caller cannot skip the schedule by
     accident. A channel of a closed, off or unreadable kind, or whose split day is closed, is absent.
     `attended=True` lifts the schedule (never the worklist).
@@ -634,18 +635,21 @@ def sweep_kind(channel):
     return None
 
 
-def _agent_budget(p, name, attended=False):
-    """`max_agents_per_run` of posture `p` as `(ok, line)`: the board sweep is up to `max_agents_per_run` dispatches of one bounded batch
-    each (dev #830 / public #180, owner ruling O1: each batch counts as ONE agent, so economy's "one agent per run" and ADR-008's bound
-    stay true as written), so on the UNATTENDED path a value below 1 means no sweep. The explicit attended form (dev #770: posture levels
-    govern only how often UNATTENDED runs search) needs at least one agent whatever the posture caps, so `minimal`'s 0 does not stop
-    `/jobsearch:search attended`. A value that is not an integer is unreadable either way: `ok` is None and the caller refuses."""
-    mx = p.get("max_agents_per_run") if isinstance(p, dict) else None
-    if not isinstance(mx, int) or isinstance(mx, bool):
-        return None, "max_agents_per_run unreadable on posture %s (%r)" % (name, mx)
-    if mx < 1 and not attended:
-        return False, "no agent budget (max_agents_per_run %d on posture %s)" % (mx, name)
-    return True, ""
+def _batch_cap(cfg):
+    """`(cap, why)`: `cadence.board_batches_per_run` of the config, the bound on the board sweep's dispatches (dev #830 / public #180, owner ruling
+    O1: each bounded batch counts as ONE agent). It is 1 to 5 whatever the run, attended or not, so it never stops a sweep; a value that cannot be
+    read is `(None, line)` and the caller refuses."""
+    from scheduling import _cadence_cfg as _cc
+    try:
+        return _cc.board_batches(cfg), ""
+    except ValueError as e:
+        return None, str(e)
+
+
+def _checked(k):
+    """A `board_schedule` kind as the decision's own dict (`state` is `yes` / `no` / `unreadable` / `journal`)."""
+    return {"state": {"open": "yes", "closed": "no", "off": "no"}.get(k["state"], k["state"]), "line": k["line"], "slot": k["slot"],
+            "next_slot": k["next_slot"], "last": k["last"], "sweep": k["sweep"], "split": k["split"]}
 
 
 def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended, caps,
@@ -655,9 +659,9 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
     per dispatched kind (its `sweep` field names the kind) in the same call. Returns
     `(exit_code, lines)`.
 
-    The two kinds are `company` (employer career pages, `company-site`, on `company_days`) and `board` (job boards and aggregators,
-    connector boards included, on `board_days`). Each is decided against its own days and its own last-spent slot
-    (`posture.board_spent_on(recs, kind)`), so a Monday company sweep never spends Tuesday's board slot, or the reverse.
+    The two kinds are `company` (employer career pages, `company-site`, on `cadence.boards.company-pages`) and `board` (job boards and aggregators,
+    connector boards included, each on its own `cadence.boards` entry). Each is decided against its own days and its own last-spent slot
+    (`slots.board_spent_on(recs, kind)`), so a Monday company sweep never spends Tuesday's board slot, or the reverse.
 
       0  dispatch: at least one kind's gate holds and its worklist has a channel this machine can
          run. Its row is appended BEFORE this returns; if a row cannot be written the answer is 3
@@ -665,7 +669,7 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
       1  not today: for every kind, the gate is closed or the worklist is empty. When a kind's only
          due channels need a mechanism this machine lacks, its reason says so and NO row is written,
          so its slot stays open for a run on a machine that has one.
-      3  refused: an unreadable posture, `company_days`, `board_days`, journal or route preference,
+      3  refused: an unreadable `cadence`, journal or route preference,
          or neither `--run` nor `--dry-run` (a decision that could say yes must be able to write).
 
     Printed: line 0 `BOARD DISPATCH yes <kinds>` or `BOARD DISPATCH no`, then every kind's reason
@@ -673,15 +677,14 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
     board-sweeper is given) and `  <kind> worklist: <ids>` per dispatched kind.
 
     `recs` is the journal's rows (read once by the caller; `fresh=True` when `runs.jsonl` did not
-    exist). `attended` (the explicit attended form only) lifts the schedule gate and the posture's
-    `max_agents_per_run` cap (an attended sweep needs one agent, so `minimal`'s 0 does not stop it;
-    a non-integer is still exit 3), never the worklist, and every row it writes carries `attended: true`, which spends no scheduled slot
-    (`posture.board_spent_on`), so the scheduled sweep still runs on its day. `kinds` (`--kind`,
+    exist). `attended` (the explicit attended form only) lifts the schedule gate (an
+    unreadable `cadence.board_batches_per_run` is still exit 3), never the worklist, and every row it writes carries `attended: true`, which spends no scheduled slot
+    (`slots.board_spent_on`), so the scheduled sweep still runs on its day. `kinds` (`--kind`,
     `/jobsearch:search companies|boards`) limits the decision to those sweep kinds; None is both.
     `--dry-run` writes nothing."""
     import journal as _journal
-    import posture as _posture
     import config_keys as _ck
+    from scheduling import slots as _slots
     if not run_id and not dry_run:
         return 3, ["BOARD DISPATCH refused: --run <id> is required (the decision writes its own "
                    "dispatch row); use --dry-run to ask without writing"]
@@ -695,14 +698,11 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
     if unknown:
         return 3, ["BOARD DISPATCH refused: unknown sweep kind %s (one of %s)"
                    % (", ".join(map(repr, unknown)), ", ".join(_ck.SWEEP_KINDS))]
-    name, p, err = _posture.load(root)
-    if (err or p is None) and not attended:
-        return 3, ["BOARD DISPATCH refused: posture unreadable (%s)" % err]
-    # dev #785: THE schedule, read once for every kind (`posture.sweep_schedule`), then handed to the
-    # worklist, so the decision and the printed queue answer from ONE place. An unreadable posture is
+    # dev #785: THE schedule, read once for every kind (`slots.board_schedule`), then handed to the
+    # worklist, so the decision and the printed queue answer from ONE place. An unreadable `cadence` is
     # every kind `unreadable` there, which an attended decision lifts as it always did.
-    sched = _posture.sweep_schedule(p, name, today, recs=recs, fresh=fresh, err=err, root=root)
-    checks = [dict(_posture._checked(sched[k]), split=sched[k]["split"]) for k in _ck.SWEEP_KINDS]
+    sched = _slots.board_schedule(cfg, recs, today)
+    checks = [_checked(sched[k]) for k in _ck.SWEEP_KINDS]
     checks = [c for c in checks if c["sweep"] in wanted]
     bad = [c for c in checks if c["state"] in ("unreadable", "journal")]
     if bad and not attended:
@@ -719,7 +719,7 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
             reasons.append(c["line"])
             continue
         gate = c["line"] if c["state"] == "yes" else (
-            "%s: attended run; posture limits unattended work only (%s)" % (kind, c["line"]))
+            "%s: attended run; the schedule limits unattended work only (%s)" % (kind, c["line"]))
         mine = [r for r in rows if sweep_kind(r[0]) == kind]
         stuck = [u for u in unroutable if sweep_kind(u[0]) == kind]
         if mine:
@@ -745,14 +745,11 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
             reasons.append("%s: nothing due in the worklist (%s)" % (kind, gate))
     if not due:
         return 1, ["BOARD DISPATCH no %s" % "; ".join(reasons)]
-    # A dispatch would start one board-sweeper agent: unattended, `max_agents_per_run` must allow one;
-    # the explicit attended form needs one agent whatever the cap (a non-integer is refused either
-    # way). Asked only now, so a closed schedule keeps its own reason.
-    budget, why = _agent_budget(p, name, attended) if (p is not None and not err) else (True, "")
-    if budget is None:
+    # A dispatch would start board-sweeper batches: their bound is `cadence.board_batches_per_run`, which must be readable (asked only now,
+    # so a closed schedule keeps its own reason).
+    cap, why = _batch_cap(cfg)
+    if cap is None:
         return 3, ["BOARD DISPATCH refused: %s" % why]
-    if budget is False:
-        return 1, ["BOARD DISPATCH no %s" % "; ".join("%s: %s" % (k, why) for k, _c, _g, _m in due)]
     # dev #811 / public #170 (design §5.3): every id of THIS call's combined worklist, in the order it is printed. Every `dispatched` row the
     # call writes carries the same list, so the hand-back is checked against what was handed out (`journal.board_worklist` reads the latest row's).
     channels = list(dict.fromkeys(r[0]["id"] for _k, _c, _g, m in due for r in m))
@@ -769,10 +766,10 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
         for kind, _c, _gate, _mine in due:
             # dev #785 (design §6): under an active career-page split the company row names the split
             # days whose pages are IN THIS WORKLIST -- a fact this run knows -- so each day spends its
-            # own slot (`posture.board_spent_on(day=)`). An open day with nothing due contributes no
+            # own slot (`slots.board_spent_on(day=)`). An open day with nothing due contributes no
             # page, is not named, and stays open. An attended row spends nothing, so it never carries one.
             split = _c["split"] if (kind == "company" and not attended) else None
-            split_days = (sorted({_posture.split_day(r[0]["id"], split) for r in _mine},
+            split_days = (sorted({_slots.split_day(r[0]["id"], split) for r in _mine},
                                  key=_ck.WEEKDAYS.index) or None) if split else None
             try:
                 _journal.record_pass(root or ROOT, run_id=run_id, kind="board",
@@ -782,8 +779,6 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
             except _journal.JournalError as e:
                 return 3, ["BOARD DISPATCH refused: the dispatch row could not be written (%s)"
                            % e]
-        if attended and any(c["state"] != "yes" for _k, c, _g, _m in due):
-            _posture._record_attended_note(run_id, "board", root=root)
     kinds = [k for k, _c, _g, _m in due]
     lines = ["BOARD DISPATCH yes %s %s" % (",".join(kinds), "; ".join(reasons)),
              "  worklist: %s" % ", ".join(channels)]
@@ -796,7 +791,7 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
 
 
 # dev #830 / public #180 (C4) -- the board loop's two named constants, OURS and UNDETERMINED until the `batch` rows are measured. The batch
-# CAP is not a constant: each batch counts as one agent against the posture's `max_agents_per_run` (owner ruling O1).
+# CAP is not a constant: each batch counts as one agent against `cadence.board_batches_per_run` (owner ruling O1).
 BOARD_SWEEP_BUDGET_S = 3600      # UTC seconds from batch 1 to the next call; checked BETWEEN batches, so the loop's wall
                                  # time is at most this plus the longest single batch
 BOARD_BATCH_QUERIES = 24         # searches one sweeper dispatch is sized to (size = this // (titles x postures), min 1)
@@ -874,7 +869,7 @@ def _connector_routes(chans, cfg, worklist):
     return out, browser
 
 
-def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False, chans=None):
+def board_batch(recs, run_id, cfg, now, root=None, dry_run=False, chans=None):
     """dev #830 / public #180 (C4; design-coverage-regressions.md section 2.4) -- `channels_due.py --board-batch`: the
     NEXT bounded slice of the run's stored board worklist, or the loop's end. Returns `(exit_code, lines)` and writes the
     `pass board batch` / `batch-end` rows itself (`dry_run` writes nothing).
@@ -882,19 +877,19 @@ def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False, chan
     ORDER OF CHECKS (round-2 S2): (1) the worklist on record; (2) a TERMINAL row already written -> its line again, nothing
     written, exit 1 (every terminal call is idempotent); (3) nothing remains -> `done`; (4) the PASS-WIDE STOP (the browser: at
     least two trailing ids `not-attempted browser-unavailable`) -> `stopped`; (5) the CAP and the TIME budget -> `budget-spent`;
-    (6) the batch. The stop is checked BEFORE the cap, so on economy (cap 1) an all-`browser-unavailable` batch reads `stopped:
+    (6) the batch. The stop is checked BEFORE the cap, so at a cap of 1 an all-`browser-unavailable` batch reads `stopped:
     browser-unavailable`, never `budget-spent`. There is no route load and no `route-refused` pass-wide stop (round-2 M6):
     `--board-decision` refuses an unreadable route preference before it writes the `dispatched` row this verb reads.
 
     EXIT 0 prints `BOARD BATCH n of k` (plus ` route=connector` for a connector board, handed out ALONE, 0.96.0) and `  batch: <ids>`
     (plus `BOARD BATCH n-1 has no accepted ROLES block` when the previous batch has none). EXIT 1 prints `BOARD BATCH done (...)`,
     `budget-spent remaining=<r> (cap <c> | time <s>s)` or `stopped: <code> remaining=<r>`. EXIT 3 prints `BOARD BATCH refused: <why>`
-    and writes nothing: an unreadable journal, titles, posture, route or `--now`, never read as `done`.
+    and writes nothing: an unreadable journal, titles, `cadence.board_batches_per_run`, route or `--now`, never read as `done`.
 
     An id is handed out ONCE per run, whatever its hand-back said, so batches are disjoint and the loop ends within
     `ceil(len(worklist) / size)` calls; the one exception is a connector board with a browser access (Indeed): when its connector
     batch comes back as anything but an accepted block that read it, it is handed out again as a browser batch
-    (`connector_batches.fallback_ids`, within the same cap and time). The CAP is `max_agents_per_run` (owner O1: each batch is one
+    (`connector_batches.fallback_ids`, within the same cap and time). The CAP is `cadence.board_batches_per_run` (owner O1: each batch is one
     agent). The TIME budget `BOARD_SWEEP_BUDGET_S` runs in UTC from batch 1's `t0_utc` to `now` (an aware datetime). SIZE is
     `max(1, BOARD_BATCH_QUERIES // (titles x postures))` (`targets.titles`; postures 2 with commute anchors, else 1); no titles:
     exit 3. ORDER of the remaining ids: never attempted first, then the oldest attempt (`_attempt_ordinals`), then worklist order."""
@@ -936,11 +931,9 @@ def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False, chan
     if _browser_stop(recs, run_id, batches, cids):
         return end("stopped", "browser-unavailable",
                    "BOARD BATCH stopped: browser-unavailable remaining=%d" % len(remaining))
-    if p_err or not isinstance(p, dict):
-        return 3, ["BOARD BATCH refused: posture unreadable (%s)" % (p_err or "none")]
-    cap = p.get("max_agents_per_run")
-    if not isinstance(cap, int) or isinstance(cap, bool) or cap < 1:
-        return 3, ["BOARD BATCH refused: max_agents_per_run unreadable on the posture (%r)" % (cap,)]
+    cap, why = _batch_cap(cfg)
+    if cap is None:
+        return 3, ["BOARD BATCH refused: %s" % why]
     titles = [t for t in (((cfg or {}).get("targets") or {}).get("titles") or []) if isinstance(t, str) and t.strip()]
     if not titles:
         return 3, ["BOARD BATCH refused: no titles (targets.titles is empty, so a batch cannot be sized)"]
@@ -980,7 +973,6 @@ def board_batch(recs, run_id, cfg, p, p_err, now, root=None, dry_run=False, chan
 def _board_batch_cli(args):
     """`--board-batch`: read the stores once, ask `board_batch`, print, return its exit code."""
     import journal as _journal
-    import posture as _posture
     try:
         recs = _journal.read(ROOT)
     except (OSError, ValueError) as e:
@@ -997,8 +989,7 @@ def _board_batch_cli(args):
             return 3
     else:
         now = datetime.datetime.now(datetime.timezone.utc)
-    _name, p, err = _posture.load(ROOT)
-    code, lines = board_batch(recs, args.run, load_cfg(), p, err, now, root=ROOT, dry_run=args.dry_run, chans=load())
+    code, lines = board_batch(recs, args.run, load_cfg(), now, root=ROOT, dry_run=args.dry_run, chans=load())
     for line in lines:
         print(line)
     return code
@@ -1060,10 +1051,10 @@ def main():
     ap.add_argument("--yield-since", metavar="YYYY-MM-DD",
                     help="report sightings per channel since this date (trial-yield decision)")
     ap.add_argument("--board-decision", action="store_true",
-                    help="dev #770-4 / O4: decide, per sweep kind (company career pages on company_days, job boards and aggregators on "
-                         "board_days), whether a board sweep starts, and WRITE one `pass board dispatched` row per dispatched kind in the same "
+                    help="dev #770-4 / O4: decide, per sweep kind (company career pages, job boards and aggregators; each board on its own "
+                         "cadence.boards schedule), whether a board sweep starts, and WRITE one `pass board dispatched` row per dispatched kind in the same "
                          "call. Prints BOARD DISPATCH yes <kinds>|no <reasons> and the worklist ids. Exit 0 dispatch, 1 not today, 3 refused "
-                         "(unreadable posture/company_days/board_days/journal, or no --run).")
+                         "(unreadable cadence/journal, or no --run).")
     ap.add_argument("--board-batch", action="store_true",
                     help="dev #830 / public #180: the next bounded batch of the run's stored board worklist (needs --run), or the loop's end. "
                          "Exit 0 prints `  batch: <ids>` for ONE dispatch (`route=connector` on the header: a connector-sweeper, 0.96.0); "
@@ -1137,17 +1128,16 @@ def main():
     _cfg = load_cfg()
     _companies = load_companies()
     # dev #785 / public #167 (design-sourcing-schedule.md §5.1, §7): the SWEEP SCHEDULE is read once, here, and `schedule_due` is the one
-    # owner of "due TODAY, given its pass" -- the answer `--board-decision` and `board_worklist` take. An unreadable posture, days,
-    # `company_split`, `split_days` or journal is a SCHEDULE UNREADABLE section below, never a non-zero exit: this listing is advisory
+    # owner of "due TODAY, given its pass" -- the answer `--board-decision` and `board_worklist` take. An unreadable `cadence`,
+    # `split_days` or journal is a SCHEDULE UNREADABLE section below, never a non-zero exit: this listing is advisory
     # (RULEBOOK.md, the daily-run hygiene paragraph); `--board-decision` is the gate that refuses (exit 3).
-    import posture as _posture
-    _pname, _pdict, _perr = _posture.load(ROOT)
+    import config_keys as _ck_main
+    from scheduling import slots as _slots
     if _journal_warning:
-        _sched = _posture.sweep_schedule(_pdict, _pname, today, err=_perr, root=ROOT)
+        _sched = {k: {"sweep": k, "state": "journal", "line": "%s: %s" % (k, _journal_warning.strip()), "slot": None, "next_slot": None,
+                      "last": None, "split": None, "buckets": {}} for k in _ck_main.SWEEP_KINDS}
     else:
-        _sched = _posture.sweep_schedule(_pdict, _pname, today, recs=_recs,
-                                         fresh=not os.path.exists(_journal.path(ROOT)),
-                                         err=_perr, root=ROOT)
+        _sched = _slots.board_schedule(_cfg, _recs, today)
     _state = schedule_due(chans, _companies, _recs, _cfg, today, _sched)
     for _w in _state["cadence_warnings"]:
         print(_w)
@@ -1210,14 +1200,14 @@ def main():
             print("  ◔ %-24s %-9s %s  %s; opens %s %s" % (
                 c["label"][:24], c.get("review_cadence") or "next_touch",
                 "%s, split day %s" % (kind, day) if day else kind, why,
-                _posture.weekday_name(opens_on) if opens_on else "?",
+                _ck_main.WEEKDAYS[opens_on.weekday()] if opens_on else "?",
                 opens_on.isoformat() if opens_on else "(no slot)"))
     if no_pass:
         _kinds = [k for k in ("company", "board") if any(kk == k for _c, kk, _w in no_pass)]
         _arg = {"company": "companies", "board": "boards"}
-        print("\nDUE, NO UNATTENDED SWEEP — posture %s does not sweep %s on its own; "
-              "/jobsearch:search %s attended sweeps %s now:"
-              % (_pname, " or ".join(_kinds), "|".join(_arg[k] for k in _kinds),
+        print("\nDUE, NOT SCHEDULED — nothing in cadence.boards polls %s on its own (cadence.py schedule --list; "
+              "cadence.py schedule <board> weekly --on mon); /jobsearch:search %s attended sweeps %s now:"
+              % (" or ".join(_kinds), "|".join(_arg[k] for k in _kinds),
                  "it" if len(no_pass) == 1 else "them"))
         for c, kind, why in no_pass:
             print("  ◇ %-24s %-9s %s  %s" % (c["label"][:24], c.get("review_cadence") or "next_touch",
@@ -1254,35 +1244,6 @@ def main():
         print("\nRETIRED — deliberately no longer swept:")
         for c in retired:
             print("  ⛔ %-24s %s" % (c["label"][:24], (c.get("scope_notes") or "")[:70]))
-
-    # Recruiter relationships gone quiet (soft signal — these are on-inbound, but a silent open thread is worth a
-    # nudge; complements check_followups on opportunities).
-    # ⭐ This used to read ONLY channels.jsonl (log[] + last_reviewed), so a real touch recorded as an OUTREACH ROW on
-    # an opportunity was invisible and the firm looked silent: a partly-false "firms gone quiet" list at the weekly
-    # review, while a chase through it had already gone out. So the live pipeline is folded in as a touch source.
-    # ADR-031 B3 — the top-level touches store, never a nested array on the opportunity.
-    outreach_touch = {}   # channel_id -> most recent outreach date
-    for r in _touches.load(ROOT)[0]:
-        d = as_date(r.get("date"))
-        cid = r.get("channel_id")
-        if d and cid and (cid not in outreach_touch or d > outreach_touch[cid]):
-            outreach_touch[cid] = d
-
-    quiet = []
-    for c in chans:
-        if c.get("type") != "recruiter":
-            continue
-        touches = [as_date(e.get("date")) for e in c.get("log", [])]
-        touches += [as_date(c.get("last_reviewed"))]
-        if c["id"] in outreach_touch:
-            touches.append(outreach_touch[c["id"]])
-        touches = [t for t in touches if t]
-        if touches and (today - max(touches)).days >= QUIET_RECRUITER_DAYS:
-            quiet.append((c, (today - max(touches)).days))
-    if quiet:
-        print("\nRECRUITER RELATIONSHIPS GONE QUIET (%d+ days) — consider a nudge:" % QUIET_RECRUITER_DAYS)
-        for c, n in sorted(quiet, key=lambda x: -x[1]):
-            print("  ~ %-24s %d days since last touch" % (c["label"][:24], n))
 
     return 0
 

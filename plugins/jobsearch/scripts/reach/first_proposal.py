@@ -14,7 +14,7 @@ one. `BOARD_TYPES` restates `channel_catalog.SOURCE_TYPES` because a package mod
 (`tests/reach/test_first_proposal.py`) holds the two, and `sources.SOURCE_TYPES`, equal.
 
 NOTHING HERE SENDS. A proposal is a line for the candidate or the run to read. Every outward action stays the candidate's to take
-or to approve (the warm-path draft waits for the pursue decision, ADR-039; "at the company" counts current employees only, ADR-041,
+or to approve ("at the company" counts current employees only, ADR-041,
 which is what `warm_path.py` already applies to the action this module is handed).
 
 Takes rows and `plays.NextStep` objects; imports no entry point. A renderer that holds no channel list passes `channels=None` and the
@@ -30,7 +30,7 @@ APPLY_AFTER = "apply (after the networking ask)"
 SIDE_DOOR_STEPS = (_sd.FIND_STEP, _sd.ASK_STEP, _sd.NOTE_STEP)
 _WARM_VERB = {"referral-ask": "ask %s for a referral", "hm-note": "write to the hiring manager, %s",
               "backer-intro": "ask %s for an introduction"}
-_WARM_NOTE = {"ready": "after you decide", "draft-owed": "draft owed", "drafted": "draft ready for you to send"}
+_WARM_NOTE = {"ready": "a way in", "drafted": "draft ready for you to send"}
 RECRUITER_TEXT = "recruiter route: ask the recruiter whether the role is still open"
 
 

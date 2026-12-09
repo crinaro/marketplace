@@ -8,9 +8,10 @@
   `search_on_problems`      the `linkedin-search-on` rows that name no matching newest warning. The writer refuses such a row; a hand edit or
                             a merged journal can still carry one, and the reader REPORTS it here instead of raising (a journal that cannot be
                             read protects nothing). `scheduled_search_off` ignores such a row, so it never clears the stop.
-  `warning_for_run`         the warning that applies to a run: the newest one APPENDED after the run's `start` row, by ANY run (WN2: a run that began
-                            before a warning opens no LinkedIn page after it, whoever recorded it). A run whose start is not on record is treated as
-                            started before every warning, the safe direction.
+  `last_clear_position`     the file position of the last VALID `linkedin-search-on` row (the owner's clear), or -1 (jobsearch 0.97.0, dev 1138).
+  `warning_for_run`         the warning that applies to a run: the newest one APPENDED after the owner's last clear and after the run's `start` row, by ANY
+                            run (WN2: a run that began before a warning opens no LinkedIn page after it, whoever recorded it). A run whose start is not on
+                            record (an ad-hoc lookup) is judged on warning rows carrying its OWN `run_id` only (dev 1138): it never inherits another run's.
   `last_searched`           the newest `roles` event of the `linkedin-jobsearch` surface with a reached query (design 8.1 "last searched");
                             an event from before 0.94.0 counts.
   `newest_search_pass`      the newest `pass linkedin returned` row with `scope: search`, whose `jobsearch` token says how the search went.
@@ -146,20 +147,41 @@ def search_on_problems(recs):
     return problems
 
 
-def warning_for_run(recs, run_id):
-    """The warning row that applies to run `run_id`, or None: the newest `linkedin-warning`, by ANY run, appended AFTER the run's earliest `start` row. A run that began after the
-    newest warning is not affected (the scheduled SEARCH is what stays off, `scheduled_search_off`). A run with no `start` row on record is treated as started before the warning,
-    so the newest warning applies. Position in the file decides, never a stamp. Only an ACCOUNT warning ends a run (jobsearch 0.96.1, dev 1128): a row of kind `unclear` (written by a
-    judge older than 0.95.4, which then took doubt for a warning) is skipped here, so an old doubt row never ends a run begun later or a run with no `start` row (an ad-hoc lookup). It
-    still holds the scheduled search off until the owner turns it on (`scheduled_search_off`, unchanged)."""
-    last_warning, first_start = None, None
+def last_clear_position(recs):
+    """The file position of the last VALID `linkedin-search-on` row (`_valid_on`, the rule `scheduled_search_off` applies: attended, naming the date of the newest warning before it, not
+    stamped before it), or -1 when there is none. Position, never the clock. An invalid row (a hand edit or a merged journal; `search_on_problems` reports it) is not a clear."""
+    warn, at = None, -1
     for i, r in enumerate(recs or ()):
         if not isinstance(r, dict):
             continue
-        if r.get("event") == WARNING and r.get("kind") != LEGACY_UNCLEAR:
-            last_warning = (i, r)
-        elif r.get("event") == "start" and r.get("run_id") == run_id and first_start is None:
+        if r.get("event") == WARNING:
+            warn = r
+        elif r.get("event") == SEARCH_ON and warn is not None and _valid_on(r, warn):
+            at = i
+    return at
+
+
+def warning_for_run(recs, run_id):
+    """The warning row that applies to run `run_id`, or None: the newest `linkedin-warning` appended AFTER the owner's last clear (`last_clear_position`: a warning at or before a valid
+    `linkedin-search-on` is cleared, whichever run wrote it; jobsearch 0.97.0, dev 1138) and, for a run with a `start` row on record, appended AFTER that run's earliest `start` row, by ANY run
+    (WN2: a run that began before a warning opens no LinkedIn page after it, whoever recorded it). A run that began after the newest warning is not affected (the scheduled SEARCH is what stays
+    off, `scheduled_search_off`). A run with NO `start` row on record (an ad-hoc lookup) is judged on warning rows carrying ITS OWN `run_id` only: it never inherits another run's warning, which
+    before 0.97.0 ended every ad-hoc lookup after one old warning (dev 1138); a call with no run id at all (None) names no run, and the newest uncleared warning applies. Position in the file decides, never a stamp. Only an ACCOUNT warning ends a run (jobsearch 0.96.1, dev 1128): a row
+    of kind `unclear` (written by a judge older than 0.95.4, which then took doubt for a warning) is skipped here. It still holds the scheduled search off until the owner turns it on
+    (`scheduled_search_off`, unchanged). `browser_fallback/warning_hold.warning_applies` is the held-equal copy of this rule."""
+    cleared = last_clear_position(recs)
+    first_start = None
+    for i, r in enumerate(recs or ()):
+        if isinstance(r, dict) and r.get("event") == "start" and r.get("run_id") == run_id:
             first_start = i
+            break
+    last_warning = None
+    for i, r in enumerate(recs or ()):
+        if i <= cleared or not isinstance(r, dict) or r.get("event") != WARNING or r.get("kind") == LEGACY_UNCLEAR:
+            continue
+        if first_start is None and run_id and r.get("run_id") != run_id:      # no id at all (None, "") names no run to judge: the newest uncleared warning applies, the safe direction
+            continue
+        last_warning = (i, r)
     if last_warning is None:
         return None
     return last_warning[1] if first_start is None or last_warning[0] > first_start else None

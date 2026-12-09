@@ -1,6 +1,6 @@
 {
   "id": "referral-first",
-  "description": "find roles that meet the criteria, connect with an employee for a referral before applying, then apply once the referral is answered or the search found nobody — after applying, if there is no referral, ask the recruiter whether the role is still open",
+  "description": "find roles that meet the criteria, connect with an employee for a referral before applying, then apply once the referral is answered or the search found nobody — after applying, if there is no referral, ask the recruiter whether the role is still open, with one short follow-up to the recruiter after a silence, never a second",
   "steps": [
     {
       "id": "identify-insider",
@@ -38,6 +38,18 @@
       "when": ["recruiter-known", "pitch-ready", "!done:contact-recruiter"],
       "do": {"kind": "touch", "touch_type": "first-touch", "to": "recruiter"},
       "say": [{"when": ["has-referral"], "content": "referral"}, "fit", "ask-conversation"]
+    },
+    {
+      "id": "chase-open",
+      "when": ["silent:verify-open:open_wait_days", "!done:chase-open", "!done:contact-recruiter"],
+      "do": {"kind": "touch", "touch_type": "chase", "to": "recruiter"},
+      "say": ["ask-open"]
+    },
+    {
+      "id": "chase-pitch",
+      "when": ["silent:contact-recruiter:pitch_wait_days", "!done:verify-open", "!done:chase-pitch"],
+      "do": {"kind": "touch", "touch_type": "chase", "to": "recruiter"},
+      "say": ["ask-conversation"]
     }
   ],
   "goal": "interview-scheduled",
@@ -64,6 +76,22 @@
       "anchor": "plan",
       "set_on": null,
       "why": "the cold path should reach the recruiter no later than the warm path does — the day a silent insider would time out is the day a search that found nobody goes without"
+    },
+    "open_wait_days": {
+      "days": 5,
+      "min": 2,
+      "max": 14,
+      "anchor": "verify-open",
+      "set_on": null,
+      "why": "a recruiter who has not said within five days whether the role is open gets one short follow-up; a second would read as pressure"
+    },
+    "pitch_wait_days": {
+      "days": 7,
+      "min": 2,
+      "max": 21,
+      "anchor": "contact-recruiter",
+      "set_on": null,
+      "why": "a pitch left unanswered for a week gets one short follow-up, never a second"
     }
   }
 }

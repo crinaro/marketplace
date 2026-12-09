@@ -14,6 +14,7 @@ a journal that cannot be read protects nothing, and a posting must not slip thro
 
 Python 3.9+. Standard library only."""
 
+import datetime
 import json
 import os
 
@@ -42,16 +43,52 @@ def _rows(root):
     return out
 
 
-def warning_applies(recs, run):
-    """The `linkedin-warning` row that applies to run `run` in `recs`, or None: the LAST warning in the file (by ANY run), when it was appended AFTER the run's earliest `start` row. A run whose
-    start is not on record is treated as begun before every warning. Position in the file decides, never a stamp (a clock set back stamps a later row earlier). The same answer as
-    `journaling.search_state.warning_for_run`, which skips a legacy `unclear` row the same way (0.96.1, dev 1128: doubt written before 0.95.4 ends no run)."""
-    last, first_start = None, None
+def _utc(row):
+    """`journaling.search_state.utc_of`: the aware UTC `datetime` of a row (its `at_utc`, else its naive `at` read as machine-local time), or None."""
+    for field in ("at_utc", "at"):
+        try:
+            d = datetime.datetime.fromisoformat(str(row.get(field)))
+        except (TypeError, ValueError):
+            continue
+        if field == "at_utc" and d.tzinfo is None:
+            continue
+        return d.astimezone(datetime.timezone.utc)
+    return None
+
+
+def _valid_clear(on, warn):
+    """`journaling.search_state._valid_on`: attended, naming the date of the warning before it, and not stamped (UTC) before that warning."""
+    a, b = _utc(on), _utc(warn)
+    return on.get("attended") is True and on.get("warning") == str(warn.get("at") or "")[:10] and not (a is not None and b is not None and a < b)
+
+
+def last_clear(recs):
+    """`journaling.search_state.last_clear_position`: the file position of the last VALID `linkedin-search-on` row, or -1."""
+    warn, at = None, -1
     for i, r in enumerate(recs):
-        if r.get("event") == "linkedin-warning" and r.get("kind") != "unclear":
-            last = (i, r)
-        elif r.get("event") == "start" and r.get("run_id") == run and first_start is None:
+        if r.get("event") == "linkedin-warning":
+            warn = r
+        elif r.get("event") == "linkedin-search-on" and warn is not None and _valid_clear(r, warn):
+            at = i
+    return at
+
+
+def warning_applies(recs, run):
+    """The `linkedin-warning` row that applies to run `run` in `recs`, or None: the LAST warning in the file appended AFTER the owner's last valid clear (`linkedin-search-on`; dev 1138) and, for a
+    run with a `start` row on record, AFTER that run's earliest `start` row, by ANY run. A run with NO `start` row on record is judged on warning rows carrying its own `run_id` only (dev 1138).
+    Position in the file decides, never a stamp (a clock set back stamps a later row earlier). The same answer as `journaling.search_state.warning_for_run`, which skips a legacy `unclear` row
+    the same way (0.96.1, dev 1128: doubt written before 0.95.4 ends no run)."""
+    cleared, last, first_start = last_clear(recs), None, None
+    for i, r in enumerate(recs):
+        if r.get("event") == "start" and r.get("run_id") == run:
             first_start = i
+            break
+    for i, r in enumerate(recs):
+        if i <= cleared or r.get("event") != "linkedin-warning" or r.get("kind") == "unclear":
+            continue
+        if first_start is None and run and r.get("run_id") != run:      # no id at all names no run to judge: the newest uncleared warning applies (as the original)
+            continue
+        last = (i, r)
     if last is None:
         return None
     return last[1] if first_start is None or last[0] > first_start else None

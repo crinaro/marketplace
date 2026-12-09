@@ -4,10 +4,11 @@ window is `searching/query_plan.py`'s since 0.94.0, dev 1055.)
 Capability module of `journal.py` (S4a, moved unedited)."""
 
 import re
+from journaling import connector_reason as _creason
 from journaling.board_runs import board_batches
 from journaling.journal_file import append, now_iso, read
 from journaling.passes import _check_ids, _is_count, record_pass
-from journaling.pins import CONNECTOR_REASONS, need, require_pin
+from journaling.pins import CONNECTOR_REASONS, MESSAGING_MIGRATION, MESSAGING_PIN, need, require_pin
 from journaling.search_rows import check_roles_new_fields
 from journaling.tables import (
     F_TPR_BUCKETS,
@@ -29,40 +30,29 @@ def record_roles(root, run_id, surface, window, f_tpr, queries, geos_ok, query_g
                  channels_worklist=None, channels_reached=None, channels_unreachable=None,
                  channels_not_attempted=None, channels_unaccounted=None, batch=None,
                  channels_reached_ids=None, pairs=None, q_planned=None, q_not_attempted=None, bounded=None, links=None,
-                 pane=None, mode=None):
+                 pane=None, mode=None, connector_reason=None):
     """dev #692 / public #140 -- the ONE writer of a `roles` event: one per ACCEPTED `ROLES v1`
-    block (`deferred.add_roles`). Validated at write, loud: an unknown surface or window, a
-    bucket outside `F_TPR_BUCKETS`, a negative count, or an identity that does not hold
-    (`distinct = captured + known + carried + quarantined + role_gaps`, dev #722 / public #156) is
-    refused, so a row that claims a number it cannot account for never reaches the store. `f_tpr`
-    is None for the board.
-    The two query-gap counts are SEPARATE fields on purpose: a per-query gap (a window not
-    applied, a query unreachable, a result truncated) moves what a wide re-scan may claim, a
-    per-role gap (a URL that could not be exposed) moves conservation, and one must never hide
-    the other.
+    block (`deferred.add_roles`). Validated at write, loud: an unknown surface or window, a bucket outside `F_TPR_BUCKETS`, a negative count, or an
+    identity that does not hold (`distinct = captured + known + carried + quarantined + role_gaps`, dev #722 / public #156) is refused, so a row that
+    claims a number it cannot account for never reaches the store. `f_tpr` is None for the board.
+    The two query-gap counts are SEPARATE fields on purpose: a per-query gap (a window not applied, a query unreachable, a result truncated) moves what
+    a wide re-scan may claim, a per-role gap (a URL that could not be exposed) moves conservation, and one must never hide the other.
 
-    ⭐ dev #722 / public #156 -- the QUARANTINE and READ counts. `quarantined` (roles held because
-    every query that showed them reported a degradation) is a term of the identity;
-    `quarantine_reasons` is `{code: roles}` over `deferred.DEGRADED_CODES` (a role with two codes
-    counts once under each). The query-read counts (R4) say how each REACHED query read, and are a
-    partition: `q_reached = q_clean + q_unread + q_degraded_queries`, refused when it does not hold;
-    `q_total_unknown` is counted apart (it can sit under any of the three) and `q_degraded` is
-    `{code: queries}`. They are the sweep's SELF-REPORT (SHAPE, not enforced): they make a sweep
-    that never looks countable (`check_runs.py`), they cannot prove it looked. An event written
-    before 0.69.0 lacks every one of these fields and readers use `.get(k, 0)`.
+    ⭐ dev #722 / public #156 -- the QUARANTINE and READ counts. `quarantined` (roles held because every query that showed them reported a degradation)
+    is a term of the identity; `quarantine_reasons` is `{code: roles}` over `deferred.DEGRADED_CODES` (a role with two codes counts once under each).
+    The query-read counts (R4) say how each REACHED query read, and are a partition: `q_reached = q_clean + q_unread + q_degraded_queries`, refused
+    when it does not hold; `q_total_unknown` is counted apart (it can sit under any of the three) and `q_degraded` is `{code: queries}`. They are the
+    sweep's SELF-REPORT (SHAPE, not enforced): they make a sweep that never looks countable (`check_runs.py`), they cannot prove it looked. An event
+    written before 0.69.0 lacks every one of these fields and readers use `.get(k, 0)`.
 
-    ⭐ dev #811 / public #170 + dev #812 / public #169 (design §6, 0.82.0) -- PARTIAL versus COMPLETE.
-    The keyword-only `coverage` (`complete` | `partial`) and its accounting are written together or
-    not at all (an event from before 0.82.0 has none, and readers treat the absence as "not
-    recorded"): `line_faults` (an int, REQUIRED with `coverage`); `channels_worklist` (the board
-    worklist's size, or None when none is on record); `channels_reached` (an int, or None);
-    `channels_unreachable` and `channels_not_attempted` (each `{channel_id: REASONS code}`);
-    `channels_unaccounted` (a list of ids). The channel fields are null or empty off the board.
-    THE IDENTITY, refused when it breaks (the `feeds` event's own discipline): `coverage` is
-    `partial` EXACTLY when `line_faults > 0`, or any QUERY was unreachable (`queries - q_reached > 0`:
-    every QUERY line is reached or unreachable, so the difference is the unreachable count), or any
-    channel map or list is non-empty. A truncated or filter-degraded query DID produce a recorded
-    subset, keeps its own fields, and does not by itself make a pass partial.
+    ⭐ dev #811 / public #170 + dev #812 / public #169 (design §6, 0.82.0) -- PARTIAL versus COMPLETE. The keyword-only `coverage` (`complete` |
+    `partial`) and its accounting are written together or not at all (an event from before 0.82.0 has none, and readers treat the absence as "not
+    recorded"): `line_faults` (an int, REQUIRED with `coverage`); `channels_worklist` (the board worklist's size, or None when none is on record);
+    `channels_reached` (an int, or None); `channels_unreachable` and `channels_not_attempted` (each `{channel_id: REASONS code}`);
+    `channels_unaccounted` (a list of ids). The channel fields are null or empty off the board. THE IDENTITY, refused when it breaks (the `feeds`
+    event's own discipline): `coverage` is `partial` EXACTLY when `line_faults > 0`, or any QUERY was unreachable (`queries - q_reached > 0`: every
+    QUERY line is reached or unreachable, so the difference is the unreachable count), or any channel map or list is non-empty. A truncated or
+    filter-degraded query DID produce a recorded subset, keeps its own fields, and does not by itself make a pass partial.
 
     dev #830 / public #180 (0.84.0) -- the keyword-only `batch` (an int >= 0; board only) says which batch of the board
     loop the event was written from (`0` is the script's closing event), and `channels_reached_ids` (a list of distinct
@@ -72,7 +62,8 @@ def record_roles(root, run_id, surface, window, f_tpr, queries, geos_ok, query_g
     dev 1055, 1064, 1065 (0.94.0; design-role-first.md 0, 5, 7.4, 8) -- seven optional keyword fields of a `linkedin-jobsearch` event:
     `pairs`, `q_planned`, `q_not_attempted` (above zero makes the pass `partial`: a term of the coverage identity), `bounded`, `links`,
     `pane` and `mode`. Not `queries`, which stays the integer count. Checked by `search_rows.check_roles_new_fields`, the reader's check,
-    and written only on a profile pinned at 0.94.0 (`pins.require_pin`)."""
+    and written only on a profile pinned at 0.94.0 (`pins.require_pin`).
+    dev 1125 (0.97.0; `journaling/connector_reason.py`): the keyword-only `connector_reason`, why the browser fallback reached a board. Board rows only; 0.97.0 pin."""
     at = at or now_iso()
     if not run_id:
         raise JournalError("record_roles requires run_id")
@@ -133,6 +124,10 @@ def record_roles(root, run_id, surface, window, f_tpr, queries, geos_ok, query_g
             raise JournalError("record_roles: channels_reached_ids is for surface 'board' only")
         _check_ids("channels_reached_ids", channels_reached_ids, nonempty=False)
         rec["channels_reached_ids"] = sorted(channels_reached_ids)
+    if connector_reason is not None:
+        require_pin(root, "a `roles` event's connector_reason (%s)" % connector_reason, MESSAGING_PIN, MESSAGING_MIGRATION)
+        rec.update(connector_reason=connector_reason)
+        _creason.check(rec)
     new = {k: v for k, v in dict(pairs=pairs, q_planned=q_planned, q_not_attempted=q_not_attempted, bounded=bounded, links=links,
                                  pane=pane, mode=mode).items() if v is not None}
     codes = CONNECTOR_REASONS & set(list((channels_not_attempted or {}).values()) + list((channels_unreachable or {}).values()))
@@ -216,6 +211,13 @@ def roles_events(recs, run_id=None, surface=None):
     if surface is not None:
         rows = [r for r in rows if r.get("surface") == surface]
     return rows
+
+
+def connector_reason_of(recs, board):
+    """dev 1125 (design 3.12): the connector's reason the browser fallback gave for `board`, from the newest `roles` row that reached it by the browser
+    and carries one, else None (the connector ran, or the row predates 0.97.0)."""
+    rows = [r for r in roles_events(recs, surface="board") if board in (r.get("channels_reached_ids") or ()) and r.get("connector_reason")]
+    return rows[-1]["connector_reason"] if rows else None
 
 
 def roles_missing(recs, run_id):

@@ -217,6 +217,15 @@ broken transcript path — the shape those fixtures exist to prove — still rec
 immediately, unchanged. Fail-open posture: **completely untouched** — every affected click was
 already being ALLOWed before this fix and still is; only the recording and the wording changed.
 
+## dev #1137 (jobsearch 0.97.0) — a read-only lookup's clicks were ALL refused: the path, the lag, and what stays denied
+
+(a) `derive_subagent_transcript_path` strips one leading `agent-` from `agent_id`, so both documented forms resolve (P5: the live one is UNDETERMINED); (b) a subagent transcript that is missing, or
+holds no page read for the clicked ref's tab, is re-read up to `SUBAGENT_REREAD_TRIES` (3) times, `SUBAGENT_REREAD_GAP_S` (150 ms) apart, for the documented write lag (`read_subagent_transcript`);
+(c) a ref click still blind after that stays DENIED (dev #309): a live payload carries `tool_input.ref`, never the label, so the label's only source is a page read in the subagent's own transcript, and
+"allow unless the label is outbound" would allow every blind click, Send included. Only a non-click action and a coordinate click are allowed blind. **Locale limit, a KNOWN GAP:** the verb tables
+are English; a translated "Send" on a non-English LinkedIn UI is not matched, so that click is ALLOWED, and the engine's no-send rule and `linkedin-runner.md` are the remaining controls. TESTED against
+fixture-shaped payloads (`tests/test_click_guard_subagent.py`), UNVERIFIED live (P5).
+
 Deliberately NOT in `whoami.py`'s capability set: `whoami` declares capability for CLAIMING
 work; this is a safety net, not a capability, and a probe result must never gate whether the
 hook runs. `whoami` prints the status line OUTSIDE its capabilities block, and `--can` does
@@ -235,6 +244,10 @@ import json
 import os
 import re
 import sys
+from time import sleep as _sleep      # a name of its own so a test can stand in for the wait
+
+AGENT_FILE_PREFIX = "agent-"      # a subagent's transcript is `agent-<id>.jsonl`, and `agent_id` may already carry the prefix (dev #1137, P5)
+SUBAGENT_REREAD_TRIES, SUBAGENT_REREAD_GAP_S = 3, 0.15    # dev #1137: re-reads of a subagent transcript still missing or empty of page reads, 150 ms apart, before a ref click is refused as blind
 
 # ⭐ THE SINGLE SOURCE OF TRUTH — hooks.json's matcher must equal "|".join(this).
 # check_click_guard_matcher.py asserts the two agree, both in this repo and inside the
@@ -380,56 +393,43 @@ def resolve_transcript_path(payload):
 
 
 def derive_subagent_transcript_path(main_transcript_path, agent_id):
-    """dev #309 / dev #88 — the subagent's OWN records, not the main session's.
+    """dev #309 / dev #88 / dev #1137 — the subagent's OWN records, not the main session's.
 
-    Two measured facts collide, otherwise: a subagent's tool calls are recorded in
-    `<project-dir>/<session_id>/subagents/agent-<agent_id>.jsonl` — a directory NAMED AFTER THE
-    SESSION ID that sits ALONGSIDE the main transcript file (itself
-    `<project-dir>/<session_id>.jsonl`); and Claude Code's hook payload for a subagent's own tool
-    call still carries the MAIN session's `transcript_path` (Claude Code's own hooks reference —
-    subagent hook events do not get their own `transcript_path`; that field was added only to
-    `SubagentStop`, not to `PreToolUse`). So `resolve_transcript_path()` above, used alone, always
-    resolves to a file that structurally cannot contain the click this hook is firing for.
-    `find_anchor()` then finds nothing, `find_recent_read()` returns None, and every subagent
-    click takes the unresolved branch — ALLOW, loud. That branch exists for a click this guard
-    genuinely cannot classify; here, it fires on every single subagent click, not on the rare one.
+    A subagent's tool calls are recorded in `<project-dir>/<session_id>/subagents/agent-<id>.jsonl` (a directory NAMED AFTER THE SESSION ID, alongside the main transcript file
+    `<project-dir>/<session_id>.jsonl`; layout MEASURED, dev #88), and its `PreToolUse` payload still carries the MAIN session's `transcript_path` (subagent hook events get none of their own), so
+    `resolve_transcript_path()` alone resolves a file that structurally cannot hold the click. dev #88: the first derivation took `os.path.dirname(main)` (the project directory, one level too
+    shallow), a path that never existed, so every subagent click was refused as blind (dev #309); the root cause was the PATH, not the refusal. `agent_id` itself is CORROBORATED (Claude Code's
+    changelog), not measured live.
 
-    ⚠️ **dev #88 — measured directly against a real subagent transcript on this engine's own
-    running session (path existence only, never transcript content), and the FIRST
-    implementation of this function was wrong.** It computed `os.path.dirname(main_transcript_path)`
-    — the PROJECT directory, one level further up — and joined `subagents/agent-<id>.jsonl` onto
-    THAT. That path never exists: the real `subagents/` directory is one level DEEPER, under a
-    directory named after the session id — i.e. `main_transcript_path` with its trailing
-    `.jsonl` stripped, not `os.path.dirname()` of it. (The paragraph above already said
-    "<session-dir>/subagents/..." and meant that per-session directory; the code silently
-    substituted "the directory the session FILE lives in" instead — a one-word confusion between
-    "session dir" and "main transcript's dirname" that produced a path structurally guaranteed
-    never to resolve.) Consequence: `diagnose_transcript()` failed FileNotFoundError on EVERY
-    subagent click, `page_text` was always None, and dev #309's total-blindness refusal
-    (`BLIND_CLICK_DENY_TAG`) fired on every subagent click regardless of its actual target — a
-    plain tab switch denied exactly like a Send (public #88). That issue asked which of two
-    causes was at fault: the derived path being wrong on this build, or the refusal logic firing
-    too broadly. Root cause is the FORMER — the refusal logic's behavior for a click that really
-    is blind is unchanged and correct; only the path it was ever handed was unreachable.
+    dev #1137 (jobsearch 0.97.0): `agent_id` has two documented forms (P5: the live one is UNDETERMINED). One leading `agent-` is stripped before the name is built, so `a1b2` and `agent-a1b2` both
+    give `.../subagents/agent-a1b2.jsonl` (the prefixed form used to give `agent-agent-a1b2.jsonl`, which never exists, and every click of a read-only lookup was refused).
 
-    The payload DOES carry `agent_id` for a subagent's tool call (added to hook events
-    generally for subagents, per Claude Code's own changelog — not independently re-verified
-    against a live-fired subagent hook in the dev #309 dispatch: CLAUDE.md's constraint on that
-    work prohibited opening a real browser or spawning a real browser-driving subagent to check.
-    That part of the derivation is therefore still CORROBORATED evidence, not a measured fact, and
-    is written that way here and in the hand-back). The on-disk LAYOUT itself — main transcript at
-    `<project-dir>/<session_id>.jsonl`, its subagent records at
-    `<project-dir>/<session_id>/subagents/agent-<agent_id>.jsonl` — IS now measured (dev #88),
-    not merely corroborated.
-
-    Returns None when either input is missing, or when `main_transcript_path` does not end in
-    `.jsonl` (an unexpected shape this guard should not guess past) — never a guess past that."""
+    Returns None when either input is missing, or when `main_transcript_path` does not end in `.jsonl` (an unexpected shape this guard does not guess past)."""
     if not main_transcript_path or not agent_id:
         return None
     if not main_transcript_path.endswith(".jsonl"):
         return None
-    session_dir = main_transcript_path[:-len(".jsonl")]
-    return os.path.join(session_dir, "subagents", "agent-%s.jsonl" % agent_id)
+    agent_id = str(agent_id)
+    if agent_id.startswith(AGENT_FILE_PREFIX) and len(agent_id) > len(AGENT_FILE_PREFIX):
+        agent_id = agent_id[len(AGENT_FILE_PREFIX):]
+    return os.path.join(main_transcript_path[:-len(".jsonl")], "subagents", "%s%s.jsonl" % (AGENT_FILE_PREFIX, agent_id))
+
+
+def read_subagent_transcript(path, inputs, tries=SUBAGENT_REREAD_TRIES, gap=SUBAGENT_REREAD_GAP_S):
+    """dev #1137 — `(usable, diag_detail, records)` for the subagent transcript at `path`, re-read up to `tries` times, `gap` seconds apart, while it is missing or holds no page read for a ref click
+    in `inputs` (the documented lag: Claude Code writes a subagent's records after its tool call has begun; about 0.45 s at most, paid only by a click that would be refused as blind). A click still
+    blind after the last re-read stays DENIED (dev #309): a ref's label has no source but a page read in this transcript."""
+    needs = [i for i in inputs if i.get("action") in CLICK_ACTIONS and i.get("ref")]      # what `classify_one` cannot decide without a page read
+    for attempt in range(tries + 1):
+        if attempt:
+            _sleep(gap)
+        usable, diag_detail = diagnose_transcript(path)
+        records = load_transcript(path) if usable else None
+        if not needs:
+            break
+        if records and all(find_recent_read(records, index_by_uuid(records), find_anchor(records), i.get("tabId")) is not None for i in needs):
+            break
+    return usable, diag_detail, records
 
 
 def transcript_pending_creation(payload, path, usable, detail):
@@ -680,12 +680,7 @@ def evaluate(payload):
          untouched: dev #309 is scoped to `agent_id`, and an unresolvable main-session click
          still ALLOWs and reports exactly as before.
 
-    ⚠️ `agent_id`'s presence on a subagent's `PreToolUse` payload is corroborated from Claude
-    Code's own changelog ("Added `agent_id` ... to hook events" for subagents), not independently
-    re-verified here against a live-fired subagent hook — this dispatch's constraints prohibit
-    opening a real browser or driving a real browser-driving subagent to check. Treat this as
-    INFERRED, not TESTED, per the standing rule on that distinction; state it in any report
-    rather than letting it read as measured.
+    ⚠️ `agent_id`'s presence on a subagent payload is CORROBORATED (Claude Code's changelog), not measured live: INFERRED, not TESTED (see `derive_subagent_transcript_path`).
 
     ⚠️ Left deliberately out of scope: dev #111/#137's durable `guard_status` recording (below,
     in `main_hook()`) stays tied to the MAIN transcript's health — `_LAST_DIAGNOSIS` is left
@@ -710,15 +705,15 @@ def evaluate(payload):
         # dev #309 — resolve and diagnose the SUBAGENT'S OWN transcript. `pending` (dev #137)
         # is a main-session-transcript-creation-timing concept; not applied here.
         transcript_path = derive_subagent_transcript_path(main_transcript_path, agent_id)
-        usable, diag_detail = diagnose_transcript(transcript_path)
+        usable, diag_detail, records = read_subagent_transcript(transcript_path, inputs)      # dev #1137: a bounded re-read for the documented lag
         pending = False
     else:
         transcript_path = main_transcript_path
         usable, diag_detail = diagnose_transcript(transcript_path)
         pending = transcript_pending_creation(payload, transcript_path, usable, diag_detail)
         _LAST_DIAGNOSIS = (usable, diag_detail, pending)
+        records = load_transcript(transcript_path) if usable else None
 
-    records = load_transcript(transcript_path) if usable else None
     by_uuid = index_by_uuid(records) if records else {}
     anchor = find_anchor(records) if records else None
 
@@ -1114,7 +1109,12 @@ def _selftest_fixture():
     if v_coord != "ALLOW":
         return False, "fixture coordinate click classified %r, expected ALLOW" % v_coord
 
-    return True, "parser + verb pattern OK (Send->DENY, Search->ALLOW, coordinate->ALLOW)"
+    # dev #1137 (0.97.0): the subagent half, a pure derivation (nothing is opened at SessionStart): both documented `agent_id` forms name the same file.
+    for form in ("x1", "agent-x1"):
+        got = derive_subagent_transcript_path("/p/s-1.jsonl", form)
+        if got != os.path.join("/p/s-1", "subagents", "agent-x1.jsonl"):
+            return False, "fixture subagent path for agent_id %r was %r" % (form, got)
+    return True, "parser + verb pattern OK (Send->DENY, Search->ALLOW, coordinate->ALLOW; subagent path resolves for both agent_id forms)"
 
 
 def _selftest_live(payload):

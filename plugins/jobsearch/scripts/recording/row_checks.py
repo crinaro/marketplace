@@ -203,14 +203,12 @@ def verb_owned_refusal(op, store, before_row, after_row):
     and `--force` is not an input: the refusal text says so.
 
     A third field is owned on the `companies` store (jobsearch 0.86.0, dev #834, design-network-first.md 3.3):
-    `raised_on`, the date a company was first raised as a "look into this company?" item, is written only by
-    `record.py raise-companies`, which does not pass through this check, so EVERY other op that changes it is refused here:
-    one writer per field, because a hand-set date would silently decide which companies a run still has to raise."""
+    `raised_on`, the date a company was first raised as a "look into this company?" item, stays on disk and is written by NO verb since
+    0.97.0 (no company approval, dev 1142), so EVERY op that changes it is refused here: a hand-set date would invent a question nobody raised."""
     if store == "companies" and isinstance(after_row, dict):
         out = []
         if (before_row or {}).get(_RAISED_FIELD) != after_row.get(_RAISED_FIELD):
-            out.append("%s is written only by `record.py raise-companies --run <run id>` (it raises at most "
-                       "`search.company_intake_per_run` companies a run and journals a `companies-raised` event); `%s` cannot "
+            out.append("%s is written by no verb since 0.97.0 (the company raise was retired); an old value stays as it is, `%s` cannot "
                        "change it, and --force does not lift this" % (_RAISED_FIELD, op))
         # dev #834 (design-network-first.md 3.3, 4.1): an EXISTING company's `status` and `status_on` are the candidate's decision,
         # written together by `record.py company-status` (which does not pass through this check). `status_on` is what tells an
@@ -248,7 +246,7 @@ def verb_owned_refusal(op, store, before_row, after_row):
     return out
 
 
-# ---- dev #834 (jobsearch 0.86.0): `companies.raised_on` HAS ONE WRITER, `record.py raise-companies` ----
+# ---- dev #834 (jobsearch 0.86.0): `companies.raised_on` is OWNED; since 0.97.0 (dev 1142) it has NO writer and stays on disk ----
 _RAISED_FIELD = "raised_on"
 # dev #834 (design-network-first.md 3.3, 4.1): the two fields of a company the candidate's DECISION writes, in one write, by
 # `record.py company-status`. `motivation` is not listed: it is revised by running the verb again, and a hand edit of a number

@@ -44,7 +44,7 @@ The search reads mail through **one** connector, chosen by `config.json`'s `comm
 |---|---|
 | `gmail-multi` (the default) | the `gmail-multi` plugin's tools, over the addresses listed above |
 | `claude-gmail` | the claude.ai-managed Gmail connector: one account, the one you signed in to claude.ai with |
-| `claude-m365` | the claude.ai Microsoft 365 connector, **work or school accounts only** (see below) |
+| `claude-m365` | the claude.ai Microsoft 365 connector: work or school accounts, and personal Outlook on Free, Pro, Max and Ultra plans, **not on Team or Enterprise** (see below) |
 | `claude-fastmail` | the claude.ai Fastmail connector |
 | `claude-superhuman` | the claude.ai Superhuman Mail connector |
 
@@ -52,10 +52,12 @@ The search reads mail through **one** connector, chosen by `config.json`'s `comm
 line. **Relay it in plain words**: "jobsearch is reading mail through <connector>". A profile that never set
 the key reads `gmail-multi`, which is how every profile behaved before the key existed.
 
-⚠️ **Microsoft 365 works only where your organisation's Entra administrator has consented to the Claude connector; an employee or student usually cannot grant this.**
-It reads a work or school Microsoft account only: personal outlook.com, hotmail.com and live.com accounts are **not covered**. Say so before the user picks it,
-and add the warning `--status` prints: reading through an employer's or school's tenant tracks a job search
-inside that organisation's mailbox.
+⚠️ **Microsoft 365 reads a work or school account only where your organisation's Entra administrator has consented to the Claude connector; an employee or student usually cannot grant this.**
+**Personal Outlook (outlook.com, hotmail, live, msn) connects through the Microsoft 365 connector on Free, Pro, Max and Ultra plans, set up on claude.ai. Team and Enterprise plans cannot connect a personal account: there is no mail path for it there.**
+Say both before the user picks it, and add the warning `--status` prints: reading a work or school account through an
+employer's or school's tenant tracks a job search inside that organisation's mailbox. A personal mailbox the run
+could not read is named in the run's mail line as `NOT SWEPT`, with both possible causes (the connector is not
+connected for it, or the plan is Team or Enterprise), because the script cannot read the person's plan.
 
 Each claude.ai connector is written to the contract its vendor publishes. How it behaves live is
 **UNVERIFIED** until users report it, so tell the user that and point them at `report_issue.py` (or its

@@ -1,0 +1,1 @@
+"""choosing: the work of `play_choice.py` (gather the facts of a pursued role, choose, write). Its one importer is that entry point, so its `recording` and `journaling` imports close no cycle (G6)."""

@@ -50,15 +50,15 @@ def check_company_fields(c, label, problems):
                             % (label, MOTIVATION_MIN, MOTIVATION_MAX, mv, cid, MOTIVATION_MIN, MOTIVATION_MAX))
     # dev #834 (jobsearch 0.86.0, design-network-first.md 3.3, 13.1): `raised_on`, the date the company was first raised as a
     # "look into this company?" item. Absent means never raised. When present it is an ISO date NOT AFTER today: a future date
-    # would hide the company from the raise for as long as it lasts. The one writer is `record.py raise-companies`.
+    # would have hidden the company from the raise for as long as it lasts. Since 0.97.0 (dev 1142) no verb writes it; an old value stays.
     if "raised_on" in c:
         ro = c["raised_on"]
         if not (isinstance(ro, str) and DATE_RE.match(ro)):
-            problems.append("%s: raised_on must be an ISO date (YYYY-MM-DD) -- %r (it is written only by "
-                            "`record.py raise-companies`)" % (label, ro))
+            problems.append("%s: raised_on must be an ISO date (YYYY-MM-DD) -- %r (no verb writes it since 0.97.0; an "
+                            "old value stays as it was)" % (label, ro))
         elif ro > datetime.date.today().isoformat():
-            problems.append("%s: raised_on %s is after today: a company is raised on the day a run raised it (it is "
-                            "written only by `record.py raise-companies`)" % (label, ro))
+            problems.append("%s: raised_on %s is after today: a company was raised on the day a run raised it (no verb "
+                            "writes it since 0.97.0)" % (label, ro))
     # dev #915 (jobsearch 0.88.0, design-jobsearch-0.88.0.md 6.3, 6.4): `kind`, what the candidate says a company IS, and
     # `later_on`, the day they asked to hear about it later (a derived snooze on the Targets-to-review list, never a status).
     # Both are optional and absent has a defined meaning; a PRESENT one must be well formed. Their writers are `record.py

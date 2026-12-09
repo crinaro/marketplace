@@ -12,6 +12,11 @@ is malformed is refused here, never repaired.
 
 `docs/data_model.json` declares the same fields and `arrays.attachments.fields`; `tests/journaling/test_pins.py` holds the two equal.
 
+  join: cold    (0.97.0, dev #1143 (Q4); design 14.1) a stranger's job-related mail the sweep stored with no person yet. It is INBOUND and anchored to no role and no channel;
+                its `person_id` is null until the person says reply (`/jobsearch:reply message:<id>`), and then the person's. `is_unplaced_cold` is the one
+                test the anchor rule of `validate_data.py` (a message must anchor to something) is relaxed by: a cold row with no person yet is the ONE message that may
+                anchor to nothing, because the question about its sender is what holds it. Every other row keeps the anchor rule.
+
 Capability module of `validate_data.py`. Python 3.9+, standard library only."""
 
 import _tree
@@ -57,6 +62,26 @@ def _entry_problems(e):
     return out
 
 
+COLD_JOIN = "cold"
+
+
+def is_unplaced_cold(m):
+    """True for a cold-job-mail row nobody has been added for yet: `join: cold`, inbound, no person, no role, no channel. The anchor rule lets exactly this shape through."""
+    return m.get("join") == COLD_JOIN and m.get("direction") == "inbound" and not (m.get("person_id") or m.get("opp_id") or m.get("channel_id"))
+
+
+def _cold_problems(m):
+    """What is wrong with a `join: cold` row (design 14.1): it is an inbound email reply that no role and no channel holds."""
+    out = []
+    if m.get("direction") != "inbound":
+        out.append("join 'cold' is legal only on an inbound message -- direction is %r" % (m.get("direction"),))
+    if m.get("medium") != "email-reply":
+        out.append("join 'cold' is cold EMAIL: medium is %r, not 'email-reply'" % (m.get("medium"),))
+    if m.get("opp_id") or m.get("channel_id"):
+        out.append("join 'cold' means the sender joined no role and no channel, so opp_id and channel_id must be empty")
+    return out
+
+
 def check_message_row(m, label, problems):
     """Append a problem for a `medium` outside the vocabulary (a third-party message is not the candidate's own outreach, so a plain
     `email` is also legal for it: MEDIA is the OUTREACH taxonomy, and forcing `email-cold` there would corrupt the funnel denominators)
@@ -64,6 +89,8 @@ def check_message_row(m, label, problems):
     media = MEDIA | {"email"} if m.get("direction") == "third-party" else MEDIA
     if m.get("medium") and m["medium"] not in media:
         problems.append("%s: medium %r not in {%s}" % (label, m["medium"], ", ".join(sorted(media))))
+    if m.get("join") == COLD_JOIN:
+        problems.extend("%s: %s" % (label, why) for why in _cold_problems(m))
     if "kind" in m:
         if m["kind"] not in MESSAGE_KINDS:
             problems.append("%s: kind %r not in {%s}" % (label, m["kind"], ", ".join(MESSAGE_KINDS)))

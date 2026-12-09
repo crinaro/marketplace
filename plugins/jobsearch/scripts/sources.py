@@ -21,6 +21,8 @@ know each answer instead of computing anything new:
                open it"); "your mailbox (alert_sweep)" for an `alert_sender`; "feed GET" for the policy
     coverage   `channels_due.review_rows` for a channel row, `portfolio_boards.coverage` for a `portfolio_of` row,
                and `feed_poll.coverage_summary` for the policy
+    schedule   `cadence.boards` for the board a row is (jobsearch 0.97.0): the same reader `cadence.py schedule --list` prints; `-` for a source
+               no schedule applies to, `NOT SCHEDULED` for a board nobody polls (this view only reads it: `cadence.py schedule` writes it)
 
 A fact this cannot know prints `NOT CHECKED (why)` and never `0`. An alert sender's per-sender yield is measured by
 no existing reader, so its coverage says "swept daily; not measured per sender".
@@ -49,6 +51,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from reach.first_proposal import BOARD_TYPES as SOURCE_TYPES  # noqa: E402  (the one tuple the networking-first order reads)
+from scheduling.source_schedule import schedule_text as _schedule  # noqa: E402  (0.97.0: the board schedule of one source)
+from sourceview.source_text import render_text  # noqa: E402,F401  (B4s: moved out; `sources.render_text` is still its name)
 
 KIND_ORDER = ("feed-policy", "portfolio", "curated", "alert-sender", "swept-board")   # 0.96.0 N2: board volume LAST
 FEEDS_ID = "company-feeds"
@@ -246,7 +250,7 @@ def report(root, today=None, catalog=None, kind=None):
         out.append({"id": row.get("id"), "channel_id": row.get("id"), "label": row.get("label") or row.get("id"),
                     "kind": kind_of, "origin": ("catalog:%s@%s" % (entry["id"], state)) if entry is not None else "yours",
                     "on": not retired, "state": on_state, "reached": reach, "coverage": _coverage(row, today),
-                    "note": None})
+                    "schedule": _schedule(cfg, row.get("id"), row.get("type")), "note": None})
     # a swept board whose reader treats an ABSENT row as ON (the LinkedIn job search) is shown as on, not offered
     present_ids = {r.get("id") for r in channels}
     for e in entries.values():
@@ -256,7 +260,8 @@ def report(root, today=None, catalog=None, kind=None):
             out.append({"id": e["channel_id"], "channel_id": e["channel_id"], "label": e["label"], "kind": "swept-board",
                         "origin": "no row (reads as on; catalog entry %s)" % e["id"], "on": True, "state": "on",
                         "reached": "%s; read by %s" % (reach, e.get("route_by")),
-                        "coverage": "NOT CHECKED: there is no row to review", "note": "turn it off with: record.py source off %s" % e["channel_id"]})
+                        "coverage": "NOT CHECKED: there is no row to review", "schedule": _schedule(cfg, e["channel_id"], None),
+                        "note": "turn it off with: record.py source off %s" % e["channel_id"]})
             held_entries.add(e["id"])
     try:
         out.append(_feeds_row(root, cfg, today, catalog))
@@ -264,6 +269,8 @@ def report(root, today=None, catalog=None, kind=None):
         raise
     except Exception as e:                                       # noqa: BLE001 -- loud, not fatal
         not_checked.append("company feeds: %s: %s" % (type(e).__name__, str(e)[:120]))
+    for r in out:
+        r.setdefault("schedule", "-")
     out.sort(key=lambda r: (KIND_ORDER.index(r["kind"]), str(r["id"])))
     if kind:
         out = [r for r in out if r["kind"] == kind]
@@ -287,32 +294,6 @@ def report(root, today=None, catalog=None, kind=None):
                                        % (e["id"], e["id"], cid)})
     counts = {"on": sum(1 for r in out if r["on"]), "off": sum(1 for r in out if not r["on"]), "total": len(out)}
     return {"today": today.isoformat(), "sources": out, "turn_on": turn_on, "not_checked": not_checked, "counts": counts}
-
-
-def render_text(rep):
-    L = []
-    c = rep["counts"]
-    L.append("SOURCES: %d in all · %d on · %d off" % (c["total"], c["on"], c["off"]))
-    for r in rep["sources"]:
-        L.append("  %s  [%s]  %s  (%s)" % (r["id"], r["kind"], r["state"].upper() if r["on"] or r["state"] == "off" else r["state"],
-                                          r["origin"]))
-        L.append("      label:    %s" % r["label"])
-        L.append("      reached:  %s" % r["reached"])
-        L.append("      coverage: %s" % r["coverage"])
-        if r.get("note"):
-            L.append("      note:     %s" % r["note"])
-    if not rep["sources"]:
-        L.append("  none: this profile holds no source row yet")
-    L.append("You could turn on:")
-    if rep["turn_on"]:
-        for t in rep["turn_on"]:
-            L.append("  %s  [%s]  %s%s" % (t["id"], t["kind"], t["label"], ("  -  " + "; ".join(t["why"])) if t["why"] else ""))
-            L.append("      %s" % (t.get("tip") or t["command"]))
-    else:
-        L.append("  nothing the catalog offers matches this profile")
-    for nc in rep["not_checked"]:
-        L.append("NOT CHECKED: %s" % nc)
-    return "\n".join(L) + "\n"
 
 
 def main(argv=None):

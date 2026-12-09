@@ -230,7 +230,7 @@ FIT_Q_STATUS = {"n/a", "open", "answered"}
 # They are stores now: an ask is OPEN until `resolved_on` is set (views filter, so expulsion is
 # structural), and a commitment's `date` may be the literal `unresolved` — the migration marker
 # for a date that could not be parsed, same precedent as blocked_until and play_stage.
-ASK_KINDS = {"role", "system", "suggestion"}
+ASK_KINDS = {"role", "system", "suggestion", "sibling"}      # `sibling` (0.97.0, dev 1136): "is this role the same one as that one?", `reach/asks.py`
 # dev #834 (jobsearch 0.86.0, design-network-first.md 8.1, 8.2) -- `kind: suggestion` is a row the strategist PROPOSES and the owner
 # CONFIRMS. `suggests` names the one write the ask stands for: `{store, op, id, fields, before}`. What may be suggested is closed and
 # small: a company becomes an `active-target` (the owner supplies the motivation at confirm), a plan is created for a search, a company

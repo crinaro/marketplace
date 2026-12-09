@@ -21,8 +21,8 @@ refusal of a valid call (the run says NOT RUN and goes on); exit 2 is a malforme
   no-browser        `--browser no`
   stopped           `--scheduled`: three scheduled searches in a row came back unreachable (`search_state.scheduled_stopped`)
   skipped           `--scheduled`: the owner skipped it until a date
-  not-due           `--scheduled`: under `search.linkedin_search_every_days` x 24 ELAPSED hours (UTC) since the later of the newest search DISPATCHED (its own `dispatched` row, written before
-                    its first page, so a search that crashed still used its slot, and two scheduled runs on one day cannot both search) and the newest one that reached
+  not-due           `--scheduled`: `cadence.boards.linkedin-jobsearch` has no slot that has passed since the newest search that REACHED LinkedIn (`scheduling.slots.linkedin_due`, a calendar date in
+                    the profile's timezone), or no schedule (`NOT SCHEDULED`, or `off`) is set for it. A search that crashed before reaching a query leaves its slot open
   no-titles         `targets.titles` is empty: there is no query to run
 
 A second call in the same run prints the STORED plan again and writes nothing (the plan is never recomputed after the history moved).
@@ -34,6 +34,7 @@ from journaling.journal_file import append, now_iso, read
 from journaling.pins import pin_missing_line
 from journaling.role_runs import jobsearch_geos
 from journaling.search_pass import record_search_pass
+from scheduling import slots
 from searching import query_plan as qp
 from journaling import search_due as sd
 
@@ -85,7 +86,7 @@ def run(root, run_id, attended, scheduled, browser, now=None, out=print):
         if scheduled:
             _note_no_browser(root, run_id)
         return _refuse(out, "no-browser", WHERE)
-    every_days, per_pass = qp.settings(cfg)
+    passes_per_week, per_pass = qp.settings(cfg)
     geos = jobsearch_geos(cfg)
     stored = qp.stored_plan(recs, run_id)
     if stored is not None:
@@ -99,7 +100,7 @@ def run(root, run_id, attended, scheduled, browser, now=None, out=print):
     elif warning:
         out(warning)
     titles = qp.titles_of(cfg)
-    entries = qp.plan(titles, geos, qp.last_reached(recs), every_days, per_pass)
+    entries = qp.plan(titles, geos, qp.last_reached(recs), passes_per_week, per_pass)
     if not entries:
         return _refuse(out, "no-titles", "targets.titles is empty, so there is no query to run")
     record_search_pass(root, run_id, "linkedin", "dispatched", attended=attended, plan=entries, at=now)
@@ -118,11 +119,9 @@ def _scheduled_refusal(root, recs, cfg, now, warning):
     until = ss.skip_until(recs, now)
     if until:
         return "skipped", "skipped by you until %s" % until
-    every_days, _per_pass = qp.settings(cfg)
-    waiting = sd.not_due(recs, every_days, now)
-    if waiting:
-        return "not-due", ("not due until %s (every %d days is %d hours ELAPSED since the last search was dispatched or reached, due %s UTC; last searched %s)"
-                           % (waiting[0], every_days, 24 * every_days, waiting[1].strftime("%Y-%m-%d %H:%M"), sd.last_label(recs)))
+    state, line = slots.linkedin_due(cfg, recs, slots.reached_on(now))
+    if state != "yes":
+        return "not-due", "%s (last searched %s)" % (line, sd.last_label(recs))
     return None
 
 

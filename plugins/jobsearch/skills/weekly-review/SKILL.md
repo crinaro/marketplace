@@ -69,7 +69,7 @@ If the launcher is missing, reinstall it with
 
 
 
-Suggested settings: model **Fable**, weekly on the day/time `posture.py --cron` reports (this line said 5:00 PM while the rulebook said 18:00), working folder = this repo.
+Suggested settings: model **Fable**, weekly on the day/time `cadence.py --cron weekly` reports (this line said 5:00 PM while the rulebook said 18:00), working folder = this repo.
 
 Run the weekly strategy review of the candidate's search. Read `CLAUDE.md` first.
 
@@ -142,7 +142,7 @@ strategist dispatch below**, because the strategist never re-derives what a scri
 
 ```bash
 ~/.claude/jobsearch/run access.py --since <the date of the last weekly review, from its entry in log.md>
-~/.claude/jobsearch/run reachouts.py --week
+~/.claude/jobsearch/run reachouts.py --waiting
 ~/.claude/jobsearch/run build_reach.py --measures
 ```
 
@@ -154,12 +154,12 @@ strategist dispatch below**, because the strategist never re-derives what a scri
   is never a move.
 - **The NETWORK section of `funnel_report.py`**, which is the first section of the output the START block already printed (do not run
   it a second time: two runs give two numbers for one question). It carries the reach-outs sent, the bookings and chats held, the
-  unrecorded chats, the introductions, the look-into counts and the proposals sent, each rate withheld below n=5 and each count
+  unrecorded chats, the introductions and the proposals sent, each rate withheld below n=5 and each count
   marked `≥` or `UNRECORDED` where the data cannot say. **An unrecorded chat is reported as unrecorded, never as zero.**
-- **`reachouts.py --week`** is the week's reach-out budget (`network.new_reachouts_per_week`) against what was sent and what is drafted.
+- **`reachouts.py --waiting`** (read-only) lists each person whose latest ask of the candidate's is still unanswered, and how long ago it was sent. Nothing is drafted from it: there is no weekly reach-out budget and no follow-up timetable any more (0.97.0).
 - **`build_reach.py --measures`** (jobsearch 0.91.0) is this ISO week's counts, replayed from the rows and never stored: conversations
   held against `network.conversations_per_week`, asks sent by kind (advice asks, side-door asks, introduction asks, plain reach-outs,
-  each its own count), people added with a stated tie, targets with a new way in, side-door asks awaiting, follow-ups on time,
+  each its own count), people added with a stated tie, targets with a new way in, side-door asks awaiting,
   events attended, and employment confirmed this week. **The week is counts only: quote no rate for a week.** A target that moved off
   `path none` only because an employment was confirmed is on the "employment confirmed" line, not counted as a way in, and a
   side-door ask is never a way in. The reply rate per ask kind is printed over the trailing 12 weeks of RESOLVED asks only, at 5 or
@@ -226,7 +226,7 @@ After the strategist turn, one more READ, run unlocked. Add `--attended` only in
    its text for the candidate to paste, then record what they did with `record.py presence-decide <id>
    applied|declined`; an unattended review only lists it.
 
-An unattended review drafts only when the posture grants `drafting` (the script has already decided that), and never
+An unattended review drafts what it owes (no setting withholds drafting), and never
 twice for a key whose draft recorded nothing.
 
 ## 1. ⭐⭐ THE DEFINING JOB: DRAIN PROCESS DEBT TO ZERO
@@ -316,9 +316,7 @@ is a retained-firm touch — a new firm to register with, or a warm reconnect wi
 `type: recruiter` contact. For a search whose configured channels lead elsewhere (direct
 applications, a professional community, a staffing agency), it is the equivalent named touch on
 that channel. Either way: an `outreach-drafter` draft in `outreach/drafts.md` ready to go, and **name
-the specific firm or contact; "do more networking" is not an action.** (Since 0.86.0 a first touch this step produces to a person
-the candidate has never contacted, with no role attached, is a new reach-out: it counts against the week's
-`network.new_reachouts_per_week` budget like the daily run's, and `reachouts.py --week` shows it.) An earlier version
+the specific firm or contact; "do more networking" is not an action.** (There is no weekly reach-out budget since 0.97.0.) An earlier version
 mandated a retained-firm touch unconditionally — one person's executive search baked in as
 every installation's standing weekly action.
 
