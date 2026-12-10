@@ -44,6 +44,16 @@ _ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})$")
 _MD = re.compile(r"^([a-z]{3,9})\.? (\d{1,2})(?:,? (\d{4}))?$")
 _DM = re.compile(r"^(\d{1,2}) ([a-z]{3,9})\.?(?:,? (\d{4}))?$")
 _WORD = re.compile(r"^[a-z]{3,9}$")
+# dev 1159 / public 342: the page's control labels are never a sender. "Show message actions" followed by a time line was read as a conversation row from a person of
+# that name. INFERRED (LinkedIn publishes no contract for its page text): the closed list holds the labels of the messaging page's buttons and menus as the report and
+# the page's own wording give them, and `_CONTROL` the shape they share, an imperative verb and a control noun ("Open the options list", "Hide conversation menu").
+# A person's name that happens to start with such a word ("Mark Ellison") has no control noun, so it is still a name.
+CHROME = frozenset({"show message actions", "message actions", "more actions", "more options", "options", "open the options list", "mark as unread", "mark as read",
+                    "archive", "delete", "mute", "unmute", "report", "star", "unstar", "move to other", "move to focused", "compose message", "new message",
+                    "write a message", "search messages", "manage conversations", "filter", "focused", "other", "unread", "my connections", "inmail", "starred",
+                    "sponsored", "load more conversations", "send", "attach", "close your conversation", "minimize", "maximize", "messaging"})
+_CONTROL = re.compile(r"^(show|hide|open|close|load|see|view|manage|compose|write|search|turn|mark as|press|select|toggle|expand|collapse)\b.*"
+                      r"\b(actions?|options?|list|menu|messages?|conversations?|settings|filters?|notifications?|more|details|window)$", re.I)
 
 
 def text_warning(text):
@@ -97,7 +107,10 @@ def parse_rows(text, today):
 
 
 def _name(line):
-    return len(line) <= NAME_MAX and len(line.split()) <= 6 and any(c.isalpha() for c in line)
+    """Can `line` be a sender's name: short, a letter in it, and not a control label of the page (`CHROME`, `_CONTROL`; dev 1159)."""
+    low = " ".join(line.lower().split())
+    return (len(line) <= NAME_MAX and len(line.split()) <= 6 and any(c.isalpha() for c in line)
+            and low not in CHROME and not _CONTROL.match(low))
 
 
 def _norm(s):

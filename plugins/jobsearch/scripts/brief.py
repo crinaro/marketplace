@@ -510,10 +510,9 @@ def run_email_probe(root, person_id, accounts=None):
             out.append({"account": account, "state": "unreachable",
                        "reason": getattr(e, "reason", "credential-missing")})
             continue
-        except Exception as e:                            # noqa: BLE001 — classified below
-            out.append({"account": account, "state": "unreachable",
-                       "reason": mail_client._classify_failure(
-                           "%s: %s" % (type(e).__name__, e))})
+        except Exception as e:                            # noqa: BLE001 — classified; dev 1157: a timeout keeps its text (the mailbox, the step, the bound)
+            why = mail_client._classify_failure("%s: %s" % (type(e).__name__, e))
+            out.append({"account": account, "state": "unreachable", "reason": "%s: %s" % (why, e) if why == "timeout" else why})
             continue
         at = _journal.now_iso()
         thread = "contact:%s" % person_id
@@ -955,14 +954,14 @@ def cmd_for(root, person_token, opp_id, channel_id, i_checked, as_json, stamp=Tr
     check_channel(root, channel_id)       # before the probe, the attestation and the ledger row
     check_opp(root, opp_id)               # dev #677: same place, same reason
     pid, ok, why = resolve_to(root, person_token)
-    if not ok:
-        raise BriefError(why)
+    if not ok: raise BriefError(why)                                        # noqa: E701 -- one line: brief.py may not grow (segmentation ratchet)
     if i_checked:
         record_owner_attestation(root, pid, i_checked)
     else:
         results, refusal = run_email_probe(root, pid)
         if refusal is None:
             post_store_behind_mailbox(root, pid, results)
+            print("".join("MAILBOX NOT PROBED %s: %s\n" % (r["account"], r["reason"]) for r in results if r.get("state") == "unreachable"), end="")   # dev 1157: named, never silent
     b = compute(root, pid, opp_id, channel_id)
     if as_json:
         print(json.dumps(b, indent=1))
@@ -1495,7 +1494,7 @@ def main():
     ap.add_argument("--held", action="store_true")
     ap.add_argument("--deadline-s", dest="deadline_s", type=float,
                     default=HELD_PROBE_DEADLINE_S, metavar="SECONDS",
-                    help="Every probe caps each credential lookup to end by then (dev #1017); "
+                    help="Every probe caps each credential lookup and IMAP step to end by then (dev #1017, 1157); "
                          "--probe --held also starts no probe after it and files ONE gap for the "
                          "rest (dev #712). Default %gs (§2c: 90 s timeout)." % HELD_PROBE_DEADLINE_S)
     ap.add_argument("--rebrief", action="store_true")
@@ -1523,7 +1522,7 @@ def main():
             ap.error("--probe requires a value (contact:<id>) unless paired with --held")
         if args.deadline_s <= 0:
             ap.error("--deadline-s must be greater than 0")
-        credentials.set_deadline(args.deadline_s)          # dev #1017: a store that never answers
+        credentials.set_deadline(args.deadline_s); mail_client._dl.set_deadline(args.deadline_s)    # dev #1017 a store, dev 1157 a mailbox, that never answers
         if args.probe and args.held:
             return cmd_probe_held(root, args.deadline_s)
         if args.probe:

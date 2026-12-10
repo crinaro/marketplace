@@ -1773,8 +1773,8 @@ def cmd_ats(args):
         print_coverage(ROOT, [account], since_days, out=plan_lines.append)
         # dev #820 / public #175 (M818) -- what the search found, by class; recorded only when the
         # search RAN and finished, so a partial count is never the latest word on a mailbox.
-        if not tally.searched:
-            mail_lines.append("  MAIL STATUS %s: NOT CHECKED -- no search ran" % account)
+        if not tally.searched:                           # dev 1161: the cause is said, never a bare "no search ran"
+            mail_lines.append("  MAIL STATUS %s: NOT CHECKED -- %s" % (account, next((e for a, _r, e in _res if a == account and e), None) or "no search ran (nothing to search for)"))
         elif incomplete:
             mail_lines.append("  %s -- NOT RECORDED (the sweep was incomplete)" % tally.line())
         elif not can_write:

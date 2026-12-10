@@ -548,7 +548,7 @@ PLAY_DRAFT_FIELDS = ("event", "at", "opp_id", "plan_id", "play_id", "step", "per
 # The closed vocabularies of a `play-draft` event (design-jobsearch-0.97.0.md 15.2, 15.7, 15.11.8 S6; mirrored by `reach/play_draft.EVENT_KINDS` and `ENDED`, which a test holds equal):
 # what happened on the role (`trigger`), and, when nothing is to be drafted, the state the person was told (`step`).
 PLAY_DRAFT_TRIGGERS = ("pursue", "sent", "reply", "declined", "applied", "found", "none-found", "clock", "replanned", "alternative", "asked")
-PLAY_DRAFT_ENDED = ("answered", "answer-unclear", "role-not-open", "ended-declined", "ended-silent", "no-alternative")
+PLAY_DRAFT_ENDED = ("answered", "answer-unclear", "role-not-open", "ended-declined", "ended-silent", "no-alternative", "plan-exhausted")   # plan-exhausted: dev 1165
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 

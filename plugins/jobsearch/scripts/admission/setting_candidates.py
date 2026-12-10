@@ -69,3 +69,16 @@ def geo(loc, profile, geo_mod, table):
     pick = next((g for g in live if g[1] != geo_mod.UNKNOWN), None) or (live[0] if live else got[0])
     how = "every candidate setting fails" if not live else "the best of the candidate settings"
     return pick[1], "%s -- screened as %s (%s: %s)" % (pick[2], pick[0], how, ", ".join(cands)), pick[3]
+
+
+SETTINGS = ("remote", "hybrid", "onsite", "relocation", "unresolved")      # the `location.type` words `geo_screen.screen` takes as `work_type`
+
+
+def verdict(loc, profile, geo_mod, table=None):
+    """`(verdict, line, detail)` of the geography rule for one role's `location` object `loc`, by the screen's own path: `geo` for a contested
+    setting, else one `geo_mod.screen` call with the stated type. `profile.screen_rules`, the first look, the feed poller and the dashboard
+    card all call it (jobsearch 0.99.0, dev 1164: a `targets.local_titles` match depends on this verdict, so every reader must get the same one)."""
+    ltype = loc.get("type")
+    return geo(loc, profile, geo_mod, table) or geo_mod.screen(loc.get("primary") or "", profile, work_type=ltype if ltype in SETTINGS else None,
+                                                               table=table, loc_obj=loc)
+

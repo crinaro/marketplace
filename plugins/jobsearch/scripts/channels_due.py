@@ -39,7 +39,7 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 from _atomic import write_jsonl, write_json
 from browser_fallback import channel_reach as _channel_reach   # dev #1025: a due channel no agent reaches
-from searching import connector_batches as _cb, batch_order as _bo       # 0.96.0 (dev 784): connector boards; 0.98.0 (dev 1145): boards and career pages take turns
+from searching import connector_batches as _cb, batch_order as _bo, local_titles as _lt   # 0.96.0 (dev 784): connector boards; 0.98.0 (dev 1145): turns; 0.99.0 (dev 1164)
 # public #98 — your_move.py is the SINGLE OWNER of "which group does a channel plan belong
 # in" (ADR-031 §14, your_move.py's own docstring: "generate_dashboard.py must never
 # re-derive group membership"). This queue used to have zero awareness of `next_touch` at
@@ -950,7 +950,7 @@ def board_batch(recs, run_id, cfg, now, root=None, dry_run=False, chans=None):
     if len(batches) >= cap:
         return end("budget-spent", "run-budget", "BOARD BATCH budget-spent remaining=%d (cap %d)"
                    % (len(remaining), cap))
-    size = max(1, BOARD_BATCH_QUERIES // (len(titles) * len(_journal.jobsearch_geos(cfg))))
+    size = max(1, BOARD_BATCH_QUERIES // (len(titles) * len(_journal.jobsearch_geos(cfg)) + len(_lt.extra(titles, _journal.jobsearch_geos(cfg), _lt.entries(cfg)))))   # dev 1164
     order = _attempt_ordinals(recs)
     pos = {c: i for i, c in enumerate(worklist)}
     ranked = _bo.rank(remaining, order, pos, chans, led=[ids[0] for _n, ids in batches if ids])

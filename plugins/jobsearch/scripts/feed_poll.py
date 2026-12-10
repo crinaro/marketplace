@@ -117,6 +117,7 @@ from _root import profile_root as _profile_root
 import ats_slug
 import journal as _journal
 from pipeline_index import canonical_job_url
+from searching import local_titles as _lt          # dev 1164 (0.99.0): targets.local_titles
 
 ROOT = _profile_root()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1914,14 +1915,12 @@ def run(run_id, fetch=default_fetch, clock=None, today=None, already_locked=Fals
     stamp_ids = []
 
     def resolve(co, oc, channel):
-        """Select the postings whose title matches and resolve each through the SAME per-role resolver a sweep
-        uses. Shared by a covered feed and (dev #775, 5.3) a Workday site that is NOT covered but fully parsed
-        some pages: those are real postings, and not resolving them would re-fetch them next run."""
+        """Select the postings whose title matches (or a local title at a commute place, dev 1164) and resolve each through the SAME per-role resolver a sweep
+        uses. Shared by a covered feed and (dev #775, 5.3) a Workday site that is NOT covered but fully parsed some pages: not resolving them would re-fetch them."""
         nonlocal selected_n, sightings
         roles = []
         for p in oc.postings:
-            m = _profile.title_matches(p["title"], prof)
-            if m:
+            if _profile.title_matches(p["title"], prof) or _lt.selects(p, prof, lambda loc: _profile._sc.verdict(loc, prof, _profile._geo_module()), _profile._matching_target):   # dev 1164
                 roles.append(feed_role(co, p, oc.vendor, channel, canonical_job_url, _deferred))
         selected_n += len(roles)
         if roles and not dry_run:

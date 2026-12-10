@@ -50,6 +50,7 @@ from searching import connector_fallback as _fb
 from searching import connector_preflight as _cp
 from searching import connector_results as _cr
 from searching import query_plan as _qp
+from searching import local_titles as _lt
 
 STATE_RE = re.compile(r"^<!-- connector-sweep-state (\{.*\}) -->$", re.MULTILINE)
 ID_RE = re.compile(r"^[a-z0-9-]+$")
@@ -113,7 +114,7 @@ def _queries(entry):
         raise Refused("targets.titles is empty, so there is nothing to search for")
     anchors = (cfg.get("geography") or {}).get("commute_anchors") or []
     place = next((str(a[k]) for a in anchors[:1] if isinstance(a, dict) for k in ("location", "name", "label", "address", "city") if a.get(k)), "")
-    return _cb.plan_queries(titles, _cb.geos_of(cfg)), place
+    return _cb.plan_queries(titles, _cb.geos_of(cfg), local=_lt.entries(cfg)), place      # dev 1164: local titles, local geography only
 
 
 def cmd_plan(a):

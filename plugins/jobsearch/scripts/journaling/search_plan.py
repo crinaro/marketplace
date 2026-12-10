@@ -35,6 +35,7 @@ from journaling.pins import pin_missing_line
 from journaling.role_runs import jobsearch_geos
 from journaling.search_pass import record_search_pass
 from scheduling import slots
+from searching import local_titles as _lt
 from searching import query_plan as qp
 from journaling import search_due as sd
 
@@ -100,7 +101,8 @@ def run(root, run_id, attended, scheduled, browser, now=None, out=print):
     elif warning:
         out(warning)
     titles = qp.titles_of(cfg)
-    entries = qp.plan(titles, geos, qp.last_reached(recs), passes_per_week, per_pass, tried=qp.last_unread(recs))      # dev 1149: unread pairs go behind untried ones
+    entries = qp.plan(titles, geos, qp.last_reached(recs), passes_per_week, per_pass, tried=qp.last_unread(recs),      # dev 1149: unread pairs go behind untried ones
+                      local=_lt.entries(cfg))      # dev 1164: targets.local_titles, crossed with the local geography only
     if not entries:
         return _refuse(out, "no-titles", "targets.titles is empty, so there is no query to run")
     record_search_pass(root, run_id, "linkedin", "dispatched", attended=attended, plan=entries, at=now)

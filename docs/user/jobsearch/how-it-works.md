@@ -166,7 +166,8 @@ criteria decide what is read and put to you**. Your company answers still matter
 
 **The first look.** Before a role is read, the run looks at its card and asks three questions with your own rules:
 
-- **Title.** Does it match one of your target titles, and clear your seniority floor?
+- **Title.** Does it match one of your target titles, and clear your seniority floor? A *local title* (since 0.99.0, `targets.local_titles`) counts as a
+  target title only when the role is within your commute.
 - **Pay.** If the listing states a range, is the top of it under your pay floor? Pay that is not stated, not captured or not comparable never counts against a role.
 - **Place.** If the listing states a work setting, does it fit where you will work (remote, or within your commute)? A place that is not stated, or is only an echo of your own home
   address, never counts against a role.
@@ -208,7 +209,7 @@ job: a role that was held is read again from its own card and is released to rev
 ## The LinkedIn job search (since 0.94.0)
 
 The LinkedIn job search is its own step, no longer part of the pass that reads your replies and messages. It searches by each of your target titles and each place you work (remote, and your
-commute area if you set one), reads the first page of results of each search (about 25 roles), and records what it finds. **It only reads.** It never clicks, scrolls, types, signs in or answers
+commute area if you set one), and by each of your local titles in your commute area only (since 0.99.0), reads the first page of results of each search (about 25 roles), and records what it finds. **It only reads.** It never clicks, scrolls, types, signs in or answers
 anything on LinkedIn.
 
 - **Who runs it.** You, with `/jobsearch:search linkedin attended` in the desktop app; or a scheduled run, when it is due. **Due means one of its own days has passed since the last
@@ -372,7 +373,7 @@ stays on the browser route. (Workday is read differently, from a company's addre
 
 For each company with a slug, the run makes one read-only `GET` of the vendor's public list. It never posts
 anything and never submits an application. It keeps the postings whose title matches one of your
-`targets.titles`, and hands each through the same code a board sweep uses: a role you already have writes
+`targets.titles`, or one of your `targets.local_titles` when the posting's place and stated setting are within your commute, and hands each through the same code a board sweep uses: a role you already have writes
 nothing, a new one is captured and screened exactly like a board role. A feed that does not return the
 documented list is **never read as "no roles"**: the page is listed for your browser review instead, and a
 failure of the machine to reach the vendor is reported once as a gap rather than turning every careers page
@@ -478,7 +479,7 @@ nothing on and nothing off. It only recognises hand-made board rows that match a
 0.76.0 upgrade writes* in [Your data](your-data.md)).
 
 **Indeed is searched through its connector, and its browser sweep is the fallback (since 0.96.0).** Because it is on for a new install, the first session tells
-you once, in plain words: Claude searches Indeed with Indeed's own connector for the titles in your profile, and opens Indeed in
+you once, in plain words: Claude searches Indeed with Indeed's own connector for the titles in your profile (your local titles in your commute area only), and opens Indeed in
 your signed-in browser pane and reads the listings only when the connector is missing or fails. It never applies, messages or posts. Turn it off at any time with
 `python3 scripts/record.py source off indeed`; `source on indeed --dry-run` shows the search it would run. **If you had turned the Indeed browser sweep on yourself,
 it keeps running every board day as before**; to keep it running every board day on any other install, run `route.py --browser-always indeed on` (`off` returns it to the fallback only).
@@ -753,7 +754,7 @@ The run summary then marks the sweep **PARTIAL** and names what it missed (for e
 reached", then which channels were unreachable and why), instead of reporting a quiet zero.
 
 **The board sweep runs in batches (since 0.84.0).** A script, not the model, cuts the list of boards due into batches
-sized to the number of job titles you search, and each batch goes to its own sweep agent, one after another. The run
+sized to the number of job titles you search (local titles included), and each batch goes to its own sweep agent, one after another. The run
 stops handing out batches when its batch cap or its time budget is reached, and the channels never handed out are
 recorded as not attempted with the reason `run-budget`; a channel the router refused is recorded `route-refused`;
 channels still unfinished when the run ends are recorded `run-ended`. None of these is the catch-all `other` any more.

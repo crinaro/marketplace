@@ -25,6 +25,9 @@ Pure: no I/O, no clock (`today` is a date passed in). Python 3.9+, standard libr
 import datetime
 from typing import Callable, NamedTuple, Optional, Tuple
 
+from admission import setting_candidates as _sc
+from searching import local_titles as _lt
+
 SEP = " · "
 NOT_CHECKED = "criteria not checked"
 _KNOWN_SETTINGS = ("remote", "hybrid", "onsite", "relocation")
@@ -34,12 +37,14 @@ _BASIS = {"employer-stated": "stated", "board-estimate": "estimate"}
 class Ctx(NamedTuple):
     """The owner's criteria, as the clauses need them. `titles` the configured target titles (empty: none configured), `matches(title)` the
     profile's own answer (True, False, None for cannot-say), `target(title)` the target title it matches, `floor(opp)` `(setting, floor)` or
-    None, `currency` the profile's code (None: unset)."""
+    None, `currency` the profile's code (None: unset), `local(opp)` the `targets.local_titles` entry the role matches within commute, or None
+    (dev 1164; None: not given)."""
     titles: Tuple[str, ...]
     matches: Callable
     target: Callable
     floor: Callable
     currency: Optional[str]
+    local: Optional[Callable] = None
 
 
 def context(profile, pf, ck):
@@ -69,7 +74,14 @@ def context(profile, pf, ck):
         except (ValueError, KeyError, TypeError, AttributeError):
             return None
 
-    return Ctx(titles, matches, lambda title: pf._matching_target(title, list(titles)), floor, currency)
+    def local(opp):
+        loc = opp.get("location") if isinstance(opp.get("location"), dict) else {}
+        try:
+            return _lt.match(str(opp.get("title") or ""), prof, _sc.verdict(loc, prof, pf._geo_module())[0], pf._matching_target)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return None
+
+    return Ctx(titles, matches, lambda title: pf._matching_target(title, list(titles)), floor, currency, local)
 
 
 def _k(n):
@@ -180,13 +192,15 @@ def _posting(opp, posting):
 
 
 def _title(opp, ctx):
-    """`(short, title, target)`: the title against the owner's target titles. No configured title, or a profile that cannot say, is
-    `criteria not checked`: the engine never reads that as a match."""
+    """`(short, title, target, local)`: the title against the owner's target titles. No configured title, or a profile that cannot say, is
+    `criteria not checked`: the engine never reads that as a match. `local` is True when the target is a `targets.local_titles` entry the
+    role matches within commute (dev 1164), as the screen does."""
     title = str(opp.get("title") or "this role")
     if not ctx.titles or ctx.matches(title) is None:
-        return "no criteria", title, None
+        return "no criteria", title, None, False
     hit = ctx.target(title) if ctx.matches(title) else None
-    return ("title" if hit else "off title"), title, hit
+    local = None if hit or ctx.local is None else ctx.local(opp)
+    return ("title" if hit or local else "off title"), title, hit or local, bool(local)
 
 
 def clauses(opp, ctx, today, posting=None):
@@ -199,11 +213,11 @@ def clauses(opp, ctx, today, posting=None):
 def full(opp, ctx, today, posting=None, text=str, theirs=str):
     """The full form (the module docstring). `text(s)` wraps the engine's own words, `theirs(s)` the role's title and the target's."""
     cs = clauses(opp, ctx, today, posting)
-    kind, title, hit = _title(opp, ctx)
+    kind, title, hit, local = _title(opp, ctx)
     if kind == "no criteria":
         head = theirs(title) + text(": " + NOT_CHECKED)
     elif hit:
-        head = theirs(title) + text(' matches "') + theirs(hit) + text('"')
+        head = theirs(title) + text(' matches "') + theirs(hit) + text('"' + (" (a local title)" if local else ""))
     else:
         head = theirs(title) + text(" matches none of your titles")
     return head + "".join(text(SEP + f) for _s, f in cs[1:])

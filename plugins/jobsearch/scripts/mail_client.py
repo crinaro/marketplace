@@ -93,6 +93,7 @@ import socket
 import sys
 import datetime as _dt
 
+import _imap_deadline as _dl
 import credentials as _cred
 import journal as _journal
 
@@ -100,14 +101,9 @@ import journal as _journal
 KEYCHAIN_SERVICE = _cred.SERVICE
 IMAP_HOST = "imap.gmail.com"
 IMAP_PORT = 993
-# ⭐ dev #712 / public #146 -- NO MAILBOX CALL CAN HANG. Every IMAP socket this module opens carries
-# this bound, and it covers the connect, the TLS handshake AND every later read: `imaplib` hands the
-# value to `socket.create_connection`, which leaves it on the socket, so a server that accepts and
-# then stalls makes the next read raise instead of waiting forever. It is read at CALL time (not
-# bound as a default argument) so a test can shorten it. Without it a daily run's held probe sat on
-# one silent socket until the harness killed the whole call and every result already gathered went
-# with it. 30 s is far above a healthy Gmail round trip and well below the shortest kill the report
-# observed (50 s).
+# ⭐ dev #712 / public #146 -- NO MAILBOX CALL CAN HANG: every IMAP socket carries this bound (connect, TLS, every read), read at CALL time so a test can shorten it.
+# dev 1157 / public 344: it bounds one call, not a probe of many, so each step (connect, folder select, search, fetch) also runs inside the caller's deadline
+# (`_imap_deadline`, set by `brief.py --deadline-s`): its timeout is the time left, and a step past the deadline is refused naming the mailbox and the step.
 IMAP_TIMEOUT_S = 30.0
 ALL_MAIL = '"[Gmail]/All Mail"'
 
@@ -905,12 +901,12 @@ class ImapMailbox(object):
                 "\"gmail-multi\" in config.json to use it." % (connector, self.account))
         pw = get_app_password(self.account)
         try:
-            self.conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=IMAP_TIMEOUT_S)
+            seconds, _said = _dl.step_timeout(self.account, "connect", IMAP_TIMEOUT_S)
+            self.conn = imaplib.IMAP4_SSL(IMAP_HOST, IMAP_PORT, timeout=seconds)
             self.conn.login(self.account, pw)
         except (socket.timeout, TimeoutError) as exc:
             self._drop_connection()
-            raise MailTimeout("IMAP for %s timed out after %ss (%s: %s)"
-                              % (self.account, IMAP_TIMEOUT_S, type(exc).__name__, exc))
+            raise MailTimeout("IMAP connect for %s timed out: %s:%s did not answer (%s: %s)" % (self.account, IMAP_HOST, IMAP_PORT, type(exc).__name__, exc))
         except imaplib.IMAP4.error as exc:
             msg = str(exc)
             hint = ""
@@ -969,15 +965,16 @@ class ImapMailbox(object):
                 % (self.account, how, name, sorted(self._special_use_folders()) or "none"))
 
     def search(self, query):
-        """Gmail query syntax via the X-GM-RAW IMAP extension. Returns UIDs."""
-        self.select_all_mail()
-        quoted = '"%s"' % query.replace("\\", "\\\\").replace('"', '\\"')
-        try:
-            typ, data = self.conn.uid("SEARCH", "X-GM-RAW", quoted)
-        except imaplib.IMAP4.error:
-            # Non-ASCII queries need an explicit charset.
-            typ, data = self.conn.uid(
-                "SEARCH", "CHARSET", "UTF-8", "X-GM-RAW", quoted)
+        """Gmail query syntax via X-GM-RAW; returns UIDs. dev 1161: imaplib sends a plain string as ASCII, so a non-ASCII query goes as a `CHARSET UTF-8` literal (RFC 3501 4.3,
+        6.4.4; gmail-multi's public 76 form); an ASCII one keeps the quoted string. dev 1157: the folder select and the search are each bounded steps (`_imap_deadline`)."""
+        with _dl.bounded(self.conn, self.account, "folder select", IMAP_TIMEOUT_S, IMAP_HOST):
+            self.select_all_mail()
+        with _dl.bounded(self.conn, self.account, "search", IMAP_TIMEOUT_S, IMAP_HOST):
+            if query.isascii():
+                typ, data = self.conn.uid("SEARCH", "X-GM-RAW", '"%s"' % query.replace("\\", "\\\\").replace('"', '\\"'))
+            else:
+                self.conn.literal = query.encode("utf-8")
+                typ, data = self.conn.uid("SEARCH", "CHARSET", "UTF-8", "X-GM-RAW")
         if typ != "OK":
             raise RuntimeError("IMAP SEARCH failed for %s: %r" % (self.account, data))
         if not data or not data[0]:
@@ -985,15 +982,15 @@ class ImapMailbox(object):
         return _decode_uids(self.account, data[0])
 
     def fetch_headers(self, uid):
-        typ, data = self.conn.uid(
-            "FETCH", uid,
-            "(BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID)])")
+        with _dl.bounded(self.conn, self.account, "header fetch", IMAP_TIMEOUT_S, IMAP_HOST):
+            typ, data = self.conn.uid("FETCH", uid, "(BODY.PEEK[HEADER.FIELDS (FROM TO CC SUBJECT DATE MESSAGE-ID)])")
         if typ != "OK" or not data or not isinstance(data[0], tuple):
             return None
         return email.message_from_bytes(data[0][1])
 
     def fetch_full(self, uid):
-        typ, data = self.conn.uid("FETCH", uid, "(BODY.PEEK[])")
+        with _dl.bounded(self.conn, self.account, "message fetch", IMAP_TIMEOUT_S, IMAP_HOST):
+            typ, data = self.conn.uid("FETCH", uid, "(BODY.PEEK[])")
         if typ != "OK" or not data or not isinstance(data[0], tuple):
             return None
         return email.message_from_bytes(data[0][1])

@@ -81,12 +81,14 @@ def unreadable(why):
     return Look(NO_CRITERIA, CRITERIA, {TITLE: str(why), PAY: "", PLACE: ""})
 
 
-def look_at(opp, profile, title_rule, screen_comp, geo_screen, listing_places):
+def look_at(opp, profile, title_rule, screen_comp, geo_screen, listing_places, contested=None):
     """`look` for one opportunity row under `profile`, with the arguments built as `profile.screen_rules` builds them: a requisition listed
     at several places is judged at its most favourable (`location.listed_at`, a transient key), and the stated work type goes to the geography
     rule as given. `title_rule`, `screen_comp` and `geo_screen` are the three functions named above and `listing_places` is
     `pipeline_index.listing_places`. A profile that is not a mapping, or a rule that cannot be computed (a value of the wrong type), is
-    `no-criteria`: never a role that passes and never a crash."""
+    `no-criteria`: never a role that passes and never a crash. The geography verdict is computed first and given to `title_rule` (dev 1164,
+    `targets.local_titles`); `contested(loc, profile)` (`setting_candidates.geo` bound to `geo_screen`, None: not given) judges a contested
+    setting by the screen's own path, so the first look and the screen pass the title rule the same verdict."""
     if not isinstance(profile, dict):
         return unreadable("no readable profile")
     loc = opp.get("location") if isinstance(opp.get("location"), dict) else None
@@ -100,7 +102,7 @@ def look_at(opp, profile, title_rule, screen_comp, geo_screen, listing_places):
     loc = loc or {}
     try:
         ltype = loc.get("type")
-        return look(row, title_rule(row, profile), screen_comp(row, profile),
-                    geo_screen(loc.get("primary") or "", profile, work_type=ltype if ltype in SETTINGS else None, loc_obj=loc))
+        place = (contested(loc, profile) if contested else None) or geo_screen(loc.get("primary") or "", profile, work_type=ltype if ltype in SETTINGS else None, loc_obj=loc)
+        return look(row, title_rule(row, profile, _token(place)), screen_comp(row, profile), place)      # dev 1164: a local title matches only under commute
     except (ValueError, KeyError, TypeError, AttributeError) as e:
         return unreadable("%s: %s" % (type(e).__name__, e))

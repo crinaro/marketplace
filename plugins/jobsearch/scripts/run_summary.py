@@ -94,7 +94,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 from browser_fallback import run_lines as _fallback_lines
-from searching import query_plan as _qplan, unpolled_boards as _unpolled   # 0.98.0 (dev 1145): an aggregator nobody polls
+from searching import query_plan as _qplan, unpolled_boards as _unpolled, local_titles as _lt   # 0.98.0 (dev 1145): an aggregator nobody polls; 0.99.0 (dev 1164)
 from pursuits import research_record as _research
 import journal as _journal
 import inbox as _inbox
@@ -555,8 +555,8 @@ def _qplan_lines(root, recs, now):
             cfg = json.load(fh)
     except (OSError, ValueError):
         cfg = {}
-    line = _qplan.coverage_line(_qplan.titles_of(cfg), _journal.jobsearch_geos(cfg), recs, now)
-    return [line] if line else []
+    line = _qplan.coverage_line(_qplan.titles_of(cfg), _journal.jobsearch_geos(cfg), recs, now, local=_lt.entries(cfg))      # dev 1164: local titles count too
+    return [x for x in (line, _lt.notice(cfg)) if x]      # dev 1164: a local-titles key that cannot be used is said where the run is read
 
 
 def latest_roles_events(recs, run_id):

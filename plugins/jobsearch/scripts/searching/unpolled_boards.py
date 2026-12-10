@@ -17,7 +17,8 @@ from scheduling import _cadence_cfg as _cfg
 
 BOARD_TYPES = ("job-board", "aggregator")     # `config_keys.SWEEP_CHANNEL_TYPES["board"]`, held equal by `tests/searching/test_unpolled_boards.py`
 KIND_WORDS = {"aggregator": "a site that lists many employers' roles", "job-board": "a job board"}
-FIX = "tell Claude how often to check it (for example every weekday: cadence.py schedule %s every-weekday; or weekly: cadence.py schedule %s weekly --on mon)"
+FIX = ("tell Claude how often to check it (for example every weekday: cadence.py schedule %s every-weekday; or weekly: cadence.py schedule %s weekly --on mon), "
+       "or, to never check it, cadence.py schedule %s off")                 # finding 2092: `off` is an entry too, so the line stops
 
 
 def _scheduled(cfg):
@@ -65,7 +66,7 @@ def retype_lines(row, root):
     rid = row["id"]
     return ["  ⚠️ NOT SCHEDULED: %s is now %s, and no run will check it until it has a schedule. It has left the career-page rotation."
             % (row.get("label") or rid, KIND_WORDS[row["type"]]),
-            "     To have it checked, " + FIX % (rid, rid) + "."]
+            "     To have it checked, " + FIX % (rid, rid, rid) + "."]
 
 
 def summary_lines(root):
@@ -76,5 +77,5 @@ def summary_lines(root):
         rows = unpolled(read_channels(root), read_config(root))
     except ValueError as e:
         return ["aggregators: NOT CHECKED (%s)" % e]
-    return ["NOT SCHEDULED: %s lists many employers' roles, but no run checks it; %s." % (c.get("label") or c["id"], FIX % (c["id"], c["id"]))
+    return ["NOT SCHEDULED: %s lists many employers' roles, but no run checks it; %s." % (c.get("label") or c["id"], FIX % (c["id"], c["id"], c["id"]))
             for c in rows]

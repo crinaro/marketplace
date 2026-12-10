@@ -246,7 +246,10 @@ non-`yes` `attended` is `no`:** a brief that does not say is unattended.
    pass-wide: STOP and report it; the caller gets one from `channels_due.py --board-decision` (the
    daily run) or `/jobsearch:search` (attended).
 2. **For each id on your worklist, resolve the route, then search it** for each configured title, in both
-   postures the profile asks for: remote, and in-radius on-site/hybrid. Filter to the most recent
+   postures the profile asks for: remote, and in-radius on-site/hybrid. When `profile.py` prints a `local titles:` line
+   (`targets.local_titles`, dev 1164), search those titles too on a company-site channel whose company is in the commute
+   area, in the in-radius posture only (`QUERY geo=local`), and report every hit as usual: the screen matches a local
+   title only when the role's place is within commute, so you never drop one yourself. Filter to the most recent
    postings the surface allows. **Before dropping any hit for geography, run
    `~/.claude/jobsearch/run geo_screen.py "<location>"` and quote its verdict line** (public #89,
    dev #355) — only its own `out:` or `outside-radius:` line (the seven verdicts are `remote`,

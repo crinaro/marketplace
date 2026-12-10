@@ -39,6 +39,7 @@ import jd_read as _jd_read
 # S4a: the profile root and the dataset directory have one owner, `validation/data_root.py`; bound here, at import,
 # the moment `ROOT` and `DATA` used to be resolved.
 from validation import data_root as _data_root
+from searching import local_titles as _lt          # dev 1164: targets.local_titles
 # ⚠️ `your_move` is imported BELOW the vocabulary block, not here — see the note above
 # `def load`. It reads this module's TERMINAL_OPP_STATUSES at import time, so a top-of-file
 # import would hand it a half-initialised module whenever validate_data is imported first.
@@ -1992,10 +1993,9 @@ def _main():
     # every per-store loop above.
     check_store_introduction(problems)
 
-    # dev #713/#714 (sourcing-screen) -- the two nested config tables the screen reads, checked
-    # where the profile's other data is checked. The config sits beside `data/`; a profile with
-    # none (a fresh scaffold, a test pointing DATA at a temp dir) has nothing to check, and the
-    # summary line below says so rather than reading as a pass.
+    # dev #713/#714 (sourcing-screen) -- the two nested config tables the screen reads (dev 1164: and targets.local_titles), checked where the
+    # profile's other data is checked. The config sits beside `data/`; a profile with
+    # none (a fresh scaffold, a test pointing DATA at a temp dir) has nothing to check, and the summary line below says so rather than reading as a pass.
     _cfg, _cfg_why = read_beside_data(_data_root.DATA, "config.json")
     _user_line = check_user_file(_data_root.DATA, problems)   # 0.91.0: user.json's affiliations (validation/user_rules.py)
     _outbox_line = check_outbox(_data_root.DATA, problems)   # 0.91.0: the outbox (validation/outbox_rules.py)
@@ -2006,7 +2006,7 @@ def _main():
         _signals_n = check_likely_pass_signals((_cfg.get("screen") or {}).get("likely_pass_signals")
                                                if isinstance(_cfg.get("screen"), dict) else None,
                                                problems)
-        check_title_floor(_cfg.get("screen"), problems)
+        check_title_floor(_cfg.get("screen"), problems); problems += _lt.problems(_cfg.get("targets"))      # dev 1164: local titles; noqa: E702
         check_non_employee_comp(_cfg.get("compensation"), problems)
         problems += _cadence_problems(_cfg, _pin_of(_data_root.ROOT))   # 0.97.0: cadence and recruiters shapes; a retired key on a pinned profile
 

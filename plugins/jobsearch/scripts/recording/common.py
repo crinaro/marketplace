@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import re
+import _fold
 from recording.profile_paths import ENGINE_SCRIPTS
 
 
@@ -44,8 +45,8 @@ def _profile_mod():
 
 
 def _slug(text, limit=60):
-    """A lower-case id fragment: runs of anything but a-z/0-9 become one `-`, trimmed, capped."""
-    return re.sub(r"[^a-z0-9]+", "-", str(text or "").casefold()).strip("-")[:limit].strip("-")
+    """A lower-case id fragment: a non-ASCII letter kept in its base form (`_fold`, dev 1160), runs of anything else but a-z/0-9 become one `-`, trimmed, capped."""
+    return _fold.id_slug(text, limit)
 
 
 def _run_date_value(value, flag):

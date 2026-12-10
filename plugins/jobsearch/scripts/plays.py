@@ -385,15 +385,15 @@ class NextStep:
     """§18: "while waiting, the answer is a date." `due` is a `step`'s own anchor (when its entry condition became true, usually
     in the past); `until` is a `waiting` step's own clock (when the wait ends, today or later): two questions, two fields. `board`
     (0.96.0): the role's earliest sighting is a job board, set by `next_step()`. (dev #369: `until` was added; every waiting pursuit had raised TypeError.)"""
-    __slots__ = ("kind", "step", "due", "until", "why", "detail", "board")
+    __slots__ = ("kind", "step", "due", "until", "why", "detail", "board", "cause")
 
-    def __init__(self, kind, step=None, due=None, until=None, why=None, detail=None, board=False):
+    def __init__(self, kind, step=None, due=None, until=None, why=None, detail=None, board=False, cause=None):
         self.kind, self.step, self.due, self.until, self.why, self.detail = kind, step, due, until, why, detail
-        self.board = board              # 0.96.0: the role's earliest sighting is a board (`reach/first_proposal.py`), set by next_step()
+        self.board, self.cause = board, cause    # board (0.96.0): the earliest sighting is a board, set by next_step(); cause (dev 1165): a stall's `exhausted` | `error`
 
     def as_dict(self):
         return {"kind": self.kind, "step": self.step, "due": self.due, "until": self.until,
-               "why": self.why, "detail": self.detail, "board": self.board}
+               "why": self.why, "detail": self.detail, "board": self.board, "cause": self.cause}
 
 
 def _step_due(step, opp, play, ctx, as_of):
@@ -433,18 +433,18 @@ def _next_step(plan, play, opp, ctx, as_of):
     if play_id == _plans.MANUAL_PLAY:
         return NextStep("manual")
     if play is None:
-        return NextStep("stalled", why="play %r not found in plays.jsonl" % play_id)
+        return NextStep("stalled", why="play %r not found in plays.jsonl" % play_id, cause="error")
     goal_tok = play.get("goal")
     try:
         if goal_tok and evaluate(goal_tok, opp, play, ctx, as_of):
             return NextStep("goal-reached")
     except PlayError as e:
-        return NextStep("stalled", why="goal predicate unreadable: %s" % e)
+        return NextStep("stalled", why="goal predicate unreadable: %s" % e, cause="error")
     for step in play.get("steps") or []:
         try:
             holds = all(evaluate(tok, opp, play, ctx, as_of) for tok in step.get("when") or [])
         except PlayError as e:
-            return NextStep("stalled", why="step %r: %s" % (step.get("id"), e))
+            return NextStep("stalled", why="step %r: %s" % (step.get("id"), e), cause="error")
         if holds:
             due = _step_due(step, opp, play, ctx, as_of)
             return NextStep("step", step=step.get("id"), due=due,
@@ -468,7 +468,7 @@ def _next_step(plan, play, opp, ctx, as_of):
     if waits:
         until, why = min(waits)
         return NextStep("waiting", until=until, why=why)
-    return NextStep("stalled", why="no runnable step and no known clock will flip it")
+    return NextStep("stalled", why="no runnable step and no known clock will flip it", cause="exhausted")   # dev 1165: every step ran; not an error
 
 
 def _silence_close(step, tok, args, opp, play, ctx, as_of):

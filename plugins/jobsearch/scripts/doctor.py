@@ -26,6 +26,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root, engine_root, looks_like_profile
 from _atomic import write_jsonl, write_json
+from scheduling import our_runs as _our      # dev 1156: which scheduled tasks are ours
 
 ROOT, ENGINE = profile_root(), engine_root()
 OK, WARN, BAD = "  ok  ", " warn ", " FAIL "
@@ -282,8 +283,7 @@ def check_config_currency(fix=False):
     return out
 
 
-# The two routines `/jobsearch:setup-routines` creates, by the task names it gives them, and the skill
-# each one's thin prompt must name (commands/setup-routines.md § 2).
+# The two routines `/jobsearch:setup-routines` creates, by the task names it gives them, and the skill each one's thin prompt must name (commands/setup-routines.md § 2).
 DAILY_TASK, DAILY_SKILL = "search-daily", "jobsearch:daily-run"
 WEEKLY_TASK, WEEKLY_SKILL = "search-strategy-weekly", "jobsearch:weekly-review"
 
@@ -291,13 +291,11 @@ WEEKLY_TASK, WEEKLY_SKILL = "search-strategy-weekly", "jobsearch:weekly-review"
 def check_scheduled_tasks():
     """The failure that actually happened: prompts pointing at pre-plugin paths.
 
-    Finding #259 (dev #770): the weekly routine was never checked. `setup-routines` creates TWO
-    routines, and this used to accept any task naming EITHER skill as healthy, so a weekly task whose
-    prompt named `jobsearch:daily-run` read as fine, and a missing weekly task read as nothing at all.
+    Finding #259 (dev #770): the weekly routine was never checked. `setup-routines` creates TWO routines, and this used to accept any task naming
+    EITHER skill as healthy, so a weekly task whose prompt named `jobsearch:daily-run` read as fine, and a missing weekly task read as nothing at all.
     Now the weekly routine is checked for what it must be: present once the daily one is, and naming
-    `jobsearch:weekly-review`. Degrade rules are unchanged: no scheduled-tasks directory, or no
-    task, is a WARN (the scheduler is the desktop app's; this host may not have one), never a FAIL;
-    only a prompt that cannot work (stale paths, the wrong skill) is a FAIL."""
+    `jobsearch:weekly-review`. Degrade rules are unchanged: no scheduled-tasks directory, or no task, is a WARN (the scheduler is the desktop app's;
+    this host may not have one), never a FAIL; only a prompt that cannot work (stale paths, the wrong skill) is a FAIL. dev 1156: only a job-search run is judged (`scheduling/our_runs`)."""
     out, base = [], os.path.expanduser("~/.claude/scheduled-tasks")
     if not os.path.isdir(base):
         return [(WARN, "scheduled tasks", "none installed — the search will not run unattended")]
@@ -309,7 +307,9 @@ def check_scheduled_tasks():
         seen.add(name)
         with open(f, encoding="utf-8", errors="ignore") as fh:
             t = fh.read()
-        if name == WEEKLY_TASK and WEEKLY_SKILL not in t:
+        if not _our.is_job_search_run(name, t, (DAILY_TASK, WEEKLY_TASK), ENGINE, ROOT):
+            out.append((OK, name, _our.NOT_OURS))
+        elif name == WEEKLY_TASK and WEEKLY_SKILL not in t:
             out.append((BAD, name, "prompt does not name %s — this routine will not run the weekly "
                         "review (re-run /jobsearch:setup-routines to repair it)" % WEEKLY_SKILL))
         elif DAILY_SKILL in t or WEEKLY_SKILL in t:

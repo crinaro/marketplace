@@ -58,12 +58,21 @@ def _newest(events, direction=None):
 def _answered(g, pid, axes):
     """dev 1141: True when the person was answered after their newest inbound, on ANY thread. `axes` is `{thread: (axis, events)}`; the
     newest inbound is the newest over all of them. An outbound is a stored outbound message, or an ordinary touch of a reply type (not a
-    declined one). Strictly after: an answer dated the same day is not after (a day is all the rows carry)."""
-    last_in = max((str(e.get("date") or "")[:10] for _a, evs in axes.values() for e in evs if e.get("direction") == "inbound"), default="")
-    outs = [str(m.get("sent_on") or "")[:10] for m in g.messages_for_person(pid) if m.get("direction") == "outbound"]
+    declined one). An answer on a LATER day clears it. dev 1158 (public 343): so does an answer on the SAME day that names what it answers: a day
+    is all the rows carry, so a same-day outbound clears the day only when every inbound of that day is named by some outbound's `answers` (the
+    reply relation `record.py answered <inbound id>` writes). A second message that day which no answer names is still owed, and an unlinked
+    same-day touch or message does not clear (it may have gone out before the inbound)."""
+    ins = [e for _a, evs in axes.values() for e in evs if e.get("direction") == "inbound"]
+    last_in = max((str(e.get("date") or "")[:10] for e in ins), default="")
+    sent = [m for m in g.messages_for_person(pid) if m.get("direction") == "outbound"]
+    outs = [str(m.get("sent_on") or "")[:10] for m in sent]
     outs += [str(t.get("date") or "")[:10] for t in follow_stop.ordinary(g.touches_for_person(pid))
              if t.get("touch_type") in REPLY_TOUCH_TYPES and t.get("status") != "declined"]
-    return bool(last_in) and max(outs, default="") > last_in
+    if not last_in or max(outs, default="") > last_in:
+        return bool(last_in)
+    named = {m.get("answers") for m in sent if m.get("answers") and str(m.get("sent_on") or "")[:10] >= last_in}
+    that_day = [e.get("id") for e in ins if str(e.get("date") or "")[:10] == last_in]
+    return bool(that_day) and all(i is not None and i in named for i in that_day)
 
 
 def _ranked(axes):

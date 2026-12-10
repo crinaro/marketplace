@@ -24,6 +24,7 @@ The sender is never invented: the person row is the one the stranger's own messa
 
 import re
 
+import _fold
 from mailparts import _classes as C
 from recording import two_stores
 from recording.row_checks import new_problems, validate
@@ -87,7 +88,7 @@ def raise_ask(row, already_locked=False, wait=DEFAULT_WAIT):
 
 def _slug(name, taken):
     """A person id from `name`: lowercase words joined by hyphens, a number appended while the id is taken. A name with no letters is `contact`."""
-    base = re.sub(r"[^a-z0-9]+", "-", str(name or "").lower()).strip("-") or "contact"
+    base = _fold.id_slug(name) or "contact"                  # dev 1160: a non-ASCII letter kept in its base form
     pid, n = base, 1
     while pid in taken:
         n += 1

@@ -22,6 +22,7 @@ or journal field. The route is derived from the catalog at hand-out time and nev
 Python 3.9+, standard library only."""
 
 from searching import connector_preflight
+from searching import local_titles as _lt
 
 DISPATCH_MECHANISMS = ("connector",)        # route mechanisms `channels_due._runnable` admits for the connector-sweeper dispatch
 CONNECTOR_CODES = connector_preflight.CODES
@@ -37,11 +38,12 @@ def geos_of(cfg):
     return ["remote", "local"] if ((cfg or {}).get("geography") or {}).get("commute_anchors") else ["remote"]
 
 
-def plan_queries(titles, geos, n=QUERIES_PER_BOARD):
+def plan_queries(titles, geos, n=QUERIES_PER_BOARD, local=()):
     """`[(ordinal, geo, title)]`: the first `n` (title, geography) pairs of the profile, title first, `remote` before `local`. The ordinal is the
     QUERY line's position in the board's ROLES block. Deterministic, so `plan` and every `roles` call of one run agree. Which pairs a board sees
-    on later days does not rotate: UNDETERMINED until the sweeps are measured (the LinkedIn plan rotates by last read, `searching/query_plan.py`)."""
-    pairs = [(g, t) for t in titles for g in geos]
+    on later days does not rotate: UNDETERMINED until the sweeps are measured (the LinkedIn plan rotates by last read, `searching/query_plan.py`).
+    `local` (dev 1164, `targets.local_titles`): crossed with `local` only, after the title pairs, so the cap `n` may cut them as it cuts titles."""
+    pairs = [(g, t) for t in titles for g in geos] + [("local", t) for t in _lt.extra(titles, geos, local)]
     return [(i, g, t) for i, (g, t) in enumerate(pairs[:n], 1)]
 
 

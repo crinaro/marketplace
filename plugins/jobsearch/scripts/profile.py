@@ -75,6 +75,7 @@ import places as _places
 from letters import guide as _lguide, rules as _lrules   # `--writing` (dev 1072): values in, lines out; no import back here
 from admission import setting_candidates as _sc          # dev 1118 (0.96.0): a contested setting is screened per candidate
 from reach import c_level as _c_level                    # dev 1142 (0.97.0): a C-level title naming several functions is judged as its components
+from searching import local_titles as _lt                # dev 1164 (0.99.0): targets.local_titles, matched only within commute
 
 # ⭐ FIXTURE FALLBACK, LIKE EVERY OTHER GATE — and NOT a try/except that returns 0.
 #
@@ -1286,10 +1287,8 @@ def title_keys(profile):
         sigs = [[s["id"], s["phrase"]] for s in title_signals(profile)]
     except ValueError as e:
         sigs = ["unreadable", str(e)]
-    floor = _screen_cfg(profile).get("title_floor")
     titles = [t for t in ((profile or {}).get("targets") or {}).get("titles") or [] if t]
-    raw = json.dumps({"floor": floor, "titles": titles, "signals": sigs}, sort_keys=True,
-                     ensure_ascii=False)
+    raw = json.dumps(dict({"floor": _screen_cfg(profile).get("title_floor"), "titles": titles, "signals": sigs}, **_lt.keys(profile)), sort_keys=True, ensure_ascii=False)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:12]
 
 
@@ -1339,8 +1338,8 @@ def title_scope_count(opps, profile):
                                       < _ck.SENIORITY_LEVELS.index(floor)):
                 out["below_floor"] += 1
                 continue
-        if signals and not _matches_target(o, configured) and match_signals(
-                o, None, "", signals):
+        if signals and not (_matches_target(o, configured) or _lt.match(o.get("title"), profile, _lt.stored_geo(o), _matching_target)) and match_signals(
+                o, None, "", signals):                                       # dev 1164: a local title under the stored screen's commute verdict
             out["off_mandate"] += 1
     return out
 
@@ -1647,7 +1646,7 @@ def title_matches(title, profile):
     return _matching_target(title, configured) is not None
 
 
-def _title_rule(opp, profile):
+def _title_rule(opp, profile, geo=None):
     """`(token, text, review)` for the advisory title rule: BELOW-FLOOR / OFF-MANDATE / MATCHES /
     NO-MATCH / NO-CONFIGURED-TITLES (/ UNREADABLE-TITLE-KEYS). Only ever a `review`, never a
     removal.
@@ -1661,11 +1660,12 @@ def _title_rule(opp, profile):
     configured target (seniority is orthogonal to function); the mandate IS skipped then, because
     a configured target is in mandate by definition. With neither key configured this is exactly
     the 0.68.0 rule. A key that cannot be read is a visible `UNREADABLE-TITLE-KEYS` review, never a
-    silent skip."""
+    silent skip. dev 1164: `geo`, the geography verdict, lets a `targets.local_titles` entry match under `commute` only (`searching/local_titles`)."""
     import config_keys as _ck
     import pipeline_index as _pidx
     configured = [t for t in ((profile.get("targets") or {}).get("titles") or []) if t]
     matched = _matching_target(opp.get("title"), configured)
+    local = None if matched else _lt.match(opp.get("title"), profile, geo, _matching_target)
     floor = _screen_cfg(profile).get("title_floor")
     floor_problems = _ck.validate_title_floor(floor)
     try:
@@ -1683,14 +1683,14 @@ def _title_rule(opp, profile):
             return ("BELOW-FLOOR",
                     "BELOW-FLOOR (reads %s, below your floor %s) -- advisory: pay decides, "
                     "nothing is removed" % (level, floor), True)
-    if signals and not matched:
+    if signals and not (matched or local):
         hits = match_signals(opp, None, "", signals)
         if hits:
             return ("OFF-MANDATE",
                     "OFF-MANDATE (%s) -- advisory: a lean to pass, nothing is removed"
                     % "; ".join("%s: %s" % (h["id"], h["reason"]) for h in hits), True)
-    if matched:
-        return "MATCHES", "MATCHES %r" % matched, False
+    if matched or local:
+        return "MATCHES", ("MATCHES %r" % matched if matched else "MATCHES %r (a local title: the role is within commute)" % local), False
     if not configured:
         return ("NO-CONFIGURED-TITLES",
                 "NO CONFIGURED TITLES (targets.titles is empty) -- advisory", False)
@@ -1862,9 +1862,7 @@ def screen_rules(opp, profile, all_opps, applications=None, channels=None, today
     # The stated type goes to the geography rule as given, so a `relocation` or `unresolved` role is
     # never taken for an onsite one (the CLI infers onsite only from a bare place, R6); a role with
     # NO type is the CLI's own case, and gets the same inference.
-    gverdict, gline, _d = _sc.geo(loc, profile, _geo, table) or _geo.screen(      # dev 1118: a contested type is judged per candidate
-        loc.get("primary") or "", profile, work_type=ltype if ltype in ("remote", "hybrid", "onsite", "relocation", "unresolved") else None,
-        table=table, loc_obj=loc)
+    gverdict, gline, _d = _sc.verdict(loc, profile, _geo, table)      # dev 1118: a contested type is judged per candidate; dev 1164: one path
     inferred = is_inferred(loc)
     typeless = "type" not in loc and loc.get("declared") == "none stated"
     if inferred:
@@ -1880,7 +1878,7 @@ def screen_rules(opp, profile, all_opps, applications=None, channels=None, today
     elif gverdict == _geo.UNKNOWN:
         reviews.append("geo")
 
-    token, text, review = _title_rule(opp, profile)
+    token, text, review = _title_rule(opp, profile, gverdict)
     rules["title"], detail["title"] = token, text
     if review:
         reviews.append("title")
@@ -2268,10 +2266,10 @@ def main():
     ident = profile["identity"]
     print("Profile: %s — %s\n  available: %s\n  mailboxes: %s" % (
         ident["full_name"], ident["city"], ident["availability"], ", ".join(m["address"] for m in profile["mailboxes"])))
-    # The titles themselves, not a count: inbox-scan and board-sweeper build their search
-    # queries from this line. A count made agents fall back to whatever titles they assumed.
-    print("  titles:    %s\n             org-structure-is-a-filter = %s" % (
-        "; ".join(profile["targets"]["titles"]), profile["targets"]["org_structure_is_not_a_filter"] is False))
+    # The titles themselves, not a count: inbox-scan and board-sweeper build their queries from these lines (a count made agents assume titles); dev 1164: local titles.
+    print("  titles:    %s\n             org-structure-is-a-filter = %s%s" % (
+        "; ".join(profile["targets"]["titles"]), profile["targets"]["org_structure_is_not_a_filter"] is False,
+        "".join("\n  " + x for x in _lt.lines(profile))))
     print("\n  comp tiers (annual):")
     for t in profile["compensation"]["tiers"]:
         flag = "" if t.get("basis_confirmed", True) else "   ⚠️ basis UNCONFIRMED — ask the candidate"

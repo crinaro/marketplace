@@ -254,7 +254,7 @@ def _row(W, o, mark, owed, hand_in=False):
     try:
         ns = P.next_step(plan, play, o, ctx, today).as_dict()
     except Exception as e:                                           # noqa: BLE001 -- an unreadable plan is named, never silent
-        ns = {"kind": "stalled", "why": str(e)[:80], "detail": None}
+        ns = {"kind": "stalled", "why": str(e)[:80], "detail": None, "cause": "error"}
     g = pd.gate(o, plan, ns)
     if g == "noplan":
         return dict(row, bucket="not_drafted", code="no-plan", command="play_choice.py --apply --opp %s" % o["id"], next="the next message", label="NOT DRAFTED (no plan chosen yet)")
@@ -278,12 +278,27 @@ def _row(W, o, mark, owed, hand_in=False):
         if g == "work":
             do = ns["detail"] or {}
             return dict(row, next=ph.RESEARCH_PHRASE.get(do.get("find"), ph.STEP_PHRASE["apply"]) if do.get("kind") == "research" else ph.STEP_PHRASE["apply"])
+        if ns["kind"] == "stalled" and ns.get("cause") == "exhausted":       # dev 1165 (public 346): every step ran; nothing is planned, nothing to "draft it"
+            return _exhausted(W, o, play, mark, touch, row)
         if ns["kind"] == "stalled":
             return dict(row, bucket="not_drafted", code="unreadable", command="play_drafts.py --status --json", next="the next message", label="NOT DRAFTED (the plan could not be read)")
         if ns["kind"] == "waiting":
             return dict(row, label=_wait_text(W, o, ns, touch), next="waiting for a date")
         return row
     return _touch_row(W, o, play, ns, mark, owed, row, hand_in)
+
+
+def _exhausted(W, o, play, mark, touch, row):
+    """dev 1165 (public 346): a plan whose every step has run, with no clock pending, and no ended state of its own (`pd.state`). With no message sent on the plan it is the ended
+    state `plan-exhausted`, told once like the others; with a message still inside its quiet window (`pd.QUIET_DAYS`) it waits, and `ended-silent` follows. Never `not_drafted`:
+    "draft it" would draft a message the plan never called for."""
+    if touch is not None:
+        name = _name(W, touch["person_id"]) if touch.get("person_id") else "someone"
+        return dict(row, label=ph.WAITING["exhausted"].format(name=name), next="nothing more is planned")
+    e = pd.newest(_events(W, o, play, None, W["floor"]))
+    told = bool(mark and mark.get("step") == "plan-exhausted" and e and mark.get("trigger_on", "") >= e["on"])
+    text = ph.ended_text("plan-exhausted", None, row["role"])
+    return dict(row, bucket="ended", state="plan-exhausted", told=told, e=e, due=bool(e and not told), person_id=None, name=None, text=text, label=text, next="nothing more is planned")
 
 
 def _touch_row(W, o, play, ns, mark, owed, row, hand_in):

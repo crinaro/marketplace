@@ -947,7 +947,7 @@ class Ctx(object):
         """The first look at a role's card against today's profile (`reach/first_look.py`; never stored). A snapshot with no readable profile
         is `no-criteria`, which waits loudly (`criteria not checked`) and never passes a role."""
         pf, geo = _rules()
-        return _look.look_at(opp, self.profile, pf._title_rule, pf.screen_comp, geo, _pidx.listing_places)
+        return _look.look_at(opp, self.profile, pf._title_rule, pf.screen_comp, geo, _pidx.listing_places, lambda loc, p: pf._sc.geo(loc, p, pf._geo_module(), None))
 
     def company_verdict(self, cid, row):
         """`(action, detail)` for a role at company `cid` (`admission/release.py`, design 3.5), or None. `row` is the opportunity, or None for

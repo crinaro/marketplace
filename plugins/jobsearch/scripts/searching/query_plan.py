@@ -35,6 +35,8 @@ Python 3.9+, standard library only. It imports nothing of the plugin: the two bu
 import datetime
 import math
 
+from searching import local_titles as _lt
+
 SURFACE = "linkedin-jobsearch"
 NOT_RECORDED = "not-recorded"
 F_TPR_DAILY, F_TPR_WIDE = "r86400", "r604800"
@@ -44,6 +46,9 @@ WEEK_DAYS = 7                      # the coverage window, and the week a `cadenc
 PER_PASS_KEY = "search.linkedin_queries_per_pass"
 PASSES_PER_WEEK_DEFAULT = 2        # the seeded schedule, Tuesday and Friday: also what an attended search with no schedule entry sizes itself by
 PER_PASS_DEFAULT, PER_PASS_RANGE = 20, (1, 20)
+
+
+LOCAL_GEO = "local"          # `journaling/role_runs.jobsearch_geos`: the geography that exists only when the profile has commute anchors
 
 
 def _norm(text):
@@ -141,19 +146,31 @@ def last_unread(recs):
     return out
 
 
-def plan(titles, geos, last, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=PER_PASS_DEFAULT, tried=None):
+def titles_by_geo(titles, geos, local=()):
+    """`{geo: [title, ...]}`: every geography gets `titles`; the `local` geography also gets the `local` titles (dev 1164, `targets.local_titles`)
+    not already in `titles`, once each, in order. Blank titles are dropped."""
+    titles = [t for t in titles if str(t or "").strip()]
+    extra = _lt.extra(titles, geos, local)
+    return {g: titles + (extra if g == LOCAL_GEO else []) for g in geos}
+
+
+def plan(titles, geos, last, passes_per_week=PASSES_PER_WEEK_DEFAULT, per_pass=PER_PASS_DEFAULT, tried=None, local=()):
     """The plan: `[{"n", "geo", "title", "do", "last"}, ...]` in run order, `do` entries first (see the module docstring). `titles` and `geos` are
     lists of text, `last` is `last_reached(recs)`, `tried` is `last_unread(recs)` (None: no unread attempt is known). An empty list when there is no
-    title or no geography."""
+    title or no geography. `local` (dev 1164, `targets.local_titles`) are titles crossed with the `local` geography only, after `titles`; a local
+    title that is also in `titles` is not planned twice. Empty `local` is the plan as before."""
     tried = tried or {}
     titles = [t for t in titles if str(t or "").strip()]
     geos = list(geos)
-    total = len(titles) * len(geos)
+    if not titles:
+        return []
+    per_geo = titles_by_geo(titles, geos, local)
+    total = sum(len(v) for v in per_geo.values())
     if not total:
         return []
     queues = {}
     for g in geos:
-        indexed = list(enumerate(titles))
+        indexed = list(enumerate(per_geo[g]))
         indexed.sort(key=lambda it: (last.get(pair_key(g, it[1]), ""), tried.get(pair_key(g, it[1]), ""), it[0]))
         queues[g] = [t for _i, t in indexed]
     taken = {g: 0 for g in geos}
@@ -188,11 +205,11 @@ def stored_plan(recs, run_id):
     return found
 
 
-def coverage_line(titles, geos, recs, now):
+def coverage_line(titles, geos, recs, now, local=()):
     """`linkedin search: 18 of 28 title and place pairs searched in the last 7 days; oldest <date | not recorded before 0.94.0>`, or None when there is no
     pair. A pair is searched when its last reached run is under 7 days old; `oldest` is the oldest last run over ALL pairs, and says `not recorded before
-    0.94.0` when any pair has none (it may never have run, or have run before the engine stored pairs)."""
-    pairs = [(g, t) for g in geos for t in titles if str(t or "").strip()]
+    0.94.0` when any pair has none (it may never have run, or have run before the engine stored pairs). `local`: as `plan` (dev 1164)."""
+    pairs = [(g, t) for g, ts in titles_by_geo(titles, geos, local).items() for t in ts]
     if not pairs:
         return None
     last, now_dt = last_reached(recs), _at(now)

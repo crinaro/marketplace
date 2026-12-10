@@ -28,7 +28,7 @@ import re
 QUIET_DAYS = 7           # OURS: a message with no answer, and no follow-up left in the plan, is told as `ended-silent` once it is a week old (the shipped windows are five and seven days)
 EVENT_KINDS = ("pursue", "sent", "reply", "declined", "applied", "found", "none-found", "clock", "replanned", "alternative", "asked")      # the order is the tie-break: the earlier kind wins
 DRAFT_TRIGGERS = ("reply", "declined", "applied", "found")   # owner ruling 2026-12-08: `pursue` left out (one entry to add back if the owner wants the referral ask drafted on the decision)
-ENDED_STATES = ("answered", "answer-unclear", "role-not-open", "ended-declined", "ended-silent", "no-alternative")                         # held equal to row_shapes.PLAY_DRAFT_ENDED by a test
+ENDED_STATES = ("answered", "answer-unclear", "role-not-open", "ended-declined", "ended-silent", "no-alternative", "plan-exhausted")                         # held equal to row_shapes.PLAY_DRAFT_ENDED by a test
 ALT_WEEKDAYS = 5         # owner ruling 2026-12-08: "a trigger within 5 weekdays", once per application
 APP_TRIGGERS = ("applied", "found")                  # the marks of an application's message
 ANSWERED_OUTCOMES = ("replied", "declined", "meeting-booked", "accepted")                                              # a touch outcome that is an answer (`accepted`: a LinkedIn connection)

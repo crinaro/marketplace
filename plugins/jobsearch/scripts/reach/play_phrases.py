@@ -52,10 +52,12 @@ WAIT_WHY = {"referral": "for {name}'s answer to the referral ask", "silence": "f
 # a message step whose newest event does not draft (owner ruling 2026-12-08, `reach/play_draft.DRAFT_TRIGGERS`): the status label, and the run summary's one line once a silence closes
 WAITING = {"silence": 'no answer from {name} after {n} days; nothing is drafted on a silence. Say "draft it" to have it drafted now',
            "event": 'drafted when you apply or when someone answers. Say "draft it" to have it drafted now',
-           "contract": 'a contract role is not applied for: drafted when someone answers. Say "draft it" to have it drafted now'}
+           "contract": 'a contract role is not applied for: drafted when someone answers. Say "draft it" to have it drafted now',
+           "exhausted": "every planned step has run: waiting to see whether {name} answers; nothing more is planned"}      # dev 1165: never offers "draft it"
 SILENCE_LINE = '{role}: no answer from {name} after {n} days. Nothing is drafted on a silence: {phrase} waits until {name} writes, or until you say "draft it".'
 
 _END = " Nothing more is planned for {role}; tell me if you want to try another approach or close it."
+_END_PLAN = " Nothing more is planned; tell me if you want to try another approach or close it."            # dev 1165: the role is already named
 ENDED = {
     "answered": "{name} answered. Replies to {name} are drafted as they come in; the plan ends when you have an interview.",
     "answer-unclear": "{name} answered but has not said yes or no to referring you. Tell me how it went and I will plan the next message.",
@@ -63,6 +65,7 @@ ENDED = {
     "role-not-open": "{name} said the role is not open. Nothing more is planned for {role}; tell me if you want to close it.",
     "ended-declined": "{name} declined." + _END,
     "ended-silent": "{name} has not answered{followup}." + _END,
+    "plan-exhausted": "Every step planned for {role} has run." + _END_PLAN,
     "no-alternative": "{name} has not answered your message after you applied, and no one else at the company or other way to reach them is known. Nothing else is drafted for {role}; "
                       "tell me who else to write to.",
 }
