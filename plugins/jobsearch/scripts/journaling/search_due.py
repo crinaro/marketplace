@@ -23,6 +23,7 @@ A profile with no 0.94.0 pin gets NONE of these (RF4): `journaling.pins.pin_miss
 Python 3.9+, standard library only."""
 
 import datetime
+import _dates
 import json
 import os
 
@@ -71,7 +72,7 @@ def _day(at):
 
 def _dt(text):
     try:
-        return datetime.datetime.fromisoformat(str(text)).replace(tzinfo=None)
+        return _dates.fromiso(str(text)).replace(tzinfo=None)
     except ValueError:
         return None
 

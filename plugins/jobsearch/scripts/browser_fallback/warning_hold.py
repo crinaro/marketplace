@@ -15,6 +15,7 @@ a journal that cannot be read protects nothing, and a posting must not slip thro
 Python 3.9+. Standard library only."""
 
 import datetime
+import _dates
 import json
 import os
 
@@ -47,7 +48,7 @@ def _utc(row):
     """`journaling.search_state.utc_of`: the aware UTC `datetime` of a row (its `at_utc`, else its naive `at` read as machine-local time), or None."""
     for field in ("at_utc", "at"):
         try:
-            d = datetime.datetime.fromisoformat(str(row.get(field)))
+            d = _dates.fromiso(str(row.get(field)))
         except (TypeError, ValueError):
             continue
         if field == "at_utc" and d.tzinfo is None:

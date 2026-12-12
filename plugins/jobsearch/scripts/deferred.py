@@ -190,7 +190,7 @@ import sys
 import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
-import handback as _handback        # handback.py: the hand-back contract (dev #811 / #812)
+import handback as _handback, _dates   # _dates.fromiso (dev 1177); handback.py: the hand-back contract (dev #811 / #812)
 from capture_identity import identity as _ident
 from searching import card_evidence as _evidence, company_slot as _cslot, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan, connector_fallback as _cfallback
 
@@ -449,7 +449,7 @@ def claim_is_live(rec, now):
     if not rec.get("claimed_by") or not at:
         return False
     try:
-        held = (now - datetime.datetime.fromisoformat(at)).total_seconds() / 60.0
+        held = (now - _dates.fromiso(at)).total_seconds() / 60.0
     except Exception:
         return False
     return held < CLAIM_LEASE_MINUTES
@@ -490,7 +490,7 @@ def _minutes_since(iso_ts):
     if not iso_ts:
         return None
     try:
-        t = datetime.datetime.fromisoformat(iso_ts)
+        t = _dates.fromiso(iso_ts)
     except (TypeError, ValueError):
         return None
     return (datetime.datetime.now() - t).total_seconds() / 60.0
@@ -878,7 +878,7 @@ def _waited_more_than(item, days, now=None):
     (The `read-jd` stuck-days bound that shared it was retired in 0.82.0, dev #820 / public #175.)"""
     at = item.get("queued_at")
     try:
-        queued = datetime.datetime.fromisoformat(at)
+        queued = _dates.fromiso(at)
     except (TypeError, ValueError):
         return False
     waited = ((now or datetime.datetime.now()) - queued).total_seconds() / 86400.0
@@ -2326,7 +2326,7 @@ def _settle_posting_check(item, opp, now, out):
     if opp is None:
         return True                                                    # 1
     try:
-        queued_on = datetime.datetime.fromisoformat(item.get("queued_at")).date()
+        queued_on = _dates.fromiso(item.get("queued_at")).date()
     except (TypeError, ValueError):
         queued_on = None
     checked_on = _employer_checked_on(opp)

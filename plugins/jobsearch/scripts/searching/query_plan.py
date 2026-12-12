@@ -33,6 +33,7 @@ Python 3.9+, standard library only. It imports nothing of the plugin: the two bu
 `journaling.tables` and `reach.keys` by `tests/searching/test_query_plan.py`."""
 
 import datetime
+import _dates
 import math
 
 from searching import local_titles as _lt
@@ -63,7 +64,7 @@ def pair_key(geo, title):
 def _at(text):
     """The naive `datetime` of an ISO date or date and time, or None."""
     try:
-        d = datetime.datetime.fromisoformat(str(text))
+        d = _dates.fromiso(str(text))
     except ValueError:
         return None
     return d.replace(tzinfo=None)

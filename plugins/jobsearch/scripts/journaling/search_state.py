@@ -38,6 +38,7 @@ new rows and is used only to refuse a turn-on stamped before its warning and to 
 Capability module of `journal.py`. Python 3.9+, standard library only."""
 
 import datetime
+import _dates
 
 WARNING = "linkedin-warning"
 SEARCH_ON = "linkedin-search-on"
@@ -55,7 +56,7 @@ UNREAD_STEP, READ_STEPS, RETRY_STEP = "unread", ("page", "read"), "retry"      #
 
 def stamp_utc(at=None):
     """The offset-aware UTC stamp (`2026-11-26T08:00:00+00:00`) stored as `at_utc`: now when `at` is None, else the naive local `at` converted (a replayed or test time)."""
-    d = datetime.datetime.now(datetime.timezone.utc) if at is None else datetime.datetime.fromisoformat(str(at)).astimezone(datetime.timezone.utc)
+    d = datetime.datetime.now(datetime.timezone.utc) if at is None else _dates.fromiso(str(at)).astimezone(datetime.timezone.utc)
     return d.replace(microsecond=0).isoformat()
 
 
@@ -63,7 +64,7 @@ def utc_of(row):
     """The aware UTC `datetime` of a row: its `at_utc` when it has a valid one, else its naive `at` read as machine-local time; None when neither reads."""
     for field in ("at_utc", "at"):
         try:
-            d = datetime.datetime.fromisoformat(str(row.get(field)))
+            d = _dates.fromiso(str(row.get(field)))
         except (TypeError, ValueError):
             continue
         if field == "at_utc" and d.tzinfo is None:

@@ -5,6 +5,7 @@ pattern.
 Capability module of `journal.py` (S4a, moved unedited)."""
 
 import datetime
+import _dates
 import re
 from journaling import connector_reason
 from journaling.search_rows import (
@@ -243,7 +244,7 @@ def _check_readmit_row(rec):
     if not isinstance(at, str) or not _READMIT_AT_RE.match(at):
         raise JournalError("readmit at=%r is not an ISO date and time" % (at,))
     try:
-        datetime.datetime.fromisoformat(at)
+        _dates.fromiso(at)
     except ValueError:
         raise JournalError("readmit at=%r is not a real date and time" % (at,))
     by = rec["by"]

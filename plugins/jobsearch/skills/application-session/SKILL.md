@@ -30,8 +30,10 @@ and never park a decision in a free-text field the view cannot read back.
 ~/.claude/jobsearch/run applying.py && ~/.claude/jobsearch/run trigger.py --check
 ```
 
-Regenerates `views/applying.md`: the queue to apply, follow-up work submissions have
-created, and which sequences are unblocked now. A red `--check` is fixed FIRST — an
+Regenerates `views/applying.md`, the candidate's to-do list: each role queued to apply or
+started and not submitted, with its posting link, résumé variant, cover-letter status and one
+next step. The follow-ups submissions owe: `trigger.py --untriggered` (also in the run
+summary); sequences: `trigger.py --sequences`. A red `--check` is fixed FIRST — an
 unreadable trigger or a dangling ref looks handled and is not.
 
 ## 2. Per role in the queue, in view order
@@ -49,8 +51,8 @@ unreadable trigger or a dangling ref looks handled and is not.
    output it prints `SKIPPED`; use the Google Doc. Confirm with the candidate that the file it
    names is what actually gets attached — updating is mechanical; attaching the right file is
    still a human action inside this session.
-3. **Answer the form from precedent.** The view lists prior answers per `question_key` —
-   same employer first, latest elsewhere second. A `⛔ conflicting precedent` line is
+3. **Answer the form from precedent.** `~/.claude/jobsearch/run applying.py --answers <role id>`
+   lists prior answers per `question_key` — same employer first, latest elsewhere second. A `⛔ conflicting precedent` line is
    resolved with the candidate before answering a third way.
 4. **Record the application** with `record.py`: the applications[] row carries `date`,
    `method`, `status`, `req_id`, `resume_variant`, an `app_id` minted as `<opp_id>-aN`,

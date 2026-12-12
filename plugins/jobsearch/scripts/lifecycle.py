@@ -115,7 +115,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import jd_read as _jd
 import coverage as _coverage
-import journal as _journal
+import journal as _journal, _dates   # _dates.fromiso: an ISO time ending in Z (dev 1177)
 import pipeline_index as _pidx
 import config_keys as _ck
 import posting_check as _pc
@@ -303,7 +303,7 @@ def _parse_at(raw):
     if not raw:
         return None
     try:
-        return datetime.datetime.fromisoformat(str(raw))
+        return _dates.fromiso(str(raw))
     except ValueError:
         return None
 
@@ -2174,7 +2174,7 @@ class _Locked(object):
 
 def _now_arg(raw):
     if raw:
-        return _dt(datetime.datetime.fromisoformat(raw))
+        return _dt(_dates.fromiso(raw))
     return datetime.datetime.now().replace(microsecond=0)
 
 

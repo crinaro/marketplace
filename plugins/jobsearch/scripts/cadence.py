@@ -20,6 +20,7 @@ The setters validate (`scheduling/_cadence_cfg.problems`, the validator `validat
 
 import argparse
 import datetime
+import _dates
 import json
 import os
 import subprocess
@@ -172,10 +173,10 @@ def _cmd_may(args):
 def _cmd_drift(args):
     try:
         m = cfgmod.messages(_config())
-        now = datetime.datetime.fromisoformat(args.now)
+        now = _dates.fromiso(args.now)
         if now.tzinfo is not None:
             now = now.astimezone(_local_zone()).replace(tzinfo=None)
-        starts = [datetime.datetime.fromisoformat(str(r["at"])[:19]) for r in recruiters.read_rows(ROOT, "runs")
+        starts = [_dates.fromiso(str(r["at"])[:19]) for r in recruiters.read_rows(ROOT, "runs")
                   if r.get("event") == "start" and r.get("run_id") != args.run and r.get("at")]
         line = drift.drift(m, now, args.scheduled, starts)
     except (ValueError, TypeError) as e:

@@ -56,6 +56,7 @@ Python 3.9+. Standard library only.
 
 import argparse
 import datetime
+import _dates
 import json
 import os
 import re
@@ -122,7 +123,7 @@ def mark_age_days(at, now=None):
     if not at:
         return None
     try:
-        then = datetime.datetime.fromisoformat(str(at))
+        then = _dates.fromiso(str(at))
     except (TypeError, ValueError):
         return None
     ref = now or datetime.datetime.now()

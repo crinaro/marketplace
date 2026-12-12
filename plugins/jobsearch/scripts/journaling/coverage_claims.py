@@ -5,6 +5,7 @@ Capability module of `journal.py` (S4a, moved unedited apart from `_public_repo`
 `where.SCRIPTS_DIR`)."""
 
 import datetime
+import _dates
 import json
 import os
 import re
@@ -18,7 +19,7 @@ from journaling.tables import COVERAGE_CACHE, COVERAGE_STATES, _DATE_RE
 
 def age_days(at):
     try:
-        then = datetime.datetime.fromisoformat(at)
+        then = _dates.fromiso(at)
         return (datetime.datetime.now() - then).days
     except Exception:
         return 0

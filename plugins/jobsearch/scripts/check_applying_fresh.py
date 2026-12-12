@@ -17,10 +17,8 @@ read anywhere in applying.py's render path).
 own freshness gate shipped for months silently skipping kb/ and call_preps/ because its SOURCES
 list was extended by memory rather than by re-reading what the generator actually touches (dev
 #233's own fix note). Copying that list here would reproduce the exact trap on a different view:
-`render()` calls `trigger.report()`, which reads `opportunities.jsonl`, `asks.jsonl`,
-`messages.jsonl`, and (via `precondition.report()` and `draft_rows()`) `drafts.md` and
-`cover_letters.md` — and `render()` itself separately loads `companies.jsonl` for the display
-name. That set, and nothing more, is SOURCES below.
+since jobsearch 0.100.0 (dev 1172) `render()` reads `opportunities.jsonl`, `applications.jsonl`,
+`companies.jsonl` and `cover_letters.jsonl`, and nothing else. That set is SOURCES below.
 
 ⚠️ `views/applying.md` is NOT an Artifact — it is opened directly, in session, never published
 (generate_dashboard.py's own docstring: "the working surface for applying is NOT here and not
@@ -61,10 +59,12 @@ OUTPUT = "views/applying.md"
 # from data/applications.jsonl (applications.enrich_opportunities) — a rewritten application row
 # (a resume_variant decided, a status advanced) must count as a source the same way the nested
 # array it replaced always did. Nothing else is opened anywhere in the render path.
+# jobsearch 0.100.0 (dev 1172): render() is the to-do list and no longer calls trigger.report()
+# (the follow-ups owed moved to the run summary), so asks, messages, drafts.md and
+# cover_letters.md left the set; it reads data/cover_letters.jsonl for each role's letter status.
 SOURCES = [
     "data/opportunities.jsonl", "data/companies.jsonl",
-    "data/asks.jsonl", "data/messages.jsonl", "data/applications.jsonl",
-    _tree.rel("drafts"), _tree.rel("cover_letters"),
+    "data/applications.jsonl", "data/cover_letters.jsonl",
 ]
 
 

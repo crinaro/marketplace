@@ -3,6 +3,7 @@
 Capability module of `journal.py` (S4a, moved unedited)."""
 
 import datetime
+import _dates
 from journaling.journal_file import ENGINE_VERSION_RE, append, engine_version, new_run_id, now_iso
 from journaling.row_shapes import _check_start_row
 from journaling.tables import JournalError
@@ -38,7 +39,7 @@ def unfinished(recs):
 
 def _parse_at(raw):
     try:
-        return datetime.datetime.fromisoformat(str(raw)) if raw else None
+        return _dates.fromiso(str(raw)) if raw else None
     except ValueError:
         return None
 

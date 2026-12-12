@@ -151,8 +151,15 @@ def _posting_wrong_page(pc, obs, row, company):
     if _identity.page_names_role(obs.evidence, row, company):
         return None
     return ("the quoted page does not name this role: it must name the company (%s) AND share a word with the title (%r). It may "
-            "be another company's role with the same title (a wrong page), so nothing was written."
-            % (company.get("name") or company.get("id"), row.get("title")))
+            "be another company's role with the same title (a wrong page), so nothing was written.%s"
+            % (company.get("name") or company.get("id"), row.get("title"), _identity.short_name_clause(_named(company, row))))
+
+
+def _named(company, row):
+    """The company as `page_names_role` reads it: the row's own `company_id` stands in for a missing id (dev 1174's refusal clause)."""
+    named = dict(company) if isinstance(company, dict) else {}
+    named.setdefault("id", (row or {}).get("company_id"))
+    return named
 
 
 def _posting_ats(company, channels, basis, today, ats_set):

@@ -26,6 +26,7 @@ Pure: no I/O, no clock. It imports no entry point (G5): the two lookups a caller
 Python 3.9+, standard library only."""
 
 import datetime
+import _dates
 import re
 
 RELEASE, PASS, UNCHECKED = "release", "pass", "unchecked"
@@ -128,7 +129,7 @@ def pin_instant(recs):
             continue
         m = _VERSION.match(r["min_engine"]) if isinstance(r.get("min_engine"), str) else None
         try:
-            at = datetime.datetime.fromisoformat(r["at"]).replace(tzinfo=None) if isinstance(r.get("at"), str) else None
+            at = _dates.fromiso(r["at"]).replace(tzinfo=None) if isinstance(r.get("at"), str) else None
         except ValueError:
             at = None
         if m and at is not None and tuple(int(g) for g in m.groups()) >= PIN_VERSION and (best is None or at < best):

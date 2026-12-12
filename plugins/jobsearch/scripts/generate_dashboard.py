@@ -518,7 +518,7 @@ def _load_roles(s):
               "listing roles to reconsider" % _rescreen_failed)
     s.opp_notes = opportunities_ui.notes(_rescreen_failed, _rescreen["unreadable"])
     s.opp_items = opportunities_ui.ordered(items + opportunities_ui.flag_items(_rescreen["flags"], s.opp_comps))
-    s.page_opp_keys = {it["key"] for it in s.opp_items}
+    s.page_opp_keys, s.apply_items = {it["key"] for it in s.opp_items}, opportunities_ui.ready_to_apply(s.opp_rows, _TERMINAL, _ym.has_submitted_application, s.opp_comps)   # dev 1173: the applying view's own list
 
 
 def _load_messages(s):
@@ -578,7 +578,7 @@ def _load_picks(s):
 def _render_sections(s):
     """The title, then the two sections from the items `_load_roles` and `_load_messages` made."""
     s.pd.title = _dashboard_title()
-    s.first_opps, s.n_opps = opportunities_ui.render(s.opp_items, s.opp_notes, s.ledger, s.pd)
+    s.first_opps, s.n_opps = opportunities_ui.render(s.opp_items, s.opp_notes, s.ledger, s.pd, s.apply_items)
     s.first_msgs, s.n_msgs = messages_section.render(s.msg_items, s.owed_notes, s.letters_html, s.ledger, s.pd)
 
 

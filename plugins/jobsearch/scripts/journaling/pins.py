@@ -19,6 +19,7 @@ first by `m_0_96_0_records_and_routes`; `require_pin` takes the pin and the migr
 Capability module of `journal.py`. Python 3.9+, standard library only."""
 
 import datetime
+import _dates
 import json
 from journaling.journal_file import path, pin_scan
 from journaling.row_shapes import PIN_EVENT, _pin_ver
@@ -50,7 +51,7 @@ def _at(value):
     """The naive `datetime` of a stored `at`, or None when it is not an ISO date and time (a pin whose `at` cannot be read
     contributes no instant: the strict row check refuses it at write, and a tolerant scan must not guess)."""
     try:
-        d = datetime.datetime.fromisoformat(value) if isinstance(value, str) else None
+        d = _dates.fromiso(value) if isinstance(value, str) else None
     except ValueError:
         return None
     return d.replace(tzinfo=None) if d is not None else None

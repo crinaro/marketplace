@@ -59,12 +59,43 @@ def _tokens(text):
             if len(t) >= 3 or (len(t) >= 2 and any(c.isdigit() for c in t))}
 
 
+def _fold(text):
+    return unicodedata.normalize("NFKC", str(text or "")).casefold().strip()
+
+
+def _whole_word(folded_quote, name):
+    """True when `name` (folded, non-empty) stands in `folded_quote` as a whole word: no letter or digit touches either end, so
+    "ab" is found in "AB Systems" and "ab-12" but never inside "table"."""
+    return bool(re.search(r"(?<![^\W_])" + re.escape(name) + r"(?![^\W_])", folded_quote))
+
+
+def too_short(company):
+    """dev 1174 (public 348): True when the company has a name or id but neither yields a token under the three-character rule (a
+    two-letter name such as "QX"), so `names_company` falls back to the whole name or id as a word."""
+    company = company if isinstance(company, dict) else {}
+    named = _fold(company.get("name")) or _fold(company.get("id"))
+    return bool(named) and not (_tokens(company.get("name")) | _tokens(company.get("id")))
+
+
+def short_name_clause(company):
+    """The sentence a refusal adds when `too_short(company)` (dev 1174): the cause is the name's length, not the page. Else ""."""
+    if not too_short(company):
+        return ""
+    return (" The company name %r is too short to match by word (fewer than three letters), so the quote must carry it, or the id "
+            "%r, whole: not inside a longer word." % (company.get("name") or company.get("id"), company.get("id")))
+
+
 def names_company(quote, company):
     """True when `quote` carries a token of the company's name or id. Legal forms and the words every firm shares (`COMPANY_STOP`)
-    do not count, unless the name has nothing else. A company with no token at all names nothing, so nothing passes it."""
+    do not count, unless the name has nothing else. dev 1174 (public 348): a company whose name and id yield no token (two letters,
+    "QX") is named when the quote carries its full name or id, case-folded, as a whole word ("QX Labs" names it, "quixotic" and
+    "table" never do). A company with neither a name nor an id names nothing."""
     company = company if isinstance(company, dict) else {}
     have = _tokens(company.get("name")) | _tokens(company.get("id"))
-    return bool(_tokens(quote) & ((have - COMPANY_STOP) or have))
+    if have:
+        return bool(_tokens(quote) & ((have - COMPANY_STOP) or have))
+    folded = _fold(quote)
+    return any(_whole_word(folded, n) for n in {_fold(company.get("name")), _fold(company.get("id"))} if n)
 
 
 def page_names_role(quote, row, company):

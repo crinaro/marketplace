@@ -727,7 +727,7 @@ def check_subject_twice(page):
     return gaps, "subjects: %d on primary rows, %d twice" % (len(seen), len(gaps))
 
 
-_PURSUE_RE = re.compile(r'<section\b[^>]*\sdata-section="opportunities"[^>]*><h2>[^<]*<span class="tcount">(\d+)</span>')
+_PURSUE_RE = re.compile(r'<section\b[^>]*\sdata-section="opportunities"[^>]*><h2>.*?</h2><h3 class="dgroup" data-group="pursue">[^<]*<span class="tcount">(\d+)</span>')   # 0.100.0 (dev 1173): the pursue-or-pass group's count
 
 
 def _lifecycle_facts(root, now):

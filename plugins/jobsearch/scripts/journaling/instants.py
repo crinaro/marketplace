@@ -3,12 +3,13 @@
 Capability module of `journal.py` (S4a, moved unedited)."""
 
 import datetime
+import _dates
 from journaling.tables import JournalError, TRIAGE_TTL_DAYS
 
 
 def _parse_iso(raw):
     try:
-        return datetime.datetime.fromisoformat(raw)
+        return _dates.fromiso(raw)
     except (TypeError, ValueError):
         return None
 
@@ -41,10 +42,10 @@ def _fromiso(raw):
     if not isinstance(raw, str):
         return None
     text = raw.strip()
-    if text[-1:] in ("Z", "z"):
-        text = text[:-1] + "+00:00"
+    if text[-1:] == "z":
+        text = text[:-1] + "Z"
     try:
-        return datetime.datetime.fromisoformat(text)
+        return _dates.fromiso(text)
     except ValueError:
         return None
 

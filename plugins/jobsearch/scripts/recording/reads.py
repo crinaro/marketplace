@@ -160,6 +160,14 @@ def _evidence_names_role(quote, row, company):
     return _identity.page_names_role(quote, row, company)
 
 
+def _short_clause(row, company):
+    """dev 1174 (public 348): the sentence a refusal adds when the company's name is too short to match by word, so the refusal names
+    the cause instead of blaming the quote. The row's `company_id` stands in for a missing id, as in `page_names_role`."""
+    named = dict(company) if isinstance(company, dict) else {}
+    named.setdefault("id", (row or {}).get("company_id"))
+    return _identity.short_name_clause(named)
+
+
 def _closed_status_hit(text, status_text=False):
     """True when `text` carries a closed phrase of `posting_fetch.CLOSED_MARKERS`, whitespace collapsed and case folded: the one reader
     (`posting_fetch.closed_hit`), so the script and the fetch path cannot disagree about what a closed posting says (dev #871; two phrases from
@@ -564,8 +572,8 @@ def _jd_read_mutation(args, rec):
             raise _Usage("a rendered `closed` must name this role: the evidence must share a word of three or more letters "
                          "with the title %r AND name the company %r, so it may be another role's page (a wrong tab). Quote this "
                          "role's title with the status words, or record `read-failed --via render --outcome render-failed "
-                         "--evidence \"quote did not match the role\"`"
-                         % (rec.get("title"), (company or {}).get("name") or rec.get("company_id")))
+                         "--evidence \"quote did not match the role\"`%s"
+                         % (rec.get("title"), (company or {}).get("name") or rec.get("company_id"), _short_clause(rec, company)))
         try:
             attempt = _jd.make_attempt(at_iso, run, url, via, outcome, failed_evidence)
         except _jd.JdReadError as e:
@@ -610,8 +618,8 @@ def _jd_read_mutation(args, rec):
     if via != "candidate" and not _evidence_names_role(evidence, rec, company):
         raise _Usage("evidence does not name this role: the quote must share a word of three or more letters with "
                      "the title %r AND name the company %r. A wrong tab is not a read -- record `read-failed --outcome "
-                     "render-failed --evidence \"quote did not match the role\"`"
-                     % (rec.get("title"), (company or {}).get("name") or rec.get("company_id")))
+                     "render-failed --evidence \"quote did not match the role\"`%s"
+                     % (rec.get("title"), (company or {}).get("name") or rec.get("company_id"), _short_clause(rec, company)))
     provenance = "candidate" if via == "candidate" else "jd"
     pay = jd_pay(args.pay_slot, via, on.isoformat(), provenance)
     setting = (args.setting_text or "").strip()

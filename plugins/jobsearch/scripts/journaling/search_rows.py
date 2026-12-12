@@ -23,6 +23,7 @@ checks SHAPE; whether a `linkedin-search-on` names the newest warning needs the 
 Capability module of `journal.py`. Python 3.9+, standard library only."""
 
 import datetime
+import _dates
 import re
 from journaling.tables import (
     JOBSEARCH_TOKENS,
@@ -70,7 +71,7 @@ def _iso_at(label, v):
     if not isinstance(v, str) or not _AT_RE.match(v):
         raise JournalError("%s at=%r is not an ISO date and time" % (label, v))
     try:
-        datetime.datetime.fromisoformat(v)
+        _dates.fromiso(v)
     except ValueError:
         raise JournalError("%s at=%r is not a real date and time" % (label, v))
 
@@ -81,7 +82,7 @@ def _utc_stamp(label, rec):
         return
     v = rec["at_utc"]
     try:
-        ok = isinstance(v, str) and datetime.datetime.fromisoformat(v).tzinfo is not None
+        ok = isinstance(v, str) and _dates.fromiso(v).tzinfo is not None
     except ValueError:
         ok = False
     if not ok:
@@ -280,7 +281,7 @@ def check_skip_row(rec):
     name without whitespace. No run id: the owner skips, not a run."""
     _exact("linkedin-search-skip", rec, ("event", "at", "until", "by"))
     _iso_at("linkedin-search-skip", rec["at"])
-    day = datetime.datetime.fromisoformat(rec["at"]).date()
+    day = _dates.fromiso(rec["at"]).date()
     until = _date("linkedin-search-skip", "until", rec["until"])
     if until < day or until > day + datetime.timedelta(days=SKIP_MAX_DAYS):
         raise JournalError("linkedin-search-skip until=%s is not within %d days of %s" % (rec["until"], SKIP_MAX_DAYS, day.isoformat()))

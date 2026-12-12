@@ -28,12 +28,22 @@ a tick box that the section's ONE `work-through` button reads); a flag carries `
 the coverage gate refuses a terminal role as a `data-rec` row (dev 761).
 
 THE SECTION IS ALWAYS ON THE PAGE: with nothing to decide it says so in one sentence, so an empty section never reads as a
-missing one. Pure: no I/O, no clock, no import of a flat script. Python 3.9+, standard library only."""
+missing one. Pure: no I/O, no clock, no import of a flat script. Python 3.9+, standard library only.
+
+TWO GROUPS (jobsearch 0.100.0, dev 1173 / public 349; coordinator ruling 2026-12-11, within the owner's two-section decision). The
+section is "Opportunities"; its heading's count is the whole section. Under it, "Pursue or pass" (the items above, its own count in
+`<h3 data-group="pursue">`, which the coverage gate's PURSUE COUNT reads) and "Ready to apply": the roles still to submit, read from
+`pursuits.to_apply.roles` (`ready_to_apply`), the one definition `applying.py` lists too. That group is READ-ONLY (no tick box, no
+`data-rec`: the role's record is ledgered where it always was), capped at `caps.OPPORTUNITIES_CAP`, and OMITTED when nothing is
+queued. Each row names the role, the company, the résumé variant to send, "in progress" for a started application, a link to the
+posting, and its entry in `views/applying.md` (`to_apply.anchor`) as the page's file-reference chip: a published page cannot open a
+local file, so the file is named, never linked dead (`markup.md_inline`'s rule). The "+K more" line names the top of that file."""
 import html
 
 from dashboard import caps, levels
 from dashboard.actions_ui import group_attr
 from dashboard.markup import _rec_attrs, esc, plain, theirs
+from pursuits import to_apply
 from pursuits.ruled_out import is_excluded
 from reach.first_look import NOT_CHECKED
 
@@ -185,10 +195,55 @@ def render_item(it, pd, box=""):
     return _flag_row(it) if it["kind"] == "reconsider" else _role_row(it, pd, box)
 
 
-def render(items, extra_notes, ledger, pd):
-    """`(html, n)`: the section for `items` (already `ordered`). `n` is the whole count of items. The first `caps.OPPORTUNITIES_CAP`
-    rows render, the rest are ONE counted line and the ledger's remainder; `extra_notes` are `notes(...)`'s lines."""
-    n = len(items)
+APPLY_GROUP = "apply"
+APPLY_FILE = "views/applying.md"
+
+
+def ready_to_apply(opps, terminal, submitted, companies):
+    """The "Ready to apply" items (dev 1173): `to_apply.roles` over every role (the applying view's own list), each the facts its row
+    shows. `terminal` and `submitted` are the loader's (`validate_data`'s terminal set, `your_move.has_submitted_application`)."""
+    out = []
+    for o in to_apply.roles(opps, terminal, submitted):
+        started = to_apply.started_app(o)
+        out.append({"id": o.get("id"), "title": str(o.get("title") or o.get("id") or "Untitled role"), "company": _company(o, companies),
+                    "link": o.get("jd_url"), "variant": o.get("resume_variant") or (started or {}).get("resume_variant"),
+                    "started": bool(started)})
+    return out
+
+
+def _apply_row(it):
+    jd = ('<a class="opp-jd" href="%s" target="_blank" rel="noopener" title="Open the posting">Posting &#8599;</a>' % esc(it["link"])
+          if it["link"] else '<span class="opp-jd opp-jd-none" title="No posting URL recorded">no link</span>')
+    variant = ("résumé: %s" % esc(it["variant"])) if it["variant"] else "résumé: &#9940; not decided"
+    return ('<div class="role-line apply-row" data-apply="%s">%s <span class="opp-co">%s</span>%s %s <span class="sub">%s</span> '
+            '<code class="fileref" data-entry="%s#%s">%s</code></div>'
+            % (esc(str(it["id"])), theirs(it["title"], "role-title"), theirs(it["company"], "company-name"),
+               ' <span class="apply-prog">In progress</span>' if it["started"] else "", jd, variant, APPLY_FILE,
+               esc(to_apply.anchor(it["id"])), APPLY_FILE))
+
+
+def render_apply(apply_items):
+    """The "Ready to apply" group, or "" when nothing is queued (the group is omitted, never "(0)"). Read-only rows, capped; the rows
+    past the cap are one line naming the top of `views/applying.md`."""
+    if not apply_items:
+        return ""
+    shown, rest = caps.cut(apply_items, caps.OPPORTUNITIES_CAP)
+    more = ('<div class="sub more-apply">&hellip; +%d more: the full list is <code class="fileref">%s</code></div>' % (len(rest), APPLY_FILE)
+            if rest else "")
+    return ('<div class="opp-group" data-group="%s"><h3 class="dgroup" data-group="%s">Ready to apply <span class="tcount">%d</span>%s</h3>'
+            '<div class="sub" style="margin:-4px 0 8px">Roles you decided to pursue, waiting on your application. Work them in '
+            '<code class="fileref">%s</code>.</div><div class="card apply-list">%s</div>%s</div>'
+            % (APPLY_GROUP, APPLY_GROUP, len(apply_items), levels.showing(len(shown), len(apply_items)) if rest else "", APPLY_FILE,
+               "".join(_apply_row(it) for it in shown), more))
+
+
+def render(items, extra_notes, ledger, pd, apply_items=()):
+    """`(html, n)`: the section for `items` (already `ordered`) and `apply_items` (`ready_to_apply`). `n` is the count of decisions
+    owed (the pursue-or-pass items), which the heading, the jump bar and the ledger summary carry as before 0.100.0; the "Ready to
+    apply" group carries its own count. The first `caps.OPPORTUNITIES_CAP` rows of each group render; the pursue-or-pass rest is ONE
+    counted line and the ledger's remainder; `extra_notes` are `notes(...)`'s lines."""
+    apply_html = render_apply(apply_items)
+    n_pursue = len(items)
     shown, rest = caps.cut(items, caps.OPPORTUNITIES_CAP)
     ledger.cover_set(SECTION, [it["key"] for it in shown if it["key"].startswith("opp:")],
                      [it["key"] for it in rest if it["key"].startswith("opp:")])
@@ -204,6 +259,9 @@ def render(items, extra_notes, ledger, pd):
     body = (levels.group_button(pd, "Work through", n_boxes, len([r for r in rest if r["kind"] != "reconsider"]))
             + ('<div class="card opp-list">%s</div>' % "".join(rows) if rows else '<div class="sub">%s</div>' % esc(EMPTY))
             + levels.more_line(SECTION, len(rest), "roles", ASK))
-    return ('<section data-section="%s" id="%s"><h2>Opportunities to review <span class="tcount">%d</span>%s</h2>'
-            '<div class="sub" style="margin:-6px 0 10px">Roles that wait on you: pursue or pass.</div>%s<div%s>%s</div></section>'
-            % (SECTION, SECTION, n, levels.showing(len(shown), n) if n else "", "".join(extra_notes), group_attr(SECTION), body)), n
+    n, n_shown = n_pursue, len(shown)          # the heading, the jump bar and the summary count the decisions owed, as before
+    return ('<section data-section="%s" id="%s"><h2>Opportunities <span class="tcount">%d</span>%s</h2>'
+            '<h3 class="dgroup" data-group="pursue">Pursue or pass <span class="tcount">%d</span></h3>'
+            '<div class="sub" style="margin:-6px 0 10px">Roles that wait on you: pursue or pass.</div>%s<div%s>%s</div>%s</section>'
+            % (SECTION, SECTION, n, levels.showing(n_shown, n) if n else "", n_pursue, "".join(extra_notes), group_attr(SECTION), body,
+               apply_html)), n
