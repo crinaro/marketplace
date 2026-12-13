@@ -115,6 +115,13 @@ path or to the plugin's source repository: neither is on their computer.
   and the step that refused, again. Never change `schema` or `engine`, and never loosen a rule
   (`privateTerms`, `publicEmails`, `budgets`) to make a refusal go away. If neither the line nor the
   reference explains it, say so, show the line, and do not guess.
+- **"Can the advisors run on another model?"** Only in OpenCode, where each runs on the session's
+  model unless the person maps it. Ask which `provider/model` they want for a level (`fast`,
+  `standard`, `deep`) or for one agent, then run
+  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/opencode_models.py --model <level or agent ID>=<provider/model>`
+  (expand the variable; repeat `--model`; with none it lists each agent's level). Show the block it
+  prints for them to paste into their `opencode.jsonc`. Never edit that file yourself. In Claude
+  Code the plugin sets each agent's model.
 
 ## ROUTE — how to dispatch an advisor or reviewer
 

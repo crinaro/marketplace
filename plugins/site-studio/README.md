@@ -61,6 +61,94 @@ and install the plugin, then type `/site-studio:setup`:
 /plugin install site-studio@crinaro-marketplace
 ```
 
+## Using site-studio in OpenCode
+
+From 0.13.0 you can also use site-studio in [OpenCode](https://opencode.ai) (the command line, the terminal
+screen or the desktop app), on your own computer. In OpenCode, site-studio is a plugin that OpenCode installs from
+this marketplace's public repository and keeps up to date by itself. Add it once, from a terminal:
+
+```
+opencode plugin add "github:crinaro/marketplace#opencode-site-studio::path:plugins/site-studio"
+```
+
+OpenCode checks that branch when it starts and again every 24 hours, and loads a newer site-studio when one is
+published; `opencode plugin update` does it at once. If a new version fails to load, the previous one keeps
+running. The branch `opencode-site-studio` moves only when a site-studio release is published, so you never
+receive work in progress. You need the same things as above (Python 3.9 or newer, git, gh, Chrome for the steps
+that use it), and your own model provider set up in OpenCode; site-studio does not choose or change it.
+
+What is the same: the skills, the commands and the six helper agents are registered under the same names, so
+`/site-studio:look`, `/site-studio:review` and the rest are typed the same way, and both run the same scripts of
+their own copy of the plugin. The starter `CLAUDE.md` in your private repository is read by OpenCode too.
+
+What is different, and why:
+
+- **Publishing, adopt and setup are not available in OpenCode.** `/site-studio:publish`, `/site-studio:adopt`
+  and `/site-studio:setup` answer with one line telling you to open the project in Claude Code on your computer and
+  type the command there. Reason: the question you answer before anything goes public cannot be shown to be answered
+  by you in OpenCode, so the plugin does not publish from it at all. A shell command that runs the plugin's publish,
+  adopt or first-publish scripts is refused in every mode, including a mode meant to run without you; a dry run is
+  refused too. This guard is narrower than Claude Code's: a command you assemble by hand (for example a `git push`)
+  is not stopped by site-studio in OpenCode.
+- **No start-up line.** OpenCode has no session-start hook, so the plugin's "is anything missing" line at the start of
+  a session does not appear. Ask "what can I do" or "what next" and Claude reads where your site stands.
+- **The helper agents have no run cap, no pinned model and no colour,** and an agent that could write files can also
+  edit them. They use the model your session uses, unless you choose one (below).
+- **Windows is refused for now:** the plugin stops at load with one line when its folder path holds a space or a
+  backslash, until it has been tried there.
+
+**Moving one project between the two:** use a project in Claude Code or in OpenCode, one at a time. Running both
+on the same project at once is not supported, and has not been tried. If the copy of site-studio on one side is
+older than the settings your site was last saved with, it says "newer than this plugin understands… update
+site-studio" and changes nothing; update that side and go on.
+
+**Not yet verified:** the `::path:` form of the install line has been tried against a local copy of the repository and
+not yet on the published one (it can only be tried after the 0.13.0 release is published), and the helper agents'
+restricted permissions are described by OpenCode's documentation and not yet watched working on a real run.
+
+### Running the helper agents on another model
+
+With nothing set, every site-studio helper agent uses the model of your OpenCode session. So the simplest way to
+change the model, including to one running on your own computer, is to change your session's model in OpenCode.
+
+To give the agents their own model, choose one by level or by agent. There are two levels in use: `deep` is
+`privacy-guard`, and `standard` is the other five (`brand-advisor`, `content-editor`, `portfolio-advisor`,
+`presence-advisor`, `visual-qa`). Ask site-studio for it ("run the agents on another model"), or run the script
+yourself:
+
+```
+python3 <site-studio folder>/scripts/opencode_models.py --model standard=ollama/qwen3:8b --model deep=ollama/qwen3:32b
+```
+
+Each `--model` is a level or an agent's name (such as `site-studio:visual-qa`), then `=`, then the model written as
+`provider/model`, the way OpenCode lists it. The script prints a block; paste it into `opencode.jsonc` in your
+project (or into your global OpenCode settings file). The script never changes your settings itself, and it refuses a
+model name that is not in the `provider/model` form, because OpenCode would quietly ignore it. With no `--model` it
+lists the agents and their levels.
+
+**A model on your own computer.** OpenCode finds Ollama and LM Studio by itself when they run with their usual
+settings, so their models appear in OpenCode's model list (for example `ollama/qwen3:8b`). For another local server
+that speaks the OpenAI-style interface, add it to `opencode.jsonc` yourself:
+
+```jsonc
+"providers": {
+  "mylocal": {
+    "package": "@opencode/ai/providers/openai-compatible",
+    "settings": { "baseURL": "http://127.0.0.1:8080/v1" },
+    "models": {
+      "my-model": { "capabilities": { "tools": true }, "limit": { "context": 32768 } }
+    }
+  }
+}
+```
+
+Then the model is `mylocal/my-model`. Put the model's real context size in `limit.context` (OpenCode otherwise
+assumes a much larger one), and keep `tools` on: the agents work by calling tools. Spell both keys exactly as shown;
+a misspelled key is ignored without a warning.
+
+**What is checked:** site-studio's checks prove the agents load in OpenCode. They do not show how well a given
+model, a small local one especially, does the agents' work; try it on your own site and judge.
+
 ## What you need
 
 | need | used for |

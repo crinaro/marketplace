@@ -1,0 +1,19 @@
+{
+  "name": "site-studio-opencode",
+  "version": "0.13.0",
+  "description": "site-studio for OpenCode: a fixed loader (opencode/index.ts) over the generated opencode/registry.json. It reads each skill, command and agent body from this plugin's own files and copies none of them.",
+  "type": "module",
+  "exports": {
+    ".": "./opencode/index.ts"
+  },
+  "files": [
+    "opencode/",
+    "skills/",
+    "agents/",
+    "scripts/",
+    "templates/",
+    "spec/",
+    "reference/"
+  ],
+  "license": "Apache-2.0"
+}

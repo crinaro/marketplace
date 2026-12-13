@@ -1,0 +1,587 @@
+{
+  "agents": [
+    {
+      "body_line": 11,
+      "description": "Propose two or three options for a site's identity, messaging, layout and image presentation, grounded in the person's decisions and real references, with a recommendation. Use for how the site looks or what it says first. Not for choosing or ordering pieces of work (portfolio-advisor), and not for search or social profiles (presence-advisor).",
+      "id": "site-studio:brand-advisor",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "execute",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "f35c05339ae3c3177b03f9d53d976b6e13096cbddd4edc45a0f16b38d7e0733b",
+      "source": "agents/brand-advisor.md"
+    },
+    {
+      "body_line": 11,
+      "description": "Review what a site's pages say before they are published: every fact traced to the person's content or decisions, voice as BRAND.md defines it, structure and consistency across pages. Use on every copy change and inside /site-studio:review. Not for personal details or what is safe to make public (privacy-guard), and not for how pages look (visual-qa).",
+      "id": "site-studio:content-editor",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*deploy.py*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*report*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*apply*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*first-publish*"
+        }
+      ],
+      "sha256": "f9e3885dc6984165aec6d27b1eb19bfe449603b90d543b50f30002fc29db142c",
+      "source": "agents/content-editor.md"
+    },
+    {
+      "body_line": 11,
+      "description": "Choose with the person which pieces of work to show, in what order, and how each tells its story; interview them for the facts a case study needs. Use when adding or reworking a piece or judging the set. Not for the site's look (brand-advisor).",
+      "id": "site-studio:portfolio-advisor",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*deploy.py*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*report*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*apply*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*first-publish*"
+        }
+      ],
+      "sha256": "34fb0c3855a27afe91cd2fd30157fc12b1ccb286eb31833ea6f11b0c194492e9",
+      "source": "agents/portfolio-advisor.md"
+    },
+    {
+      "body_line": 11,
+      "description": "Make a site findable and consistent with the person's public profiles: titles, descriptions, social previews, profile text to paste, a light content plan. Use when planning how people find the site or after it changes. Drafts only; it never posts or edits a profile. Not for job-search outreach or messages to people, or for tuning a profile for a job search, which belong to a job-search plugin (jobsearch's outreach-drafter and profile-optimizer).",
+      "id": "site-studio:presence-advisor",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*deploy.py*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*report*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*apply*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*first-publish*"
+        }
+      ],
+      "sha256": "b61bdcc291eee9f306a007eaf5a2fa31d64d0d6a9d65fd284e54a3570087afa3",
+      "source": "agents/presence-advisor.md"
+    },
+    {
+      "body_line": 11,
+      "description": "Decide whether a site build is safe to be public forever: people, places, schedules, documents and image metadata that a pattern cannot catch. Use before every publish and on any change that adds people, photos, PDFs or captured posts. Not for wording or voice (content-editor); it never approves a publish, the site's owner does.",
+      "id": "site-studio:privacy-guard",
+      "level": "deep",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*deploy.py*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*report*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*apply*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*first-publish*"
+        }
+      ],
+      "sha256": "5ab408e7be8342f8dede2529e87e30add748833d79675c4ca0d745c927ebfbfc",
+      "source": "agents/privacy-guard.md"
+    },
+    {
+      "body_line": 11,
+      "description": "Look at the built site as images at phone and desktop widths in light and dark, and report layout, legibility, contrast and media defects with the screenshot that shows each. Use before shipping any visual change. Not for what the words say (content-editor) or for brand direction (brand-advisor).",
+      "id": "site-studio:visual-qa",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "grep",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*deploy.py*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*report*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*adopt.py*apply*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*first-publish*"
+        }
+      ],
+      "sha256": "71873f67e94ffc1eedee5bad269a964597a6245a588b40e4df0b9a8d807fbc70",
+      "source": "agents/visual-qa.md"
+    }
+  ],
+  "commands": [
+    {
+      "body_line": null,
+      "description": "Add or update a piece of work on the site, one piece or many at once from a folder or a downloaded export: gather the files, prepare the images, get the story from the person, preview it, save it. Use whenever the person has new work to show. Not for the resume (resume) or for captured posts and links (capture).",
+      "name": "site-studio:add-work",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:add-work` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Not available in OpenCode. Use Claude Code to adopt.",
+      "name": "site-studio:adopt",
+      "sha256": null,
+      "source": null,
+      "template": "site-studio:adopt is not available in OpenCode in site-studio 0.13.0: adopt files public issues and publishes the converted site, and the same approval gap applies. Open this project in Claude Code on your computer to adopt."
+    },
+    {
+      "body_line": null,
+      "description": "Save public web pages the person names as references and preview cards, one page per URL, from one link or a pasted list, logged out; or a sign-in-only post from a screenshot or export the person supplies. Use to bring in a post, article or old page. Never crawls, never signs in; a profile comes in through import-profile. Not for adding work from files (add-work).",
+      "name": "site-studio:capture",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:capture` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Help with a person's site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup and adopt are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).",
+      "name": "site-studio:coordinator",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:coordinator` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Call the advisors in on a topic and put two or three concrete options in front of the person. Use for open questions about the look, the content or the presence. Nothing here publishes. Not for checking a build before it is published (review).",
+      "name": "site-studio:ideas",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:ideas` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Bring the person's public profile into their resume from a file they downloaded themselves (a profile PDF or a data export), proposing each change for them to pick. Use when the resume should match a profile. Never signs in or scrapes. Not for setting up a job search from a resume, which belongs to a job-search plugin (jobsearch's onboarding).",
+      "name": "site-studio:import-profile",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:import-profile` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Set the markup a site's pages are printed through: copy a look site-studio ships, check the look the site carries, or derive one from the person's own pages so the site keeps the structure and classes an earlier site had, or draft a suggestion to site-studio from what the site's own look adds. Use when the person wants the site's HTML structure to match another site, or asks which look it uses, or wants to offer a look addition to others. Not for colours, fonts or brand direction (brand-advisor), and not for moving a site over from its own builder (adopt).",
+      "name": "site-studio:look",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:look` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Show the person their site as it will look, drafts included, before anything is published. Use whenever they want to see a change. Not for the checks before publishing (review).",
+      "name": "site-studio:preview",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:preview` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Not available in OpenCode. Use Claude Code to publish.",
+      "name": "site-studio:publish",
+      "sha256": null,
+      "source": null,
+      "template": "site-studio:publish is not available in OpenCode in site-studio 0.13.0: publishing puts the site on the public internet and OpenCode cannot prove that a person approved it. Open this project in Claude Code on your computer to publish."
+    },
+    {
+      "body_line": null,
+      "description": "Update the person's resume, the one Markdown source the resume page and its PDF are made from. Use for any resume change to the site or to make the PDF. Not for tailoring a resume to a job application, which belongs to a job-search plugin (jobsearch's application-session).",
+      "name": "site-studio:resume",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:resume` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Check the built site before publishing: run its checks, then a copy edit, a privacy pass, the link report and a visual check, reported as one ordered list of what to fix. Use before every publish, after a large change, or when the person asks whether the site is ready. Not for proposing new directions (ideas); it never publishes (publish).",
+      "name": "site-studio:review",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `site-studio:review` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Not available in OpenCode. Use Claude Code to setup.",
+      "name": "site-studio:setup",
+      "sha256": null,
+      "source": null,
+      "template": "site-studio:setup is not available in OpenCode in site-studio 0.13.0: setup's first publish pushes to the public repo, and the same approval gap applies. Open this project in Claude Code on your computer to setup."
+    }
+  ],
+  "degradations": [
+    {
+      "label": "TESTED",
+      "what": "The S1 publish guard is replaced by the loader's deny-only evaluate hook, which never asks"
+    },
+    {
+      "label": "TESTED",
+      "what": "The S1 PowerShell publish guard is replaced by the same deny-only evaluate hook"
+    },
+    {
+      "label": "DOCUMENTED",
+      "what": "No start-up line from doctor.py and sync_main.py on OpenCode: it has no session-start hook"
+    },
+    {
+      "label": "TESTED",
+      "what": "Agents carry no run cap, effort setting or pinned model on OpenCode (color, effort, maxTurns, model are not carried); a subagent runs on the model of the session that calls it unless the person maps one under agents in opencode.jsonc"
+    },
+    {
+      "label": "DOCUMENTED",
+      "what": "An agent granted Write is granted edit, which on OpenCode also covers write and patch: 6 agent(s) are widened"
+    },
+    {
+      "label": "INFERRED",
+      "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.5.1 is not denied (it fails open on upgrade)"
+    },
+    {
+      "label": "READ",
+      "what": "The publish guard denies every shell command that names a publish script, a dry run and another project's file of the same name included, because the hook sees no working directory"
+    },
+    {
+      "label": "READ",
+      "what": "The guard also denies look's suggestion draft and its decline (adopt.py report --suggestion), which match the same adopt.py report pattern but publish nothing; adopt.py suggest and --offer still run"
+    },
+    {
+      "label": "READ",
+      "what": "Not caught by the guard: python3 -m deploy, a renamed copy, a variable holding the name, and a hand git push or gh api -X"
+    },
+    {
+      "label": "INFERRED",
+      "what": "OpenCode does not read the project's .claude/settings.json, so the S1 ask layer is absent on S7"
+    },
+    {
+      "label": "READ",
+      "what": "skill:adopt is withheld on S7: adopt files public issues and publishes the converted site, and the same approval gap applies; typing it answers with a stub that sends the person to Claude Code"
+    },
+    {
+      "label": "READ",
+      "what": "skill:publish is withheld on S7: publishing puts the site on the public internet and OpenCode cannot prove that a person approved it; typing it answers with a stub that sends the person to Claude Code"
+    },
+    {
+      "label": "READ",
+      "what": "skill:setup is withheld on S7: setup's first publish pushes to the public repo, and the same approval gap applies; typing it answers with a stub that sends the person to Claude Code"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "The loader refuses a plugin root outside [A-Za-z0-9._/@+-], so a root with a space or a backslash (Windows) does not load"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "Remote and CI OpenCode hosts are not supported"
+    }
+  ],
+  "generator": "the marketplace OpenCode generator",
+  "guard": {
+    "action": "shell",
+    "flags": "is",
+    "message": "site-studio on OpenCode does not publish. Open this project in Claude Code on your computer and type /site-studio:publish; it asks you before anything goes live.",
+    "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*first-publish"
+  },
+  "plugin": "site-studio",
+  "root": {
+    "must_exist": [
+      "scripts",
+      "templates",
+      "spec"
+    ],
+    "safe": "^[A-Za-z0-9._/@+-]+$",
+    "token": "${CLAUDE_PLUGIN_ROOT}",
+    "up": 1
+  },
+  "schema": 1,
+  "skills": [
+    {
+      "body_line": 5,
+      "description": "Add or update a piece of work on the site, one piece or many at once from a folder or a downloaded export: gather the files, prepare the images, get the story from the person, preview it, save it. Use whenever the person has new work to show. Not for the resume (resume) or for captured posts and links (capture).",
+      "hidden": false,
+      "id": "site-studio:add-work",
+      "name": "site-studio:add-work",
+      "sha256": "8faa28f450f4b7d090e72d4d2f7c5a62f0bc317febdd0e979ea0edfd4414c6d7",
+      "source": "skills/add-work/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Save public web pages the person names as references and preview cards, one page per URL, from one link or a pasted list, logged out; or a sign-in-only post from a screenshot or export the person supplies. Use to bring in a post, article or old page. Never crawls, never signs in; a profile comes in through import-profile. Not for adding work from files (add-work).",
+      "hidden": false,
+      "id": "site-studio:capture",
+      "name": "site-studio:capture",
+      "sha256": "6ece24a6024dfa9aafc26c57a2c577eadc165d8d93dd1eae06e9baccb90a831e",
+      "source": "skills/capture/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Help with a person's site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup and adopt are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).",
+      "hidden": false,
+      "id": "site-studio:coordinator",
+      "name": "site-studio:coordinator",
+      "sha256": "904c1878df3f99f7f8469f1eafc6434967cb62f5ee0b0934d0f12dd64fa0577f",
+      "source": "skills/coordinator/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Call the advisors in on a topic and put two or three concrete options in front of the person. Use for open questions about the look, the content or the presence. Nothing here publishes. Not for checking a build before it is published (review).",
+      "hidden": false,
+      "id": "site-studio:ideas",
+      "name": "site-studio:ideas",
+      "sha256": "25f25117cd630019800d4feb4fc5f127499c902ee20a81def5dac26d7f2ec239",
+      "source": "skills/ideas/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Bring the person's public profile into their resume from a file they downloaded themselves (a profile PDF or a data export), proposing each change for them to pick. Use when the resume should match a profile. Never signs in or scrapes. Not for setting up a job search from a resume, which belongs to a job-search plugin (jobsearch's onboarding).",
+      "hidden": false,
+      "id": "site-studio:import-profile",
+      "name": "site-studio:import-profile",
+      "sha256": "fcfb62b69d6a507a9f7976b18b251c13e548e99de86fc18287bc683d8e281096",
+      "source": "skills/import-profile/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Set the markup a site's pages are printed through: copy a look site-studio ships, check the look the site carries, or derive one from the person's own pages so the site keeps the structure and classes an earlier site had, or draft a suggestion to site-studio from what the site's own look adds. Use when the person wants the site's HTML structure to match another site, or asks which look it uses, or wants to offer a look addition to others. Not for colours, fonts or brand direction (brand-advisor), and not for moving a site over from its own builder (adopt).",
+      "hidden": false,
+      "id": "site-studio:look",
+      "name": "site-studio:look",
+      "sha256": "6df21f513670d887152b809143c9b9d4fbf2dc1f20f3562d97ebcf70a5e8914e",
+      "source": "skills/look/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Show the person their site as it will look, drafts included, before anything is published. Use whenever they want to see a change. Not for the checks before publishing (review).",
+      "hidden": false,
+      "id": "site-studio:preview",
+      "name": "site-studio:preview",
+      "sha256": "269d7538fe224ce1cbccf3d70ed1ea6efb7548c3094aec9777001c85f638936e",
+      "source": "skills/preview/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Update the person's resume, the one Markdown source the resume page and its PDF are made from. Use for any resume change to the site or to make the PDF. Not for tailoring a resume to a job application, which belongs to a job-search plugin (jobsearch's application-session).",
+      "hidden": false,
+      "id": "site-studio:resume",
+      "name": "site-studio:resume",
+      "sha256": "f609584295dd8cb81e4df1287b30b6eb981af2df47750e45e4e0b7688e703dd1",
+      "source": "skills/resume/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Check the built site before publishing: run its checks, then a copy edit, a privacy pass, the link report and a visual check, reported as one ordered list of what to fix. Use before every publish, after a large change, or when the person asks whether the site is ready. Not for proposing new directions (ideas); it never publishes (publish).",
+      "hidden": false,
+      "id": "site-studio:review",
+      "name": "site-studio:review",
+      "sha256": "ed6c38b89efa0a37126b2172d9e0c817ad2bc1a8943a344b23624b62c7a7107e",
+      "source": "skills/review/SKILL.md"
+    }
+  ],
+  "substitutions": [],
+  "tested_opencode": "2.5.1",
+  "version": "0.13.0",
+  "withheld": [
+    {
+      "component": "skill:adopt",
+      "reason": "adopt files public issues and publishes the converted site, and the same approval gap applies",
+      "stub": "site-studio:adopt"
+    },
+    {
+      "component": "skill:publish",
+      "reason": "publishing puts the site on the public internet and OpenCode cannot prove that a person approved it",
+      "stub": "site-studio:publish"
+    },
+    {
+      "component": "skill:setup",
+      "reason": "setup's first publish pushes to the public repo, and the same approval gap applies",
+      "stub": "site-studio:setup"
+    }
+  ]
+}
