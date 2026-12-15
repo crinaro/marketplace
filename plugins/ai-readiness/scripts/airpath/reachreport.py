@@ -38,9 +38,9 @@ RESULTS = {
     # Security read 389, finding 3: the folder's own file is read, and the copy at the repository's top is not.
     "read_root_elsewhere": "read; " + SAVED,
     "absent_root_elsewhere": "not there; " + SAVED,
-    "not_read_large": "not read: larger than the scan reads", "not_read_deep": "not read: nested deeper than the scan reads",
-    "not_read_changing": "not read: it changed while being read", "not_read_format": "not read: not in the expected format",
-    "not_read_link": "not read: a link to another place", "not_read_kind": "not read: not a plain file",
+    "not_read_large": "not counted: larger than the scan reads", "not_read_deep": "not counted: nested deeper than the scan reads",
+    "not_read_changing": "not counted: it changed while being read", "not_read_format": "not counted: not in the expected format",
+    "not_read_link": "not counted: a link to another place", "not_read_kind": "not read: not a plain file",
     "not_read_error": "not read: it could not be opened",
 }
 CONFIRMED = "confirm"
@@ -96,14 +96,14 @@ def _account(view, chosen, group):
         return [_p("text", texts.fill_html("reach.account_empty"))]
     if group:
         return [_p("text", texts.fill_html("reach.account_group", n=str(len(listed) + more)))]
-    said = listed + ([texts.fill("reach.account_more", n=str(more))] if more else [])
+    said = [scanacts.guarded(name) for name in listed] + ([texts.fill("reach.account_more", n=str(more))] if more else [])
     return [_p("text", texts.fill_html("reach.account", names=", ".join(said)))]
 
 
 def _named(view, index, item, group):
     """One line: its counts and scope, then, in the person's own report, the names of its entries as the reader showed
     them; a group report is shared, so it shows the counts alone (review A, 2026-12-08, finding 1)."""
-    names = [] if group else scanned(view.state)["names"][index - 1]
+    names = [] if group else [scanacts.guarded(name) for name in scanned(view.state)["names"][index - 1]]
     said = escape(scanacts.line(item))
     return "<p class=\"w\">%s%s.</p>" % (said, (": " + escape(", ".join(names))) if names else "")
 

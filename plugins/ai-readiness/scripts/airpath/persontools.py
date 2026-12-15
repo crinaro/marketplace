@@ -83,7 +83,7 @@ def delete_all(session, call, given):
     _events(call, taken(call.tool, given), personview.view(session, call))
     texts, done = session.parts.texts, purge.delete_all(session.layout, session.lock)
     session.close()
-    made = saying.fixed(texts, "delete.done", files=len(done.removed), leftovers=done.leftovers)
+    made = saying.fixed(texts, "delete.done", files=len(done.removed))
     if done.could_not:
         made += saying.fixed(texts, "delete.failed", names=["%s (%s)" % item for item in done.could_not])
     if done.not_ours:

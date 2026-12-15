@@ -36,7 +36,7 @@ OFFERED = ("import_file", "dispatch_give_up", "owner_accept", "answer_demonstrat
 VIEW = {
     "flow": None, "session": 1, "today": "", "now": "", "project": "", "case": 1, "case_words": "", "made_in": None,
     "host": None, "run_date": "", "next_run": None, "items": None, "loaded": None, "files": None, "import_headers": {},
-    "held_back": frozenset(), "scan": None, "continuing": None, "account": None,
+    "held_back": frozenset(), "scan": None, "scan_moved": False, "texts": None, "continuing": None, "account": None,
     "read_import": None, "question_text": str, "check_decision": None, "listed": {}, "last_calls": {},
 }
 

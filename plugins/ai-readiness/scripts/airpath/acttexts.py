@@ -18,18 +18,21 @@ CONSEQUENCES = {
                  "answer or inside a file cannot be found, so it may stay. This run cannot go back.",
     "deletion_date": "That day is printed in the evidence file and said when the report is made, as the day to delete this "
                      "assessment by. Nothing deletes itself.",
-    "new_run": "This assessment is closed and its files are kept. Another begins beside it, with its own key.",
+    "new_run": "This assessment is closed and its record and reports are kept; its key is replaced. Another begins beside "
+               "it, with its own key.",
     "continue_full": "The quick report is kept as it is. The full assessment goes on in this record, asks only what the quick "
                      "one did not, and makes a report of its own.",
-    "late_subject": "It goes at the end of the list, marked late: work already done did not look at it, and the report says so.",
+    "late_subject": "It goes at the end of the list, and the report marks it \"added late\": work already done did not look at "
+                    "it.",
 }
 
 TELLS = {
-    "consent_record": "Records that someone in your organization agreed that this assessment may read the files copied into "
-                      "its folder. Their names are shown after this.",
+    "consent_record": "Records that someone in your organization agreed this assessment may read the files copied into its "
+                      "folder. Their number, formats and size follow.",
     "sources_describe": "Records what each of these files is, the period it covers and when it was last changed.",
     "import_file": "Takes in this summary of another assessment, and records whether it is about the same organization.",
-    "delete_all": "Deletes everything this assessment wrote in this folder. Your own copies stay. It cannot be undone.",
+    "delete_all": "Deletes what this assessment wrote in this folder; the .gitignore stays while your copies do. Your own "
+                  "copies stay. It cannot be undone.",
     "route_record": "Records which account and service this session runs on, and whether they are approved for this material.",
     "route_confirm": "Confirms that this session runs on the account and service shown here.",
     "scope_record": "Records the one customer request this assessment follows, and whether its sponsor agreed to it.",
@@ -40,7 +43,7 @@ TELLS = {
     "answer_demonstration": "Records that an answer was shown to be so, and what showed it.",
     "answers_read_back": "Confirms that these answers are recorded as they were given. If one is not, decline, and it is said again.",
     "subjects_confirm": "Confirms these names for the parts of the path, in this order.",
-    "subject_add_late": "Adds one step, system or agent team to the confirmed list, marked as found late.",
+    "subject_add_late": "Adds one step, system or agent team to the confirmed list, which the report marks \"added late\".",
     "owner_accept": "Records that the owner named, or that person's lead, accepts the items listed.",
     "confirm_group": "Records that you confirm every finding listed, as a group. To take one out, reject this and say which.",
     "decide": "Records a decision of an open dispute for one of its two positions.",
@@ -61,7 +64,7 @@ NAMES = {
     "consent_record": CONSENT,
     "sources_describe": {"files": "file_names", "natures": "what_each_is", "dates": "last_changed",
                          "covers_from": "covers_from", "covers_to": "covers_to",
-                         "unread": "parts_of_each_not_read", "list": "check_code"},
+                         "unread": "parts_no_agent_is_given", "list": "check_code"},
     "import_file": {"file": "file_name", "size": "size_in_bytes", "plugin": "made_by", "date": "date_it_gives",
                     "unit": "unit_it_names", "same_organization": "same_organization"},
     "delete_all": {"files": "how_many_files"},

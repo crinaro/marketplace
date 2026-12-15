@@ -40,24 +40,71 @@ REFUSALS = {
 DEPTH = 64
 # A name as the report shows it: at most this many characters, then an ellipsis.
 NAME_LIMIT = 60
+CUT = "\u2026"  # what ends a name cut back to `NAME_LIMIT`
 # What stands for a name that looks like a secret or holds nothing that can be shown.
 NOT_SHOWN = "(a name not shown)"
 # What a name may hold that is not a name, each shown as its kind (review A, 2026-12-08, finding 4; the 0.1.0 re-test,
-# finding B): a URL (its query included), or a host given with a path, a port or `www.`; an email address, to a domain,
-# `localhost` or an IP address; and a path that is absolute, a home folder's (`~/`, `~user/`), a network share's (`\\host\`),
-# or one a variable names (`$HOME/`, `${HOME}/`, `%USERPROFILE%\`). In this order, so a URL's `user@host` is a URL and an
-# email's domain is not a host. They are matched on the NFKC fold, so a fullwidth `＠` or `．` is the character it imitates.
-_HOST = r"(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}"
+# finding B; AI-SDLC security reads 424, F1, and 426, R2), matched on the NFKC fold, so a fullwidth `＠` or `．` is the
+# character it imitates, and in this order, so a URL's `user@host` is a URL and an email's domain is not a host:
+# - a URL: one with a scheme (its query included); a user and password before `@` (`user:pw@host`), the user with it; a
+#   host, of any script and case, followed by a port, a path or a query, or led by `www.` (any case), glued to what is before it or
+#   not; a bracketed v6 address with a port; and a name of letters with a port of three to five digits (`db:5432`);
+# - an email address: to a domain, `localhost` or an IP address;
+# - a path: one that starts a word and is absolute (`/srv/x`), a home folder's (`~/`, `~user/`), a drive's, a network
+#   share's (`\\host\`) or one a variable names (`$HOME/`, `${HOME}/`, `%USERPROFILE%\`), glued to a word or not; one of
+#   two `/` or more anywhere (`x/srv/one`); one that starts `./` or `../`; one of three parts or more (`servers/src/one`);
+#   or a folder and a file with an extension (`tools/run.sh`). A path ends at the first space, and only there (review
+#   427, CITATION:1: a comma, a semicolon or a bracket inside it is the path's), but for one bracket closing it
+#   before the space (`Bash(/usr/bin/git)` is `Bash(a path)`): what follows the space is shown.
+# - an IP address: four numbers; one in hex or a whole number as a system reads one (`0x7f.0.0.1`, `2130706433`); a v6
+#   address with `::` or all eight groups, an IPv4 one inside it (`::ffff:10.0.0.1`, `64:ff9b::10.0.0.1`), a zone with it;
+#   four numbers glued to anything but a letter, a digit or a dot (`db_10.0.0.5`, `host:10.0.0.5`; security read 428,
+#   L1), and not followed by one, or by a dot and a digit, so a version's parts stay a version.
+# Kept as typed, as a name may be one: a host alone (`db.example.com`, `claude.ai Slack`), two parts with no extension
+# (`owner/repo`, `TCP/IP`), a word after `@` with no dot (`alice@db`, as a plugin is named `plugin@marketplace`), a
+# file alone (`config.json`), a short number after a colon (`Edit:10`, `x:1`), a version
+# (`v1.2.3.4`) and a time (`02:30:00`). `reads.approved.account` and `reads.approved.scan_kept_how` say the same.
+_HOST = r"(?:[\w-]+\.)+[^\W\d_]{2,}"
 _IP = r"\d{1,3}(?:\.\d{1,3}){3}"
 # An email's domain, of any script and with underscores (AI-SDLC read 397, low 3: an umlaut or an underscore in it).
 _MAIL_DOMAIN = r"(?:[\w-]+\.)+[^\W\d_]{2,}"
+_G = r"[0-9A-Fa-f]{1,4}"
+_V6 = (r"(?:(?:%s:){7}%s|(?:%s(?::%s)*)?::(?:%s(?::%s)*)?(?::%s)?|(?:[0-9A-Fa-f]{0,4}:){2,7}%s)(?:%%[\w.-]+)?"
+       % (_G, _G, _G, _G, _G, _G, _IP, _IP))
+_PART = r"[\w.-]+"
+# The rest of a path, to the first space: any mark but a space, less one bracket that closes it there.
+_TAIL = r"\S*?(?=[)\]]?(?:\s|$))"
+_TAILED = r"(?![)\]]+(?:\s|$))\S" + _TAIL
+# U+3002 between two ASCII letters, digits or hyphens is a dot to a resolver (UTS 46; security read 430, L2: one that
+# ends a sentence of another script stays): `intranet。corp。example` is `intranet.corp.example`
+# (security read 428, L4; U+FF61, the halfwidth one, is U+3002 after the NFKC fold).
+_IDEOGRAPHIC_STOP = re.compile(r"(?<=[A-Za-z0-9-])\u3002(?=[A-Za-z0-9-])")
+# A whole number a system reads as an IPv4 address: 2^24 up to 2^32 - 1, standing alone.
+_WHOLE_IP = re.compile(r"(?<![\w.:])\d{8,10}(?![\w.:])")
 REPLACED = (
     (re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://\S*"), "a URL"),
-    (re.compile(r"[^\s@<>()\[\],;:\"']+@(?:%s|localhost\b|%s)" % (_MAIL_DOMAIN, _IP)), "an email address"),
-    (re.compile(r"(?<![\w.@-])(?:www\.%s\S*|(?:%s|%s)(?::\d{1,5}\b|/)\S*)" % (_HOST, _HOST, _IP)), "a URL"),
-    (re.compile(r"(?<![\w~.<$%])(?:~[\w.-]*[\\/]|[A-Za-z]:[\\/]|\\\\[^\s\\]+\\|/|\$\{?[A-Za-z_]\w*\}?[\\/]|%[A-Za-z_]\w*%[\\/])"
-                r"[^\s,;()]+"), "a path"),
+    (re.compile(r"[^\s@<>()\[\],;:\"'/]+:[^\s@]*@[^\s@]+"), "a URL"),
+    (re.compile(r"[^\s@<>()\[\],;:\"'/]+@(?:%s|localhost\b|%s)" % (_MAIL_DOMAIN, _IP)), "an email address"),
+    (re.compile(r"(?:(?i:www)\.%s\S*|(?:%s|%s)(?::\d{1,5}\b|[/?#])\S*|\[%s\](?::\d{1,5}\b)?\S*)" % (_HOST, _HOST, _IP, _V6)),
+     "a URL"),
+    (re.compile(r"(?<![\w.@:-])[^\W\d_][\w-]*:\d{3,5}\b(?![.:])(?:/\S*)?"), "a URL"),
+    (re.compile(r"(?:(?<![^\s=:\"'(\[,;])/|~[\w.-]*[\\/]|(?<![A-Za-z])[A-Za-z]:[\\/]|\\\\[^\s\\]+\\|\$\{?[A-Za-z_]\w*\}?[\\/]"
+                r"|%[A-Za-z_]\w*%[\\/])" + _TAILED), "a path"),
+    (re.compile(r"(?<![A-Za-z0-9.])(?:%s)(?![A-Za-z0-9]|\.\d)|(?<![\w.:])(?:%s)(?![\w.:])" % (_IP, _V6)), "an IP address"),
+    (re.compile(r"(?<![\w.:])0[xX][0-9A-Fa-f]{1,8}(?:\.(?:0[xX][0-9A-Fa-f]{1,8}|\d{1,10})){0,3}(?![\w.:])"), "an IP address"),
+    (re.compile(r"(?<![~.\\/\w-])(?:\.{1,2}[\\/]%s|%s(?:[\\/]%s){2,}%s|%s[\\/][\w-]*\.[A-Za-z0-9]{1,8}(?![\w/\\])%s)"
+                % (_TAILED, _PART, _PART, _TAIL, _PART, _TAIL)), "a path"),
+    (re.compile(r"/[\w.-]+/" + _TAIL), "a path"),
 )
+# Marks that show nothing (Unicode's default-ignorable code points: variation selectors, the Hangul fillers, joiners and
+# the like), taken out before the fold and the repeat check, so a look-alike made of them is the name it imitates (AI-SDLC
+# security read 424, F3). The direction marks and overrides among them (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066
+# to U+2069) are not taken out: they change how the rest reads, so each stays shown as `?`. The Braille blank (U+2800)
+# shows nothing either, and is taken out with them; every run of spaces of any kind (U+1680, U+2000 to U+200A, U+3000
+# and the rest Python counts as space) is one space (security read 426, R3: 47 look-alikes counted as 40).
+INVISIBLE = re.compile("[\u00ad\u034f\u115f\u1160\u2800\u17b4\u17b5\u180b-\u180f\u200b-\u200d\u2060-\u2065\u206a-\u206f"
+                       "\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff0-\ufff8\U0001bca0-\U0001bca3\U0001d173-\U0001d17a"
+                       "\U000e0000-\U000e0fff]")
 # Said after a name whose letters come from more than one script, such as Latin and Cyrillic (the re-test, finding C): a
 # look-alike of another name reads as that name. Han, kana and Hangul count as one script, as they are written together.
 MIXED = " (mixed scripts)"
@@ -170,23 +217,41 @@ def shown_name(name):
     until they change nothing (a cut can leave a new path's start), and a name that does not settle is not shown."""
     raw = unicodedata.normalize("NFC", str(name))
     folded = unicodedata.normalize("NFKC", raw)
-    if detect.scan(raw) or detect.scan(folded):
+    # The invisible marks are read both ways: each as `?`, as a character the name holds (`password=<U+200B>=x…` is a
+    # value), and taken out, as the name is shown (security read 424, F4). The second reading is also made again by the
+    # late check below, on what is shown (security read 426, R4); it stays here so a long name is read whole, before the
+    # cut.
+    if any(detect.scan(form) for form in (raw, folded, cleantext.BAD_CHARACTER.sub("?", INVISIBLE.sub("?", folded)),
+                                          INVISIBLE.sub("", folded))):
         return NOT_SHOWN
     mixed = folded.endswith(MIXED) and _scripts(folded[:-len(MIXED)]) > 1  # a name this returned, given again
     if mixed:
         folded = folded[:-len(MIXED)]
-    # Only the first `4 × NAME_LIMIT` characters can reach what is shown: the steps after the check run on them alone, so
-    # a name of a megabyte costs what one of 240 characters does (AI-SDLC security read 394, finding 1: they were
-    # quadratic in the name's length).
-    text = folded[:4 * NAME_LIMIT]
+    # The steps after the check run on the first `4 × NAME_LIMIT` characters alone, so a name of a megabyte costs what one
+    # of 240 characters does (AI-SDLC security read 394, finding 1: they were quadratic in the name's length). That cut
+    # comes before the kinds are replaced, so it can split a URL, an address or a path and leave a piece no pattern knows
+    # (security read 426, R1: a `user:pw@host` cut after its password showed the password): where the cut falls inside the
+    # name, the last word it leaves is dropped, so what is replaced is only ever whole words of the name.
+    text = _spaced(INVISIBLE.sub("", folded))
+    if len(text) > 4 * NAME_LIMIT:
+        head = text[:4 * NAME_LIMIT].rsplit(None, 1)
+        text = head[0] if len(head) == 2 else ""
     for _ in range(4):
         shown = _shown_once(text)
         if shown == text:
-            if not text.strip("?") or detect.scan(text):
+            # Read as it will be shown, its mark included, so the check given it again reads the same (security read 424,
+            # F2: a password word and `=` at the end, then the mixed-scripts mark, read as a value the second time).
+            made = text + MIXED if _scripts(text) > 1 else text
+            if not text.strip("?") or detect.scan(made):
                 return NOT_SHOWN
-            return text + MIXED if _scripts(text) > 1 else text
+            return made
         text = shown
     return NOT_SHOWN
+
+
+def _spaced(text):
+    """The text with each run of spaces, of any kind, as one space, and none at either end."""
+    return " ".join(text.split())
 
 
 def _scripts(text):
@@ -201,12 +266,14 @@ def _scripts(text):
 
 def _shown_once(text):
     """One pass of `shown_name`'s steps after the first check: NFKC, refused characters, kinds, the cut."""
-    text = cleantext.BAD_CHARACTER.sub("?", unicodedata.normalize("NFKC", text))
+    text = cleantext.BAD_CHARACTER.sub("?", _spaced(INVISIBLE.sub("", unicodedata.normalize("NFKC", text))))
+    text = _IDEOGRAPHIC_STOP.sub(".", text)
     for pattern, kind in REPLACED:
         text = pattern.sub(kind, text)
+    text = _WHOLE_IP.sub(lambda found: "an IP address" if 1 << 24 <= int(found.group()) < 1 << 32 else found.group(), text)
     text = text.strip()
     limit = NAME_LIMIT - (len(MIXED) if _scripts(text) > 1 else 0)
-    return text if len(text) <= limit else text[:limit - 1].rstrip() + "\u2026"
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + CUT
 
 
 def _hooks(hooks):

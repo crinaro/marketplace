@@ -875,7 +875,7 @@ Configuration the conversion changes, for you to show as a diff:
     counterpart script. Its old arguments are kept;
   - otherwise **the file it needs is kept**.
 
-  Every change is listed. Tell the person plainly: whether `${CLAUDE_PLUGIN_ROOT}` is defined for
+  Every change is listed. Tell the person plainly: whether the plugin-root variable (`CLAUDE_PLUGIN_ROOT`) is defined for
   a hook in a project's own settings file is not yet known, so a rewritten hook should be read and
   tried before they rely on it. Apply refuses to finish if any hook still names a file that no
   longer exists.

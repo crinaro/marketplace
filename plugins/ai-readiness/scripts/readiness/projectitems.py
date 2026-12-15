@@ -29,11 +29,13 @@ INNER = ".claude"
 INNER_FILES = {"claude.md": "instructions"}
 DEEP_FOLDERS = ("rules", "agents", "commands")
 FLAT_FOLDERS = ("skills", "hooks")
-SETTINGS = re.compile(r"^settings.*\.json$")
+# The two the app loads from a project (https://code.claude.com/docs/en/settings#settings-files); another name, chosen by the
+# project, could say something and is not read by the app (AI-SDLC review 408, L2), so it is not listed.
 LOADED_SETTINGS = ("settings.json", "settings.local.json")
 UNPARSED = ("not_json", "over_cap", "unreadable")
 # How a file's state is said where its name is shown (the 0.1.0 test session: a raw code was shown).
-STATE_WORDS = {"not_json": "not valid JSON, so not read", "over_cap": "too large to read",
+STATE_WORDS = {"not_json": "not valid JSON, so its keys are not listed",
+               "over_cap": "larger than it reads, so its keys are not listed",
                "unreadable": "could not be opened", "repeated_keys": "a setting in it is given twice"}
 LEFTOVERS = re.compile(r"^(\.DS_Store|\._.*|\.localized|Icon\r)$")
 
@@ -136,17 +138,9 @@ class Listing(NamedTuple):
         return len(self.lines()) + self.hidden + self.more
 
     def unparsed(self):
-        """The project's own settings files the app loads that could not be read whole: what they hold cannot be told."""
-        return tuple(item.name for item in self.items if item.kind == "settings"
-                     and item.state in UNPARSED and _same(item.name.rsplit("/", 1)[-1]) in LOADED_SETTINGS)
-
-    def as_dict(self):
-        """The whole of it as plain values, for the store and the evidence file."""
-        return {
-            "items": [dict(item._asdict(), keys=list(item.keys)) for item in self.items],
-            "hidden": self.hidden, "more": self.more, "unread": list(self.unread),
-            "permission_request_hook": self.permission_request_hook, "digest": self.digest,
-        }
+        """The project's own settings files the app loads that could not be read whole: what they hold cannot be told. Only
+        `LOADED_SETTINGS` become settings items (`_inner`; review 408, L2), so no other is filtered here (review 410, F4)."""
+        return tuple(item.name for item in self.items if item.kind == "settings" and item.state in UNPARSED)
 
 
 class _Found:
@@ -225,7 +219,7 @@ def _inner(found, root, path, shown, kinds):
         elif same in DEEP_FOLDERS + FLAT_FOLDERS and (kinds is None or same in kinds):
             files = _folder(found, here, label, DEPTH if same in DEEP_FOLDERS else 1)
             found.add(Item(root, same, label + "/", NOT_LISTED if files is None else _files(files)))
-        elif SETTINGS.match(same) and kinds is None:
+        elif same in LOADED_SETTINGS and kinds is None:
             _settings(found, root, here, label, same)
 
 

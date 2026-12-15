@@ -33,6 +33,7 @@ OPENING = ("start.before", "consent.folder", "consent.listing", "limits.data", "
 # words, 2026-12-03) and RDC-25's instruction to take no lasting grant: on RDC-4's screen as of a15c2ba0, each one line.
 KEPT = ("systems.tried", "start.windows_weaker", "start.not_covered", "consent.prompts")
 NEXT = "Next: state."
+LOADED, READER_OLD = "start.loaded", "reader.old"
 
 
 def start(session, call, _given):
@@ -42,6 +43,7 @@ def start(session, call, _given):
         saying.add(call.result, said(session, folder, is_new))
         call.result.say(NEXT).text()
     except Refusal as refusal:
+        refusal = session.unnamed(refusal)
         session.run = session.material = None
         return refused(session, call, refusal)
     return call.result
@@ -127,6 +129,15 @@ def said(session, folder, is_new):
     return made + _disclosure(session, KEPT)
 
 
+def before_consent(texts):
+    """Every fixed text `start` can say before a person has agreed, in the order `said` says them: where's, `OPENING`, what
+    the project loads, an old XML reader, that the folder is not limited to you, and `KEPT`. A refusal (`fixedtext.START`) is said
+    instead of all of them. The README marks each of its texts from this (review 403); `test_start` holds it to what `start`
+    prints."""
+    weaker = tuple(text_id for readers, text_id in READERS.items() if readers != portable.LIMITED)
+    return where.ids(texts, where.START) + OPENING + (LOADED, READER_OLD) + weaker + KEPT
+
+
 def _again(session, folder):
     """A later session's start: when it began, and what changed since a person agreed; nothing is said twice."""
     texts, state = session.parts.texts, session.state
@@ -167,7 +178,7 @@ def loaded(texts, listing):
     lines, more = listing.shown(NAMES_SHOWN)
     names = [line.text + (", %s" % line.root if line.root != projectitems.PROJECT else "")
              + (" (%s)" % line.state if line.state else "") for line in lines]
-    made = saying.fixed(texts, "start.loaded", count=listing.count(), names=names)
+    made = saying.fixed(texts, LOADED, count=listing.count(), names=names)
     return made + ([saying.words("And %d more." % more)] if more else [])
 
 
@@ -184,7 +195,7 @@ def _reader(texts):
     version = tuple(textread.expat.version_info)
     if version >= textread.READER_FLOOR:
         return []
-    return saying.fixed(texts, "reader.old", ("version",), version=".".join(str(number) for number in version))
+    return saying.fixed(texts, READER_OLD, ("version",), version=".".join(str(number) for number in version))
 
 
 def deletion_date(state):

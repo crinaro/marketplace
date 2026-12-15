@@ -19,7 +19,7 @@ COUNTED = ("sources", "sources_refused", "answers", "answers_refused", "findings
 NONE_OPEN = "Nothing of that act can be sent now."
 NOTHING_OPEN = "No assessment is open in this session: start was not called, or it refused."
 ENDED = "This run is over: the role that makes the register was given up. What it wrote can be listed and deleted."
-NOT_CONFIRMED = "The account this session runs on is not confirmed, so nothing of the run is shown."
+NOT_CONFIRMED = "The account this session runs on is not confirmed, so of the run only where it stands and the acts due are shown."
 FIRST_LINES = ("consent.roles", "consent.transcript")
 NEEDS = ("needs", "funding_needs")
 INTERVIEWS = ("interview_1", "interview_2")
@@ -236,14 +236,14 @@ def card(tool, arg):
     record keeps short is shown in plain words with the word itself after them in brackets."""
     field = arg.field.field if arg.along else arg.field
     if arg.name in acttexts.CARDS.get(tool, {}):
-        return tuple(_labelled(choice) for choice in acttexts.CARDS[tool][arg.name])
+        return tuple(_labeled(choice) for choice in acttexts.CARDS[tool][arg.name])
     if isinstance(field, schema.Flag):
         return tuple(reversed(approve.YES_OR_NO))
-    found = tuple(_labelled(choice) for choice in approve.choices(field))
+    found = tuple(_labeled(choice) for choice in approve.choices(field))
     return found or (acttexts.CHOICES["days"] if isinstance(field, schema.Day) else acttexts.CHOICES["open"])
 
 
-def _labelled(choice):
+def _labeled(choice):
     return "%s (%s)" % (acttexts.LABELS[choice], choice) if choice in acttexts.LABELS else choice
 
 

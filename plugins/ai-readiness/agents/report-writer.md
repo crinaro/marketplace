@@ -70,7 +70,7 @@ token, stop.
 2. For each slot, one sentence that says what the finding says, for an executive who reads it once. Who or what first,
    then what is so. No preamble.
 3. Up to three opening sentences, each resting on findings of the list: what a reader who stops there must know. They do
-   not add up to a judgement.
+   not add up to a judgment.
 4. `report_lines` with all of them in one call, the opening sentences with the rest: when every slot has its line the
    dispatch closes. A second call is for lines that were refused.
 

@@ -15,7 +15,7 @@ import os
 import re
 from collections import namedtuple
 
-from airpath import arguments, fixedtext, material, opening, questions, recording, runplan, scantable, subjects
+from airpath import arguments, fixedtext, material, naming, opening, questions, recording, runplan, scantable, subjects
 from readiness import (callers, caps, cleantext, filescan, folders, gitwhere, names, phases, portable, projectitems, rpc, rules,
                        runstate, schema, wrap)
 from readiness import store as stores
@@ -33,6 +33,8 @@ INTERNAL = "internal_error"
 WITHOUT_A_RUN = ("state", "files_list", "delete_all")
 PERSON_ACT = "person_act"
 ROLE_ONLY = "role_only"
+# What a refusal may name is `naming`'s; `test_unnamed_before_consent` checks each code kept is raised with a name.
+NAMED_ALWAYS, NOT_NAMED = naming.NAMED_ALWAYS, naming.NOT_NAMED
 CHECKS = {
     "folder_list": ("tracked",), CONSENT_TOOL: ("names", "tracked", "items"), "sources_register": ("names",),
     "token_issue": ("names",), "render": ("tracked",), "state": ("items",),
@@ -231,7 +233,7 @@ class Session:
             role_only=self.role_only)
 
     def scan(self):
-        """Both input folders as they are now: names, sizes and digests; nothing is read out of a file."""
+        """Both input folders as they are now: names, sizes and digests; each file is read only to fingerprint it."""
         budget = self.budget()
         self.scans = [filescan.listing(self.layout, area, budget) for area in filescan.AREAS]
         return self.scans
@@ -331,6 +333,22 @@ class Session:
                 raise Refusal("role_only_late") from None
             raise
 
+    def agreed(self):
+        """Whether a person has agreed in this run."""
+        return self.run is not None and bool(self.state.consents)
+
+    def agreed_names(self):
+        """The shown names of the files the open assessment's latest consent lists."""
+        return naming.agreed_names(self.state if self.agreed() else None)
+
+    def may_name(self, name, code=None):
+        """Whether a shown name may be said, or stored (`naming.may_name`, on the open assessment's consent)."""
+        return naming.may_name(self.state if self.agreed() else None, name, code)
+
+    def unnamed(self, refusal):
+        """The refusal as it may be said now: with no name of a file of the person's they have not agreed to."""
+        return refusal.withheld(NAMED_ALWAYS, NOT_NAMED, self.may_name)
+
     def _with_token(self, call, rest):
         """The token of an agent's call: its own, of this phase, of a dispatch that is open."""
         call.token = self.run.check_token(call.caller, rest.get(TOKEN))
@@ -347,6 +365,7 @@ class Session:
                 refusal = broken
             except Exception:
                 refusal = Refusal(INTERNAL)
+        refusal = self.unnamed(refusal)
         sentence = SENTENCES.get(refusal.code) or (ACT_REFUSAL if refusal.code in ACT_CODES else None)
         if sentence is None and call.side != "agent" and refusal.code not in (INTERNAL, "forbidden_event"):
             sentence = CALL_REFUSAL

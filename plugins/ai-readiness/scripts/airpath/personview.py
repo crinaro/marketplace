@@ -108,7 +108,8 @@ def view(session, call, imports=None, items=None):
         next_run=stores.run_id(stores.next_run(session.layout)), items=items, loaded=session.items, files=files,
         import_headers=imports.headers() if imports else {}, read_import=imports.take if imports else None,
         question_text=question_text, check_decision=check_decision, listed=session.listed, last_calls=session.last_calls,
-        scan=scan_of(session), continuing=quickrun.refusal(session), account=session.account)
+        scan=scan_of(session), scan_moved=bool(session.environ.get(scantable.MOVED)), texts=session.parts.texts,
+        continuing=quickrun.refusal(session), account=session.account)
 
 
 def held_back(session):

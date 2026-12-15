@@ -108,18 +108,21 @@ def _values(place):
     }
 
 
+# Every text of `where`, in the order they are said.
+ORDER = ("where.folder", "where.main", "where.linked", "where.linked_evidence", "where.earlier", "where.none", "where.moved",
+         "where.open")
+
+
 def _wanted(place):
     """The texts this place calls for, in the order they are said."""
-    return (
-        ("where.folder", True),
-        ("where.main", place.case == MAIN),
-        ("where.linked", place.case == LINKED),
-        ("where.linked_evidence", place.case == LINKED),
-        ("where.earlier", place.earlier is not None),
-        ("where.none", place.is_new and place.earlier is None),
-        ("where.moved", bool(place.moved_from)),
-        ("where.open", True),
-    )
+    whether = (True, place.case == MAIN, place.case == LINKED, place.case == LINKED, place.earlier is not None,
+               place.is_new and place.earlier is None, bool(place.moved_from), True)
+    return tuple(zip(ORDER, whether))
+
+
+def ids(texts, tool):
+    """Every text `tool` can say for some place, in order: those of `ORDER` whose `shown` holds it."""
+    return tuple(text_id for text_id in ORDER if tool in texts.entry(text_id).shown)
 
 
 def _line(texts, text_id, values):

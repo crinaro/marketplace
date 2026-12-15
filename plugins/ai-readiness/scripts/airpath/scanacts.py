@@ -9,7 +9,7 @@ limit allows), one answer for each line, against the scan's digest; a line confi
 not. The reader is `View.scan`, a callable the helper gives, so nothing here opens a file.
 """
 
-from airpath import acttexts, questions, scantable
+from airpath import acttexts, fixedtext, questions, scantable, shown
 from airpath.acttable import table, typed_names
 from readiness import actparts, approve, cleantext, configscan, schema
 from readiness.approve import Case
@@ -20,12 +20,12 @@ AFTER = ("path-01a", "alone-03")
 # Ours, 2026-12-08, after AI-SDLC's compliance read 388 finding 4 (whose words it keeps where they still hold): the names
 # go only to the page `NAMES_PAGE`, on this computer, shown before the lines are approved, and in a report about just you, and
 # account connectors are in no file read (the 0.1.0 test session, items 3 and 4; the coordinator's ruling (b)).
-READS = ("Reads, only to count what they set: ~/.claude/settings.json; in ~/.claude.json, only the MCP server lists for you "
-         "and this project (account details and histories discarded); and this project's .mcp.json, .claude/settings.json "
-         "and .claude/settings.local.json. It also looks for the repository folder, and changes nothing. Counts come back "
-         "to this conversation and your model provider. The plugin writes names of servers, plugins and hooks only on "
-         "this computer, to a page to open first and, for just you, in the report. A session that reads the folder can "
-         "read them.")
+# What the choice says is read (review 421, P1): the statement's own clauses, in this order; of yours, the two files, or what
+# `CLAUDE_CONFIG_DIR` changes when the session has it set, as `personview.scan_of` resolves it.
+READS_HOME = ("reads.approved.scan_home",)
+READS_MOVED = ("reads.approved.scan_moved",)
+READS_PROJECT = ("reads.approved.scan_project", "reads.approved.scan_changes")
+READS_KEPT = ("reads.approved.scan_kept_where",)
 KIND_WORDS = {"settings_sources": ("settings file", "settings files"), "mcp_servers": ("MCP server", "MCP servers"),
               "plugins": ("plugin turned on", "plugins turned on"), "hooks": ("hook", "hooks"),
               "model_routes": ("model route setting", "model route settings"),
@@ -88,7 +88,33 @@ def _answered_first(state):
 def _choice(view):
     if view.scan is None or view.state.scan is not None or not _answered_first(view.state):
         return []
-    return [_case("scan_choice", {"reads": READS, "account": account_said(view)})]
+    return [_case("scan_choice", {"reads": reads(view.texts or fixedtext.shipped(), view.scan_moved),
+                                  "account": account_said(view)})]
+
+
+def reads(texts, moved):
+    """What the choice says is read, made of the statement's clauses: what the scan does, of yours, of the project, and
+    where the names behind its counts go."""
+    def said(ids):
+        return ", ".join(texts.entry(text_id).text for text_id in ids)
+    first = said(("reads.approved.scan",))
+    return "%s: %s; %s. %s." % (_capital(first), said(READS_MOVED if moved else READS_HOME),
+                                "; ".join(texts.entry(i).text for i in READS_PROJECT), _capital(said(READS_KEPT)))
+
+
+def _capital(text):
+    return text[0].upper() + text[1:]
+
+
+def guarded(name):
+    """A name as it is stored and shown: `shown.guarded`, so one that could begin a spreadsheet formula carries the mark
+    before it, cut back to `configscan.NAME_LIMIT` (security read L4, 0.1.1) with `configscan.MIXED` kept whole after it
+    (review 402 LOW-2). A name already guarded comes back unchanged, so it is applied again where a name is printed."""
+    mixed = name.endswith(configscan.MIXED)
+    base = name[:-len(configscan.MIXED)] if mixed else name
+    room = configscan.NAME_LIMIT - (len(configscan.MIXED) if mixed else 0)
+    text = shown.guarded(base)
+    return (text if len(text) <= room else text[:room - 1].rstrip() + configscan.CUT) + (configscan.MIXED if mixed else "")
 
 
 def account(sent):
@@ -100,7 +126,7 @@ def account(sent):
     named = []
     for one in sent:
         if one and one.strip():  # an entry sent empty arrives as None (arguments.check)
-            name = configscan.shown_name(one.strip())
+            name = guarded(configscan.shown_name(one.strip()))
             if name not in named:
                 named.append(name)
     more = len(named) - schema.ACCOUNT_CONNECTORS
@@ -139,7 +165,8 @@ def _choice_events(view, _case, typed, _caller):
     if configscan.enumerated(counted, scantable.FILE_IDS) or not _named(found, counted):
         raise Refusal("scan_not_enumerated")
     return [("scan_chosen", dict(choice="scan", date=view.today, digest=configscan.digest(counted), files=found["files"],
-                                 items=found["items"], names=found["names"], account=listed,
+                                 items=found["items"], names=[[guarded(name) for name in held] for held in found["names"]],
+                                 account=listed,
                                  account_more=more))]
 
 

@@ -28,7 +28,7 @@ BASES = {rules.SHOWN: "basis.shown", rules.DOCUMENTED: "basis.documented", rules
 GROUNDS = (rules.SHOWN, rules.DOCUMENTED, rules.STATED)
 OWNERS = {owners.ACCEPTED: "owner.accepted", owners.PROPOSED: "owner.proposed", owners.NOBODY: "owner.nobody"}
 
-FORMULA = "=+-@\t＝＋－＠"
+FORMULA = "=+-@\t\r＝＋－＠"
 GUARD = "› "
 
 # Our own short words for a page: headings, columns and marks. Sentences are in the fixed texts.

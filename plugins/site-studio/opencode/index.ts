@@ -9,7 +9,9 @@
 //   ctx.command.transform(e => e.add({name, description, execute({prompt, sessionID, delivery})}))
 //   ctx.agent.transform(e => e.update(id, a => ...)): update on a new id creates the agent (TESTED, P-12);
 //     a.name, a.description, a.mode, a.system (the agent's prompt) and a.permissions (a list we push onto)
-//   ctx.permission.hook("evaluate", ev => ...): ev.action, ev.resources, and ev.effect / ev.message to deny.
+//   ctx.permission.hook("evaluate", async ev => ...): ev.action, ev.resources, ev.sessionID, ev.agent, ev.source;
+//     ev.effect / ev.message decide. ctx.permission.assert({..., metadata: {required: true}}), .list, .reply;
+//     ctx.session.get({sessionID}) -> {parentID, location.directory}; ctx.app.version (TESTED, A1-A22).
 import { Plugin } from "@opencode/plugin"
 import fs from "fs"
 import path from "path"
@@ -94,13 +96,55 @@ export default Plugin.define({
       }
     })
 
-    // Deny only, never ask: an ask is auto-approved under --auto and this hook cannot see --auto (TESTED, P-4).
+    // The publish guard (design-opencode-publish sections 2 to 3). An ask is auto-approved under --auto and this hook
+    // cannot see --auto (TESTED, P-4), so a publish is asked through a required request instead, which every tested
+    // client leaves for the person (TESTED, A6-A8, A13). Anything else that ends the request is a deny.
     const g = reg.guard
-    const guard = new RegExp(g.pattern, g.flags)
-    await ctx.permission.hook("evaluate", (ev) => {
-      if (ev.action !== g.action || !ev.resources.some((r) => guard.test(r))) return
-      ev.effect = "deny"
-      ev.message = g.message
+    const pattern = new RegExp(g.pattern, g.flags)
+    const hand = new RegExp(g.hand, g.flags)
+    const pending = new Map(), projects = new Map() // per family root / per session, in this project's instance
+    // A site-studio project: one of project.files within project.up parents; no directory reads as yes (asks more).
+    const inProject = (dir) => {
+      if (typeof dir !== "string" || !dir) return true
+      for (let i = 0; i <= g.project.up; i++, dir = path.dirname(dir))
+        if (g.project.files.some((f) => fs.existsSync(path.join(dir, f)))) return true
+      return false
+    }
+    const lookup = async (sessionID) => {
+      let id = sessionID, project = projects.get(sessionID)
+      try {
+        for (let i = 0; i < 8; i++) {
+          const s = await ctx.session.get({ sessionID: id })
+          if (project === undefined) { project = inProject(s && s.location && s.location.directory); projects.set(sessionID, project) }
+          if (!s || !s.parentID) break
+          id = s.parentID
+        }
+      } catch (e) { if (project === undefined) project = true }
+      return { family: id, project }
+    }
+    await ctx.permission.hook("evaluate", async (ev) => {
+      if (ev.action === g.approval.action) { ev.effect = "ask"; ev.message = g.approval.message; return }
+      if (ev.action !== g.action) return
+      const deny = (m) => { ev.effect = "deny"; ev.message = m }
+      const { family, project } = await lookup(ev.sessionID)
+      if (pending.get(family)) return deny(g.messages.waiting)
+      const asked = ev.resources.some((r) => pattern.test(r)) || (project && ev.resources.some((r) => hand.test(r)))
+      if (!asked) return
+      if (!g.tested_versions.includes(ctx.app && ctx.app.version)) return deny(g.messages.version.split("%VERSION%").join(String(ctx.app && ctx.app.version)))
+      pending.set(family, (pending.get(family) || 0) + 1)
+      let timer
+      try {
+        const timeout = new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), g.approval.timeout_s * 1000) })
+        await Promise.race([ctx.permission.assert({ sessionID: ev.sessionID, agent: ev.agent, source: ev.source,
+          action: g.approval.action, resources: ev.resources, metadata: { required: true } }), timeout])
+      } catch (e) {
+        if (e && e.message === "timeout") {
+          try { for (const p of (await ctx.permission.list({ sessionID: ev.sessionID })) || [])
+            if (p.action === g.approval.action) await ctx.permission.reply({ sessionID: ev.sessionID, requestID: p.id, decision: "reject" })
+          } catch (e2) { /* the deny below stands either way */ }
+        }
+        deny(g.messages.refused)
+      } finally { clearTimeout(timer); pending.set(family, pending.get(family) - 1) }
     })
   },
 })

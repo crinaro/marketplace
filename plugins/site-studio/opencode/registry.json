@@ -87,6 +87,11 @@
           "action": "shell",
           "effect": "deny",
           "resource": "*repos.py*first-publish*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*create-public*"
         }
       ],
       "sha256": "f9e3885dc6984165aec6d27b1eb19bfe449603b90d543b50f30002fc29db142c",
@@ -133,6 +138,11 @@
           "action": "shell",
           "effect": "deny",
           "resource": "*repos.py*first-publish*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*create-public*"
         }
       ],
       "sha256": "34fb0c3855a27afe91cd2fd30157fc12b1ccb286eb31833ea6f11b0c194492e9",
@@ -179,6 +189,11 @@
           "action": "shell",
           "effect": "deny",
           "resource": "*repos.py*first-publish*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*create-public*"
         }
       ],
       "sha256": "b61bdcc291eee9f306a007eaf5a2fa31d64d0d6a9d65fd284e54a3570087afa3",
@@ -235,6 +250,11 @@
           "action": "shell",
           "effect": "deny",
           "resource": "*repos.py*first-publish*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*create-public*"
         }
       ],
       "sha256": "5ab408e7be8342f8dede2529e87e30add748833d79675c4ca0d745c927ebfbfc",
@@ -296,6 +316,11 @@
           "action": "shell",
           "effect": "deny",
           "resource": "*repos.py*first-publish*"
+        },
+        {
+          "action": "shell",
+          "effect": "deny",
+          "resource": "*repos.py*create-public*"
         }
       ],
       "sha256": "71873f67e94ffc1eedee5bad269a964597a6245a588b40e4df0b9a8d807fbc70",
@@ -312,12 +337,12 @@
       "template": "Load the skill `site-studio:add-work` and follow it. The person's words after the command: $ARGUMENTS"
     },
     {
-      "body_line": null,
-      "description": "Not available in OpenCode. Use Claude Code to adopt.",
+      "body_line": 6,
+      "description": "Move an existing site repo onto site-studio when it carries its own copy of site-studio's scripts: your content stays, site-studio publishes the converted site after you say yes and archives the old builder, or it stops and says what blocks it. Not for starting a new site (setup).",
       "name": "site-studio:adopt",
-      "sha256": null,
-      "source": null,
-      "template": "site-studio:adopt is not available in OpenCode in site-studio 0.13.0: adopt files public issues and publishes the converted site, and the same approval gap applies. Open this project in Claude Code on your computer to adopt."
+      "sha256": "8f885d55ae0a629bdcf775759af384f33de8ce2d6725a0c45863f52fc4535987",
+      "source": "skills/adopt/SKILL.md",
+      "template": null
     },
     {
       "body_line": null,
@@ -368,12 +393,12 @@
       "template": "Load the skill `site-studio:preview` and follow it. The person's words after the command: $ARGUMENTS"
     },
     {
-      "body_line": null,
-      "description": "Not available in OpenCode. Use Claude Code to publish.",
+      "body_line": 6,
+      "description": "Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).",
       "name": "site-studio:publish",
-      "sha256": null,
-      "source": null,
-      "template": "site-studio:publish is not available in OpenCode in site-studio 0.13.0: publishing puts the site on the public internet and OpenCode cannot prove that a person approved it. Open this project in Claude Code on your computer to publish."
+      "sha256": "7501fbc95f556792924b5e7ece82eff797d24ef8820c7b48c0d554504be82ec2",
+      "source": "skills/publish/SKILL.md",
+      "template": null
     },
     {
       "body_line": null,
@@ -392,22 +417,22 @@
       "template": "Load the skill `site-studio:review` and follow it. The person's words after the command: $ARGUMENTS"
     },
     {
-      "body_line": null,
-      "description": "Not available in OpenCode. Use Claude Code to setup.",
+      "body_line": 6,
+      "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
       "name": "site-studio:setup",
-      "sha256": null,
-      "source": null,
-      "template": "site-studio:setup is not available in OpenCode in site-studio 0.13.0: setup's first publish pushes to the public repo, and the same approval gap applies. Open this project in Claude Code on your computer to setup."
+      "sha256": "032f4a9a0a7d0791bcce2cc6940262a62d7db8f7fbf9866380e970e5225c9b1d",
+      "source": "skills/setup/SKILL.md",
+      "template": null
     }
   ],
   "degradations": [
     {
       "label": "TESTED",
-      "what": "The S1 publish guard is replaced by the loader's deny-only evaluate hook, which never asks"
+      "what": "The S1 publish guard is replaced by the loader's evaluate hook, which asks a person through a required permission request that auto-approval leaves for the person, and refuses wherever that request cannot be answered"
     },
     {
-      "label": "TESTED",
-      "what": "The S1 PowerShell publish guard is replaced by the same deny-only evaluate hook"
+      "label": "READ",
+      "what": "The S1 PowerShell publish guard is replaced by the same evaluate hook, which sees the command text whichever shell tool made it"
     },
     {
       "label": "DOCUMENTED",
@@ -426,32 +451,40 @@
       "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.5.1 is not denied (it fails open on upgrade)"
     },
     {
-      "label": "READ",
-      "what": "The publish guard denies every shell command that names a publish script, a dry run and another project's file of the same name included, because the hook sees no working directory"
+      "label": "TESTED",
+      "what": "A publish asks a person through a required permission request, which auto-approval leaves for the person: OpenCode's terminal interface shows it with Allow once or Reject, with --auto on or off, and opencode run refuses it with or without --auto"
     },
     {
       "label": "READ",
-      "what": "The guard also denies look's suggestion draft and its decline (adopt.py report --suggestion), which match the same adopt.py report pattern but publish nothing; adopt.py suggest and --offer still run"
+      "what": "The OpenCode desktop app shows the same request and leaves it for the person when its auto-approve is on"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "An editor connected over ACP, the web UI, a paired browser or app, machine workers and SDK clients are not covered: one that approves requests by itself could approve a publish"
     },
     {
       "label": "READ",
-      "what": "Not caught by the guard: python3 -m deploy, a renamed copy, a variable holding the name, and a hand git push or gh api -X"
+      "what": "A model that writes and starts a script to answer its own request, with the background service's credential, can approve a publish; the session lock keeps out only a parallel call"
+    },
+    {
+      "label": "OURS",
+      "what": "Publishing on S7 refuses on an OpenCode version other than 2.5.1 until a site-studio release adds it"
+    },
+    {
+      "label": "READ",
+      "what": "Every command that names a publish script asks, in every project: a dry run, look's suggestion and another project's file of the same name included, because the hook sees no working directory"
+    },
+    {
+      "label": "OURS",
+      "what": "A hand git push, gh secret set, gh api write call, gh repo create or repos.py protect is asked only in a site-studio project (one holding site/site.json or .site-studio), so opencode run and --auto refuse them there; in a folder before setup it is not asked"
+    },
+    {
+      "label": "READ",
+      "what": "Not caught by the guard: python3 -m deploy, a renamed copy and a variable holding the name"
     },
     {
       "label": "INFERRED",
-      "what": "OpenCode does not read the project's .claude/settings.json, so the S1 ask layer is absent on S7"
-    },
-    {
-      "label": "READ",
-      "what": "skill:adopt is withheld on S7: adopt files public issues and publishes the converted site, and the same approval gap applies; typing it answers with a stub that sends the person to Claude Code"
-    },
-    {
-      "label": "READ",
-      "what": "skill:publish is withheld on S7: publishing puts the site on the public internet and OpenCode cannot prove that a person approved it; typing it answers with a stub that sends the person to Claude Code"
-    },
-    {
-      "label": "READ",
-      "what": "skill:setup is withheld on S7: setup's first publish pushes to the public repo, and the same approval gap applies; typing it answers with a stub that sends the person to Claude Code"
+      "what": "OpenCode does not read the project's .claude/settings.json; the guard's hand rule stands in for its ask list"
     },
     {
       "label": "UNVERIFIED",
@@ -465,9 +498,29 @@
   "generator": "the marketplace OpenCode generator",
   "guard": {
     "action": "shell",
+    "approval": {
+      "action": "site-studio.publish",
+      "message": "site-studio asks before this command because it can publish to the public internet or change your public repository. Choose Allow once only if you asked for it.",
+      "timeout_s": 900
+    },
     "flags": "is",
-    "message": "site-studio on OpenCode does not publish. Open this project in Claude Code on your computer and type /site-studio:publish; it asks you before anything goes live.",
-    "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*first-publish"
+    "hand": "repos\\.py.*protect|git +push|gh +secret +set|gh +api.*-X|gh +api.*--method|gh +repo +create",
+    "messages": {
+      "refused": "site-studio did not run this command: it can publish, and nobody chose Allow once in OpenCode's own prompt. `opencode run`, `--auto` runs and anything else that cannot show that prompt are refused. Type the command again in OpenCode's terminal interface and choose Allow once, or publish from Claude Code.",
+      "version": "site-studio did not run this command: it can publish, and site-studio has not tested its approval prompt on this OpenCode version (%VERSION%). Update site-studio, or publish from Claude Code.",
+      "waiting": "site-studio is waiting for you to answer its publish prompt in this session. Nothing else runs in this session's shell until you choose Allow once or Reject."
+    },
+    "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*(first-publish|create-public)",
+    "project": {
+      "files": [
+        "site/site.json",
+        ".site-studio"
+      ],
+      "up": 8
+    },
+    "tested_versions": [
+      "2.5.1"
+    ]
   },
   "plugin": "site-studio",
   "root": {
@@ -490,6 +543,15 @@
       "name": "site-studio:add-work",
       "sha256": "8faa28f450f4b7d090e72d4d2f7c5a62f0bc317febdd0e979ea0edfd4414c6d7",
       "source": "skills/add-work/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Move an existing site repo onto site-studio when it carries its own copy of site-studio's scripts: your content stays, site-studio publishes the converted site after you say yes and archives the old builder, or it stops and says what blocks it. Not for starting a new site (setup).",
+      "hidden": true,
+      "id": "site-studio:adopt",
+      "name": "site-studio:adopt",
+      "sha256": "8f885d55ae0a629bdcf775759af384f33de8ce2d6725a0c45863f52fc4535987",
+      "source": "skills/adopt/SKILL.md"
     },
     {
       "body_line": 5,
@@ -546,6 +608,15 @@
       "source": "skills/preview/SKILL.md"
     },
     {
+      "body_line": 6,
+      "description": "Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).",
+      "hidden": true,
+      "id": "site-studio:publish",
+      "name": "site-studio:publish",
+      "sha256": "7501fbc95f556792924b5e7ece82eff797d24ef8820c7b48c0d554504be82ec2",
+      "source": "skills/publish/SKILL.md"
+    },
+    {
       "body_line": 5,
       "description": "Update the person's resume, the one Markdown source the resume page and its PDF are made from. Use for any resume change to the site or to make the PDF. Not for tailoring a resume to a job application, which belongs to a job-search plugin (jobsearch's application-session).",
       "hidden": false,
@@ -562,26 +633,19 @@
       "name": "site-studio:review",
       "sha256": "ed6c38b89efa0a37126b2172d9e0c817ad2bc1a8943a344b23624b62c7a7107e",
       "source": "skills/review/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
+      "hidden": true,
+      "id": "site-studio:setup",
+      "name": "site-studio:setup",
+      "sha256": "032f4a9a0a7d0791bcce2cc6940262a62d7db8f7fbf9866380e970e5225c9b1d",
+      "source": "skills/setup/SKILL.md"
     }
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.13.0",
-  "withheld": [
-    {
-      "component": "skill:adopt",
-      "reason": "adopt files public issues and publishes the converted site, and the same approval gap applies",
-      "stub": "site-studio:adopt"
-    },
-    {
-      "component": "skill:publish",
-      "reason": "publishing puts the site on the public internet and OpenCode cannot prove that a person approved it",
-      "stub": "site-studio:publish"
-    },
-    {
-      "component": "skill:setup",
-      "reason": "setup's first publish pushes to the public repo, and the same approval gap applies",
-      "stub": "site-studio:setup"
-    }
-  ]
+  "version": "0.14.0",
+  "withheld": []
 }

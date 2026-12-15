@@ -1,6 +1,6 @@
 """`folder_list` and `sources_register`: what is in the input folders, and reading what was consented to (design 4.1 to 4.4).
 
-`folder_list` opens nothing: of what a consent covers, names and sizes; of anything else, only how many files, their formats
+`folder_list` reads each file only to fingerprint it: of what a consent covers, names and sizes; of anything else, only how many files, their formats
 and their size together, since a name can say something and none goes to the model before consent (RDC-4); what is refused
 and why, by its code; and what the app may have loaded from the project. `sources_register` reads the consented files in order until the call's time is gone and says how many remain; a file
 refused is an event with its code and never its content. Of an import only the header is read.
@@ -42,7 +42,7 @@ def folder_list(session, call, given):
     sections = [Section(tuple(starttool.where_parts(where.folder_list(texts, place))))]
     covered = _covered(session)
     for scan in session.scan():
-        sections += _listed(texts, scan, covered)
+        sections += _listed(session, texts, scan, covered)
     sections += [Section(tuple(saying.fixed(texts, "protection.cloud_files"))),
                  Section(tuple(starttool.loaded(texts, session.note_items("folder_list"))))]
     saying.put(call, sections, given["page"])
@@ -55,7 +55,7 @@ def _covered(session):
     return {(item["area"], item["name"], item["sha256"]) for item in state.consents[-1].files} if state.consents else set()
 
 
-def _listed(texts, scan, covered):
+def _listed(session, texts, scan, covered):
     named = [item for item in scan.items if (item.area, item.name, item.sha256) in covered]
     others = [item for item in scan.items if (item.area, item.name, item.sha256) not in covered]
     area = texts.entry(AREA_WORDS[scan.area]).text
@@ -67,7 +67,7 @@ def _listed(texts, scan, covered):
     if others:
         made.append(Section((words(texts.fill("folder.not_named", n=len(others), formats=plain_formats(others),
                                               size=sum(item.size for item in others))),)))
-    return made + [Section(tuple(_refused(texts, body, covered))) for body in map(filescan.refused_body, scan.refused)]
+    return made + [Section(tuple(_refused(texts, kept(session, body)))) for body in map(filescan.refused_body, scan.refused)]
 
 
 FORMAT_WORDS = {"xlsx": "Excel", "xls": "Excel", "docx": "Word", "doc": "Word", "csv": "CSV", "txt": "text", "md": "text",
@@ -87,15 +87,21 @@ def plain_formats(items):
     return ", ".join("%d %s" % (count, word) for word, count in sorted(found.items()))
 
 
-def _refused(texts, body, covered=None):
-    """One file that is not read: what it means in words, its name only once a consent named it or when it is read (RDC-4),
-    and its code last."""
+def _refused(texts, body):
+    """One file that is not read: what it means in words, its name if it has one (see `kept`), and its code last."""
     code = "refused: %s" % body["code"]
     code += ", rule %s" % body["rule"] if body["rule"] else ""
     code += ", line %d" % body["line"] if body["line"] else ""
-    named = body["name"] and (covered is None or any(name == body["name"] for _, name, _ in covered))
     said = [words(texts.fill(FILE_SENTENCES.get(body["code"], "file.other")))]
-    return said + ([value("file", body["name"])] if named else []) + [words("(%s)" % code)]
+    return said + ([value("file", body["name"])] if body["name"] else []) + [words("(%s)" % code)]
+
+
+def kept(session, body):
+    """A refused file's body as it may be said and stored: its name only if `session.may_name` passes it, so a file the
+    person did not agree to is never named, in a result or in the store (AI-SDLC review 408, M1)."""
+    if body["name"] and not session.may_name(body["name"], body["code"]):
+        return dict(body, name=None)
+    return body
 
 
 # reading
@@ -110,14 +116,16 @@ class Register:
 
     def refuse(self, body):
         """A file that is not read: an event, and a line of the result."""
+        body = kept(self.session, body)
         self.session.record("source_refused", body, self.call)
         self.sections.append(Section(tuple(_refused(self.session.parts.texts, body))))
 
     def unlisted(self):
         """The files the listing itself refuses, each once for each code."""
-        held = [(body["area"], body["name"], body["code"]) for _, body in self.session.state.sources_refused]
+        # A row 0.1.0 stored with a name is the same file as one now kept with none (AI-SDLC review 410, F2).
+        held = [(body["area"], kept(self.session, body)["name"], body["code"]) for _, body in self.session.state.sources_refused]
         for scan in self.session.scan():
-            for body in map(filescan.refused_body, scan.refused):
+            for body in (kept(self.session, made) for made in map(filescan.refused_body, scan.refused)):
                 key = (body["area"], body["name"], body["code"])
                 if key in held:
                     held.remove(key)
@@ -187,5 +195,6 @@ def sources_register(session, call, _given):
         head += saying.fixed(session.parts.texts, "reader.old", ("version",), version=work.old)
     sections = [Section(tuple(head))] + work.sections
     if len(saying.put(call, sections, None)) < len(sections):
-        call.result.say("The others that are not read are in folder_list.")
+        call.result.say("Not all fit here: folder_list lists every file the agreement covers, and the report's limits "
+                        "each file refused while it was read.")
     return call.result

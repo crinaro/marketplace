@@ -70,7 +70,10 @@ def scan_chosen(state, event):
     """The scan, once: skipped, or what it read and found, as counts (claude-setup design r4 §5)."""
     if state.scan is not None:
         raise Refusal("scan_decided")
-    state.scan = event["body"]
+    body = event["body"]
+    if body["choice"] == "scan" and len(body["names"]) != len(body["items"]):
+        raise Refusal("scan_names_differ")  # one list of names per item, or a reader indexes past its end (review 404)
+    state.scan = body
 
 
 def scan_item(state, event):

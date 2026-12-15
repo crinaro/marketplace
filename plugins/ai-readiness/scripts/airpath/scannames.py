@@ -14,7 +14,7 @@ from airpath.shown import escape
 from readiness import folders, schema
 from readiness import store as stores
 
-KIND = "scannames"
+KIND = "page"
 
 
 def page(texts, scan):
@@ -26,7 +26,7 @@ def page(texts, scan):
         rows = []
         for index, (item, names) in enumerate(zip(scan["items"], scan["names"]), 1):
             said = "%d. %s" % (index, scanacts.line(item))
-            rows.append("<li>%s: %s</li>" % (escape(said), escape(", ".join(names)) if names
+            rows.append("<li>%s: %s</li>" % (escape(said), escape(", ".join(map(scanacts.guarded, names))) if names
                                               else escape(texts.fill("scan_names.none"))))
         body += "<p>%s</p><ul>%s</ul>" % (texts.fill_html("scan_names.intro"), "".join(rows))
     listed, more = scan.get("account"), scan.get("account_more")
@@ -36,7 +36,7 @@ def page(texts, scan):
     elif not listed:
         body += "<p>%s</p>" % texts.fill_html("scan_names.account_empty")
     else:
-        rows = ["<li>%s</li>" % escape(name) for name in listed]
+        rows = ["<li>%s</li>" % escape(scanacts.guarded(name)) for name in listed]
         if more:
             rows.append("<li>%s</li>" % texts.fill_html("reach.account_more", n=str(more)))
         body += "<ul>%s</ul>" % "".join(rows)

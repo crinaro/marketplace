@@ -13,7 +13,7 @@ from readiness.refusal import Refusal
 PERSON_ACTS = ("consent", "route", "route_confirmed", "setting", "source_described", "read_back", "demonstration",
                "subjects_confirmed", "subject_late", "owner_acceptance",
                "confirmation", "group_confirmed", "decision", "gave_up", "import", "scan_chosen", "scan_item")
-# What a person's answer on a card records, with no prompt of the host's: the request and its sponsor, and the end of the
+# What a person's answer on a card records, with no prompt of the host's: the request with its sponsor, and the end of the
 # person's part. They are counted apart, never as prompted.
 CARD_ACTS = ("scope", "person_done")
 HANDLERS = {**foldrun.HANDLERS, **foldfindings.HANDLERS}

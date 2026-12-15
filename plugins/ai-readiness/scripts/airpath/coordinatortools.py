@@ -83,7 +83,7 @@ def files_list(session, call, given):
     """What deletion would take, what stays, what could not go, and what it does not reach."""
     texts, found = session.parts.texts, purge.files_list(session.layout)
     ours = ["%s | %d bytes" % item for item in found.ours]
-    sections = [Section((words(texts.fill("delete.wrote", n=len(ours), leftovers=found.leftovers)),))]
+    sections = [Section((words(texts.fill("delete.wrote", n=len(ours))),))]
     sections += [Section((part,)) for part in saying.chunks("ours", ours)]
     sections += _named("Not written by this plugin, and not taken:", "not ours", found.not_ours)
     sections += _named("Cannot be taken:", "cannot go", ["%s | %s" % item for item in found.could_not])
@@ -155,8 +155,8 @@ def tools():
                   "person should know before agreeing to anything.", COORDINATOR),
         "state": (state, statetool.state, "Says where the run stands and returns what is due next, in order, with the exact "
                   "arguments of each act.", COORDINATOR),
-        "folder_list": (PAGED, sourcestool.folder_list, "Lists the two input folders by name, size and digest. Opens "
-                        "nothing.", COORDINATOR),
+        "folder_list": (PAGED, sourcestool.folder_list, "The two input folders: names and sizes of the files a consent "
+                        "covers, counts of the rest; each file is read only to fingerprint it.", COORDINATOR),
         "sources_register": (NOTHING, sourcestool.sources_register, "Reads the consented files in order, as far as its time "
                              "goes, and says how many remain.", COORDINATOR),
         "answer_record": (ANSWER, answertool.answer_record, "Records one answer of a person to one question or need.",

@@ -1,7 +1,7 @@
 {
   "name": "ai-readiness",
-  "description": "Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, what to fund first. You pick the files and answer; agents write and challenge findings; you confirm each one. No score or verdict. An optional scan names how Claude Code is set up on this computer; not an inventory of a whole AI environment. Needs the desktop app's Code tab and python3 3.9+; tried on macOS, untried on Windows.",
-  "version": "0.1.0",
+  "description": "Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, what to fund first. You pick the files and answer; agents write and challenge findings; you confirm each one. No score or verdict. An optional scan names how Claude Code is set up on this computer; not an inventory of an AI environment. Needs the desktop Code tab and python3 3.9+. Tried on macOS; expected to work on Windows, where nobody has tried it yet.",
+  "version": "0.1.1",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"

@@ -2,8 +2,9 @@
 
 `files_list` says and `delete_all` does. Neither opens a store: a file is ours by the mark its first bytes carry, or because
 it is empty or cut off inside the mark and has one of the fixed names. Only the evidence and report folders are looked into,
-by the walk; a link, a hard link, another user's file and a file without the mark stay, and are listed. Leftovers a system
-writes by itself go, counted apart. The person's own two folders are never looked into.
+by the walk; a link, a hard link, another user's file and a file without the mark stay, and are listed. So does a file a
+system writes by itself (`names.is_leftover`), named and never opened: deletion takes only what this plugin wrote (0.1.1).
+The person's own two folders are never looked into.
 
 Order of going: reports, evidence, the key, the lock (given back first), the folders that are empty, and the ignore file only
 when nothing else is left. Results are codes and shown names; the words are another module's.
@@ -22,14 +23,19 @@ FIXED_NAMES = {
     folders.EVIDENCE: re.compile(r"^run-[1-9][0-9]{0,5}\.jsonl\Z"),
     folders.REPORT: re.compile(r"^(report|evidence)-[1-9][0-9]{0,5}\.html\Z"),
 }
+# The names this plugin gives, and the folders it makes: saying one says nothing of the person's (AI-SDLC review 408, M1).
+OWN_NAMES = frozenset((folders.KEY_NAME, folders.LOCK_NAME, names.IGNORE_NAME, "scan-names.html", "ai-readiness")
+                      + folders.SUBFOLDERS)
+# In place of a name that is not ours, in what `files_list` and `delete_all` return (review 408, L3).
+UNNAMED = "(not named)"
 NOT_REACHED = ("sync", "backups", "host_transcripts", "provider_retention", "copies_by_build_deploy_or_git")
 
-OURS, LEFTOVER, NOT_OURS, REFUSED = "ours", "leftover", "not_ours", "refused"
+OURS, NOT_OURS, REFUSED = "ours", "not_ours", "refused"
 GONE, KEPT, NOT_THERE, NOT_OUR_IGNORE, LEFT = "removed", "kept", "missing", "not_ours", "could_not"
 
 Item = namedtuple("Item", "kind folder raw shown bytes code identity")
-Listed = namedtuple("Listed", "state ours leftovers not_ours could_not not_reached")
-Deleted = namedtuple("Deleted", "state removed leftovers not_ours could_not folders_removed folders_kept ignore not_reached")
+Listed = namedtuple("Listed", "state ours not_ours could_not not_reached")
+Deleted = namedtuple("Deleted", "state removed not_ours could_not folders_removed folders_kept ignore not_reached")
 
 
 def beginnings(layout):
@@ -43,6 +49,20 @@ def fixed_name(folder, name):
     if folder == folders.EVIDENCE and name in (folders.KEY_NAME, folders.LOCK_NAME):
         return True
     return bool(FIXED_NAMES[folder].match(name) or folders.TEMPORARY.match(name))
+
+
+def our_name(name):
+    """Whether a name is one this plugin gives, or a fixed one a system writes by itself (`.DS_Store`, never `._X` or `~$X`,
+    which repeat the person's own name X; AI-SDLC review 409, item 1): the only names said of a file that is not one the
+    person agreed to."""
+    return (name in OWN_NAMES or bool(folders.TEMPORARY.match(name)) or any(fixed.match(name) for fixed in FIXED_NAMES.values())
+            or name in names.LEFTOVER_NAMES or name in names.OTHER_LEFTOVERS)
+
+
+def sayable(path):
+    """Whether every part of a shown name or path is `our_name`."""
+    parts = [part for part in path.split("/") if part]
+    return bool(parts) and all(map(our_name, parts))
 
 
 def cut_off(data, layout):
@@ -62,7 +82,7 @@ def _item(layout, folder, name):
         if code:
             return Item(REFUSED, folder, name, shown, status.st_size, code, None)
         if names.is_leftover(name, names.OTHER_LEFTOVERS):
-            return Item(LEFTOVER, folder, name, shown, status.st_size, None, walk.identity(status))
+            return Item(NOT_OURS, folder, name, shown, status.st_size, None, walk.identity(status))
         copy = layout.walk.open_regular(parts, folders.MARK_BYTES, first_only=True)
     except Refusal as refusal:
         return Item(REFUSED, folder, name, shown, 0, refusal.code, None)
@@ -71,7 +91,7 @@ def _item(layout, folder, name):
 
 
 def _look(layout):
-    """Every entry of the folders we look into, and the leftovers beside them, as `Item`s."""
+    """Every entry of the folders we look into, and a system's leftovers beside them, as `Item`s."""
     found = []
     for folder in LOOKED_INTO:
         try:
@@ -87,7 +107,8 @@ def _look(layout):
 
 
 def _name(item):
-    return "/".join(part for part in (item.folder, item.shown) if part)
+    shown = item.shown if not item.raw or our_name(item.raw) else UNNAMED
+    return "/".join(part for part in (item.folder, shown) if part)
 
 
 def _listed(found, kind):
@@ -95,36 +116,34 @@ def _listed(found, kind):
 
 
 def files_list(layout):
-    """A `Listed`: ours with sizes, how many leftovers, what is not ours, what could not be taken and why. Changes nothing."""
+    """A `Listed`: ours with sizes, what is not ours (a system's leftovers too), what could not be taken and why. Changes
+    nothing."""
     state = folders.look(layout).state
     found = _look(layout) if state == "ours" else []
-    return Listed(state, [(_name(item), item.bytes) for item in found if item.kind == OURS], len(_listed(found, LEFTOVER)),
-                  _listed(found, NOT_OURS), [(_name(item), item.code) for item in found if item.kind == REFUSED], list(NOT_REACHED))
+    return Listed(state, [(_name(item), item.bytes) for item in found if item.kind == OURS], _listed(found, NOT_OURS), [(_name(item), item.code) for item in found if item.kind == REFUSED], list(NOT_REACHED))
 
 
 def delete_all(layout, lock=None):
-    """Take away everything that is ours and say what went, what stays and what is not reached.
+    """Take away everything that is ours and say what went, what stays (named) and what is not reached.
 
     Refuses, with nothing removed, when the folder is not ours, when another session holds the lock, or when the lock passed
     in is no longer held. With no lock passed in it takes one, and gives it back.
     """
     state = folders.look(layout).state
     if state != "ours":
-        return Deleted(state, [], 0, [], [], [], [], NOT_THERE, list(NOT_REACHED))
+        return Deleted(state, [], [], [], [], [], NOT_THERE, list(NOT_REACHED))
     lock = _held(layout, lock)
     try:
         found = _look(layout)
         removed, could_not = [], [(_name(item), item.code) for item in found if item.kind == REFUSED]
         _remove(layout, [item for item in found if item.kind == OURS and not _is_lock(item)], removed, could_not)
-        swept = []
-        _remove(layout, [item for item in found if item.kind == LEFTOVER], swept, could_not)
     finally:
         if lock is not None:
             lock.release()
     _remove(layout, [item for item in found if _is_lock(item)], removed, could_not)
     gone, kept = _remove_folders(layout)
     ignore = _remove_ignore(layout, gone, kept)
-    return Deleted(state, removed, len(swept), _listed(found, NOT_OURS), could_not, gone, kept, ignore, list(NOT_REACHED))
+    return Deleted(state, removed, _listed(found, NOT_OURS), could_not, gone, kept, ignore, list(NOT_REACHED))
 
 
 def _held(layout, lock):

@@ -65,12 +65,12 @@ Ask with the app's question card (the AskUserQuestion tool) wherever it is there
 
 **Say first, before any tool:** "This follows one customer request through your organization and gives you a report:
 who owns each step, what is done twice, where information is exposed, and what to decide on first. For just you, it asks
-some sixteen questions about the AI you use and what it may reach. You copy no file; beyond the settings and instruction
-files of the project that it names, it reads Claude Code's settings on this computer only if you say yes to its scan. One measured
+some sixteen questions about the AI you use and what it may reach, and you copy no file. It counts what Claude Code's settings
+on this computer set only if you say yes to its scan. One measured
 run of a full group, on a short invented path, took 51 approvals and 44 exchanges; you can stop and come back, and nothing
 is lost. For a group, have this ready: who agreed, who sponsors it, whether the organization approved this Claude account
-for company documents and by which role, and the customer request to follow. It runs in the desktop app's Code tab on one
-project folder. Tried on macOS; expected to work on Windows, where nobody has tried it yet. Do not paste passwords, keys
+for company documents and by which role, and the customer request to follow. This plugin runs in Claude Code in the desktop app's Code tab, not in chat. It works on
+one project folder. Tried on macOS; expected to work on Windows, where nobody has tried it yet. Do not paste passwords, keys
 or customers' records here."
 
 **Then find the helper.** Its tools may be deferred. Look them up **by name** before you conclude anything: one tool
@@ -81,19 +81,18 @@ search for
 
 and later the others by the same prefix, as each is due. The names without the prefix are used below.
 
-**Then `start` (no argument), then `state`.** One of these may stop you, and they are never mixed:
+**Then `start` (no argument), then `state`.** One of these may stop you; they are never mixed:
 
 | what you see | what you say, and then stop |
 |---|---|
 | no tool of that prefix exists, and nothing says why (**helper absent**) | "The plugin's helper did not start, so nothing was read. It needs Claude Code in the desktop app's Code tab and a command named `python3` that is Python 3.9 or later. On a Mac, `xcode-select --install` supplies one; on Windows, the Python install manager does. If `python3 --version` in a terminal already answers 3.9 or later, check that the plugin is enabled. Then quit and reopen the app, and open a new session on the same folder." |
 | the app, its server status or the person says `python3` is not found, opens a store or an installer, or answers below 3.9 (**Python absent**) | "Python is not available to this plugin: `python3` is missing here, or older than 3.9, so the helper could not run and nothing was read. On a Mac, run `xcode-select --install` and accept Apple's installer; on Windows, install with the Python install manager, not the Store's placeholder. Type `python3 --version` to see 3.9 or later, then quit and reopen the app." |
-| `start` answers, and `state`, called right after it, is refused as unsigned (**hook absent**) | "The helper is running, but the plugin's hook did not answer, so no call can be signed and nothing was read. Hooks may be switched off in settings, the person's, the project's or the organization's. Turn them on, or have whoever manages them do it, then open a new session on this folder." |
+| `start` answers, and `state`, called right after it, is refused as unsigned (**hook absent**) | "The helper is running, but the plugin's hook did not answer, so no call can be signed and nothing more is read. `start` read only what it says it reads before you agree, and made the assessment folder. Hooks may be switched off in the person's, the project's or the organization's settings: turn them on, or have whoever manages them do it, then open a new session on this folder." |
 | `start` refuses | the sentence `start` returned, as it is. It names what can be done. |
 
 **Otherwise** show what `start` returned, every sentence of it in its own words, once, before consent, so that the person
-can stop here. Make it easy to read: each sentence as a short bullet of its own, each value where the sentence says
-`<name>`, in code format, with no `⟦DATA …⟧` mark. Show it whole, in one message, and add nothing to it: what it leaves
-out is in the report's limits. Then go by `state`. In a later session `start` says only what changed since a person
+can stop here. Make it easy to read: each sentence as its own short bullet, each value where the sentence says
+`<name>`, in code format, with no `⟦DATA …⟧` mark. Show it whole, in one message, adding nothing. Then go by `state`. In a later session `start` says only what changed since a person
 agreed; show it the same way.
 
 After the app compacts the conversation, or whenever you are unsure, call `state`. It is the only memory there is.
@@ -117,7 +116,7 @@ Take the **first** thing `state` says is due. There is nothing else to choose.
 |---|---|
 | a person act | PERSON ACTS below |
 | an interview exchange | INTERVIEW below |
-| sources to register | `sources_register`; when it says some remain, call it again. Show what was refused, by name and reason; never look for a way round it. The person may take the file out, or choose fewer or smaller ones |
+| sources to register | `sources_register`; when it says some remain, call it again. Show what was refused, by reason, and by name where given; never look for a way round it. The person may take the file out, or choose fewer or smaller ones |
 | dispatches | ROUTE below |
 | the person's reading of findings | FINDINGS below |
 | `render` | END below |
@@ -147,7 +146,7 @@ A part named after the list was confirmed goes in `subject_add_late`.
 **Just you, or a group, comes first:** `state` gives its card before consent. Either is a `settings_set`.
 
 Consent and route are asked, never looked up: you do not inspect the machine, the account or the settings to answer for
-them. If the route is not approved, or not known to be, nothing is read: say so and stop. An act refused for a no (the route, the sponsor) is not
+them. If the route is not approved, or not known to be, say so and stop. An act refused for a no (the route, the sponsor) is not
 asked over from the beginning: show its sentence and what was recorded, and its card. "Stop here": stop. "Only … changed": ask that, and what
 follows from it, and send the rest as it was recorded. "Another answer changed": ask all of it. At scope, tell the person they may keep
 names out of this run (roles only: `settings_set`, a person act), and that it has to be turned on before the labels are

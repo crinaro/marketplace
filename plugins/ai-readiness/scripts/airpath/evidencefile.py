@@ -7,7 +7,7 @@ of each line, nothing is a link, and a role-only run shows no quote, no owner's 
 Pure functions from a state to text.
 """
 
-from airpath import kinds, report, reportparts, shown
+from airpath import kinds, naming, report, reportparts, shown
 from airpath.shown import WORDS, escape
 from readiness import detect, runstate
 from readiness.refusal import Refusal
@@ -24,7 +24,7 @@ NAMES = {
     "rejoin": "Rejoinder to", "check": "Check", "recheck": "Check after a decision", "decision": "Decision",
     "for": "for the position of the", "person": "The person asked", "none_said": "Nobody confirmed or disputed this one.",
     "reader": "The report's reader", "where": "Stands in", "quote_withheld": "quote not shown", "nature": "said to be",
-    "unread": "parts not read", "text_withheld": "text not shown", "tool": "tool", "unsigned": "unsigned",
+    "unread": "parts no agent is given", "text_withheld": "text not shown", "tool": "tool", "unsigned": "unsigned",
     "supports": "supports", "position": "Position", "needs": "asks the person",
 }
 STATES = {
@@ -192,7 +192,10 @@ def answers(view):
 
 def refusals(view):
     """What was refused, by code: files that were not read, answers, and calls."""
-    rows = [[escape(body["area"]), shown.label(body["name"]) if body["name"] and not view.role_only else "",
+    # A row 0.1.0 stored may carry a name the person did not agree to: it is read through `naming`, never rewritten
+    # (AI-SDLC review 410, F2).
+    rows = [[escape(body["area"]), shown.label(body["name"]) if body["name"] and not view.role_only
+             and naming.may_name(view.state, body["name"], body["code"]) else "",
              escape(body["code"])] for _, body in view.state.sources_refused]
     rows += [[escape("answer"), escape(body["question"] or body["need"]), escape(body["code"])]
              for body in view.state.answers_refused]

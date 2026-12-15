@@ -4,6 +4,11 @@ The sentences live in `reference/fixedtext.json`, each once, with where it is sh
 or is our draft. `load` reads them strictly. A `<name>` in a text is filled here, all of them and nothing else, with values
 that are numbers or clean one-line text; `fill_html` escapes the text and every value. A link whose address is not known is
 left out, never shown empty.
+
+What the helper opens, reads, counts, keeps or names is said once, in clauses (AI-SDLC review 419): a text shown only as a
+`clause`, its id under `reads.`, is one clause of the statement, and any text says it by `{{its id}}`, which `load` puts in
+its place, with a capital where a sentence begins. Every clause is in the statement (`reads.*`, `consent.outside`); a clause
+holds no other clause and no `<name>`.
 """
 
 import html
@@ -22,13 +27,16 @@ AS_GIVEN, OURS = "as_given", "ours_draft"
 PLACES = ("skill", "start", "folder_list", "consent", "state", "interview", "findings", "render", "refusal", "delete", "readme",
           "report.title",
           "report.page_one", "report.alone", "report.quick", "report.reach", "report.path", "report.gap", "report.funding", "report.limits", "report.method", "report.closing",
-          "evidence")
+          "evidence", "clause")
 TEXT_FIELDS = ("id", "source", "given", "shown", "text")
 LINK_FIELDS = ("id", "url", "given", "label", "beside", "needs_map")
 ID = re.compile(r"^[a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+$")
 LINK_ID = re.compile(r"^[a-z][a-z_]*$")
 ADDRESS = re.compile(r"^(?:https://[a-z0-9.-]+/[A-Za-z0-9/._-]*|mailto:[a-z0-9.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+)$")
 PLACEHOLDER = re.compile(r"<([a-z_]+)>")
+CLAUSE = "clause"
+REFERENCE = re.compile(r"\{\{([a-z0-9_.]+)\}\}")
+STATEMENT = ("reads.", "consent.outside")
 VALUE_LENGTH = 4000
 
 START = "refused.start."
@@ -81,7 +89,7 @@ def load(data):
     for values in ([t.id for t in texts], [t.given for t in texts if t.given], [_bare(t.text) for t in texts]):
         if len(set(values)) != len(values):
             raise _invalid("an id, a given sentence or a text twice")
-    found = {text.id: text for text in texts}
+    found = _composed({text.id: text for text in texts})
     if START + "other" not in found:
         raise _invalid("no text for another refusal")
     for item in raw["links"]:
@@ -89,6 +97,32 @@ def load(data):
     if len({item["id"] for item in raw["links"]}) != len(raw["links"]):
         raise _invalid("a link twice")
     return FixedTexts(found, tuple(raw["links"]))
+
+
+def _composed(found):
+    """Every text with its clauses in place; a clause outside the statement, unused by it, or holding a clause refuses."""
+    clauses = {i: t.text for i, t in found.items() if t.shown == (CLAUSE,)}
+    for text_id, text in found.items():
+        if CLAUSE in text.shown and (text.shown != (CLAUSE,) or not text_id.startswith("reads.")):
+            raise _invalid("a clause shown elsewhere, or not of the statement", text_id)
+        if text_id in clauses and (REFERENCE.search(text.text) or text.placeholders):
+            raise _invalid("a clause holding a clause or a value", text_id)
+        if any(name not in clauses for name in REFERENCE.findall(text.text)):
+            raise _invalid("a clause that is not there", text_id)
+    used = {name for text_id, text in found.items() if text_id.startswith(STATEMENT) and text_id not in clauses
+            for name in REFERENCE.findall(text.text)}
+    if set(clauses) - used:
+        raise _invalid("a clause the statement does not hold", sorted(set(clauses) - used)[0])
+    return {text_id: text._replace(text=_expanded(text.text, clauses)) for text_id, text in found.items()}
+
+
+def _expanded(text, clauses):
+    def put(match):
+        clause = clauses[match.group(1)]
+        before = text[:match.start()].rstrip()
+        starts = not before or before.endswith((".", "!", "?"))
+        return clause[:1].upper() + clause[1:] if starts else clause
+    return REFERENCE.sub(put, text)
 
 
 def shipped(path=SHIPPED):

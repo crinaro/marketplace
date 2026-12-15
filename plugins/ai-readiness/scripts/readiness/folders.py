@@ -25,7 +25,13 @@ KEY_NAME = "caller.key"
 LOCK_NAME = "lock"
 KEY_BYTES = 32
 MARK = re.compile(r"^[a-z0-9][a-z0-9./ -]{2,79}$")
-TEMPORARY = re.compile(r"^\.tmp-([a-z]{1,20})-([0-9a-f]{8})$")
+# The kinds of file written through a temporary: a store, the key, and a page (a report or the names page). Only these
+# make a temporary's name one of ours (AI-SDLC review 412, F1): `.tmp-<any word>-<hex>` is a name anyone can give. 0.1.0
+# wrote its pages as `report` and `scannames`: a leftover of those is still ours, to name and delete, and none is written
+# now (review 414, N3). `\Z`, as `$` would match before a final newline (N4).
+TEMPORARY_KINDS = ("key", "store", "page")
+LEGACY_KINDS = ("report", "scannames")
+TEMPORARY = re.compile(r"\A\.tmp-(key|store|page|report|scannames)-([0-9a-f]{8})\Z")
 MARK_BYTES = 4096
 MAX_MARKED = 2000
 SCAN_DEPTH = 16
@@ -160,8 +166,8 @@ class Layout:
 def temporary_name(kind, token_bytes):
     """A name of the fixed pattern for a file that has not got its own yet."""
     name = ".tmp-" + kind + "-" + token_bytes(4).hex()
-    if not TEMPORARY.match(name):
-        raise ValueError("a temporary's kind is lowercase letters")
+    if kind not in TEMPORARY_KINDS or not TEMPORARY.match(name):
+        raise ValueError("a temporary's kind is one of TEMPORARY_KINDS")
     return name
 
 
@@ -174,12 +180,15 @@ def carries_mark(data, mark):
 
 
 def evidence_marked(layout):
-    """Whether any file in the evidence folder carries our mark."""
+    """Whether any file in the evidence folder carries our mark. A system's file named from another (`._X`, `~$X`) is not
+    opened, as in the listing (AI-SDLC review 413, item 1)."""
     try:
         found = layout.walk.list_names(layout.parts(EVIDENCE), MAX_MARKED)
     except Refusal:
         return False
     for name in found:
+        if names.is_leftover(name, names.OTHER_LEFTOVERS):
+            continue
         try:
             copy = layout.walk.open_regular(layout.parts(EVIDENCE, name), MARK_BYTES, first_only=True)
         except Refusal:

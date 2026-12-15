@@ -12,7 +12,7 @@ from airpath.saying import Section, words
 from readiness import folders, gitwhere, phases, runstate, schema
 from readiness import store as stores
 
-KIND = "report"
+KIND = "page"
 
 
 def evidence_name(number, quick=False):

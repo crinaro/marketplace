@@ -67,7 +67,7 @@ def _about_folder():
     short = schema.Choice(tuple(word for word, _ in NATURES[:FILE_NATURES]))
     return (
         Act("consent_record", "A person agrees that the copied files may be read. It shows the folder, who agreed, how many "
-            "files, their formats and their total size, and no file name.", (
+            "files, their formats, their total size and what the app loaded from the project; no name of a copied file.", (
                 _first(), _typed("role", schema.ROLE, "The role that agreed.", question="consent-01", known=NAMED),
                 _day("date", "When they agreed.", question="consent-02"),
                 _typed("synced", schema.YES_NO, "Whether anything copies this folder elsewhere.", question="consent-03"),
@@ -87,7 +87,7 @@ def _about_folder():
                        "where it covers no period.", day=PAST, along="files", optional=True),
                 _typed("covers_to", schema.Items(schema.DAY, 99), "The last day each file covers, year-month-day; empty "
                        "where it covers no period.", day=PAST, along="files", optional=True),
-                _stored("unread", schema.Items(schema.COUNT, 99), "How many parts of each file are not read."),
+                _stored("unread", schema.Items(schema.COUNT, 99), "How many parts of each file no agent is given."),
                 *_part(), _stored("list", schema.KEY, "The list this is a part of.")), ("part",)),
         Act("import_file", "A person says whether a summary or store from another readiness plugin is of the same "
             "organization, and takes it in.", (
@@ -147,8 +147,8 @@ def _about_findings():
         Act("subjects_confirm", "A person confirms the ordered labels of the path.", (
             _first(), _stored("labels", _texts(70)), *_part(),
             _stored("list", schema.KEY, "The list this is a part of.")), ("part",)),
-        Act("subject_add_late", "A person adds a step, system or agent team found after the list was confirmed; it is "
-            "marked late (TM-2).", (
+        Act("subject_add_late", "A person adds a step, system or agent team found after the list was confirmed; the "
+            "report marks it \"added late\" (TM-2).", (
                 _first(), _typed("kind", schema.Choice(subjects.GROUPS)), _typed("label", schema.Text(cleantext.LABEL_LIMIT), known=NAMED),
                 _stored("consequence", schema.WORDS, "What follows from adding it."))),
         Act("owner_accept", "The owner named, or their lead, accepts these subjects.", (

@@ -10,6 +10,10 @@ CODE = re.compile(r"^[a-z][a-z0-9_]{1,59}$")
 DETAIL_TEXT_LIMIT = 200
 
 
+# The details that can carry a name or path of the person's files.
+NAMING = ("name", "path")
+
+
 class Refusal(Exception):
     """`Refusal(code, **detail)`."""
 
@@ -24,6 +28,14 @@ class Refusal(Exception):
         super().__init__(code)
         self.code = code
         self.detail = dict(detail)
+
+    def withheld(self, keep=(), words="", sayable=lambda _value: False):
+        """This refusal with each `name` and `path` that `sayable` does not pass put as `words`, unless its code is in
+        `keep`: a name it carries may be one of the person's, which they have not agreed to (AI-SDLC reviews 406 F1, 408 M1)."""
+        if self.code in keep or not set(self.detail) & set(NAMING):
+            return self
+        return Refusal(self.code, **{name: words if name in NAMING and not sayable(value) else value
+                                     for name, value in self.detail.items()})
 
     def as_dict(self):
         """The refusal as a result: its code, and its details in name order."""

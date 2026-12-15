@@ -83,13 +83,21 @@ their own copy of the plugin. The starter `CLAUDE.md` in your private repository
 
 What is different, and why:
 
-- **Publishing, adopt and setup are not available in OpenCode.** `/site-studio:publish`, `/site-studio:adopt`
-  and `/site-studio:setup` answer with one line telling you to open the project in Claude Code on your computer and
-  type the command there. Reason: the question you answer before anything goes public cannot be shown to be answered
-  by you in OpenCode, so the plugin does not publish from it at all. A shell command that runs the plugin's publish,
-  adopt or first-publish scripts is refused in every mode, including a mode meant to run without you; a dry run is
-  refused too. This guard is narrower than Claude Code's: a command you assemble by hand (for example a `git push`)
-  is not stopped by site-studio in OpenCode.
+- **Publishing, adopt and setup ask you in OpenCode's own prompt (from 0.14.0).** Each command that would publish
+  or change your public repository stops first and shows OpenCode's permission prompt, with **Allow once** and
+  **Reject**. Choose Allow once only if you asked for it; there is no "always", so every publish asks. This has been
+  tried in OpenCode's terminal screen, including with `--auto` on, which still leaves the choice to you. The OpenCode
+  desktop app is expected to ask the same way and has not been tried yet.
+- **Anything that cannot show you that prompt refuses.** `opencode run` (with or without `--auto`) and any run nobody
+  is watching are refused, with a line saying why; a run nobody answers is refused after 15 minutes. A dry run asks
+  too, because the plugin sees only the command, not which folder it is for. While a prompt waits, other commands in
+  that session wait as well.
+- **A hand `git push`, `gh secret set`, `gh api -X` or `gh repo create` also asks**, in a folder that holds a
+  site-studio site, as your private repository's Claude Code settings ask there. In a folder before setup has made the
+  site, it does not.
+- **Not covered:** an editor that connects to OpenCode (for example over ACP), OpenCode's web screen, and other
+  OpenCode clients may answer the prompt for you; use the terminal screen or Claude Code to publish. A newer OpenCode
+  than site-studio has been tried with refuses publishing, saying so, until site-studio is updated.
 - **No start-up line.** OpenCode has no session-start hook, so the plugin's "is anything missing" line at the start of
   a session does not appear. Ask "what can I do" or "what next" and Claude reads where your site stands.
 - **The helper agents have no run cap, no pinned model and no colour,** and an agent that could write files can also
