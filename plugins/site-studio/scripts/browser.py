@@ -613,8 +613,8 @@ def probe_windows_row(env=None):
         if "could not start Chrome" in said or "would not start" in said:
             return "fail", "launch-failed", "Chrome did not start"
         return "fail", "no-version", "Chrome started and Browser.getVersion failed"
-    except Exception:
-        return "fail", "other", "the launch raised"
+    except Exception as e:  # dev 1212: name the exception; windows_probe.py redacts the line before it is shown
+        return "fail", "other", "browser.py: the launch raised %s: %s" % (type(e).__name__, str(e).splitlines()[0][:160] if str(e) else "")
     try:
         return ("pass", "ok", b.version) if b.version else ("fail", "no-version", "no version came back")
     finally:

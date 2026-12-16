@@ -2,6 +2,9 @@
 
 Generated from fixes confirmed shipped — public reports and internal fixes alike, each verified against its release tag on the published remote; older releases after their push, the newest one by the publish that pushed it, so the section for the version you installed is in the file that came with it. Sections are grouped by plugin, then by version. Newest first.
 
+## site-studio 0.14.2
+On Windows, the probe's Chrome check (row w-1) now says what went wrong instead of "the launch raised": the error's name and first line, or what the browser script printed instead of its answer. Nothing changes on macOS or Linux, and nothing changes in the pages you publish. (dev 1212)
+
 ## site-studio 0.14.1
 Adding work from a folder (bulk.py add) and capturing a page or a supplied screenshot (capture.py) now refuse a site last saved by a newer site-studio, the way every other step already did: they print "update site-studio", exit with an error and write nothing. Before, they printed that warning and carried on, which could write an older shape into a site a newer version had moved forward; that matters now that one project can be opened from Claude Code and OpenCode at different versions. Update site-studio in the app that is behind, then try again. In OpenCode on Windows, the plugin now stops at load with one plain sentence: its OpenCode package does not run on Windows yet, so use site-studio in Claude Code there (this was checked with a pretend Windows; no Windows computer has run it). On an OpenCode version site-studio has not been tried with, the publish refusal now says what is true: publishing from OpenCode stays off on that version until a site-studio update has tried it, so publish from Claude Code until then. Nothing changes for the pages you publish, and nothing in your files changes on update. (dev 1185, 1202, 1205)
 

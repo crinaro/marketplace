@@ -93,11 +93,16 @@ def row_w1():
     # browser.py is an ENTRY POINT (segmentation G5.L2: nothing imports one), so the launch runs as the program it is and answers one JSON line.
     try:
         done = _run([sys.executable, os.path.join(HERE, "browser.py"), "--probe-windows"])
-        result, reason, detail = json.loads(done.stdout.decode("utf-8", "replace").strip().splitlines()[-1])
     except subprocess.TimeoutExpired:
         return "fail", "timeout", "Chrome started and did not answer"
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
-        return "fail", "other", "the launch raised"
+    except (OSError, subprocess.SubprocessError) as e:
+        return "fail", "other", "windows_probe.py could not start browser.py: %s" % type(e).__name__
+    lines = [ln.strip() for ln in done.stdout.decode("utf-8", "replace").splitlines() if ln.strip()]
+    try:
+        result, reason, detail = json.loads(lines[-1])
+    except (ValueError, IndexError, TypeError):  # dev 1212: say what browser.py printed instead (line_for redacts it)
+        return "fail", "other", "browser.py exited %s without its JSON line; its last line: %s" % (
+            getattr(done, "returncode", "?"), lines[-1][:200] if lines else "nothing")
     return result, reason, str(detail)
 
 
