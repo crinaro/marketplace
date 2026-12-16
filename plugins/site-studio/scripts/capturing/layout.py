@@ -37,7 +37,7 @@ LAYOUT_SCHEMA = 9    # the schema that first accepts `project`, `type` and `chan
 PIECES_NAMED = 10    # how many of the site's pieces the suggestion names; the rest are counted
 FLAGS = {"project": "--project", "type": "--type", "channel": "--channel"}
 
-Site = collections.namedtuple("Site", "schema kind types channels pieces unknown")
+Site = collections.namedtuple("Site", "schema kind types channels pieces unknown newer", defaults=(None,))
 
 
 class LayoutError(ValueError):
@@ -63,7 +63,7 @@ def _pieces(content):
 
 
 def read_site(out_root):
-    """The site that holds `out_root` (<repo>/content/references): `Site(schema, kind, types, channels, pieces, unknown)`. When its
+    """The site that holds `out_root` (<repo>/content/references): `Site(schema, kind, types, channels, pieces, unknown, newer)`; `newer` is the refusal text when a newer site-studio wrote site.json. When its
     `site/site.json` is missing or cannot be read every field is None and `unknown` says why; a missing thing is never an empty one."""
     content = os.path.dirname(os.path.abspath(out_root))
     cfg_path = os.path.join(os.path.dirname(content), "site", "site.json")
@@ -72,7 +72,8 @@ def read_site(out_root):
     try:
         cfg = model.load(cfg_path)
     except diagnostics.SiteConfigError as e:
-        return Site(None, None, None, None, None, "%s could not be read (%s), so the site's schema is unknown" % (cfg_path, e))
+        return Site(None, None, None, None, None, "%s could not be read (%s), so the site's schema is unknown" % (cfg_path, e),
+                    diagnostics.newer_schema_refusal(e))
     refs = cfg.references or {}
     return Site(cfg.schema, cfg.siteKind, refs.get("types"), refs.get("channels"), _pieces(content), None)
 

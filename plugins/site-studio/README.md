@@ -96,14 +96,15 @@ What is different, and why:
   site-studio site, as your private repository's Claude Code settings ask there. In a folder before setup has made the
   site, it does not.
 - **Not covered:** an editor that connects to OpenCode (for example over ACP), OpenCode's web screen, and other
-  OpenCode clients may answer the prompt for you; use the terminal screen or Claude Code to publish. A newer OpenCode
-  than site-studio has been tried with refuses publishing, saying so, until site-studio is updated.
+  OpenCode clients may answer the prompt for you; use the terminal screen or Claude Code to publish. On an OpenCode
+  version site-studio has not been tried with, publishing from OpenCode stays off, saying so, until a site-studio update
+  has tried that version; until then, publish from Claude Code.
 - **No start-up line.** OpenCode has no session-start hook, so the plugin's "is anything missing" line at the start of
   a session does not appear. Ask "what can I do" or "what next" and Claude reads where your site stands.
 - **The helper agents have no run cap, no pinned model and no colour,** and an agent that could write files can also
   edit them. They use the model your session uses, unless you choose one (below).
-- **Windows is refused for now:** the plugin stops at load with one line when its folder path holds a space or a
-  backslash, until it has been tried there.
+- **Windows is refused for now:** on Windows the plugin stops at load with one line saying the OpenCode package does
+  not run on Windows yet and to use site-studio in Claude Code. It also stops when its folder path holds a space.
 
 **Moving one project between the two:** use a project in Claude Code or in OpenCode, one at a time. Running both
 on the same project at once is not supported, and has not been tried. If the copy of site-studio on one side is

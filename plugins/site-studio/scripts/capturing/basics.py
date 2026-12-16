@@ -68,7 +68,10 @@ def clean_role(text):
 
 def checked(n_urls, out_root, name, log, role, words):
     """(role, words, site) after every refusal that needs no page: `--name`, `--role` or a layout word with more than one URL, a value
-    that is not one line, a site below the key's schema. Raises CaptureError; nothing has been written."""
+    that is not one line, a site below the key's schema, a site.json a newer site-studio wrote. Raises CaptureError; nothing has been written."""
+    site = layout.read_site(out_root)
+    if site.newer:         # a newer site-studio last wrote this site: refused before any check, browser or write (dev 1185)
+        raise CaptureError("%s. Nothing was captured: update site-studio where this session runs (Claude Code or OpenCode), then capture again" % site.newer)
     if name and n_urls != 1:
         raise CaptureError("--name needs exactly one URL")
     if role is not None:
@@ -80,7 +83,6 @@ def checked(n_urls, out_root, name, log, role, words):
             raise CaptureError(problem)
         if note:
             log(note)
-    site = layout.read_site(out_root)
     try:
         words, note = layout.check_words(words or {}, site, n_urls)
     except layout.LayoutError as e:

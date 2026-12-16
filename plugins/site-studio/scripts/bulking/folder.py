@@ -248,11 +248,15 @@ def render(root, result):
 
 
 def _site_schema(repo):
-    """(schema, note): the site's schema, or None and the note saying it is unknown."""
+    """(schema, note): the site's schema, or None and the note saying it is unknown. Raises BulkError for a site.json a newer
+    site-studio wrote."""
     path = os.path.join(repo, "site", "site.json")
     try:
         return model.load(path).schema, None
     except (OSError, diagnostics.SiteConfigError) as e:
+        newer = diagnostics.newer_schema_refusal(e)
+        if newer:          # a newer site-studio last wrote this site: writing an older shape into it is refused (dev 1185)
+            raise BulkError("%s. Nothing was added: update site-studio where this session runs (Claude Code or OpenCode), then add the piece again" % newer)
         return None, "NOT CHECKED: the site's schema could not be read (%s), so the pictures are written as plain image lines" % e
 
 

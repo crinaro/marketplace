@@ -487,8 +487,12 @@
       "what": "OpenCode does not read the project's .claude/settings.json; the guard's hand rule stands in for its ask list"
     },
     {
-      "label": "UNVERIFIED",
-      "what": "The loader refuses a plugin root outside [A-Za-z0-9._/@+-], so a root with a space or a backslash (Windows) does not load"
+      "label": "TESTED",
+      "what": "On Windows the loader refuses before anything loads, saying in plain words that the OpenCode package does not run on Windows yet and to use the plugin in Claude Code (the check TESTED with a faked platform; Windows itself NOT RUN)"
+    },
+    {
+      "label": "TESTED",
+      "what": "The loader refuses a plugin root outside [A-Za-z0-9._/@+-], so a root with a space does not load"
     },
     {
       "label": "UNVERIFIED",
@@ -507,7 +511,7 @@
     "hand": "repos\\.py.*protect|git +push|gh +secret +set|gh +api.*-X|gh +api.*--method|gh +repo +create",
     "messages": {
       "refused": "site-studio did not run this command: it can publish, and nobody chose Allow once in OpenCode's own prompt. `opencode run`, `--auto` runs and anything else that cannot show that prompt are refused. Type the command again in OpenCode's terminal interface and choose Allow once, or publish from Claude Code.",
-      "version": "site-studio did not run this command: it can publish, and site-studio has not tested its approval prompt on this OpenCode version (%VERSION%). Update site-studio, or publish from Claude Code.",
+      "version": "site-studio did not run this command: it can publish, and site-studio has not tested its approval prompt on this OpenCode version (%VERSION%). Publishing from OpenCode stays off on this version until a site-studio update has tried it; until then, publish from Claude Code.",
       "waiting": "site-studio is waiting for you to answer its publish prompt in this session. Nothing else runs in this session's shell until you choose Allow once or Reject."
     },
     "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*(first-publish|create-public)",
@@ -531,7 +535,8 @@
     ],
     "safe": "^[A-Za-z0-9._/@+-]+$",
     "token": "${CLAUDE_PLUGIN_ROOT}",
-    "up": 1
+    "up": 1,
+    "windows": "this OpenCode package does not run on Windows yet; use site-studio in Claude Code on this computer instead"
   },
   "schema": 1,
   "skills": [
@@ -646,6 +651,6 @@
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "withheld": []
 }

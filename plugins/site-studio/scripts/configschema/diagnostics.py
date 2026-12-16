@@ -62,6 +62,16 @@ def newer_schema_message(n):
             "update site-studio" % (n, SCHEMA_MAX))
 
 
+def newer_schema_refusal(err):
+    """The newer-schema refusal `model._check` put in `err` (a SiteConfigError), or None when `err` is about anything
+    else. The ONE place a caller asks "was this site.json written by a newer site-studio?" (dev 1185): it recognises the
+    check's own problem and never compares a schema itself."""
+    for p in getattr(err, "problems", None) or []:
+        if p.path == "schema" and p.message == newer_schema_message(p.found):
+            return p.message
+    return None
+
+
 class _Collector(object):
     """Runs one check at a time and keeps what it refused instead of stopping at the first."""
 

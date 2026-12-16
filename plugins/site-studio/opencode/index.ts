@@ -1,7 +1,6 @@
-// site-studio for OpenCode: the fixed loader (dev 1181, D8). It is dumb on purpose. Every decision lives in
-// registry.json, which the maintainers' OpenCode generator writes; any new behaviour goes there first.
-// It reads each body from the plugin's own source file, in place, and never copies one. Imports are pinned
-// to these four modules by the maintainers' loader-boundary test, as is the 150-line budget.
+// site-studio for OpenCode: the fixed loader (dev 1181, D8). It is dumb on purpose: every decision lives in
+// registry.json, which the maintainers' OpenCode generator writes. Each body is read in place, never copied.
+// Imports are pinned to these four modules by the maintainers' loader-boundary test, as is the 150-line budget.
 //
 // Field names below were read from the OpenCode 2.5.1 plugin API and are re-proved by the load half of
 // the maintainers' owner-run load check:
@@ -21,6 +20,7 @@ const fail = (why) => { throw new Error("site-studio (opencode): " + why) }
 
 // The root is `reg.root.up` directories above this file's directory; the registry is read from beside us.
 function resolveRoot(reg) {
+  if (process.platform === "win32") fail(reg.root.windows)      // before the root check: say Windows plainly (dev 1202)
   let dir = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)))
   for (let i = 0; i < reg.root.up; i++) dir = path.dirname(dir)
   if (!new RegExp(reg.root.safe).test(dir)) fail("the install path " + dir + " has characters this loader refuses")
