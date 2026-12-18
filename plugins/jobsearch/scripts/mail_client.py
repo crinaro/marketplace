@@ -96,6 +96,18 @@ import datetime as _dt
 import _imap_deadline as _dl
 import credentials as _cred
 import journal as _journal
+# Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
+from gmail_registry.registry_reader import (
+    REGISTRY_SCHEMAS,
+    RegistryError,
+    RegistryPending,
+    registry_candidates,
+    registry_path,
+    _is_pointer,
+    _pointer_target,
+    _load_registry_object,
+    registry_accounts,
+)
 
 # Kept as an alias: the service name is shared with mailboxes.py and doctor.py.
 KEYCHAIN_SERVICE = _cred.SERVICE
@@ -154,71 +166,10 @@ def _accounts_from_user_json(root=None):
 
 
 # --------------------------------------------------------------------------
-# ⭐ GMAIL-MULTI'S REGISTRY, READ-ONLY (dev #469) — a published interface of that plugin
+# ⭐ GMAIL-MULTI'S REGISTRY, READ-ONLY (dev #469) — a published interface of that plugin. The reader itself
+# (`registry_accounts`, `registry_path`, the two error types) lives in `gmail_registry/registry_reader.py` and is
+# re-exported above; what stays here is the profile's declared list and its intersection with the registry.
 # --------------------------------------------------------------------------
-
-REGISTRY_SCHEMA = 2
-
-
-class RegistryError(RuntimeError):
-    """gmail-multi's registry cannot be used: the file is absent, unreadable, not a JSON object,
-    or not schema 2 with a list of address strings. The message names the path and the fix."""
-
-
-class RegistryPending(RuntimeError):
-    """The registry is still schema 1 (no `schema` key, or `schema: 1`): gmail-multi has not
-    migrated it yet. A distinct type — NOT a RegistryError — because it is a bounded window
-    (the plugins update in either order), not a broken file; callers choose their own bounded
-    behaviour for it and are always loud. `declared_accounts()` attaches the profile's declared
-    list as `.declared`, which is what the bounded old rule scopes to."""
-
-    declared = ()
-
-
-def registry_path():
-    """Where gmail-multi's registry lives: `GMAIL_MULTI_CONFIG` if set, else
-    `~/.claude/gmail-multi/accounts.json`. Resolved per call (HOME can change in a test)."""
-    env = os.environ.get("GMAIL_MULTI_CONFIG", "").strip()
-    return env or os.path.join(os.path.expanduser("~"), ".claude", "gmail-multi", "accounts.json")
-
-
-def registry_accounts(path=None):
-    """The addresses in gmail-multi's registry — a STRICT parser of schema 2 (marketplace ADR-004,
-    `plugins/gmail-multi/.claude-plugin/plugin.json` `metadata.provides`). READ-ONLY: this module
-    never writes the registry.
-
-    Raises `RegistryError` when the file is absent, unreadable, not a JSON object, carries a
-    schema other than 1 or 2, or holds an `accounts` that is not a list of non-empty strings.
-    Raises `RegistryPending` on schema 1 (no `schema` key, or `schema: 1`). Never returns a
-    guess: an unreadable registry must not read as an empty one."""
-    path = path or registry_path()
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except FileNotFoundError:
-        raise RegistryError("gmail-multi's registry was not found at %s. gmail-multi creates it "
-                            "when you add an account: run /gmail-multi:accounts." % path)
-    except (OSError, ValueError) as exc:
-        raise RegistryError("gmail-multi's registry at %s cannot be read (%s: %s). Fix or remove "
-                            "it, then run /gmail-multi:accounts." % (path, type(exc).__name__, exc))
-    if not isinstance(data, dict):
-        raise RegistryError("gmail-multi's registry at %s is not a JSON object (it is %s). Fix it, "
-                            "then run /gmail-multi:accounts." % (path, type(data).__name__))
-    schema = data.get("schema", 1)
-    if schema == 1 and not isinstance(schema, bool):
-        raise RegistryPending("gmail-multi's registry at %s is still schema 1 — gmail-multi has "
-                              "not migrated it yet (it does at its next session start)." % path)
-    if schema != REGISTRY_SCHEMA or isinstance(schema, bool):
-        raise RegistryError("gmail-multi's registry at %s declares schema %r; this jobsearch "
-                            "reads schema %d. Update the older of the two plugins."
-                            % (path, schema, REGISTRY_SCHEMA))
-    accounts = data.get("accounts")
-    if (not isinstance(accounts, list)
-            or not all(isinstance(a, str) and a.strip() for a in accounts)):
-        raise RegistryError("gmail-multi's registry at %s has an `accounts` that is not a list of "
-                            "addresses. Fix it, then run /gmail-multi:accounts." % path)
-    return [a.strip() for a in accounts]
-
 
 def _declared_raw(root=None):
     """(addresses, from_env) — the profile's declared list before any registry lookup."""
@@ -1229,4 +1180,3 @@ def body_text(msg, limit=20000):
     if len(out) > limit:
         out = out[:limit] + "\n...[truncated]"
     return out
-
