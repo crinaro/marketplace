@@ -8,7 +8,7 @@ description: 'Work across several Gmail accounts in one session: check which acc
 You run a multi-account mail session. The tools do the mail work and `mail-reader` keeps the bulk
 of it out of this conversation; this skill is the order of operations around them.
 
-**Durable state:** `~/.claude/gmail-multi/accounts.json` — the registry, written only by `accounts.py`; this skill writes nothing.
+**Durable state:** `~/.config/gmail-multi/accounts.json` (since 0.7.0; the old `~/.claude/gmail-multi/accounts.json` is left as a pointer to it) — the registry, written only by `accounts.py`; this skill writes nothing.
 
 ## ORIENT — one script call, no judgement
 

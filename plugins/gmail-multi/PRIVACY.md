@@ -17,7 +17,7 @@ servers.
 ## Where it keeps it
 
 It keeps no copy of your mail. It stores:
-- the list of your account addresses, in `~/.claude/gmail-multi/accounts.json`;
+- the list of your account addresses, in `~/.config/gmail-multi/accounts.json` (since 0.7.0; a short pointer to it, and a copy of the old list as `accounts.json.pre-0.7.0`, stay in `~/.claude/gmail-multi/`);
 - each account's app password, in your OS credential store (Keychain, PasswordVault or
   secret-service), where **you** put it. The plugin never accepts, prints or logs a secret.
 

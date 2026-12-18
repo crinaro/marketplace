@@ -2,15 +2,17 @@
 """Configure which Gmail accounts the gmail-multi connector searches.
 
 ⭐⭐ ADDRESSES ONLY — NEVER SECRETS. This tool writes email addresses to
-`~/.claude/gmail-multi/accounts.json` and PRINTS the command that stores an app
+`~/.config/gmail-multi/accounts.json` and PRINTS the command that stores an app
 password in the OS credential store. It cannot accept, store, print or log a
 password itself — see scripts/credentials.py for why there is no `--set` flag.
 
 The config file is the connector's single source of truth (the server re-reads
-it on every tool call). It is REGISTRY SCHEMA 2, a published interface other
-plugins may read and must never write:
+it on every tool call). It is a published interface other plugins may read and
+must never write: REGISTRY SCHEMA 3 at the neutral home (schema 2 plus
+`"home": "neutral"`; schema 2 is still read), `GMAIL_MULTI_CONFIG` overriding the
+path alone:
 
-    { "schema": 2, "accounts": ["you@example.com"] }
+    { "schema": 3, "home": "neutral", "accounts": ["you@example.com"] }
 
 ⭐ THIS TOOL IS THE REGISTRY'S ONE WRITER. `write_registry()` below is the single
 atomic writer (tmp file + os.replace); `migrate.py` writes through it too, so there
@@ -39,6 +41,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import credentials as _cred
+from gmail_server import registry_home as _home
 
 # ⚠️ gmail_mcp_server is imported LAZILY (inside the functions that need it), never at module
 # top: the server calls migrate.py, and migrate.py writes through this module's
@@ -52,7 +55,8 @@ def _server():
 
 
 def _config_path():
-    return os.environ.get("GMAIL_MULTI_CONFIG", "").strip() or _server().CONFIG_PATH
+    """Where this writer writes: GMAIL_MULTI_CONFIG, else the neutral home (gmail_server/registry_home.py)."""
+    return _home.write_target()
 
 
 def write_registry(data, path=None):
@@ -60,8 +64,10 @@ def write_registry(data, path=None):
 
     A torn accounts.json would make every search fail loudly, which is better than silently,
     but better still is neither: write a temp file in the same directory, then os.replace().
+    At the neutral home the file is schema 3 (`"home": "neutral"`); anywhere else it is written as given.
     Returns the path written. Prints nothing (callers decide what to say)."""
     path = path or _config_path()
+    data = _home.for_path(data, path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
     try:
@@ -76,28 +82,14 @@ def write_registry(data, path=None):
 
 
 def _load():
-    """The registry as a schema-2 dict (a fresh one when the file is absent). A file still on
-    the old shape is migrated first (migrate.py preserves it); if that cannot complete, this
-    refuses rather than write a schema-2 file over something it could not fold."""
-    path = _config_path()
-    if not os.path.exists(path):
-        return {"schema": 2, "accounts": []}
-    with open(path, encoding="utf-8") as fh:
-        try:
-            data = json.load(fh)
-        except ValueError as exc:
-            raise SystemExit("%s is not valid JSON (%s) — fix or remove it." % (path, exc))
-    if not isinstance(data, dict):
-        raise SystemExit("%s must hold a JSON object, got %s — fix or remove it."
-                         % (path, type(data).__name__))
-    if data.get("schema") != 2 or "include" in data:  # retired-terms: ok
-        import migrate
-        ok, msg = migrate.m_0_5_0_registry_v2(path)
-        if not ok:
-            raise SystemExit(msg.strip())
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    return data
+    """The registry as a dict (a fresh schema-2 one when no file exists; `write_registry` makes it schema 3 at the
+    neutral home). A file on the old shape, or still at the old home, is migrated first (migrate.py preserves it); if
+    that cannot complete, this refuses rather than write over something it could not fold."""
+    try:
+        data = _server()._read_registry()
+    except _server().AccountsError as exc:
+        raise SystemExit(str(exc))
+    return data if data is not None else {"schema": 2, "accounts": []}
 
 
 def _save(data):

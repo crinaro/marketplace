@@ -77,8 +77,19 @@ where you create an app password. Nothing is sent to the plugin's authors.
    be on.
 
 `accounts.json` is **one file per machine**, and it is this plugin's registry: a plain list of
-the addresses you have added (`{"schema": 2, "accounts": [...]}`). `accounts.py` is its only
-writer. `accounts.py --status --json` prints the same state for a script to read.
+the addresses you have added (`{"schema": 3, "home": "neutral", "accounts": [...]}`). `accounts.py`
+is its only writer. `accounts.py --status --json` prints the same state for a script to read.
+
+**Where it lives (0.7.0).** The registry's home is `~/.config/gmail-multi/accounts.json`, a
+folder any program can use, not only Claude Code. The first session after updating to 0.7.0 moves
+your list there on its own, keeps a copy of the old one as `accounts.json.pre-0.7.0`, and leaves a
+short pointer file, `{"schema": 3, "moved_to": "<full path>"}`, at the old place
+(`~/.claude/gmail-multi/accounts.json`). There is nothing for you to do. If the move cannot finish,
+for example two different lists exist, it says so and names both files; it never guesses which one
+is right. Readers look in this order: the file named by `GMAIL_MULTI_CONFIG` if you set it, then the
+new home, then the old place (following the pointer, one step, and no further). `XDG_CONFIG_HOME` is
+never read, on purpose: a desktop app starts the server without your shell's settings, and one
+program must not look in a different place from another.
 
 **You must say which account, every time.** A call that leaves `account` unset is refused,
 and the refusal lists your registered addresses. This is deliberate: an unset account
@@ -109,6 +120,19 @@ included address into `accounts` itself the first time a session starts, keeps y
 as `accounts.json.v1` beside it, and removes `include`. If an included file cannot be read, <!-- retired-terms: ok -->
 the registry is left exactly as it was, the step is reported as pending, and it is retried at
 the next session start. The old flags for delegating a profile file no longer exist.
+
+## Launch flags: for a plugin that starts its own gmail-multi
+
+You do not need these to use the plugin. They are for a **consumer plugin** (jobsearch is the one
+here, in a later release) that starts its own copy of this server and wants to limit what that copy can
+do. All are optional; with none, the server behaves exactly as before.
+
+| flag | what it does |
+|---|---|
+| `--draft-only` | `gmail_send_message`, `gmail_reply` and `gmail_forward` are left out of the tool list and refused if called. `gmail_create_draft` stays. |
+| `--accounts a,b` | a ceiling: the server uses these addresses and no others, and `all` means only these. Neither the registry nor a scope file can widen it; an address here that has no stored app password fails loudly when used. An empty list is refused when the server starts. |
+| `--scope-file <path>` | the addresses allowed are read from this JSON file at every call, and only those inside the `--accounts` ceiling count. A missing or unreadable file answers `NOT READY` naming the file; it is never read as "no limit" or as an empty list. |
+| `--capabilities` | prints one JSON line (the version, the registry schemas it reads, and the flags it supports) and exits, with no network and no credential read. A consumer runs it first to check this install is new enough: a gmail-multi older than 0.7.0 does not know the flag, and is refused by name. |
 
 ## Sending always needs you present
 

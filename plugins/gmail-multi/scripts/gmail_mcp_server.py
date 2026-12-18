@@ -82,6 +82,8 @@ import tempfile
 
 import credentials as _cred
 from drafting import attachments as _attachments
+from gmail_server import launch_policy as _policy
+from gmail_server import registry_home as _home
 
 # ⭐ COMPATIBILITY CONSTANT — the credential store IS the shared interface. The service
 # name ("claudesearch-imap") is how every consumer of this connector, and every credential
@@ -96,34 +98,28 @@ DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 
 # Accounts this server searches. Emails only — never secrets.
 #
-# ⭐ THE SOURCE OF TRUTH IS THE CONNECTOR'S OWN REGISTRY, read at call time:
+# ⭐ THE SOURCE OF TRUTH IS THE CONNECTOR'S OWN REGISTRY, read at call time, at a FIXED home:
 #
-#     ~/.claude/gmail-multi/accounts.json        (override path: GMAIL_MULTI_CONFIG)
-#     { "schema": 2, "accounts": ["you@example.com"] }
+#     ~/.config/gmail-multi/accounts.json    (override: GMAIL_MULTI_CONFIG, alone; XDG_CONFIG_HOME is never read)
+#     { "schema": 3, "home": "neutral", "accounts": ["you@example.com"] }      (schema 2 is read as well)
 #
-# This file is REGISTRY SCHEMA 2: a published interface (plugin.json `metadata.provides`) that
-# other plugins may READ and never write. Its one writer is scripts/accounts.py. There is no
-# list-of-other-files key any more: it let two lists drift apart and made this server read
-# another plugin's private file. A registry still on the old shape is migrated, once and with a
-# preserved copy, by scripts/migrate.py (SessionStart hook, and `_read_registry` below for a
-# surface with no hook). ⚠️ If that cannot complete (a file it must fold is unreadable) it is a
-# LOUD error naming the path — never a silently shorter account list, because partial coverage
-# reads as "no mail" (the 2026-08-05 zero-mailboxes incident).
+# A published interface (plugin.json `metadata.provides`) that other plugins READ and never write; its one writer is
+# scripts/accounts.py. Until 0.7.0 it lived at ~/.claude/gmail-multi/accounts.json: scripts/migrate.py moves it once,
+# keeps a preserved copy and leaves a pointer behind; the home, the schemas and the pointer are
+# gmail_server/registry_home.py. An old-shape registry is folded the same way, by the SessionStart hook and by
+# `_read_registry` below on a surface with no hook. ⚠️ A migration that cannot complete is a LOUD error naming the
+# path — never a silently shorter account list (the 2026-08-05 zero-mailboxes incident).
 #
-# Resolution order: GMAIL_MCP_ACCOUNTS env override -> the registry -> AccountsError.
-# ⭐ THERE IS NO FALLBACK LIST, BY DESIGN. A hardcoded fallback made an earlier version of
-# this server person-specific, and an EMPTY fallback made "unconfigured" indistinguishable
-# from "no mail". Unconfigured raises AccountsError naming the exact fix.
+# Resolution order: the launch policy (--accounts, --scope-file; gmail_server/launch_policy.py) -> GMAIL_MCP_ACCOUNTS
+# env override -> the registry -> AccountsError. ⭐ THERE IS NO FALLBACK LIST, BY DESIGN: a hardcoded one made an earlier
+# version person-specific, and an EMPTY one made "unconfigured" read as "no mail".
 #
-# ⭐ AN UNSET `account` IS REFUSED, never resolved to "every account" (design-mail-boundary §3.4).
-# This server is machine-wide and cannot know who is calling; a call that names no account is a
-# call that has not decided what it may touch. Searching everything is a deliberate act: pass
-# `account: "all"` to gmail_search.
+# ⭐ AN UNSET `account` IS REFUSED, never resolved to "every account" (design-mail-boundary §3.4): a call that names no
+# account has not decided what it may touch. Searching everything is a deliberate act: `account: "all"`.
 #
-# HOME-anchored, not cwd- or env-anchored, because an MCP server is spawned by the Claude
-# runtime with no useful cwd and no shell environment. A durable path under ~/.claude is
-# the only thing such a process can rely on.
-CONFIG_PATH = os.path.join(os.path.expanduser("~"), ".claude", "gmail-multi", "accounts.json")
+# HOME-anchored, not cwd- or env-anchored: an MCP server is spawned with no useful cwd and no shell environment.
+CONFIG_PATH = _home.neutral_path()
+POLICY = _policy.NO_POLICY  # set from argv by main(); the no-flag policy changes nothing
 
 
 class AccountsError(RuntimeError):
@@ -144,44 +140,25 @@ UNCONFIGURED_HELP = (
 
 
 def _registry_path():
-    return os.environ.get("GMAIL_MULTI_CONFIG", "").strip() or CONFIG_PATH
+    return _home.resolve_path()
 
 
-def _load_registry_file(path):
-    try:
-        with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError) as exc:
-        raise AccountsError("Config file %s exists but cannot be read: %s\n"
-                            "Fix or remove it — refusing to guess." % (path, exc))
-    if not isinstance(data, dict):
-        raise AccountsError("Config file %s must hold a JSON object, got %s."
-                            % (path, type(data).__name__))
-    return data
+def _migrate_registry(path):
+    """Every registry migration, in order, against `path` -> (ok, message)."""
+    import migrate  # lazy: migrate.py imports accounts.py, which imports this module lazily
+    return migrate.migrate_all(path)
 
 
 def _read_registry():
-    """The registry as a parsed schema-2 dict, or None when the file is absent.
+    """The registry as a parsed dict (schema 2, or 3 with its pointer followed), or None when no file exists.
 
-    A file on the old shape (no `schema: 2`, or a leftover list-of-files key) is handed to
-    migrate.py, which preserves it and folds it; if that is pending the message becomes the
-    AccountsError, so the refusal is loud and names the path. A schema NEWER than this server
-    understands is refused rather than half-read."""
-    path = _registry_path()
-    if not os.path.exists(path):
-        return None
-    data = _load_registry_file(path)
-    schema = data.get("schema")
-    if schema == 2 and "include" not in data:  # retired-terms: ok
-        return data
-    if isinstance(schema, int) and not isinstance(schema, bool) and schema > 2:
-        raise AccountsError("Config file %s is registry schema %s, newer than this connector "
-                            "understands. Update the gmail-multi plugin." % (path, schema))
-    import migrate  # lazy: migrate.py imports accounts.py, which imports this module lazily
-    ok, msg = migrate.m_0_5_0_registry_v2(path)
-    if not ok:
-        raise AccountsError(msg.strip())
-    return _load_registry_file(path)
+    A file on the old shape, or still at the old home, is handed to migrate.py, which preserves it and moves it; if
+    that is pending the message becomes the AccountsError, so the refusal is loud and names the path. A schema NEWER
+    than this server understands is refused rather than half-read (gmail_server/registry_home.py)."""
+    try:
+        return _home.read_registry(_migrate_registry)[0]
+    except _home.RegistryHomeError as exc:
+        raise AccountsError(str(exc))
 
 
 def _accounts_from_config_with_provenance():
@@ -225,8 +202,13 @@ def configured_accounts():
     a config fixed mid-session takes effect immediately. The cost is one small JSON read
     per tool call.
 
-    Returns possibly-[] — callers that SEARCH must go through require_accounts().
+    Returns possibly-[] — callers that SEARCH must go through require_accounts(). A launch policy
+    (--accounts, --scope-file) narrows the answer; a scope file that cannot be read is NOT READY.
     """
+    return _policy.effective_accounts(POLICY, _unpoliced_accounts)
+
+
+def _unpoliced_accounts():
     raw = os.environ.get("GMAIL_MCP_ACCOUNTS", "").strip()
     if raw:
         return [a.strip() for a in raw.split(",") if a.strip()]
@@ -596,7 +578,7 @@ def resolve_accounts(spec, single=False):
     matches = [a for a in known if a.split("@")[0] == spec or a.startswith(spec)]
     if matches:
         return matches
-    raise ValueError("Unknown account %r. Configured: %s" % (spec, ", ".join(known)))
+    raise _policy.unknown_account(POLICY, spec, known)
 
 
 def tool_accounts(_args):
@@ -608,7 +590,9 @@ def tool_accounts(_args):
     # design-manifest-heal.md § The boundary, item 2 — a standalone user should see exactly
     # what their machine's config resolves to. GMAIL_MCP_ACCOUNTS (the env override) bypasses
     # the config file entirely, so every address it names gets that one, honest provenance.
-    if os.environ.get("GMAIL_MCP_ACCOUNTS", "").strip():
+    if _policy.provenance(POLICY):
+        provenance = {acct: _policy.provenance(POLICY) for acct in accounts}
+    elif os.environ.get("GMAIL_MCP_ACCOUNTS", "").strip():
         provenance = {acct: "via GMAIL_MCP_ACCOUNTS" for acct in accounts}
     else:
         provenance = dict(_accounts_from_config_with_provenance())
@@ -1369,11 +1353,11 @@ def handle(req):
             "serverInfo": {"name": "gmail-multi", "version": "0.1.0"},
         })
     elif method == "tools/list":
-        respond(msg_id, {"tools": TOOL_SPECS})
+        respond(msg_id, {"tools": _policy.listed(POLICY, TOOL_SPECS)})
     elif method == "tools/call":
         name = params.get("name")
         args = params.get("arguments") or {}
-        handler = HANDLERS.get(name)
+        handler = None if _policy.refused_tool(POLICY, name) else HANDLERS.get(name)
         if handler is None:
             respond(msg_id, error={"code": -32601,
                                    "message": "Unknown tool: %s" % name})
@@ -1395,6 +1379,10 @@ def handle(req):
 
 
 def main():
+    global POLICY
+    POLICY, code = _policy.startup(sys.argv[1:], os.path.dirname(os.path.abspath(__file__)), sys.stdout, sys.stderr)
+    if code is not None:
+        sys.exit(code)
     for line in sys.stdin:
         line = line.strip()
         if not line:

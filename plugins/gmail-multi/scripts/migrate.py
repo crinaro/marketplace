@@ -52,10 +52,12 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
+from gmail_server import registry_home as _home
+
 
 def _registry_path():
-    import accounts
-    return accounts._config_path()
+    """Where the registry is NOW: GMAIL_MULTI_CONFIG, else the first of the neutral and the old home that exists."""
+    return _home.resolve_path()
 
 
 def _addresses_from_obj(data):
@@ -87,6 +89,8 @@ def _read(path):
         return "unreadable", None, "top level is %s, not an object" % type(data).__name__
     schema = data.get("schema")
     if isinstance(schema, int) and not isinstance(schema, bool) and schema > 2:
+        if schema == 3 and (_home.is_pointer(data) or data.get("home") == "neutral"):
+            return "ok", data, ""  # 0.7.0's own output: a registry at the neutral home, or the pointer to it
         return "newer", data, "schema %s" % schema
     if schema == 2 and "include" not in data:  # retired-terms: ok
         return "ok", data, ""
@@ -189,7 +193,30 @@ def m_0_5_0_registry_v2(path=None, apply_it=True):
                   "at %s" % (len(accounts), n_folded, len(incs), preserved))
 
 
-MIGRATIONS = (("0.5.0", m_0_5_0_registry_v2),)
+def m_0_7_0_registry_home(path=None, apply_it=True):
+    """0.7.0 — move the registry from `~/.claude/gmail-multi/accounts.json` to the neutral home
+    `~/.config/gmail-multi/accounts.json`, schema 3, leaving a pointer at the old path.
+
+    ⭐ PRESERVE, THEN TRANSFORM, under a lock, never overwriting `accounts.json.pre-0.7.0`, with the success
+    condition queried: the steps are gmail_server/registry_home.py `migrate_home` (design §2.4 steps 1-6). The
+    move is between the two FIXED homes, so `path` is only the caller's hint and is not used; GMAIL_MULTI_CONFIG
+    pins the registry where it is and nothing moves. Runs after 0.5.0, so a schema-1 file is folded first.
+
+    Returns (ok, message): ok False means PENDING with the reason in the message."""
+    import accounts as _accounts_mod  # lazy: accounts.py imports the server lazily, which imports this module
+    return _home.migrate_home(_accounts_mod.write_registry, apply_it=apply_it)
+
+
+MIGRATIONS = (("0.5.0", m_0_5_0_registry_v2), ("0.7.0", m_0_7_0_registry_home))
+
+
+def migrate_all(path=None):
+    """Every migration in order against `path` -> (ok, message) of the first one that is pending."""
+    for _key, fn in MIGRATIONS:
+        ok, msg = fn(path)
+        if not ok:
+            return ok, msg
+    return True, ""
 
 
 def main(argv=None):

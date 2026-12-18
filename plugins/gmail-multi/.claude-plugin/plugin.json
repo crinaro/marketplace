@@ -1,7 +1,7 @@
 {
   "name": "gmail-multi",
   "description": "Search, read, draft and send across several Gmail accounts at once; the managed Gmail connector binds to one. Results are tagged with their mailbox, and attachments can be fetched. Every call names its account (`all` searches every registered one). Every send, reply or forward asks you first and is refused when nobody is present. Configure accounts with /gmail-multi:accounts; app passwords stay in the OS credential store. Use it whenever mail spans more than one Google account.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"
@@ -19,7 +19,7 @@
   ],
   "metadata": {
     "versioningPolicy": "Explicit releases; minor per behaviour change, patch per fix. Bump before any sync or push — an unbumped change ships nothing and looks like a broken install.",
-    "provides": "MCP server gmail-multi (8 gmail_* tools: 5 read/draft + send/reply/forward). Registry: ~/.claude/gmail-multi/accounts.json schema 2 (read-only to consumers; its one writer is scripts/accounts.py). Contracts: adr-004-gmail-connector-extraction.md"
+    "provides": "MCP server gmail-multi (8 gmail_* tools: 5 read/draft + send/reply/forward). Registry: ~/.config/gmail-multi/accounts.json schema 3 (read-only to consumers; its one writer is scripts/accounts.py), with a schema-3 pointer left at ~/.claude/gmail-multi/accounts.json; schema 2 still readable. Launch flags: --draft-only, --accounts, --scope-file, --capabilities. Contracts: adr-004-gmail-connector-extraction.md"
   },
   "mcpServers": {
     "gmail-multi": {

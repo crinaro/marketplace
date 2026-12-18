@@ -20,7 +20,7 @@ accounts live in one place, and your profile names the ones the job search may u
 
 | | lives in | holds | edited with |
 |---|---|---|---|
-| **gmail-multi's accounts** | `~/.claude/gmail-multi/accounts.json`, one file per machine | every Gmail address you have connected, for any use | `/gmail-multi:accounts` |
+| **gmail-multi's accounts** | `~/.config/gmail-multi/accounts.json`, one file per machine (since gmail-multi 0.7.0; a short note pointing there is left at the old `~/.claude/gmail-multi/accounts.json`) | every Gmail address you have connected, for any use | `/gmail-multi:accounts` |
 | **your profile's mailboxes** | `user.json` in your profile directory, under `mailboxes` | the addresses the job search may read: just the address, plus an optional `kind` and `note` | `/jobsearch:mailboxes` |
 
 The profile list is a **subset** of the first. An address in your profile that gmail-multi does
