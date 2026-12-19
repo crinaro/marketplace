@@ -1,5 +1,7 @@
 ---
+name: review-resume
 description: "Review the resume layer: the claim union, every print-surface variant as it will look, its open items and the presence rules. Use when the user wants to see or check their resume. Not for rendering a file to Drive or .docx; that is /jobsearch:resume."
+disable-model-invocation: true
 ---
 
 # Review the resume layer

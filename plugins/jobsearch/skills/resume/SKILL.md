@@ -1,6 +1,8 @@
 ---
+name: resume
 argument-hint: "[drive | local_docx | <variant-id>]"
 description: Configure where a rendered resume variant goes — a Google Doc in your Drive folder, or a local .docx — and render one. Not for reviewing resume content; that is /jobsearch:review-resume.
+disable-model-invocation: true
 ---
 
 # Resume-variant output

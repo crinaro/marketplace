@@ -1,6 +1,8 @@
 ---
+name: sourcing
 description: "See every job source this search uses (LinkedIn, boards such as Indeed and Dice, alert emails, company job-board feeds, curated boards), whether each is on and covered, and turn any on or off. Also choose how each board is reached: a site plugin, the in-app browser, or Chrome. `employers attended` finds feeds for tracked companies that have none, for you to accept or decline. Not for recording a role you saw (`record.py board-sighting`) or searching now (/jobsearch:search)."
 argument-hint: "[on <source> | off <source> | browser,plugin,chrome | <channel> <plugin-name> | employers [attended]]"
+disable-model-invocation: true
 ---
 
 # Sourcing routes

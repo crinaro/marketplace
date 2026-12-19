@@ -1,6 +1,8 @@
 ---
+name: search
 description: "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for a board's scheduled days (`cadence.boards`), or run the LinkedIn job search (`linkedin`, in the desktop app). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended)."
 argument-hint: "[companies|boards|linkedin] [attended]"
+disable-model-invocation: true
 ---
 
 # Search now

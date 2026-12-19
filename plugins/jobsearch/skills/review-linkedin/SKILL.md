@@ -1,5 +1,7 @@
 ---
+name: review-linkedin
 description: "Review the public-profile layer: every public-profile variant with each field's character count, the LinkedIn coverage report, its open items and the presence rules. Use when the user wants to check their LinkedIn profile text. Not for signing LinkedIn in; that is /jobsearch:linkedin."
+disable-model-invocation: true
 ---
 
 # Review the public-profile layer

@@ -1,5 +1,7 @@
 ---
+name: checkup
 description: 'Something is not working, or you want to know whether the search is working well. Use whenever the user says a thing is broken, wrong, missing, stuck, or slow — "this doesn''t work", "why didn''t it find that", "it keeps failing", "how do I get this fixed" — and for a periodic effectiveness review. Triages the complaint, then routes it: a fix here, a decision for the user, or an issue filed on the plugin''s repository.'
+disable-model-invocation: true
 ---
 
 # Checkup — something is wrong, or is this working?

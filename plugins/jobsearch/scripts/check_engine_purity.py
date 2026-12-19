@@ -22,7 +22,7 @@ Blanket-stripping names would destroy the thing that makes this repo work: rules
 incident that produced them. So files are classified, and only two classes must be pure.
 
     ENGINE   must be PORTABLE — zero personal data. A different candidate could use these
-             unchanged.  agents/*.md · skills/*/SKILL.md · commands/*.md · scripts/*.py
+             unchanged.  agents/*.md · skills/*/SKILL.md · scripts/*.py
              · scripts/<package>/*.py (every package, derived) · docs/*.md · RULEBOOK.md   (see ENGINE_FAMILIES — the authoritative list)
 
     PROFILE  IS the personal data, by design.  user.json · config.json · resume.md
@@ -102,9 +102,9 @@ ROOT = _profile_root()
 ENGINE_FAMILIES = (
     ("agents", os.path.join(ENGINE_ROOT, "agents", "*.md")),
     ("skills", os.path.join(ENGINE_ROOT, "skills", "*", "SKILL.md")),
-    # `commands/` did not exist when this gate was written. It does now, and a command is as
-    # portable-or-not as an agent: `commands/linkedin.md` carried a real city four times.
-    ("commands", os.path.join(ENGINE_ROOT, "commands", "*.md")),
+    # 0.102.0 (dev 1232, JS102-2): the 14 `commands/*.md` are now `skills/<name>/SKILL.md`, so the `skills` family
+    # above already scans them and `commands/` holds nothing. A `commands` family would now match ZERO files, and a
+    # family that matches nothing is a failure here, so it is gone rather than left to read as green.
     # ⭐ scripts/*.py was in the docstring taxonomy from day one and was never in the glob. It
     # is where the data actually accumulated — docstrings carry the incident that produced each
     # rule, and those incidents name real people, employers and cities.

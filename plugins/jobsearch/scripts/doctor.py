@@ -283,7 +283,7 @@ def check_config_currency(fix=False):
     return out
 
 
-# The two routines `/jobsearch:setup-routines` creates, by the task names it gives them, and the skill each one's thin prompt must name (commands/setup-routines.md § 2).
+# The two routines `/jobsearch:setup-routines` creates, by the task names it gives them, and the skill each one's thin prompt must name (skills/setup-routines/SKILL.md § 2).
 DAILY_TASK, DAILY_SKILL = "search-daily", "jobsearch:daily-run"
 WEEKLY_TASK, WEEKLY_SKILL = "search-strategy-weekly", "jobsearch:weekly-review"
 

@@ -807,7 +807,7 @@ def roles_lines(recs, run_id, root=None, kind=None, at=None):
 
 # dev #914 (design 5.3): an owed follow-up that expired is SAID ONCE, by the first run that
 # COMPLETES after its expiry date, and only a run of a kind whose close writes this summary can say
-# it. Those are the two kinds that call run_summary.py at their close (skills/daily-run, commands/
+# it. Those are the two kinds that call run_summary.py at their close (skills/daily-run, skills/
 # search). THE STATED LIMIT: with no completed daily or search run, nothing says it here; the
 # coordinator's startup line (coordinator.py) reads the same interval, so it is not lost.
 SAYS_EXPIRY_KINDS = ("daily", "search")

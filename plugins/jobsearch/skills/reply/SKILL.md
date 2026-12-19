@@ -1,6 +1,8 @@
 ---
+name: reply
 description: "Draft the reply to one person who wrote to the candidate (email or LinkedIn), now, staged in outreach/drafts.md and never sent. Use when the messages block says a reply was NOT DRAFTED, when the user asks for a reply to a particular person, or when the dashboard lists a new contact to reply to or ignore. Not for the monthly recruiter check-ins; the daily run drafts those in the batch week. Not for the cover letter that goes with an application; that is cover-letter-writer."
 argument-hint: "contact:<person id> | message:<message id> [--ignore]"
+disable-model-invocation: true
 ---
 
 Draft the reply one person is owed, in the candidate's voice, in this session. The command composes two scripts and one agent and decides nothing in prose: `dispatch_packet.py

@@ -74,7 +74,6 @@ ENGINE_ROOT = _engine_root()
 AGENT_FAMILIES = (
     ("agents", os.path.join(ENGINE_ROOT, "agents", "*.md")),
     ("skills", os.path.join(ENGINE_ROOT, "skills", "*", "SKILL.md")),
-    ("commands", os.path.join(ENGINE_ROOT, "commands", "*.md")),
 )
 
 # The one place a field name maps to the constant that governs it. Adding a new verbatim-checked

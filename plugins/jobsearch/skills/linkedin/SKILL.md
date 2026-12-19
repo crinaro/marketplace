@@ -1,5 +1,7 @@
 ---
+name: linkedin
 description: Check whether LinkedIn is signed in for the job search, walk the user through signing in if it is not, then run and record one LinkedIn reply pass with the Browser pane shown (what clears a hidden-pane block).
+disable-model-invocation: true
 ---
 
 # LinkedIn sign-in

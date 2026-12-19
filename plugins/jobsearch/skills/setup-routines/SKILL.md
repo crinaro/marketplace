@@ -1,5 +1,7 @@
 ---
+name: setup-routines
 description: "Create or repair the two scheduled runs for this job search (the daily run and the weekly review), with thin prompts and the cron your message cadence sets. Use after setup, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence."
+disable-model-invocation: true
 ---
 
 Create the background routines, or repair them if they have drifted. **The user should never author

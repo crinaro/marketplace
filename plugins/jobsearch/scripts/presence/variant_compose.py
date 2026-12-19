@@ -20,7 +20,7 @@ from presence.variant_blocks import _strip_preamble
 
 MODES = ("drive", "local_docx")
 # ⭐ Unlike letter_out.py, whose `drive` default is historical ("it was the original behavior.
-# It is not the better mode" — commands/letters.md), this renderer has no prior behavior to
+# It is not the better mode" — skills/letters/SKILL.md), this renderer has no prior behavior to
 # inherit. local_docx needs no Google account, no connector, no network — the deliberate
 # default for a brand-new capability.
 DEFAULT_MODE = "local_docx"

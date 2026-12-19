@@ -1,6 +1,8 @@
 ---
+name: cadence
 description: "Show or change how often messages are checked and which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines."
 argument-hint: "[messages|schedule|recruiters]"
+disable-model-invocation: true
 ---
 
 Show, and change, the two cadences: **how often messages from people are read** (email and LinkedIn), and **which days each job board is polled**. The command only relays

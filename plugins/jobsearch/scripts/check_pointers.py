@@ -87,7 +87,6 @@ ENGINE_ROOT = _engine_root()
 ENGINE_FAMILIES = (
     ("agents", os.path.join(ENGINE_ROOT, "agents", "*.md")),
     ("skills", os.path.join(ENGINE_ROOT, "skills", "*", "SKILL.md")),
-    ("commands", os.path.join(ENGINE_ROOT, "commands", "*.md")),
     ("adrs", os.path.join(ENGINE_ROOT, "docs", "adr-*.md")),
 )
 

@@ -1,6 +1,8 @@
 ---
+name: letters
 argument-hint: "[drive | local_docx | <employer>]"
 description: Configure where finished cover letters go — a Google Doc in your Drive folder, or a local .docx — and render one.
+disable-model-invocation: true
 ---
 
 # Cover-letter output
