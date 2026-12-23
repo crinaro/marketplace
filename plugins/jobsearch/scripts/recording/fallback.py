@@ -1,6 +1,6 @@
 """fallback: `read-batch --fallback`, the automatic logged-out posting read of a LinkedIn role no browser could read (for
-everyone from 0.90.0, dev 858), and `not-attempted`, the record that a page was never read because the Browser pane did not
-paint (design-browser-fallback.md 6, 8.1).
+everyone from 0.90.0, dev 858; design-browser-fallback.md 6, 8.1). `record.py not-attempted` (the record that a page was never read because the
+Desktop pane did not paint) is retired with the pane (jobsearch 0.103.0); the `pane-hidden` attempts it wrote still read.
 
 Capability module of record.py (an entry point over `recording/`)."""
 
@@ -12,12 +12,11 @@ import re
 import board_hosts as _bh
 import jd_read as _jd
 from recording import profile_paths as _paths
-from recording.evidence_keys import PROBE_RETIRED, new_evidence, new_keys_pin_refusal
 from recording.row_checks import _diagnostic_lines, _row_checks, new_problems, validate
 from recording.common import _Refused, _Usage, _engine_version, _now, _profile_mod, _words
+from recording.evidence_keys import new_keys_pin_refusal
 from recording.reads import (
     FETCH_DEADLINE_S_DEFAULT,
-    NOT_ATTEMPTED_USAGE,
     _apply_failed,
     _apply_read,
     _has_read,
@@ -377,138 +376,3 @@ def _note_not_read(stores, by_id, before, landed, run, at_iso):
         row["jd_read"] = {"attempts": existing + [attempt]}
         noted.append(s)
     return noted
-
-
-def cmd_not_attempted(args):
-    """`record.py not-attempted` -- see the section comment above. Exit 0 on a write (or a dry run), 1 on a refusal (nothing
-    written), 2 on usage."""
-    import pane_probe as _pp
-    ids = [i for i in ([args.rid] + list(args.rest or [])) if i]
-    if not ids:
-        print("usage: " + NOT_ATTEMPTED_USAGE)
-        return 2
-    if any(re.search(r"\s", i) for i in ids):
-        print("\u26d4 REFUSED \u2014 an opportunity id has no whitespace (got %r); nothing written." % ids)
-        return 1
-    if len(set(ids)) != len(ids):
-        print("\u26d4 REFUSED \u2014 an id is named twice (%s): one call records one attempt per role; nothing written."
-              % ", ".join(sorted(i for i in set(ids) if ids.count(i) > 1)))
-        return 1
-    run = (args.run_id_arg or "").strip()
-    if not run or re.search(r"\s", run):
-        print("\u26d4 REFUSED \u2014 --run <run id> is required (no whitespace).\nusage: " + NOT_ATTEMPTED_USAGE)
-        return 2
-    if args.via_medium != _jd.NOT_ATTEMPTED_VERB_VIA:
-        print("\u26d4 REFUSED \u2014 --via must be %s (got %r): a not-attempted record is a browser read that could not "
-              "happen.\nusage: %s" % (_jd.NOT_ATTEMPTED_VERB_VIA, args.via_medium, NOT_ATTEMPTED_USAGE))
-        return 2
-    if args.probe_json is not None:
-        print("\u26d4 REFUSED \u2014 %s\nusage: %s" % (PROBE_RETIRED, NOT_ATTEMPTED_USAGE))
-        return 2
-    try:
-        new_keys = new_evidence(args, "not-attempted", args.via_medium, NOT_ATTEMPTED_USAGE)
-    except _Usage as e:
-        print("\u26d4 REFUSED \u2014 %s" % e)
-        return 2
-    except _Refused as e:
-        print("\u26d4 REFUSED \u2014 %s" % e)
-        return 1
-    reason = (args.reason_text or "").strip()
-    if reason not in _jd.NOT_ATTEMPTED:
-        print("\u26d4 REFUSED \u2014 --reason must be one of %s (got %r).\nusage: %s"
-              % (", ".join(_jd.NOT_ATTEMPTED), reason or None, NOT_ATTEMPTED_USAGE))
-        return 2
-    if args.pane_line is None or not str(args.pane_line).strip():
-        print("\u26d4 REFUSED \u2014 --pane \"<the tabs_context line>\" is required: the pane state is parsed from the "
-              "harness's own line, never taken from the reader's word.\nusage: " + NOT_ATTEMPTED_USAGE)
-        return 2
-    pane = _pp.pane_state(args.pane_line)
-    tab = args.tab_active
-    if tab not in _jd.TAB_ACTIVE_VALUES:
-        print("\u26d4 REFUSED \u2014 --tab-active yes|no is required (the reader's own word about its tab).\nusage: "
-              + NOT_ATTEMPTED_USAGE)
-        return 2
-    not_painting = new_keys.get("gate") in ("not-painting", "probe-error")
-    if pane != "hidden" and tab != "no" and not not_painting:
-        print("\u26d4 REFUSED \u2014 the pane line reads %r, --tab-active is yes and no --gate says the page did not paint: "
-              "with the pane not hidden, the tab in front and a page that paints the page could have rendered, so a missing "
-              "posting is `read-failed` evidence about the role, never `not-attempted`. Nothing written." % pane)
-        return 1
-    text = (args.evidence_text or "").strip()
-    if not text:
-        print("\u26d4 REFUSED \u2014 --evidence is required: 1-200 characters (the status line).\nusage: "
-              + NOT_ATTEMPTED_USAGE)
-        return 2
-    if len(text) > _jd.EVIDENCE_CAP:
-        print("\u26d4 REFUSED \u2014 --evidence is %d characters; the cap is %d (shorten it -- it is never truncated for "
-              "you)." % (len(text), _jd.EVIDENCE_CAP))
-        return 1
-    evidence = {"text": text, "pane": pane, "tab_active": tab}
-    evidence.update(new_keys)
-    at_iso = _now().isoformat()
-    check = bool(args.check or args.dry_run)
-    try:
-        for i in ids:                                       # the attempt itself must parse, before any lock or write
-            _jd.make_attempt(at_iso, run, None, _jd.NOT_ATTEMPTED_VERB_VIA, reason, dict(evidence))
-    except _jd.JdReadError as e:
-        print("\u26d4 REFUSED \u2014 %s; nothing written." % e)
-        return 1
-    if check:
-        missing = [i for i in ids if find(load("opportunities"), i) is None]
-        if missing:
-            print("\u26d4 REFUSED \u2014 no opportunity %s (all or none: nothing written)." % ", ".join(missing))
-            return 1
-        print("not-attempted --dry-run: %d role(s) would record %s (pane %s, tab_active %s); --dry-run: nothing written"
-              % (len(ids), reason, pane, tab))
-        return 0
-    if args.already_locked:
-        if not lock_is_held():
-            print("  REFUSED \u2014 --already-locked, but NOBODY holds the run lock.")
-            return 1
-    else:
-        try:
-            take_lock("record.py not-attempted --run %s" % run, wait=args.wait)
-        except LockError as e:
-            print("  REFUSED \u2014 %s" % e)
-            return 1
-    try:
-        opps = load("opportunities")
-        by_id = {o.get("id"): o for o in opps}
-        missing = [i for i in ids if i not in by_id]
-        if missing:
-            print("\u26d4 REFUSED \u2014 no opportunity %s (all or none: nothing written)." % ", ".join(missing))
-            return 1
-        before = {i: json.loads(json.dumps(by_id[i])) for i in ids}
-        try:
-            for i in ids:
-                row = by_id[i]
-                existing = _jd.attempts(row)
-                attempt = _jd.make_attempt(at_iso, run, None, _jd.NOT_ATTEMPTED_VERB_VIA, reason, dict(evidence))
-                row["jd_read"] = {"attempts": [dict(a) for a in existing] + [attempt]}
-        except _jd.JdReadError as e:
-            print("\u26d4 REFUSED \u2014 the stored jd_read cannot be extended (%s); nothing written." % e)
-            return 1
-        bad = []
-        for i in ids:
-            bad += _row_checks("not-attempted", before[i], by_id[i], jd_read_ok=True)
-        if bad:
-            print("\u26d4 REFUSED \u2014 " + "; ".join(bad) + " (nothing was written)")
-            return 1
-        snap = snapshot("opportunities")
-        pre_problems = validate()[3]
-        save_atomic("opportunities", opps)
-        rc, out, err, post_problems = validate()
-        added = new_problems(pre_problems, post_problems)
-        if rc != 0 and (added is None or added):
-            ok = restore("opportunities", snap)
-            print("\u26d4 the write left the store invalid and was %s."
-                  % ("ROLLED BACK (byte-identical)" if ok else
-                     "NOT VERIFIABLY ROLLED BACK -- restore opportunities.jsonl from git"))
-            print("  " + "\n  ".join(added if added else _diagnostic_lines(rc, out, err)))
-            return 1
-    finally:
-        if not args.already_locked:
-            release_lock()
-    print("not-attempted: %d role(s) recorded %s via %s (pane %s, tab_active %s: the reader's own word); "
-          "not a failed read, never counted toward retry-stop" % (len(ids), reason, _jd.NOT_ATTEMPTED_VERB_VIA, pane, tab))
-    return 0

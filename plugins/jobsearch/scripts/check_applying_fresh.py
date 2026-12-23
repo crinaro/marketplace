@@ -98,8 +98,8 @@ def staged_letters():
     child because an entry point is never imported (G5.L2). It cannot change this script's exit code, which stays about
     freshness only, and a block that could not be produced says so (`NOT CHECKED`), never nothing."""
     try:
-        r = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "letter_out.py"), "--check", "--advisory"],
-                           capture_output=True, text=True, timeout=120)
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "letter_out.py"), "--check", "--advisory"],
+                           capture_output=True, text=True, timeout=120, encoding="utf-8")
         block = r.stdout.strip() or "STAGED LETTERS — NOT CHECKED: letter_out.py printed nothing (exit %d)" % r.returncode
     except (OSError, subprocess.SubprocessError) as e:
         block = "STAGED LETTERS — NOT CHECKED: %s" % e
@@ -121,8 +121,8 @@ def freshness():
     if args.fix and (bad is None or bad):
         print("Regenerating (%s)..."
              % ("never generated yet" if bad is None else "%d source(s) newer" % len(bad)))
-        r = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "applying.py")],
-                           capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "applying.py")],
+                           capture_output=True, text=True, encoding="utf-8")
         print("  " + (r.stdout.strip().splitlines() or ["?"])[-1])
         if r.returncode:
             print("  !! applying.py failed:\n" + r.stderr.strip()[:400])

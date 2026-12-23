@@ -188,7 +188,7 @@ def main():
     outdir = os.path.join(root, "views")
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, "applying.md")
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(md)
     print("wrote %s" % path)
     return 0

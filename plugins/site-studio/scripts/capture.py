@@ -55,8 +55,8 @@ RULES (design 5.3, 5.1)
 A PASTED LIST (0.12.0, I2, dev #910 kind 2): `--from-list FILE`, one address per line (`#` starts a note). A line that is not an http(s) address
 refuses the WHOLE list before any browser starts; a video address is proposed as a `:::videos` row, never captured; the rest run the per-URL path
 above. A REFERENCE FROM A FILE THE PERSON SUPPLIED (I3, dev #910 kind 3): `--supplied SCREENSHOT --url URL [--export FILE] [--title TEXT]`, schema
-12, stores `supplied` and never prints it. Both are in capturing/fromfile.py, which says what each does. Starting Chrome is refused on Windows in
-0.12.0 with one line, before the list is read; `--supplied` runs there, and refuses only a picture that itself needs the resize step.
+12, stores `supplied` and never prints it. Both are in capturing/fromfile.py, which says what each does. Chrome starts on Windows too (SS2,
+2026-12-20), so every mode runs there as it does elsewhere.
 
 Exit: 0 when every URL was captured; 1 when any was not (each reason is printed); 2 usage.
 """
@@ -71,8 +71,8 @@ import tempfile
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _windows  # noqa: E402
 import browser  # noqa: E402
+import platform_check  # noqa: E402
 from imaging import errors, importer   # noqa: E402
 import resize   # noqa: E402
 from capturing import carry, fromfile, layout  # noqa: E402
@@ -222,17 +222,15 @@ def build_parser():
 
 
 def _browser_refusal(e):
-    """Print why Chrome could not start and return 1: on Windows the one browser line on stderr, elsewhere the person's own message."""
-    if _windows.is_windows():
-        line = _windows.refusal_line("starting Chrome", "browser")
-        _windows.mark_refused()
-        print(line, file=sys.stderr)
-    else:
-        print("capture refused: %s" % e)
+    """Print why Chrome could not start and return 1."""
+    print("capture refused: %s" % e)
     return 1
 
 
 def main(argv=None):
+    rc = platform_check.windows_refusal_rc("capture.py")
+    if rc is not None:
+        return rc
     ap = build_parser()
     args = ap.parse_args(argv)
     modes = [bool(args.urls), args.from_list is not None, args.supplied is not None]
@@ -249,8 +247,6 @@ def main(argv=None):
     try:
         if args.supplied is None and args.export:
             raise CaptureError("a reference card needs a picture: supply a screenshot too, as --supplied SCREENSHOT --url URL --export FILE")
-        if args.supplied is None and _windows.is_windows():
-            return _browser_refusal(None)
         videos = []
         if args.supplied is not None:
             done = fromfile.capture_supplied(args.supplied, args.url, out, args.export, args.title, args.name, args.captured, args.force,

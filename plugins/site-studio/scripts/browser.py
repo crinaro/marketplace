@@ -22,8 +22,8 @@ THE CONTRACT (design 5.1; the callers: resize.py, render.py, capture.py, resume_
 TRANSPORT. `subprocess.Popen([chrome, *flags], pass_fds=(3, 4))`. The parent's two pipe ends are
 first moved above fd 20 (F_DUPFD_CLOEXEC) so the child's `dup2` onto fds 3 (commands in) and 4
 (events out) cannot collide with them; the dup2 runs in `preexec_fn` and `pass_fds=(3, 4)` keeps
-the results across `close_fds`. Each message is JSON terminated by NUL; reads use `select`.
-`pass_fds` and `fcntl` are POSIX-only, which is one reason Windows is refused (below).
+the results across `close_fds`. Each message is JSON terminated by NUL; `browsing/eventpipe.py` reads the event pipe on a thread.
+`pass_fds` and `fcntl` are POSIX-only, so they are reached only from `_spawn_posix`; Windows has its own launch (below).
 (preexec_fn runs two `os.dup2` calls and nothing else. The interpreter's documentation warns that
 preexec_fn is unsafe with threads; the local server is a thread, but the child touches no lock or
 allocator before exec, and every launch in tests/ runs beside a live server without trouble.)
@@ -66,14 +66,14 @@ not an executable file is a refusal that names it (2026-11-12 decision: an expli
 points nowhere must not be silently replaced by another browser). Every launch uses a fresh
 temporary profile, never the person's logged-in browser and never the desktop app's pane.
 
-WINDOWS (0.12.0, dev #843, design-site-studio-details-import-windows 8.1; EVERY CLAIM UNVERIFIED until `windows_probe.py` row w-1
-runs on a real machine): starting Chrome is REFUSED on Windows, at ONE checkpoint, `Browser.__init__`, whose first statement is
-`refuse_windows()` with no parameter that bypasses it; `lookup_chrome` and `Browser.start` repeat the call, so no caller can read
-a Windows lookup as "no Chrome on this machine". The refusal is `WindowsRefused`, carrying `_windows.refusal_line`. The io-pipes
-launch (Chrome's `--remote-debugging-io-pipes`, handle inheritance through STARTUPINFO's handle list) is written but private:
-`_start_windows` is reached only through `_probe_launch_windows`, which only `windows_probe.py` calls. Dated note, 2026-12-02: the
-framing, client and flags are unchanged, so the POSIX-only `select` on the event pipe in `_next_message` is a known gap the probe
-measures (a `select` on a pipe handle is not supported on Windows); nothing here claims it works.
+WINDOWS (SS2, 2026-12-20; design-jobsearch-harness-neutral W.7 and W.9): Chrome starts on Windows through the io-pipes launch
+(`_spawn_windows`: Chrome's `--remote-debugging-io-pipes`, handle inheritance through STARTUPINFO's handle list), where POSIX uses
+`pass_fds` and `fcntl` (`_spawn_posix`). `Browser.start` picks one by `os.name`; everything above the spawn (flags, framing, the client, the
+event pipe's reader thread) is the same on every OS. Chrome is found, in order, at `CHROME_PATH`, then `Google\\Chrome\\Application\\chrome.exe`
+under `%ProgramFiles%`, `%ProgramFiles(x86)%` and `%LOCALAPPDATA%` (`_windows_chrome_candidates`). The refusal this file used to carry
+(`WindowsRefused`, `refuse_windows`) lifted when `windows_probe.py` row w-1 passed on the runner after SS1's reader thread (run 50750454712,
+once); w-1 still runs this same launch through `python3 browser.py --probe-windows`. PUBLISHING stays refused on Windows (`deploy.py`,
+`repos.py`; `_windows.publish_refusal_rc`): that is a different claim and is not touched here.
 
 Never `file://` for a canvas: a canvas that draws a file:// image is tainted (P-1 item h). Callers
 serve what they draw through `LocalServer`.
@@ -83,7 +83,6 @@ import errno
 import json
 import ntpath
 import os
-import select
 import shutil
 import subprocess
 import sys
@@ -93,6 +92,7 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _windows  # noqa: E402
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
+from browsing import eventpipe
 from browsing.errors import BrowserError
 from browsing.localserver import _TYPES, _ctype, LocalServer, is_local_url, sha256_hex
 
@@ -100,23 +100,13 @@ MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 MAC_CHROME_HOME = "~/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PATH_NAMES = ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser")
 LOAD_TIMEOUT = 45          # the design's cap, for `load` and then `networkIdle`
+PROFILE_REMOVE_TRIES = 10         # the temporary profile is removed up to this many times, PROFILE_REMOVE_PAUSE seconds apart (Windows: see `_cleanup_profile`)
+PROFILE_REMOVE_PAUSE = 0.3
 PAPERS = {"Letter": (8.5, 11.0), "A4": (8.27, 11.69)}   # inches, for Page.printToPDF
 
 
 class ChromeNotFound(BrowserError):
     pass
-
-
-class WindowsRefused(BrowserError):
-    """Starting Chrome is refused on Windows (ruling W2 a); the message is the one `_windows.refusal_line` builds."""
-
-
-def refuse_windows():
-    """The browser checkpoint: on `os.name == "nt"` mark the process refused (no note follows) and raise `WindowsRefused`."""
-    if os.name == "nt":
-        _windows.mark_refused()
-        line = _windows.refusal_line("starting Chrome", "browser")      # the built line names the fix itself ("; to help lift it, run <the probe>"); the text
-        raise WindowsRefused(line)                                      # is a helper's, so the refusal-text scan reads no constant here: test_windows_browser_refusal.py pins the line
 
 
 # ---------------------------------------------------------------------------------------------
@@ -127,10 +117,12 @@ def _is_exe(path):
     return bool(path) and os.path.isfile(path) and os.access(path, os.X_OK)
 
 
-def lookup_chrome(env=None, which=None, is_exe=None):
-    """(path, why): the path found, or None and the reason, so a caller can name it."""
-    refuse_windows()
+def lookup_chrome(env=None, which=None, is_exe=None, windows=None):
+    """(path, why): the path found, or None and the reason, so a caller can name it. `windows` is which OS's rules to follow (default: this
+    one, read at call time); a test names it so that either rule set runs on any host."""
     env = os.environ if env is None else env
+    if (os.name == "nt") if windows is None else windows:
+        return _lookup_windows(env, is_exe or os.path.isfile)
     which = which or (lambda n: shutil.which(n, path=env.get("PATH")))
     is_exe = is_exe or _is_exe
     explicit = env.get("CHROME_PATH")
@@ -149,12 +141,26 @@ def lookup_chrome(env=None, which=None, is_exe=None):
                   "and none of %s is on PATH" % ", ".join(PATH_NAMES))
 
 
-def find_chrome(env=None, which=None, is_exe=None):
-    return lookup_chrome(env, which, is_exe)[0]
+def _lookup_windows(env, is_file):
+    """(path, why) on Windows: `CHROME_PATH` when set (a setting that points nowhere is a refusal that names it, as on POSIX), else the first
+    of the Program Files and LocalAppData locations that is a file."""
+    explicit = _windows._env_get(env, "CHROME_PATH")
+    if explicit:
+        if is_file(explicit):
+            return explicit, None
+        return None, "Chrome not found: CHROME_PATH is set to %s, which is not an executable file" % explicit
+    for cand in _windows_chrome_candidates(env):
+        if is_file(cand):
+            return cand, None
+    return None, ("Chrome not found: not in CHROME_PATH and not under Program Files or LocalAppData (Google\\Chrome\\Application\\chrome.exe)")
 
 
-def require_chrome(env=None, which=None, is_exe=None):
-    path, why = lookup_chrome(env, which, is_exe)
+def find_chrome(env=None, which=None, is_exe=None, windows=None):
+    return lookup_chrome(env, which, is_exe, windows)[0]
+
+
+def require_chrome(env=None, which=None, is_exe=None, windows=None):
+    path, why = lookup_chrome(env, which, is_exe, windows)
     if path is None:
         raise ChromeNotFound("%s. Install Google Chrome (or Chromium on Linux), or set CHROME_PATH to "
                              "it; /site-studio:setup says how. Photos and page captures need Chrome."
@@ -217,33 +223,27 @@ def _high_fd(fd):
     return fcntl.fcntl(fd, fcntl.F_DUPFD_CLOEXEC, 20)
 
 
-def _init_state(b, exe, env, platform, euid, startup_timeout):
-    """The state of a not-yet-started browser. `Browser.__init__` calls it after its refusal; `_probe_launch_windows` calls it
-    instead of `__init__`, so the probe reaches the launch without a parameter on the checkpoint."""
-    b.env = os.environ if env is None else env
-    b.exe = exe
-    b.platform = sys.platform if platform is None else platform
-    b.euid = euid if euid is not None else (os.geteuid() if hasattr(os, "geteuid") else 1)
-    b.startup_timeout = startup_timeout
-    b.profile = None
-    b.proc = None
-    b.version = None             # "Chrome/157.0.8103.79"
-    b.user_agent = None
-    b.flags = None               # the launch flags, without the profile path
-    b.no_sandbox = None          # None, "cloud" or "ci"
-    b._w = b._r = None
-    b._buf = b""
-    b._events = []
-    b._id = 0
-    b._stderr = None
-
-
 class Browser(object):
     """One Chrome process on a fresh temporary profile. Use as a context manager."""
 
     def __init__(self, chrome=None, env=None, platform=None, euid=None, startup_timeout=20):
-        refuse_windows()             # the ONE browser checkpoint (R2-3): first, unconditional, no bypass
-        _init_state(self, chrome or require_chrome(os.environ if env is None else env), env, platform, euid, startup_timeout)
+        self.env = os.environ if env is None else env
+        self.exe = chrome or require_chrome(self.env)
+        self.platform = sys.platform if platform is None else platform
+        self.euid = euid if euid is not None else (os.geteuid() if hasattr(os, "geteuid") else 1)
+        self.startup_timeout = startup_timeout
+        self.profile = None
+        self.proc = None
+        self.version = None          # "Chrome/157.0.8103.79"
+        self.user_agent = None
+        self.flags = None            # the launch flags, without the profile path
+        self.no_sandbox = None       # None, "cloud" or "ci"
+        self._w = self._r = None
+        self._buf = b""
+        self._pipe = None            # the event pipe's reader thread (`browsing/eventpipe.py`), made by `start`
+        self._events = []
+        self._id = 0
+        self._stderr = None
 
     # -- lifecycle --------------------------------------------------------------------------
     def __enter__(self):
@@ -255,8 +255,7 @@ class Browser(object):
         return False
 
     def start(self):
-        refuse_windows()             # a defence: the checkpoint is `__init__`, and a started browser never reaches Windows
-        return self._launch(self._spawn_posix)
+        return self._launch(self._spawn_windows if os.name == "nt" else self._spawn_posix)
 
     def _launch(self, spawn):
         """Make the profile, build the flags, `spawn(flags)` Chrome and wait for it to answer `Browser.getVersion`."""
@@ -265,6 +264,7 @@ class Browser(object):
         self.flags = [f for f in flags if not f.startswith("--user-data-dir=")]
         self._stderr = tempfile.TemporaryFile()
         spawn(flags)
+        self._pipe = eventpipe.EventPipe(self._r)
         try:
             v = self.send("Browser.getVersion", timeout=self.startup_timeout)
         except BrowserError:
@@ -283,6 +283,7 @@ class Browser(object):
         self.version = (v.get("product") or "").strip() or "Chrome/unknown"
         self.user_agent = v.get("userAgent")
         return self
+
 
     def _spawn_posix(self, flags):
         r_cmd, w_cmd = os.pipe()          # parent writes w_cmd; the child reads it as fd 3
@@ -308,11 +309,8 @@ class Browser(object):
         os.close(child_w)
         self._w, self._r = w_cmd, r_evt
 
-    def _start_windows(self):
-        """The io-pipes launch (design 8.1; UNVERIFIED, SHAPE-ONLY under test). Reached only through `_probe_launch_windows`."""
-        return self._launch(self._spawn_windows)
-
     def _spawn_windows(self, flags):
+        """The io-pipes launch (design 8.1): Chrome reads and writes two inherited handles named on its command line. Proven by w-1."""
         import msvcrt
         r_cmd, w_cmd = os.pipe()          # parent writes w_cmd; Chrome reads r_cmd's handle
         r_evt, w_evt = os.pipe()          # Chrome writes w_evt's handle; the parent reads r_evt
@@ -321,9 +319,12 @@ class Browser(object):
         os.set_handle_inheritable(h_write, True)
         info = subprocess.STARTUPINFO(lpAttributeList={"handle_list": [h_read, h_write]})
         argv = [self.exe] + flags + ["--remote-debugging-io-pipes=%d,%d" % (h_read, h_write)]
+        env = dict(self.env)
+        if not any(k.upper() == "SYSTEMROOT" for k in env):   # CreateProcess refuses an environment without it (run 50913750378)
+            env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "C:\\Windows")
         try:
             self.proc = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=self._stderr,
-                                         close_fds=True, startupinfo=info, env=dict(self.env))
+                                         close_fds=True, startupinfo=info, env=env)
         except OSError as e:
             for fd in (r_cmd, w_cmd, r_evt, w_evt):
                 os.close(fd)
@@ -358,7 +359,9 @@ class Browser(object):
             except subprocess.TimeoutExpired:
                 p.kill()
                 p.wait()
-        for fd in (self._w, self._r):
+        pipe, self._pipe = self._pipe, None
+        held = pipe is not None and not pipe.join(2)   # something still holds Chrome's end: a fd a thread reads is not closed under it
+        for fd in (self._w, None if held else self._r):
             if fd is not None:
                 try:
                     os.close(fd)
@@ -372,8 +375,15 @@ class Browser(object):
         self.proc = None
 
     def _cleanup_profile(self):
+        """Remove the temporary profile. On Windows a Chrome that has just exited can still hold a file in it for a moment (its helper
+        processes close last), and a single `rmtree` that ignores errors would leave the whole folder behind on the person's machine, so it
+        is tried again, briefly, until the folder is gone."""
         if self.profile:
-            shutil.rmtree(self.profile, ignore_errors=True)
+            for attempt in range(PROFILE_REMOVE_TRIES):
+                shutil.rmtree(self.profile, ignore_errors=True)
+                if not os.path.exists(self.profile):
+                    break
+                time.sleep(PROFILE_REMOVE_PAUSE)
             self.profile = None
 
     # -- the wire ---------------------------------------------------------------------------
@@ -386,15 +396,9 @@ class Browser(object):
             left = end - time.time()
             if left <= 0:
                 return None
-            rl, _, _ = select.select([self._r], [], [], min(left, 0.5))
-            if rl:
-                try:
-                    chunk = os.read(self._r, 262144)
-                except OSError as e:
-                    raise BrowserError("lost the connection to Chrome: %s" % e)
-                if not chunk:
-                    raise BrowserError("Chrome closed the connection")
-                self._buf += chunk
+            if self._pipe is None:
+                raise BrowserError("the browser is not running")
+            self._buf += self._pipe.read(min(left, 0.5))
 
     def send(self, method, params=None, session=None, timeout=30):
         if self._w is None:
@@ -589,15 +593,13 @@ def _windows_chrome_candidates(env):
 
 
 def _probe_launch_windows(env=None):
-    """The ONE route to the io-pipes launch, called only by `windows_probe.py` (a test pins that). It builds the browser without
-    `__init__` (whose checkpoint refuses on Windows) and starts it. Returns the started Browser; the caller closes it."""
+    """The launch `windows_probe.py` row w-1 measures, called only by `probe_windows_row`: the same `Browser(...).start()` every caller
+    makes, with Chrome looked up at the Windows locations alone. Returns the started Browser; the caller closes it."""
     env = os.environ if env is None else env
     chrome = next((c for c in _windows_chrome_candidates(env) if os.path.isfile(c)), None)
     if chrome is None:
         raise ChromeNotFound("Chrome not found: not in CHROME_PATH and not under Program Files or LocalAppData; install Chrome, or set CHROME_PATH to its chrome.exe")
-    b = Browser.__new__(Browser)
-    _init_state(b, chrome, env, "win32", None, 20)
-    return b._start_windows()
+    return Browser(chrome=chrome, env=env, platform="win32").start()
 
 
 def probe_windows_row(env=None):
@@ -636,9 +638,6 @@ def main(argv=None):
             print("flags: %s%s" % (" ".join(b.flags), "" if not b.no_sandbox else
                                    "  [no sandbox: %s case]" % b.no_sandbox))
         return 0
-    except WindowsRefused as e:
-        print(e, file=sys.stderr)         # the one refusal line, nothing else (ruling W2 a.1); exit 3 as `render.py` does
-        return 3
     except BrowserError as e:
         print("browser: %s" % e)
         return 1

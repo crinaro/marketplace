@@ -232,7 +232,7 @@ def has_remote(root):
     repository. Raises `RemoteUnknown` when git cannot answer (not on PATH, a timeout, another failure)."""
     try:
         r = subprocess.run(["git", "-C", root, "rev-parse", "--git-dir"], capture_output=True, text=True,
-                           timeout=GIT_TIMEOUT)
+                           timeout=GIT_TIMEOUT, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         raise RemoteUnknown("git could not be run (%s)" % type(e).__name__)
     if r.returncode != 0:
@@ -240,7 +240,7 @@ def has_remote(root):
             return False
         raise RemoteUnknown("git rev-parse failed: %s" % (r.stderr or "").strip()[:200])
     try:
-        r = subprocess.run(["git", "-C", root, "remote"], capture_output=True, text=True, timeout=GIT_TIMEOUT)
+        r = subprocess.run(["git", "-C", root, "remote"], capture_output=True, text=True, timeout=GIT_TIMEOUT, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         raise RemoteUnknown("git could not be run (%s)" % type(e).__name__)
     if r.returncode != 0:

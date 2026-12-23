@@ -70,7 +70,7 @@ def _announce_once(message, session, key):
         pass
     try:
         os.makedirs(state, exist_ok=True)
-        with open(marker, "a", encoding="utf-8") as fh:
+        with open(marker, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(stamp + "\n")
     except OSError:
         pass                        # cannot record it; still worth saying once
@@ -105,9 +105,10 @@ def main():
             _quiet_exit()
 
         eroot = engine_root()
-        with open(os.path.join(eroot, ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            engine = str(json.load(fh).get("version") or "")
+        import _engine_version
+        if _engine_version.manifest_path(eroot) is None:
+            raise OSError("no manifest under the engine root")
+        engine = _engine_version.version(eroot, "")
 
         # ⭐⭐ WHICH ENGINE IS THIS, AND IS IT THE VERSION IT CLAIMS? — GitHub #59.
         #
@@ -238,4 +239,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import _textio; _textio.reconfigure_stdio(); sys.exit(main())

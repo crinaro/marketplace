@@ -3,26 +3,21 @@
 Capability module of `channels_due.py`, which prints the UNREACHABLE section of the channel review queue.
 
 The board sweeper leaves a channel another agent owns (`channels_due.owner_elsewhere`, dev #830) to that agent, and the printed queue
-keeps it DUE. Two cases mean no agent will ever review it, so it stayed due forever and read as merely overdue:
+keeps it DUE. One case means no agent will ever review it, so it stayed due forever and read as merely overdue:
 
   host-label   the row is claimed for the owning agent by its name alone (a user-made `linkedin-saved-jobs` row), and that agent
-               sweeps only its own catalog entry (the LinkedIn runner reads the job search, never a saved-jobs list), so nobody reads it;
-  pane hidden  the owner is `linkedin-runner` and its latest passes ran with the Browser pane hidden (`hidden_passes.blocking`):
-               it reads by text only and cannot open a login-only list from a hidden pane.
+               sweeps only its own catalog entry (the LinkedIn runner reads the job search, never a saved-jobs list), so nobody reads it.
 
-Each is printed with the attended action that would reach it, and leaves DUE NOW. Pure: the caller passes the due rows, the journal
-records and its own ownership answer.
+It is printed with the action that would reach it, and leaves DUE NOW. Pure: the caller passes the due rows and its own ownership answer.
+
+jobsearch 0.103.0 (dev 1237): the second case, a `linkedin-runner` channel after passes run with the Browser pane hidden, is gone with the pane. A stored hidden-pane pass keeps no
+channel out of DUE NOW (`hidden_passes`).
 """
-
-from browser_fallback import hidden_passes as _hidden_passes
-
-RUNNER = "linkedin-runner"
-SEARCH_CHANNEL = "linkedin-jobsearch"      # the one channel the job search is (`searching.jobsearch_line.JOBSEARCH_CHANNEL`; a test holds the two equal)
 
 
 def unreachable(channel, owned, recs):
     """`(why, action)` when no available agent or surface reaches this due `channel`, else None. `owned` is `(agent, rule)` from
-    `channels_due.owner_elsewhere`, or None when the board sweeper may take the channel itself."""
+    `channels_due.owner_elsewhere`, or None when the board sweeper may take the channel itself. `recs` (the journal) decides nothing since 0.103.0."""
     if not owned:
         return None
     agent, rule = owned
@@ -32,20 +27,6 @@ def unreachable(channel, owned, recs):
                 "so no agent reads it" % (agent, agent, agent),
                 "open it yourself, then `channels_due.py --stamp %s`; or link the row to a catalog entry "
                 "(`channel_catalog_entry`) or retire it" % cid)
-    if agent == RUNNER and not _hidden_passes.pinned(recs):
-        if _hidden_passes.blocking(recs):          # no 0.94.0 pin: 0.93.0's rule, its words
-            n, _since = _hidden_passes.hidden_streak(recs)
-            return ("owned by %s, whose last %d passes ran with the Browser pane hidden" % (agent, n),
-                    "%s (one attended pass with the Browser pane shown)" % _hidden_passes.REMEDY)
-        return None
-    if agent == RUNNER:
-        # 0.94.0 (dev 1065, design 8.2): the job search is its own dispatch, so ITS channel is blocked by the search's own streak and cleared by an attended search; every other channel the
-        # runner owns is blocked by the reply sweep's streak (passes that left a list unread) and cleared by `/jobsearch:linkedin`
-        kind = _hidden_passes.SEARCH if cid == SEARCH_CHANNEL else _hidden_passes.REPLIES
-        if kind in _hidden_passes.blocked_kinds(recs):
-            n = _hidden_passes.search_streak(recs)[0] if kind == _hidden_passes.SEARCH else _hidden_passes.reply_streak(recs)[0]
-            return ("owned by %s, whose last %d %s ran with the Browser pane hidden" % (agent, n, "searches" if kind == _hidden_passes.SEARCH else "passes"),
-                    "%s. %s." % (_hidden_passes.remedy(kind), _hidden_passes.TEMPORARY))
     return None
 
 

@@ -1,0 +1,1530 @@
+{
+  "agents": [
+    {
+      "body_line": 10,
+      "description": "Sweep the non-LinkedIn sourcing surfaces for new roles — job boards and aggregators, employer career pages, and any board that has a dedicated plugin installed. Reaches each one by its CONFIGURED ROUTE: a site plugin when one is available, otherwise a browser. Use for the breadth pass that finds candidate roles. Not for LinkedIn, whose own surfaces are linkedin-runner; not for reading one posting or company in depth, which is opportunity-researcher; and it never writes the pipeline. Not for a board batch marked `route=connector`; that is connector-sweeper. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:board-sweeper",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "edit",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-core_run",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_open",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_find",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_click",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_wait_for",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_tabs",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_back",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_close",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_script",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "314519686b10f00570c49aabdca28b5ff9e194102a183f2f73725fb2ff17557d",
+      "source": "agents/board-sweeper.md"
+    },
+    {
+      "body_line": 9,
+      "description": "Search ONE job board that is reached through its official connector (Indeed, Dice, ZipRecruiter) for the run's titles and return its roles as ROLES v1 lines. Use for a board batch the board step marks `route=connector`, after `connector_sweep.py preflight` says covered. Not for browser-swept boards or company career pages, which are board-sweeper; not for LinkedIn, which is linkedin-runner; it never writes the pipeline. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:connector-sweeper",
+      "level": "fast",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "edit",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "6dfe4b95b57633e9217fe03a633ea31da592823bd5fa5b1c708b636bd75e1f26",
+      "source": "agents/connector-sweeper.md"
+    },
+    {
+      "body_line": 9,
+      "description": "Write the cover letter that accompanies a formal ATS application — a different artifact from short outreach, with its own header, one-page cap and length target. Use whenever the next action on a role is the candidate applying directly. Not for LinkedIn notes, recruiter replies or networking messages; that is outreach-drafter. Drafts only; never submits. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:cover-letter-writer",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "dc86bd6d22562790b41d8742cc210ece8a88719a94a227610797fbe854cd7476",
+      "source": "agents/cover-letter-writer.md"
+    },
+    {
+      "body_line": 9,
+      "description": "Raise a defect or enhancement request with the team that owns the PLUGIN, as an issue on its marketplace repository. Use when a script, skill, gate or agent misbehaved, or when the plugin lacks a capability the search needs. NOT for how this person should run their search — titles, regions, cadence or missing proof points are search-strategist. Normally dispatched by /jobsearch:checkup or the weekly review after triage, rather than reached directly from a user complaint. Proposes by default; files only what the prompt says was approved. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:engine-reporter",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "8b4eaa6ef768e403501e33f6ed23493398ecb033d71f47eb6c108ed783520b60",
+      "source": "agents/engine-reporter.md"
+    },
+    {
+      "body_line": 8,
+      "description": "Scan Gmail for job-search signals — PRIORITIZING recruiter and human mail and meeting artifacts; treating board and aggregator job-alert digests as a low-value backstop, since direct search is the real source. Use for the daily Gmail pass. Not for LinkedIn messages (linkedin-runner), not for reading a JD (jd-reader), not for researching a role (opportunity-researcher), not for automated ATS status mail (reconcile.py --ats --run — sender-domain identification and three-tier resolution, never a subject-line skim), and it reports findings rather than writing the pipeline. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:inbox-scan",
+      "level": "fast",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "999ee2317f64aa85d1ff728e2f61767620d3af6de4f47c6d0728cd09fbe24a1c",
+      "source": "agents/inbox-scan.md"
+    },
+    {
+      "body_line": 11,
+      "description": "Read the job descriptions a drain batch hands you (its RESIDUE (render) lines) and record each with record.py read-jd or read-failed: each role's page in its own fresh page of the jobsearch-browser lane, waiting for each page to load; when the browser could not read a role, run the posting-fetch fallback and read the bodies it saved. Use only for a drain residue the daily run or coordinator gives you, never for research. Not for researching a role (opportunity-researcher), not for sweeping boards (board-sweeper) or LinkedIn search (linkedin-runner), and it never decides pursue or pass. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:jd-reader",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "edit",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-core_run",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_open",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_find",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_click",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_wait_for",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_tabs",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_back",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_close",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_script",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "b1e8b285fc597d5372377908d43fc25adc0a53e9a4c98469618cc16d3143624c",
+      "source": "agents/jd-reader.md"
+    },
+    {
+      "body_line": 10,
+      "description": "Execute work on LinkedIn's own surfaces in a browser — reply checks, messages and InMail, invitations and message requests, notifications, LinkedIn job search, and finding a contact path into a company. **Use to read the LinkedIn message threads the message check (`linkedin_sweep.py inbox`) found new, to run the LinkedIn job search when its schedule says due, and to find a contact path from a people search or a job posting's hiring team.** Uses jobsearch-browser, which holds the saved LinkedIn sign-in (`/jobsearch:browser-signin`). Not for sweeping non-LinkedIn job boards or employer career pages (board-sweeper), not for reading one posting or researching one company in depth (opportunity-researcher); reads the candidate's own headline and skills when asked in an attended run; not for drafting profile copy (profile-optimizer). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:linkedin-runner",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "edit",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-core_run",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_open",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_find",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_click",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_wait_for",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_tabs",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_back",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_close",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_script",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "c00713d16fb7fd456318dbcaa4e00f32473e4cef9e0e94eac5d5790b43d4e113",
+      "source": "agents/linkedin-runner.md"
+    },
+    {
+      "body_line": 10,
+      "description": "Deep-dive research on ONE newly sourced role — find the original posting on the employer's own site or ATS, read the full JD, and research the hiring company. Only for a role whose JD read screened keep: the drain dispatches it for an admitted role at stage `screened`, before that role is treated as a real lead. Not for the first read of a JD (jd-reader). Not for FINDING roles: LinkedIn is linkedin-runner, other boards and career pages are board-sweeper. Reports findings; never writes the pipeline. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:opportunity-researcher",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "edit",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-core_run",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_open",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_find",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_click",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_wait_for",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_tabs",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_back",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_close",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_page_script",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "be0bca4902dc706f845edd98ecd43163fb213e22e126c06ed646a78a7986b082",
+      "source": "agents/opportunity-researcher.md"
+    },
+    {
+      "body_line": 9,
+      "description": "Draft replies to people who wrote to the candidate (email or LinkedIn), the monthly recruiter check-in batch, and the next message of a pursued role's plan. Use when the daily run or /jobsearch:reply hands over a brief from dispatch_packet.py --drafts. Not for unprompted first contact: a follow-up comes only as a plan's next message, when its event happens (a reply, a decline, an application, or five weekdays without an answer to the application's message, once, to another contact or channel), never after silence alone. Not for choosing whom to reach or which plan a role follows; that is search-strategist and play_choice.py. Not for which companies to target; that is search-strategist. Not for the cover letter of a formal ATS application, which has its own length and header rules: cover-letter-writer. Drafts only; never sends. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:outreach-drafter",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "b83d04c311352ecaac71d202c887a1bd57e77fd1a1a6c3dcf2ff351f0a5604a7",
+      "source": "agents/outreach-drafter.md"
+    },
+    {
+      "body_line": 10,
+      "description": "Draft changes to the candidate's presence copy: resume variants and LinkedIn profile text (headline, About, experience bullets, skills), for the gaps `resume_report.py` names, from `presence/claims.md` and the stored variants. Use when the weekly review or a review command shows an open gap, or when the user asks to revise a variant or their LinkedIn text. Drafts only, from stored text: every change is recorded as a proposal, which the session applies to a resume variant and the candidate applies on LinkedIn; never edits the live profile and opens no browser. Not for reading the live LinkedIn profile, messages, invitations or job search (linkedin-runner), outreach or cover letters (outreach-drafter, cover-letter-writer), or rendering a resume file (/jobsearch:resume). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:profile-optimizer",
+      "level": "standard",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "webfetch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "websearch",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "skill",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "question",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "30239b558ccac7e0346ce0c6512d08de31a633e511f67ace6115e8b6a1601b1e",
+      "source": "agents/profile-optimizer.md"
+    },
+    {
+      "body_line": 9,
+      "description": "Analyse and improve THIS PERSON'S search — which companies to target and whom to reach there (it proposes target, plan and cadence rows for the candidate to confirm), whether the network is reaching the targets, channel yield and cadence, and whether the search is aimed correctly: titles, regions and comp posture, plus the data gaps (projects and off-resume proof points) that would improve the responses they get. Use for the weekly strategy review, \"which companies should I target\", \"why am I not getting responses\", or \"should I widen the search\". Never writes the messages; that is outreach-drafter. NOT for defects or missing features in the plugin itself; that is engine-reporter. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "id": "jobsearch:search-strategist",
+      "level": "deep",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "jobsearch-browser_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_send_message",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_reply",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_forward",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "a2c157d17810143a2f48695a6b85272f1bef40325438e37a3249cbf4fe09d459",
+      "source": "agents/search-strategist.md"
+    }
+  ],
+  "commands": [
+    {
+      "body_line": null,
+      "description": "Work through submitting applications: the applying view, resume variant decisions, form answers recorded as data, and the follow-up work each submission creates. Use when the candidate is applying to one or more roles this session. Not a sweep (that is daily-run) and not message drafting in isolation (that is outreach-drafter) — this is the session AROUND submissions, and it generates the outreach triggers those drafts hang from.",
+      "name": "jobsearch:application-session",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `jobsearch:application-session` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": 6,
+      "description": "One-time setup of the browser jobsearch uses for LinkedIn and Indeed: installs it once, then opens a window for each site so the person signs in themselves, and saves the sign-in. Use when jobsearch says NOT READY: not signed in or signed out, or after setup. Not for browsing a site; that is the browsing agents' job.",
+      "name": "jobsearch:browser-signin",
+      "sha256": "c6534698c50edac8ed6389096efba0952e860116a6737af22313899b3caa868b",
+      "source": "skills/browser-signin/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Show or change how often messages are checked and which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines.",
+      "name": "jobsearch:cadence",
+      "sha256": "fdf491136f4e33b16bbb699d7274574bab2ef5d3ab29d3b30cdb1c8fd33f8e41",
+      "source": "skills/cadence/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": null,
+      "description": "Write the prep note for an upcoming call or interview: synthesize the company kb, archived preps, and pipeline records into conversations/call_prep_YYYY-MM-DD.md, dispatching opportunity-researcher only when the counterparty is new. Use when conversations.py reports a PREP OWED row, or before any scheduled call. Not the meeting sweep (daily-run runs meeting_check.py to FIND meetings; this preps ones already in data/commitments.jsonl) and not role research in isolation (opportunity-researcher researches one role; this composes what THIS call needs from everything already known). Never prompts — on a degraded surface it writes a records-only note marked incomplete and the row stays owed.",
+      "name": "jobsearch:call-prep",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `jobsearch:call-prep` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": 6,
+      "description": "Something is not working, or you want to know whether the search is working well. Use whenever the user says a thing is broken, wrong, missing, stuck, or slow — \"this doesn't work\", \"why didn't it find that\", \"it keeps failing\", \"how do I get this fixed\" — and for a periodic effectiveness review. Triages the complaint, then routes it: a fix here, a decision for the user, or an issue filed on the plugin's repository.",
+      "name": "jobsearch:checkup",
+      "sha256": "127c694c98ae25dde6ef914b60b8826e933e7b2c932bfe0cf478bd97f120072c",
+      "source": "skills/checkup/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": null,
+      "description": "Start (or resume) the JOB SEARCH coordinator — the one session the candidate talks to. Runs the standard startup: staleness check, queue drain, what is waiting on them, gate health, and claims the background-run notification. Use when the candidate says \"start my week\", or opens a fresh session to work on their search, or pastes a block from their dashboard that starts \"Record this from my dashboard\" or \"Apply a correction to one of my staged drafts\" (the coordinator skill routes both; see its steps 5b and 5c). ⛔ NOT for maintaining the jobsearch plugin itself or the marketplace that ships it — engine work happens in the engine session, and this session ROUTES defects rather than fixing them.",
+      "name": "jobsearch:coordinator",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `jobsearch:coordinator` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": null,
+      "description": "Run one job-search sweep: mailbox, LinkedIn, sourcing, state updates, dashboard, and a summary to the coordinator queue. Invoked by the scheduled routine, or on demand. Not for sweeping career pages or job boards on demand without the rest of the run; that is /jobsearch:search.",
+      "name": "jobsearch:daily-run",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `jobsearch:daily-run` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": 6,
+      "description": "Check that this job search's install and configuration are healthy and current with the installed plugin: deterministic checks, and a `--fix` that only makes safe repairs. Not for whether the search is working well: that is /jobsearch:checkup.",
+      "name": "jobsearch:doctor",
+      "sha256": "18287ffa641f28acf0da9775eaa39cf79ce92d76c2f33c103d54d179bbaaef39",
+      "source": "skills/doctor/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Configure where finished cover letters go — a Google Doc in your Drive folder, or a local .docx — and render one.",
+      "name": "jobsearch:letters",
+      "sha256": "f7de28b16c984195da7c437a816710765db9e22bb4ab5d308e7770faa65c9212",
+      "source": "skills/letters/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Check whether LinkedIn is signed in for the job search, walk the user through signing in if it is not, then run and record one LinkedIn reply pass (what clears a `LINKEDIN SWEEP NOT RUNNING` block).",
+      "name": "jobsearch:linkedin",
+      "sha256": "39a27adb52a9be61b7b49dedea836765d39aa9089963d727a99b4b303192407a",
+      "source": "skills/linkedin/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Configure which mail accounts the job search reads, check that each one can actually be searched, and show or switch which mail connector the search uses (gmail-multi, or the claude.ai Gmail, Microsoft 365, Fastmail or Superhuman connector). Not for registering an account with the connector; that is /gmail-multi:accounts.",
+      "name": "jobsearch:mailboxes",
+      "sha256": "f9e9649a5bc6a401d8f64cc01f417e3a80a9ec87cb382d8385d2685cb84e35eb",
+      "source": "skills/mailboxes/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": null,
+      "description": "Set up a NEW user's job search from scratch — read their resume, fill user.json and config.json, build presence/claims.md and presence/projects.md, and elicit the facts a resume never contains (comp floors, relocation, hard boundaries). Use when someone is installing this for the first time, says \"set up my job search\", \"onboard me\", or has run init_profile.py and needs the conversational half.",
+      "name": "jobsearch:onboarding",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `jobsearch:onboarding` and follow it. The person's words after the command: $ARGUMENTS"
+    },
+    {
+      "body_line": 7,
+      "description": "Draft the reply to one person who wrote to the candidate (email or LinkedIn), now, staged in outreach/drafts.md and never sent. Use when the messages block says a reply was NOT DRAFTED, when the user asks for a reply to a particular person, or when the dashboard lists a new contact to reply to or ignore. Not for the monthly recruiter check-ins; the daily run drafts those in the batch week. Not for the cover letter that goes with an application; that is cover-letter-writer.",
+      "name": "jobsearch:reply",
+      "sha256": "ce3d01e38e8001333bb504d598b60326ed5e05ef373ccf3d8161e02cafd136e4",
+      "source": "skills/reply/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Configure where a rendered resume variant goes — a Google Doc in your Drive folder, or a local .docx — and render one. Not for reviewing resume content; that is /jobsearch:review-resume.",
+      "name": "jobsearch:resume",
+      "sha256": "7965d408641f1ed701cfe8de7f20e0eab102c311319329659ae9822a7f7da48e",
+      "source": "skills/resume/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Review the public-profile layer: every public-profile variant with each field's character count, the LinkedIn coverage report, its open items and the presence rules. Use when the user wants to check their LinkedIn profile text. Not for signing LinkedIn in; that is /jobsearch:linkedin.",
+      "name": "jobsearch:review-linkedin",
+      "sha256": "bb8a8362fac5c0d2e342380a58ddaa2607b25a3882d8c0554e3e904e00f558f0",
+      "source": "skills/review-linkedin/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Review the resume layer: the claim union, every print-surface variant as it will look, its open items and the presence rules. Use when the user wants to see or check their resume. Not for rendering a file to Drive or .docx; that is /jobsearch:resume.",
+      "name": "jobsearch:review-resume",
+      "sha256": "2f482217143ba0680eb47cae4bf96639c9bd1c29a9aa20a72beff0bd3991ed54",
+      "source": "skills/review-resume/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for a board's scheduled days (`cadence.boards`), or run the LinkedIn job search (`linkedin`, with jobsearch's own browser). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended).",
+      "name": "jobsearch:search",
+      "sha256": "a81a5a88215ae6e06c7f37a4c78c19cd346905fb606b90f72320380252a77e8c",
+      "source": "skills/search/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Create or repair the two scheduled runs for this job search (the daily run and the weekly review), with thin prompts and the cron your message cadence sets. Use after setup, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence.",
+      "name": "jobsearch:setup-routines",
+      "sha256": "c1f413ad66e539ea1d7bd42399cc93b259a3413c9fcf60645a51b61535e776e1",
+      "source": "skills/setup-routines/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "See every job source this search uses (LinkedIn, boards such as Indeed and Dice, alert emails, company job-board feeds, curated boards), whether each is on and covered, and turn any on or off. Also choose how each board is reached: a site plugin or jobsearch's own browser. `employers attended` finds feeds for tracked companies that have none, for you to accept or decline. Not for recording a role you saw (`record.py board-sighting`) or searching now (/jobsearch:search).",
+      "name": "jobsearch:sourcing",
+      "sha256": "de0251993513041e932cd77e59841ccb71db6fb3891fa646bb878b2cc44d3885",
+      "source": "skills/sourcing/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Show the job search's status now: what needs you and by when, roles whose stored pay removal would now be screened differently (flagged, never reopened), the inbox, the lock, the last and next background run, whether the runs did anything, dashboard freshness and gate health. Use when the user asks where things stand and no status pane is open. Not for working an item (that is /jobsearch:coordinator).",
+      "name": "jobsearch:status",
+      "sha256": "d9213371f65057e59b9db009371d71b6931c6b9b777862cbab619c0dfcd191b6",
+      "source": "skills/status/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": null,
+      "description": "Weekly strategy review: the network (who to reach, what moved), channel yield, cadence adherence, and config proposals. Invoked by the scheduled routine, or on demand. Not for something broken; that is /jobsearch:checkup.",
+      "name": "jobsearch:weekly-review",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `jobsearch:weekly-review` and follow it. The person's words after the command: $ARGUMENTS"
+    }
+  ],
+  "degradations": [
+    {
+      "label": "READ",
+      "what": "The inbox watcher's line after a watch call does not run on OpenCode: the watch is a Claude desktop panel tool and has no hook there"
+    },
+    {
+      "label": "INFERRED",
+      "what": "The hook that sends a manual-only job board's address to a person instead of fetching it does not run on OpenCode: a fetch of such an address is not refused there"
+    },
+    {
+      "label": "INFERRED",
+      "what": "The guard that refuses an edit to the engine's own files does not run on OpenCode: nothing there stops an agent writing under the installed plugin folder, so an agent's file rights are the only limit"
+    },
+    {
+      "label": "INFERRED",
+      "what": "The hook that keeps a run's mail reads to gmail-multi and refuses another mail connector's read tool does not run on OpenCode"
+    },
+    {
+      "label": "INFERRED",
+      "what": "The hook that refuses any other mail connector's send-shaped tool does not run on OpenCode: a connector of the person's own that can send is not refused there (a jobsearch agent in allowlist mode never sees it; the others do)"
+    },
+    {
+      "label": "INFERRED",
+      "what": "The hook that holds a mail call to the search's own mailboxes does not run on OpenCode: jobsearch's skills pass the mailboxes named in the profile, and nothing refuses a call that names another"
+    },
+    {
+      "label": "INFERRED",
+      "what": "The hook that refuses gmail-multi's send, reply and forward tools is replaced by a deny of those three tools in every jobsearch agent's permissions; the person's own main session is not a jobsearch agent and keeps gmail-multi's own approval question"
+    },
+    {
+      "label": "DOCUMENTED",
+      "what": "No start-up line from migrate.py, the guards' self-tests or jobsearch-core's notices on OpenCode: it has no session-start hook. jobsearch-core runs its start-up jobs when its server starts and its status tool reports them, so a run starts by calling it"
+    },
+    {
+      "label": "DOCUMENTED",
+      "what": "The inbox watcher's nudge after a conversation is compacted does not run on OpenCode: there is no hook to carry it"
+    },
+    {
+      "label": "DOCUMENTED",
+      "what": "The per-prompt rulebook-drift notice and the inbox watcher's per-prompt line do not run on OpenCode: there is no prompt hook"
+    },
+    {
+      "label": "TESTED",
+      "what": "Agents carry no run cap, effort setting or pinned model on OpenCode (color, effort, maxTurns, model are not carried); a subagent runs on the model of the session that calls it unless the person maps one under agents in opencode.jsonc"
+    },
+    {
+      "label": "DOCUMENTED",
+      "what": "An agent granted Write is granted edit, which on OpenCode also covers write and patch: 5 agent(s) are widened"
+    },
+    {
+      "label": "INFERRED",
+      "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.5.1 is not denied (it fails open on upgrade)"
+    },
+    {
+      "label": "INFERRED",
+      "what": "4 agent(s) whose tools list names a tool of this plugin's servers are held to that list by a deny of every action followed by an allow of exactly what the list grants, so another server's tools are denied to them; the allows stand after the person's own rules and so override a deny the person wrote for those same actions"
+    },
+    {
+      "label": "TESTED",
+      "what": "2 agent(s) whose Claude Code tools list grants WebFetch (jobsearch:board-sweeper, jobsearch:opportunity-researcher) are denied webfetch on OpenCode, because the hook that refuses a manual-only job board's address does not exist there; the agent opens a page with jobsearch-browser instead, and a fetch it attempts is refused"
+    },
+    {
+      "label": "INFERRED",
+      "what": "Every agent is denied gmail-multi_gmail_send_message, gmail-multi_gmail_reply, gmail-multi_gmail_forward by name; the person's own session is not an agent and keeps whatever its own approval question allows"
+    },
+    {
+      "label": "READ",
+      "what": "This package carries no copy of gmail-multi: gmail-multi's own OpenCode package must be installed beside it, and without it the mail tools are absent and jobsearch-core's status reports that gmail-multi is not installed"
+    },
+    {
+      "label": "INFERRED",
+      "what": "2 skill command line(s) run push_init.sh through /bin/sh, which the loader writes into the call; a Windows host with no POSIX shell on its path cannot run them, and there those scripts' steps fail with the shell's own error until the person installs one"
+    },
+    {
+      "label": "READ",
+      "what": "jobsearch-core's run tool stops an engine script after 120 seconds and starts it with no shell, so a pipe, a redirect or a variable prefix in a call does nothing"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "Remote and CI OpenCode hosts are not supported"
+    }
+  ],
+  "generator": "the marketplace OpenCode generator",
+  "guard": null,
+  "mcp_servers": [
+    {
+      "command": [
+        "python3",
+        "${CLAUDE_PLUGIN_ROOT}/scripts/jobsearch_core.py"
+      ],
+      "name": "jobsearch-core"
+    },
+    {
+      "command": [
+        "python3",
+        "${CLAUDE_PLUGIN_ROOT}/scripts/jobsearch_browser.py"
+      ],
+      "name": "jobsearch-browser"
+    }
+  ],
+  "plugin": "jobsearch",
+  "requires": [
+    "gmail-multi"
+  ],
+  "root": {
+    "must_exist": [
+      "scripts",
+      "skills",
+      "agents"
+    ],
+    "safe": "^([A-Za-z]:)?[A-Za-z0-9._/@+ -]+$",
+    "token": "${CLAUDE_PLUGIN_ROOT}",
+    "up": 1
+  },
+  "schema": 1,
+  "skills": [
+    {
+      "body_line": 5,
+      "description": "Work through submitting applications: the applying view, resume variant decisions, form answers recorded as data, and the follow-up work each submission creates. Use when the candidate is applying to one or more roles this session. Not a sweep (that is daily-run) and not message drafting in isolation (that is outreach-drafter) — this is the session AROUND submissions, and it generates the outreach triggers those drafts hang from.",
+      "hidden": false,
+      "id": "jobsearch:application-session",
+      "name": "jobsearch:application-session",
+      "sha256": "d0798b53846896b4610841a745e7e63d3ec6180a6037809b2438fddd207b7acb",
+      "source": "skills/application-session/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "One-time setup of the browser jobsearch uses for LinkedIn and Indeed: installs it once, then opens a window for each site so the person signs in themselves, and saves the sign-in. Use when jobsearch says NOT READY: not signed in or signed out, or after setup. Not for browsing a site; that is the browsing agents' job.",
+      "hidden": true,
+      "id": "jobsearch:browser-signin",
+      "name": "jobsearch:browser-signin",
+      "sha256": "c6534698c50edac8ed6389096efba0952e860116a6737af22313899b3caa868b",
+      "source": "skills/browser-signin/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Show or change how often messages are checked and which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines.",
+      "hidden": true,
+      "id": "jobsearch:cadence",
+      "name": "jobsearch:cadence",
+      "sha256": "fdf491136f4e33b16bbb699d7274574bab2ef5d3ab29d3b30cdb1c8fd33f8e41",
+      "source": "skills/cadence/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Write the prep note for an upcoming call or interview: synthesize the company kb, archived preps, and pipeline records into conversations/call_prep_YYYY-MM-DD.md, dispatching opportunity-researcher only when the counterparty is new. Use when conversations.py reports a PREP OWED row, or before any scheduled call. Not the meeting sweep (daily-run runs meeting_check.py to FIND meetings; this preps ones already in data/commitments.jsonl) and not role research in isolation (opportunity-researcher researches one role; this composes what THIS call needs from everything already known). Never prompts — on a degraded surface it writes a records-only note marked incomplete and the row stays owed.",
+      "hidden": false,
+      "id": "jobsearch:call-prep",
+      "name": "jobsearch:call-prep",
+      "sha256": "deb36396037254ad562853d7089e6dff61098b4db93c014824ca30645e94bc1a",
+      "source": "skills/call-prep/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Something is not working, or you want to know whether the search is working well. Use whenever the user says a thing is broken, wrong, missing, stuck, or slow — \"this doesn't work\", \"why didn't it find that\", \"it keeps failing\", \"how do I get this fixed\" — and for a periodic effectiveness review. Triages the complaint, then routes it: a fix here, a decision for the user, or an issue filed on the plugin's repository.",
+      "hidden": true,
+      "id": "jobsearch:checkup",
+      "name": "jobsearch:checkup",
+      "sha256": "127c694c98ae25dde6ef914b60b8826e933e7b2c932bfe0cf478bd97f120072c",
+      "source": "skills/checkup/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Start (or resume) the JOB SEARCH coordinator — the one session the candidate talks to. Runs the standard startup: staleness check, queue drain, what is waiting on them, gate health, and claims the background-run notification. Use when the candidate says \"start my week\", or opens a fresh session to work on their search, or pastes a block from their dashboard that starts \"Record this from my dashboard\" or \"Apply a correction to one of my staged drafts\" (the coordinator skill routes both; see its steps 5b and 5c). ⛔ NOT for maintaining the jobsearch plugin itself or the marketplace that ships it — engine work happens in the engine session, and this session ROUTES defects rather than fixing them.",
+      "hidden": false,
+      "id": "jobsearch:coordinator",
+      "name": "jobsearch:coordinator",
+      "sha256": "43f1cec4b604b6c6553d0d38011d1d9b55d0c3e94c6b481fb7c966215e078f46",
+      "source": "skills/coordinator/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Run one job-search sweep: mailbox, LinkedIn, sourcing, state updates, dashboard, and a summary to the coordinator queue. Invoked by the scheduled routine, or on demand. Not for sweeping career pages or job boards on demand without the rest of the run; that is /jobsearch:search.",
+      "hidden": false,
+      "id": "jobsearch:daily-run",
+      "name": "jobsearch:daily-run",
+      "sha256": "c1b108d7d96d615bdc0cdc9f938c9a6e75d4aa3a4ffe43394fe86e650bffa1bf",
+      "source": "skills/daily-run/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Check that this job search's install and configuration are healthy and current with the installed plugin: deterministic checks, and a `--fix` that only makes safe repairs. Not for whether the search is working well: that is /jobsearch:checkup.",
+      "hidden": true,
+      "id": "jobsearch:doctor",
+      "name": "jobsearch:doctor",
+      "sha256": "18287ffa641f28acf0da9775eaa39cf79ce92d76c2f33c103d54d179bbaaef39",
+      "source": "skills/doctor/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Configure where finished cover letters go — a Google Doc in your Drive folder, or a local .docx — and render one.",
+      "hidden": true,
+      "id": "jobsearch:letters",
+      "name": "jobsearch:letters",
+      "sha256": "f7de28b16c984195da7c437a816710765db9e22bb4ab5d308e7770faa65c9212",
+      "source": "skills/letters/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Check whether LinkedIn is signed in for the job search, walk the user through signing in if it is not, then run and record one LinkedIn reply pass (what clears a `LINKEDIN SWEEP NOT RUNNING` block).",
+      "hidden": true,
+      "id": "jobsearch:linkedin",
+      "name": "jobsearch:linkedin",
+      "sha256": "39a27adb52a9be61b7b49dedea836765d39aa9089963d727a99b4b303192407a",
+      "source": "skills/linkedin/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Configure which mail accounts the job search reads, check that each one can actually be searched, and show or switch which mail connector the search uses (gmail-multi, or the claude.ai Gmail, Microsoft 365, Fastmail or Superhuman connector). Not for registering an account with the connector; that is /gmail-multi:accounts.",
+      "hidden": true,
+      "id": "jobsearch:mailboxes",
+      "name": "jobsearch:mailboxes",
+      "sha256": "f9e9649a5bc6a401d8f64cc01f417e3a80a9ec87cb382d8385d2685cb84e35eb",
+      "source": "skills/mailboxes/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Set up a NEW user's job search from scratch — read their resume, fill user.json and config.json, build presence/claims.md and presence/projects.md, and elicit the facts a resume never contains (comp floors, relocation, hard boundaries). Use when someone is installing this for the first time, says \"set up my job search\", \"onboard me\", or has run init_profile.py and needs the conversational half.",
+      "hidden": false,
+      "id": "jobsearch:onboarding",
+      "name": "jobsearch:onboarding",
+      "sha256": "2b79b84a883a3e5375852a60d801cb1fc454ef584ff855bbaebaca76fd357cb9",
+      "source": "skills/onboarding/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Draft the reply to one person who wrote to the candidate (email or LinkedIn), now, staged in outreach/drafts.md and never sent. Use when the messages block says a reply was NOT DRAFTED, when the user asks for a reply to a particular person, or when the dashboard lists a new contact to reply to or ignore. Not for the monthly recruiter check-ins; the daily run drafts those in the batch week. Not for the cover letter that goes with an application; that is cover-letter-writer.",
+      "hidden": true,
+      "id": "jobsearch:reply",
+      "name": "jobsearch:reply",
+      "sha256": "ce3d01e38e8001333bb504d598b60326ed5e05ef373ccf3d8161e02cafd136e4",
+      "source": "skills/reply/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Configure where a rendered resume variant goes — a Google Doc in your Drive folder, or a local .docx — and render one. Not for reviewing resume content; that is /jobsearch:review-resume.",
+      "hidden": true,
+      "id": "jobsearch:resume",
+      "name": "jobsearch:resume",
+      "sha256": "7965d408641f1ed701cfe8de7f20e0eab102c311319329659ae9822a7f7da48e",
+      "source": "skills/resume/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Review the public-profile layer: every public-profile variant with each field's character count, the LinkedIn coverage report, its open items and the presence rules. Use when the user wants to check their LinkedIn profile text. Not for signing LinkedIn in; that is /jobsearch:linkedin.",
+      "hidden": true,
+      "id": "jobsearch:review-linkedin",
+      "name": "jobsearch:review-linkedin",
+      "sha256": "bb8a8362fac5c0d2e342380a58ddaa2607b25a3882d8c0554e3e904e00f558f0",
+      "source": "skills/review-linkedin/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Review the resume layer: the claim union, every print-surface variant as it will look, its open items and the presence rules. Use when the user wants to see or check their resume. Not for rendering a file to Drive or .docx; that is /jobsearch:resume.",
+      "hidden": true,
+      "id": "jobsearch:review-resume",
+      "name": "jobsearch:review-resume",
+      "sha256": "2f482217143ba0680eb47cae4bf96639c9bd1c29a9aa20a72beff0bd3991ed54",
+      "source": "skills/review-resume/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for a board's scheduled days (`cadence.boards`), or run the LinkedIn job search (`linkedin`, with jobsearch's own browser). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended).",
+      "hidden": true,
+      "id": "jobsearch:search",
+      "name": "jobsearch:search",
+      "sha256": "a81a5a88215ae6e06c7f37a4c78c19cd346905fb606b90f72320380252a77e8c",
+      "source": "skills/search/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Create or repair the two scheduled runs for this job search (the daily run and the weekly review), with thin prompts and the cron your message cadence sets. Use after setup, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence.",
+      "hidden": true,
+      "id": "jobsearch:setup-routines",
+      "name": "jobsearch:setup-routines",
+      "sha256": "c1f413ad66e539ea1d7bd42399cc93b259a3413c9fcf60645a51b61535e776e1",
+      "source": "skills/setup-routines/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "See every job source this search uses (LinkedIn, boards such as Indeed and Dice, alert emails, company job-board feeds, curated boards), whether each is on and covered, and turn any on or off. Also choose how each board is reached: a site plugin or jobsearch's own browser. `employers attended` finds feeds for tracked companies that have none, for you to accept or decline. Not for recording a role you saw (`record.py board-sighting`) or searching now (/jobsearch:search).",
+      "hidden": true,
+      "id": "jobsearch:sourcing",
+      "name": "jobsearch:sourcing",
+      "sha256": "de0251993513041e932cd77e59841ccb71db6fb3891fa646bb878b2cc44d3885",
+      "source": "skills/sourcing/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Show the job search's status now: what needs you and by when, roles whose stored pay removal would now be screened differently (flagged, never reopened), the inbox, the lock, the last and next background run, whether the runs did anything, dashboard freshness and gate health. Use when the user asks where things stand and no status pane is open. Not for working an item (that is /jobsearch:coordinator).",
+      "hidden": true,
+      "id": "jobsearch:status",
+      "name": "jobsearch:status",
+      "sha256": "d9213371f65057e59b9db009371d71b6931c6b9b777862cbab619c0dfcd191b6",
+      "source": "skills/status/SKILL.md"
+    },
+    {
+      "body_line": 5,
+      "description": "Weekly strategy review: the network (who to reach, what moved), channel yield, cadence adherence, and config proposals. Invoked by the scheduled routine, or on demand. Not for something broken; that is /jobsearch:checkup.",
+      "hidden": false,
+      "id": "jobsearch:weekly-review",
+      "name": "jobsearch:weekly-review",
+      "sha256": "5d1a0fa2f23230eeb586a0a2ba32cbfa3e43a3bf8d6657e40b1fbf2178dff667",
+      "source": "skills/weekly-review/SKILL.md"
+    }
+  ],
+  "substitutions": [
+    [
+      "~/.claude/jobsearch/run check_dashboard_coverage.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_dashboard_coverage.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_dashboard_fresh.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_dashboard_fresh.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_profile_leakage.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_profile_leakage.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_action_claims.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_action_claims.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_engine_purity.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_engine_purity.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_process_debt.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_process_debt.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_stale_claims.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_stale_claims.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_prose_drift.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_prose_drift.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_remote_gate.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_remote_gate.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_sent_drafts.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_sent_drafts.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run dashboard_actions.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/dashboard_actions.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run apply_correction.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/apply_correction.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_rule_homes.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_rule_homes.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_followups.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_followups.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run connector_sweep.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/connector_sweep.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run dispatch_packet.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/dispatch_packet.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run recruiter_batch.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/recruiter_batch.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run resume_variants.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/resume_variants.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run browser_signin.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/browser_signin.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_pointers.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_pointers.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_sections.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_sections.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run linkedin_sweep.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/linkedin_sweep.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run pipeline_index.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/pipeline_index.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run archive_preps.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/archive_preps.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run conversations.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/conversations.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run funnel_report.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/funnel_report.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run handoff_state.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/handoff_state.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run meeting_check.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/meeting_check.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run pending_stubs.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/pending_stubs.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run posting_check.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/posting_check.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run resume_report.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/resume_report.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run strategy_view.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/strategy_view.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run validate_data.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/validate_data.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run channels_due.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/channels_due.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run init_profile.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/init_profile.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run precondition.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/precondition.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run presence_set.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/presence_set.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run report_issue.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/report_issue.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run alert_sweep.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/alert_sweep.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run build_reach.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/build_reach.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run coordinator.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/coordinator.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run mail_ingest.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/mail_ingest.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run people_mail.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/people_mail.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run play_choice.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/play_choice.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run play_drafts.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/play_drafts.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run run_summary.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/run_summary.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run variant_out.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/variant_out.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run ats_finder.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/ats_finder.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run check_runs.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/check_runs.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run fit_report.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/fit_report.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run geo_screen.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/geo_screen.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run letter_out.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/letter_out.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run feed_poll.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/feed_poll.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run knowledge.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/knowledge.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run lifecycle.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/lifecycle.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run mailboxes.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/mailboxes.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run push_init.sh",
+      "/bin/sh \"${CLAUDE_PLUGIN_ROOT}/scripts/push_init.sh\""
+    ],
+    [
+      "~/.claude/jobsearch/run reachouts.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/reachouts.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run reconcile.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/reconcile.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run warm_path.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/warm_path.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run applying.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/applying.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run deferred.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/deferred.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run binding.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/binding.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run cadence.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/cadence.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run changed.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/changed.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run compact.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/compact.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run journal.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/journal.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run migrate.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/migrate.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run profile.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/profile.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run runlock.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/runlock.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run sources.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/sources.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run trigger.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/trigger.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run access.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/access.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run doctor.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/doctor.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run outbox.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/outbox.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run record.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/record.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run whoami.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/whoami.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run brief.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/brief.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run inbox.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/inbox.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run panel.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/panel.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run plays.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/plays.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run route.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/route.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run watch.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/watch.py\""
+    ],
+    [
+      "~/.claude/jobsearch/run sync.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/sync.py\""
+    ]
+  ],
+  "tested_opencode": "2.5.1",
+  "tested_versions": [
+    "2.5.1"
+  ],
+  "version": "0.103.0",
+  "withheld": []
+}

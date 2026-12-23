@@ -27,7 +27,7 @@ a PDF to `media/` and a link to it, and an `index.md` holding only `title` (the 
 without it the run refuses before writing, since the build would refuse the piece. Nothing is
 left behind when any file fails: the piece is staged outside the repo and moved in only when every file was imported. An image that needs
 the resize step (over 2000 px, rotated, or over the size budget) starts Chrome through resize.py for that image only; where Chrome
-cannot start (Windows, in 0.12.0) that row is refused with the browser line and nothing is written. The work is in
+cannot start that row is refused with the reason and nothing is written (on Windows too: SS2, 2026-12-20). The work is in
 bulking/folder.py; this file is the command line, and runs resize.py (a separate process) for the one picture that needs Chrome.
 
 Exit: 0 done; 1 refused (the reason is printed, with what to do); 2 usage.
@@ -41,7 +41,6 @@ import sys
 import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import _windows  # noqa: E402
 import platform_check  # noqa: E402
 from bulking.folder import BulkError, ChromeUnavailable, DEFAULT_PORTFOLIO, add, clean_front, propose, render  # noqa: E402
 from imaging import errors  # noqa: E402
@@ -51,10 +50,8 @@ RESIZE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "resize.py")
 
 def chrome_import(src, dest):
     """Import ONE picture that needs the resize step by running `resize.py import SRC DEST` (Chrome, one launch). Returns an object with .path and
-    .notes; raises ChromeUnavailable when it cannot (Windows in 0.12.0, no Chrome, a refusal)."""
-    if _windows.is_windows():
-        raise ChromeUnavailable("%s needs the resize step, which needs Chrome, and Chrome does not start from here yet" % os.path.basename(src))
-    done = subprocess.run([sys.executable, RESIZE, "import", src, dest], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    .notes; raises ChromeUnavailable when it cannot (no Chrome, a refusal)."""
+    done = subprocess.run([sys.executable, "-X", "utf8", RESIZE, "import", src, dest], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     out = done.stdout.strip()
     got = re.match(r"imported (.*) \(\d+x\d+ ", out)
     if done.returncode != 0 or not got:
@@ -99,12 +96,7 @@ def main(argv=None):
             return 0 if result["rows"] else 1
         add(args.dir, args.row, args.portfolio, args.slug, args.title, os.path.abspath(args.repo), front=clean_front(args.set), chrome=chrome_import)
     except ChromeUnavailable as e:
-        if _windows.is_windows():
-            line = _windows.refusal_line("importing a picture that needs the resize step (bulk.py add)", "browser")
-            _windows.mark_refused()
-            print(line, file=sys.stderr)
-        else:
-            print("bulk refused: %s" % e)
+        print("bulk refused: %s" % e)
         return 1
     except (BulkError, errors.ImageError, OSError) as e:
         print("bulk refused: %s" % e)

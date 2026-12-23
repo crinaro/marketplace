@@ -18,7 +18,7 @@ set -e
 # modes — nothing conditional lives in a prompt. Fails OPEN: if the resolver cannot answer,
 # mint the token as before rather than wedging an unattended run at step 0.
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-SYNC_JSON="$(python3 "$SCRIPT_DIR/sync.py" --json 2>/dev/null || true)"
+SYNC_JSON="$(python3 -X utf8 "$SCRIPT_DIR/sync.py" --json 2>/dev/null || true)"
 if printf '%s' "$SYNC_JSON" | grep -q '"verdict": "ok"' && \
    printf '%s' "$SYNC_JSON" | grep -q '"mode": "local-only"'; then
     echo "No push token needed: this profile declares sync.mode: local-only (adr-012)."

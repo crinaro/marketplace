@@ -375,9 +375,9 @@ def _run_gate(item, root):
     name, extra, label = item
     env = dict(os.environ, CLAUDESEARCH_ROOT=root)
     try:
-        rc = subprocess.run([sys.executable, os.path.join(HERE, name)] + extra,
+        rc = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, name)] + extra,
                             capture_output=True, text=True, env=env,
-                            timeout=GATE_TIMEOUT_S).returncode
+                            timeout=GATE_TIMEOUT_S, encoding="utf-8").returncode
         return {"name": label, "ok": rc == 0}
     except subprocess.TimeoutExpired:
         return {"name": label, "ok": None, "error": "not checked (timed out)"}

@@ -179,3 +179,45 @@ def _write_server_state(cdir, server):
         _atomic.write_text(_state_path(cdir), json.dumps({"server": server}) + "\n")
     except OSError:
         pass
+
+
+# ── jobsearch's OWN servers (jobsearch 0.103.0, dev 1237, design-jobsearch-harness-neutral.md section 11 "What else changes for an existing macOS user", B1) ──────────────────
+# `jobsearch-core` and `jobsearch-browser` are plugin servers, so a tool of theirs is `mcp__plugin_jobsearch_<server>__<tool>` and the rule that covers a whole server is
+# `mcp__plugin_jobsearch_<server>__*` (a subagent's `tools:` line uses the same entry, probe P6). An unattended run (S2) whose settings lack an allow rule for them stalls on a
+# prompt nobody answers, so the preflight REFUSES at start, naming the rule, as it does for a connector today. THE ENGINE NEVER EDITS A PERSON'S settings.json FOR THESE: what may
+# run unprompted is the person's decision; setup offers the two rules in the owner's two modes. Allow rules naming the retired `mcp__Claude_Browser__*` and
+# `mcp__claude-in-chrome__*` tools are left alone: they name tools jobsearch no longer calls, and the engine never removes a person's own rules.
+OWN_SERVERS = ("jobsearch-core", "jobsearch-browser")
+
+
+def own_server_id(server):
+    """The `<server>` part of a tool name `mcp__<server>__<tool>` for one of jobsearch's own servers."""
+    if server not in OWN_SERVERS:
+        raise ValueError("%r is not one of jobsearch's own servers (%s)" % (server, ", ".join(OWN_SERVERS)))
+    return "plugin_jobsearch_%s" % server
+
+
+def own_server_rule(server):
+    """The allow rule that covers every tool of one of jobsearch's own servers."""
+    return "mcp__%s__*" % own_server_id(server)
+
+
+def own_server_gaps(settings, servers=OWN_SERVERS):
+    """`{server: [line, ...]}` for each of jobsearch's own servers the settings read do NOT show allowed (an empty dict: every one is covered).
+
+    `settings` is `read_settings(...)`'s output. The lines say why and name the rule: a settings file that exists and cannot be read (whether the rule is there is not known), a
+    deny or ask rule that matches (a prompt would stall an unattended run), or no allow rule. Judged on `mcp__plugin_jobsearch_<server>__<any tool>`, so the three rule shapes
+    `_mcp_rule_matches` accepts all cover it."""
+    unreadable = [(label, path) for label, path, data in settings if data is None]
+    allow, deny, ask = (_rules(settings, kind) for kind in ("allow", "deny", "ask"))
+    out = {}
+    for server in servers:
+        sid, rule = own_server_id(server), own_server_rule(server)
+        if unreadable:
+            label, path = unreadable[0]
+            out[server] = ["%s settings at %s exist but are not a readable JSON object, so whether %s is allowed is not known" % (label, path, rule)]
+        elif any(_mcp_rule_matches(r, sid, "status") for r in deny + ask):
+            out[server] = ["%s is denied or asks, so a prompt would stall an unattended run" % rule, "remove it from permissions.deny / permissions.ask"]
+        elif not any(_mcp_rule_matches(r, sid, "status") for r in allow):
+            out[server] = ["%s is not covered by an allow rule" % rule, "add to permissions.allow: %s" % rule]
+    return out

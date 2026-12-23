@@ -88,7 +88,7 @@ def keep(root, kind, run_id, surface, text, out=print):
     path = os.path.join(root, *kept_rel(kind, run_id, surface).split("/"))
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="") as fh:
+        with open(path, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(text)
     except OSError as e:
         out("⚠️ could not keep a copy of the hand-back at %s (%s)" % (path, e))

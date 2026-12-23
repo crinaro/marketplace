@@ -750,7 +750,7 @@ def write_cache(root, doc):
     path = cache_path(root)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(doc, fh, indent=1, sort_keys=True)
         fh.write("\n")
     os.replace(tmp, path)
@@ -932,8 +932,8 @@ def finder_line(notes, queued, open_proposals):
 def _record_py(root, *args):
     """Run `record.py` against `root`: `(returncode, text)`. The only writer of `companies` and `asks` here."""
     env = dict(os.environ, CLAUDESEARCH_ROOT=root, CLAUDESEARCH_DATA_DIR=os.path.join(root, "data"))
-    r = subprocess.run([sys.executable, os.path.join(HERE, "record.py")] + list(args),
-                       capture_output=True, text=True, timeout=180, env=env, cwd=root)
+    r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "record.py")] + list(args),
+                       capture_output=True, text=True, timeout=180, env=env, cwd=root, encoding="utf-8")
     return r.returncode, " ".join(((r.stdout or "") + " " + (r.stderr or "")).split())
 
 

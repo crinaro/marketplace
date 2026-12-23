@@ -16,7 +16,7 @@ Show the current setting:
 ~/.claude/jobsearch/run letter_out.py --status
 ```
 
-Switch modes (`$ARGUMENTS` may name one):
+Switch modes (the arguments, the words after the command, may name one):
 
 ```bash
 ~/.claude/jobsearch/run letter_out.py --set-mode local_docx

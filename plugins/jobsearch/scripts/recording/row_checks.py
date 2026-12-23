@@ -85,8 +85,8 @@ def validate(data_dir=None):
     os.close(fd)
     try:
         env["CLAUDESEARCH_PROBLEMS_OUT"] = sidecar
-        r = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "validate_data.py")],
-                           capture_output=True, text=True, env=env)
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "validate_data.py")],
+                           capture_output=True, text=True, env=env, encoding="utf-8")
         problems = _read_problems(sidecar)
     finally:
         try:
@@ -409,7 +409,7 @@ def dry_run_validate(store, rows, extra=None):
         # `extra` ({store: rows}, dev #765): a verb that writes a SECOND store in the same transaction
         # (board-sighting writes companies and opportunities) shadows that store as well.
         for shadowed, shadow_rows in [(store, rows)] + sorted((extra or {}).items()):
-            with open(os.path.join(shadow_data, STORES[shadowed]), "w", encoding="utf-8") as fh:
+            with open(os.path.join(shadow_data, STORES[shadowed]), "w", encoding="utf-8", newline="\n") as fh:
                 for r in shadow_rows:
                     fh.write(json.dumps(r, ensure_ascii=False) + "\n")
         return validate(data_dir=shadow_data)

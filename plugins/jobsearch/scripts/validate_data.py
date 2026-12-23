@@ -421,7 +421,7 @@ def emit_problems(problems):
     if not PROBLEMS_OUT:
         return
     try:
-        with open(PROBLEMS_OUT, "w", encoding="utf-8") as fh:
+        with open(PROBLEMS_OUT, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(list(problems), fh, ensure_ascii=False)
     except OSError:
         pass

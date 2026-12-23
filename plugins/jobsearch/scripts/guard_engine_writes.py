@@ -51,8 +51,9 @@ import json
 import os
 import sys
 
-MARKERS = (os.path.join(".claude-plugin", "marketplace.json"),
-           os.path.join(".claude-plugin", "plugin.json"))
+import _engine_version
+
+MARKERS = (_engine_version.CATALOG_JSON, _engine_version.PLUGIN_JSON)
 
 CACHE = os.path.join(os.path.expanduser("~"), ".claude", "plugins", "cache")
 
@@ -231,4 +232,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    [_s.reconfigure(encoding="utf-8", errors=_s.errors, newline="\n") for _s in (sys.stdin, sys.stdout, sys.stderr) if hasattr(_s, "reconfigure")]; sys.exit(main())

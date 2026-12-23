@@ -9,12 +9,12 @@ This repo is the single source of truth for the candidate's executive job search
 `pipeline/kb/` · `applying/` · `conversations/` · `outreach/` — plus `data/`, `views/`
 (GENERATED), `archive/`, `docs/`. **Root holds only** this rulebook, `README.md`, `config.json`,
 `user.json`, `handoff.md`, `log.md`.
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/_tree.py" --audit` flags anything else.
+`~/.claude/jobsearch/run _tree.py --audit` flags anything else.
 **Retirement is a MOVE to `archive/retired-trackers/`, never a note.**
 
 **DATA (JSON — queried, counted, validated).** Shape: `record.py fields --file <store>`; rationale ADR-004.
 - **`data/opportunities.jsonl` · `companies.jsonl` · `channels.jsonl` — THE PIPELINE.** Edit
-  these, then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/validate_data.py"`. **⭐ An APPLICATION goes in
+  these, then run `~/.claude/jobsearch/run validate_data.py`. **⭐ An APPLICATION goes in
   `applications[]`, an outreach touch in `outreach[]` — separate arrays because they are
   separate funnels.** A reply sets the row's `outcome`/`responded_on`, not just prose somewhere.
   The **exclusion list** is `verdict: pass` OR `status: passed` (`scripts/pipeline_index.py`).
@@ -26,7 +26,7 @@ This repo is the single source of truth for the candidate's executive job search
   `scripts/reconcile.py` re-derives state from the mailbox, but it is a **weekly AUDIT ONLY**
   (the candidate, 2026-08-02); anything it finds is a process failure, not a routine result.
 - **`user.json`** (who the candidate is) · **`config.json`** (how the search behaves). Never retype a
-  value from prose — read it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`.
+  value from prose — read it with `~/.claude/jobsearch/run profile.py`.
 
 **HUMAN-EDITED NARRATIVE (markdown by design — the candidate edits these directly).**
 - **`presence/claims.md`** (was `resume.md`) — ⭐ **THE CLAIM UNION, not a printed artifact** (public #26): the source of
@@ -45,7 +45,7 @@ This repo is the single source of truth for the candidate's executive job search
   a message.** Add to it whenever the candidate mentions a project in passing. **A proof point
   reaches a printed variant only VIA `presence/claims.md` — the variant gate turns direct promotion red.**
 - **`configure/strategy.md`** — fit logic and the outreach playbook. **Read one section via
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/section.py" configure/strategy.md "<heading>"`, not the whole 16,700 words.**
+  `~/.claude/jobsearch/run section.py configure/strategy.md "<heading>"`, not the whole 16,700 words.**
 - **`outreach/network.md`** — warm-intro targets and alumni. **`views/network_strategy.md`**: generated, never hand-edit.
 
 **STATE AND OUTPUT.**
@@ -109,10 +109,10 @@ behaves) · `presence/claims.md` · `presence/projects.md` · `configure/strateg
 **ENGINE (reusable machinery):** this file · `scripts/` · `.claude/agents/` · `docs/`.
 
 **`config.json`/`user.json` hold the VALUES; this file holds the REASONING. Never retype a number
-from prose — read it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`.** `check_profile_leakage.py` fails the run
+from prose — read it with `~/.claude/jobsearch/run profile.py`.** `check_profile_leakage.py` fails the run
 if a comp figure appears in an engine file.
 
-**⭐ SCREEN COMP WITH `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --screen-all`, never from
+**⭐ SCREEN COMP WITH `~/.claude/jobsearch/run profile.py --screen-all`, never from
 memory.** The four settings, the local-onsite tier and the undisclosed-comp rule are stated once,
 under THE THREE READING RULES below — they were restated here too, which is the duplication this
 file warns about two sections later.
@@ -125,7 +125,7 @@ below is a POINTER, deliberately. This section restated titles, geography, backg
 addresses that already existed in JSON, which is the same duplication that let comp figures drift
 before they were centralized — a value stated twice is a value that disagrees with itself later.
 
-**Read them, never retype them:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`
+**Read them, never retype them:** `~/.claude/jobsearch/run profile.py`
 (`--screen-all` to screen the live pipeline).
 
 | what | lives in |
@@ -155,7 +155,7 @@ before they were centralized — a value stated twice is a value that disagrees 
    stretching one loses the room.
 
 **⚠️ Tier basis confirmation lives in the data:** `compensation.tiers[].basis_confirmed`;
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"` flags an unconfirmed tier. Ask before a comp conversation leans on one.
+`~/.claude/jobsearch/run profile.py` flags an unconfirmed tier. Ask before a comp conversation leans on one.
 
 ## Hard rules
 - **SCAN FOR MEETING ARTIFACTS AND HUMAN SENDERS *FIRST*, BEFORE ANY NAMED PRIORITY LIST.** Added 2026-07-21 after the 2PM Gmail scan missed a **confirmed interview booked for the next morning** (<an employer>, Wed 7/22 9:00am) that had arrived *inside* its window, and reported "no new recruiter/human contact." **Two causes worth generalising: (1) a numbered priority list in a scan brief reads as permission to ignore everything not on it** — so the sweep for `subject:(Invitation OR "Appointment booked" OR "Updated invitation")` and for any non-automated human sender must come FIRST and unconditionally; **(2) a thread's SUBJECT LINE can be weeks stale while its newest message schedules something tomorrow** — this one read "Re: Appointment booked: ... @ Wed Jul 15" and contained the 7/22 booking. **Never judge a thread's freshness by its subject.** Corollary: the commitments store is only as good as the scan feeding it — a stale This Week tab is the *symptom*; a scan that skipped an artifact type is the *cause*.
@@ -185,13 +185,13 @@ before they were centralized — a value stated twice is a value that disagrees 
   the job had been firing cleanly for three days. The stale sentence was written 7/15,
   never revisited, and got read back as researched fact by an agent that never looked at
   the machine. Five separate focus.md lines had propagated the same wrong claim.
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_stale_claims.py"` flags these lines; verifying them is still a
+  `~/.claude/jobsearch/run check_stale_claims.py` flags these lines; verifying them is still a
   human/agent step. Corollary: when a fix lands, correct EVERY line asserting it was
   broken — the linter finds the copies.
 - **✅ SUPERSEDED 2026-07-21 (read this before the ladder below): `gmail_get_attachment` in the local Gmail MCP
   server fetches `.ics` bytes DIRECTLY and prints the `parse_ics.py` command.** Proven end-to-end the same day
   against the <an employer> invite: search -> fetch -> parse -> *Wednesday, July 22, 2026, 9:00 AM PDT,
-  CONFIRMED*, with no Chrome involved. **Use it first.** The Chrome ladder below remains valid as a fallback
+  CONFIRMED*, with no Chrome involved. **Use it first.** The ladder below remains valid as a fallback
   (browser down, credentials missing), and the acceptance-receipt search at step 0 is still the cheapest first
   move when there is no attachment at all.
 - **NEVER state a meeting date or time you have not actually verified.** The body of an invite
@@ -213,7 +213,7 @@ before they were centralized — a value stated twice is a value that disagrees 
   receipt-derived time against a newer invite, the calendar, or the candidate.**
 - **NEVER conclude a message "does not exist" from a search that covered one mailbox.
   ⭐ Gmail: the configured set in `user.json` is the COMPLETE set** — read it with
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`, never retype an address, and never add one that shows up in a
+  `~/.claude/jobsearch/run profile.py`, never retype an address, and never add one that shows up in a
   recruiting database (at least one such address is bad data and must not be re-raised as a
   coverage gap). **Coverage means every address was searched, not one call:** sweeps
   (`scripts/mail_client.py`) search every account per run; `gmail-multi`'s tools, interactive,
@@ -232,7 +232,7 @@ before they were centralized — a value stated twice is a value that disagrees 
   rather than asserting one reading as fact.
 - NEVER send messages, emails, or applications without the candidate's explicit fresh approval.
 - **⭐ ALWAYS PASS THE JOB-SEARCH DRIVE FOLDER AS `parentId` WHEN CREATING A DOCUMENT.**
-  The folder name and id are DATA — `config.drive` (`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`). **Check for
+  The folder name and id are DATA — `config.drive` (`~/.claude/jobsearch/run profile.py`). **Check for
   the folder BEFORE creating, not after: the connector CANNOT MOVE A FILE**, so a document created
   without a parent lands in My Drive root and the only fix is a second copy for the candidate to
   delete. Do not "fix" anything already sitting in root unasked.
@@ -249,14 +249,14 @@ before they were centralized — a value stated twice is a value that disagrees 
   a role is gone when it isn't costs them a real opportunity. **A genuine negative needs two agreeing signals**, decided by `closed_by` and recorded in the role's
   `employer_posting` field; one signal reads "could not confirm". HTTP 410 plus a render saying unavailable is a close.
 - **⭐ CANONICAL COVER-LETTER HEADER — the template is DATA, in `config.writing.cover_letter_header_template`.**
-  Render it with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`; never retype a name, city, phone or address into a
+  Render it with `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`; never retype a name, city, phone or address into a
   letter. The candidate corrected this header (2026-07-22); it uses a
   **precise city** where `presence/claims.md`'s header uses a broader metro phrasing. **That difference is
   their own choice and is NOT to be "corrected" in either direction unasked** — a letter to a
   specific city benefits from precision; the resume makes a different call.
 - **⭐ ONE-PAGE RULE FOR COVER LETTERS.** The candidate exports to PDF; a second page carrying
   only a signature is a defect. **Target body length and the page cap are DATA:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`.** If it still
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`.** If it still
   spills, cut margins before cutting substance. **Verify the page count in the browser — never
   assume it fits. ⚠️ AND MEASURE IT ONLY AFTER ACCEPTING TRACKED SUGGESTIONS, NEVER WHILE THEY ARE
   PENDING** — suggesting mode keeps BOTH the struck-through old text and the inserted new text in
@@ -265,7 +265,7 @@ before they were centralized — a value stated twice is a value that disagrees 
   deleted a real bullet to fix a problem that did not exist. **Accept first, then measure.**
 - **⭐ STRIP AI-TELL MARKERS FROM EVERYTHING A READER SEES** — cover letters, outreach, drafts,
   profile copy, any human-facing message. **The banned characters and phrasings are DATA:
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`.**
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`.**
   The em-dash is the specific tell the candidate named; also avoid the "not just X, but Y"
   construction, "not only… but also," reflexive tricolons, and AI-cliché vocabulary.
   **PROOF EVERY PIECE FOR US ENGLISH before it goes out — `config.writing.us_english` carries the
@@ -292,13 +292,13 @@ before they were centralized — a value stated twice is a value that disagrees 
 - **NEVER edit the candidate's live LinkedIn profile. The candidate applies every change.**
 - Outreach style: warm, role-specific, healthcare/SaaS background, **no comp mentioned upfront**.
   Per-medium limits and the two-jobs rule live in `config.json.communications` — read them with
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`, never retype one.
+  `~/.claude/jobsearch/run profile.py`, never retype one.
 - Channel priority: **retained-firm relationships and warm intros first (~85% of exec placements);
   job boards second.** ⚠️ Read this as a PLACEMENT/relationship-investment rule, **not a sourcing
   directive** — the 2026-08-02 review found they are different funnels: self-sourced LinkedIn finds
   the targets, human channels produce the conversations.
 
-- **Canonical email signature — render it, don't retype it:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py"`
+- **Canonical email signature — render it, don't retype it:** `~/.claude/jobsearch/run profile.py`
   prints it from `config.json`'s template × `user.json`'s values. Pass `htmlBody` with an
   explicit `<a href="...">` anchor built from the profile URL in `user.json` plus a plain-text `body`,
   so the link text and the `https://www.` URL are exact rather than guessed.
@@ -398,14 +398,13 @@ broken one reads downstream as "no matching proof points" — same as having non
   recipient. **Denominator is RESOLVED sends, not sends.** `--recommend` proposes config changes
   and never applies them.
 - `route.py` — ⭐ **how to reach a sourcing channel.** `access` states what the channel NEEDS;
-  the mechanism (site plugin · in-app browser · Chrome extension) resolves at run time. **Never
+  the mechanism (connector · site plugin · jobsearch-browser) resolves at run time. **Never
   pick one from memory.** An unreadable `access` exits 1: an unroutable channel is skipped, and
   that looks exactly like one searched and found empty. _Why they were fused: the script header._
 - `check_process_debt.py --weekly` — the zero-open-items invariant.
 - `check_profile_leakage.py` — `config.json` is the single source of truth for values.
 - `parse_ics.py` · `parse_meeting_mail.py` — decode a meeting time. `generate_dashboard.py`.
-- `push_init.sh` / `push.sh` — mint and use this session's push token. `wake_chrome.sh` — a
-  LaunchAgent pre-wakes Chrome at 06:58/13:58.
+- `push_init.sh` / `push.sh` — mint and use this session's push token.
 
 **Python environment.** Scripts target **3.9+, stdlib only**, so they run unattended. ⚠️ The
 harness shell is non-login, so plain `python3` resolves to `/usr/bin/python3` (3.9.6), not the

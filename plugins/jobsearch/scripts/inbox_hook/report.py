@@ -28,6 +28,8 @@ import json
 import os
 import re
 
+import _engine_version   # the one reader of the manifest (an OpenCode install has package.json, no .claude-plugin/)
+
 MARKER_DIR = "watch"
 ARM_TOOL_SUFFIX = "jobsearch_watch"
 
@@ -87,11 +89,7 @@ def marker_path(state_dir, session):
 
 
 def plugin_version(engine_dir):
-    try:
-        with open(os.path.join(engine_dir, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            return str(json.load(fh).get("version") or "")
-    except (OSError, ValueError):
-        return ""
+    return _engine_version.version(engine_dir, "")
 
 
 def read_marker(state_dir, session):
@@ -146,6 +144,6 @@ def write_marker(state_dir, session, version, now=None):
     path = marker_path(state_dir, session)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     stamp = (now or datetime.datetime.now()).isoformat(timespec="seconds")
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"armed_at": stamp, "version": version}, fh)
     return path

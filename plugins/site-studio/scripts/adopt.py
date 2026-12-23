@@ -42,7 +42,7 @@ writes, publishes and pushes nothing.
 THE LADDER (G1, dev 1013) AND A HAND-MADE SITE (H1, dev 913). Publishing is the last rung: `preview` (the converted site on 127.0.0.1, from a scratch folder; the repo is not
 written), then `setting` and `parity`, then `check`, then `apply`. `hand-made OWNER/NAME` is the way in for a GitHub Pages repo with no builder: it copies what a visitor is served
 into this new repo's `site/src/` (`adoption/handmade.py`), pushes nothing, and `parity` then compares the plugin's build with the LIVE site, address by address. On Windows
-`apply`, `report --file` and `parity --accept` print one refusal line and exit 1 (`_windows.py`; UNVERIFIED).
+`apply` and `report --file` print one refusal line and exit 1 (`_windows.py`; UNVERIFIED); `parity` runs there, `--accept` included (SS2).
 
 THE PUBLIC REPO IS TOUCHED ONLY BY STEP 3, AND ONLY THROUGH `deploy.py`. `adopt.py` never imports it (an entry point): `apply` runs
 it as a subprocess (`adoption/publish.py`). Steps 1 and 2 read the public repo (one clone, `gh` GETs) and write nothing to it.
@@ -191,8 +191,7 @@ def _unit_args(ap, args):
 
 # What Windows refuses (design-site-studio-details-import-windows 8.2): (verb, flag, wanted value, the line's `what`, family). A refusal prints its one line to stderr and exits 1.
 WINDOWS_REFUSED = (("apply", "dry_run", False, "adopting the site (adopt.py apply)", "publish"),
-                   ("report", "file", True, "filing a report (adopt.py report --file)", "publish"),
-                   ("parity", "accept", True, "accepting parity (adopt.py parity --accept)", "browser"))
+                   ("report", "file", True, "filing a report (adopt.py report --file)", "publish"))
 
 
 def _windows_rc(args):

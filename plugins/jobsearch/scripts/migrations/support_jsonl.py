@@ -4,14 +4,15 @@ One module of `migrations/` (design-component-segmentation.md §5); moved out of
 
 import json
 import os
+import _atomic
 
 
 def _rewrite_jsonl(path, rows):
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         for r in rows:
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
-    os.replace(tmp, path)               # atomic: never a half-written store
+    _atomic.replace(tmp, path)          # atomic: never a half-written store
 
 
 def _read_jsonl(path):

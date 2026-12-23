@@ -9,7 +9,7 @@ One piece of work, added or updated under `content/`, with its images prepared a
 the person's own facts. Every computable step is a script; run each script's `--help` once for its
 exact arguments.
 
-Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
+Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
 
 ## 1. Gather
 
@@ -22,7 +22,7 @@ Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
 ### Many at once: a folder, or a downloaded export (0.12.0)
 
 When the person has a folder of work, or an export they downloaded and unzipped (a folder of pictures and PDFs), do not add the pieces one
-by one by hand. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bulk.py" propose <folder>` reads the folder and prints numbered rows: one piece per
+by one by hand. `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/bulk.py" propose <folder>` reads the folder and prints numbered rows: one piece per
 sub-folder, loose files grouped by the start of their names (`harbor-01.jpg`, `harbor-02.jpg` are one piece), a PDF as a piece's download or
 a piece of its own, and a gallery suggested for a piece of more than three pictures (it needs the site at schema 3). It writes nothing, and
 no browser starts to read the folder. A file it will not take is listed with the reason (a link out of the folder, over 50 MiB, not a picture
@@ -34,16 +34,16 @@ or PDF, a HEIC or TIFF where there is no converter, a size-copy name), and so ar
    saved. Never guess who it is.
 3. **Ask for each key the portfolio requires** (`site/site.json`'s `work`, or the portfolio's `page.md`: for example a year, or the group it is
    in), and pass it as `--set year=2025`. Without a required key the run refuses before writing, since the build would refuse the piece.
-4. **Then one row at a time:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bulk.py" add <folder> --row N --portfolio <P> --slug <S> --title "<T>" --set <key>=<value> --repo <dev repo>`.
+4. **Then one row at a time:** `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/bulk.py" add <folder> --row N --portfolio <P> --slug <S> --title "<T>" --set <key>=<value> --repo <dev repo>`.
    It writes `content/<P>/<S>/` through the same import as one piece (metadata stripped, location included; the originals kept apart and
    ignored by git) and leaves nothing behind when any file fails. It writes the title, the cover (the first picture) and the pictures, and
    **no alt text, no caption and no date**: none was given. Ask for each picture's alt text, as for one piece, and write only what they say.
 5. Run `propose` again before each later row: it keeps nothing between turns, so the row numbers are the folder's own, and a piece already
    added is refused by its slug.
 
-A picture that needs the resize step (over 2000 px, rotated, over the size budget) starts Chrome for that picture only. **Where Chrome
-cannot start (Windows, in 0.12.0)** that row is refused with one line saying so, and nothing is written for it; the other rows
-are unaffected. Say that, and offer to add that picture from a Mac or Linux computer.
+A picture that needs the resize step (over 2000 px, rotated, over the size budget) starts Chrome for that picture only, on Windows as elsewhere (new there in 0.12.0, UNVERIFIED). **Where Chrome
+cannot start (not installed, or it will not run)** that row is refused with one line saying why, and nothing is written for it; the other rows
+are unaffected. Say that, and offer to add that picture once Chrome is installed.
 
 ## 2. Prepare the images
 
@@ -87,7 +87,7 @@ piece's text from their answers; a fact they did not give is not written.
   refused**, so ask for the photo. Nothing loads from the video's host until the visitor clicks. A line
   that merely starts with `:::` and is meant as text takes a backslash in front: `\:::`.
 - **The first block on a site that is not yet schema 3.** Run
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" raise-schema --repo <dev repo>` and **show the person
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" raise-schema --repo <dev repo>` and **show the person
   its report**: each page that would change, and each problem (an unknown block, a built-in key in a
   `meta` list). The person decides: `--keep-text PATH:LINE` leaves a line as text, and only after they say
   yes do you run it again with `--confirm`. A site already at schema 3 needs no raise.
@@ -127,7 +127,7 @@ page's own link already shows it; on a line that holds only the link, this is th
 Vimeo or YouTube link needs none of this. Only on their yes: raise the site first if it is below schema 9
 (`build.py raise-schema --repo <dev repo> --to 9`: show its report, and add `--confirm` after their yes; a copy of the
 plugin older than 0.9.0 on another computer then says "update site-studio"), add `"unlistedVideos": true` to the
-`blocks` object in `site/site.json`, then run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/siteconfig.py" check site/site.json`.
+`blocks` object in `site/site.json`, then run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/siteconfig.py" check site/site.json`.
 
 ### A reference for this piece (schema 9; offer, never assume)
 
@@ -151,7 +151,7 @@ resume's own headings.
 ### Moving a piece to another portfolio
 
 When the person wants an existing piece under another portfolio, do not move the folder by hand:
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/move.py" <portfolio>/<slug> <target portfolio> --repo <dev repo>`. It needs
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/move.py" <portfolio>/<slug> <target portfolio> --repo <dev repo>`. It needs
 a clean `site/`, `content/` and `.site-studio/` (an uncommitted `HANDOFF.md` does not count), and a site at
 schema 3 (otherwise it names `build.py raise-schema` and writes nothing). It computes the whole move in
 memory first and writes nothing unless the finished site builds and keeps or releases every address the piece

@@ -1,5 +1,11 @@
 #!/usr/bin/env python3
-"""PreToolUse guard: DENY a fetch or a browser navigation to a manual-candidate board's host.
+"""PreToolUse guard: DENY a `WebFetch` of a manual-candidate board's host.
+
+⭐ 0.103.0 (B7b, design-jobsearch-harness-neutral.md §6.1, owner OQ-3 and OQ-4): this guard keeps `WebFetch` ONLY. Its Browser pane and
+Chrome matchers (`navigate`, `preview_start`, `browser_batch` on both servers) are retired: no jobsearch agent holds a pane or Chrome
+tool any more, and `jobsearch-browser` refuses a manual-only host inside the server (`browser_server/refusals.py`, on `page_open`,
+on `tabs` with a url and on a click whose link points there). The text below that names a browser tool is the history of
+why the guard exists; the CODE reads `GUARDED_BOARD_TOOLS` and nothing else.
 
 ⭐ WHY THIS EXISTS (dev #771, from jobsearch 0.75.0 / dev #765)
 ----------------------------------------------------------------
@@ -19,10 +25,7 @@ only. This guard is the tool-boundary half.
                                                                           `systemMessage` + one durable
                                                                           `board-guard-degraded` diag row
 
-The URLs a call would open: `tool_input["url"]` for `WebFetch`, each `navigate` tool and
-`mcp__Claude_Browser__preview_start`, and the `url`
-of every `navigate` step inside `tool_input["actions"]` for a `browser_batch` (both servers). One board
-URL anywhere in a batch denies the whole call; the message names the step.
+The URL a call would open: `tool_input["url"]` for `WebFetch`.
 
 ## The host set: two lists, ONE reader
 
@@ -64,10 +67,8 @@ name and a session id only: the diag log may never hold a URL, a host or a chann
 - **Bash `curl` / `wget` / any shell fetch.** Documented as a bypass on the platform's permissions page.
   The guard covers tool calls, not shell commands. ADR-037's line stays "held by the guard for WebFetch
   and browser navigation, not for the shell".
-- **A name-only `preview_start`.** `mcp__Claude_Browser__preview_start` opens a tab at its `url` and is
-  guarded like `navigate` (dev #771; an earlier draft of this file listed it here as a gap). Called with
-  a `name` instead (it starts a dev server from `.claude/launch.json`), there is no URL to read and the
-  call is allowed.
+- **A browser call.** None is guarded here since 0.103.0: `jobsearch-browser`'s own refusal rule is the control
+  (a manual-only host on `page_open`, on `tabs` with a url, and on a click whose link points there).
 - **A redirect.** The host checked is the host the call names. A page that redirects onto a board is not
   followed.
 - **Whether a subagent's calls reach this hook**: documented to, UNVERIFIED on this machine.
@@ -96,16 +97,10 @@ if HERE not in sys.path:
 # exact tool name: the matcher is a plain alternation, not a regular expression.
 GUARDED_BOARD_TOOLS = (
     "WebFetch",
-    "mcp__Claude_Browser__navigate",
-    "mcp__claude-in-chrome__navigate",
-    "mcp__Claude_Browser__preview_start",
-    "mcp__Claude_Browser__browser_batch",
-    "mcp__claude-in-chrome__browser_batch",
 )
 
-# What each guarded name does, decided by the name's last segment (trap 8: by what it DOES).
-BATCH_TOOLS = frozenset(t for t in GUARDED_BOARD_TOOLS if t.endswith("browser_batch"))
-URL_TOOLS = frozenset(t for t in GUARDED_BOARD_TOOLS if t not in BATCH_TOOLS)
+# Every guarded tool takes a `url` (a fetch). Kept as its own name: `urls_of` decides by this, not by the tuple's spelling.
+URL_TOOLS = frozenset(GUARDED_BOARD_TOOLS)
 
 DEGRADED_EVENT = "board-guard-degraded"
 
@@ -135,9 +130,9 @@ def _with_scheme(url):
 
 
 def urls_of(payload):
-    """[(label, url)] for every URL this call would open. A label names the step in a batch. Anything
-    that is not the documented shape yields nothing: an unreadable payload is not evidence of a
-    violation, and the matcher already decided this hook should run."""
+    """[(label, url)] for every URL this call would open. Anything that is not the documented shape
+    yields nothing: an unreadable payload is not evidence of a violation, and the matcher already decided
+    this hook should run."""
     if not isinstance(payload, dict):
         return []
     name = payload.get("tool_name")
@@ -147,15 +142,6 @@ def urls_of(payload):
     out = []
     if name in URL_TOOLS:
         out.append((name, tool_input.get("url")))
-    elif name in BATCH_TOOLS:
-        actions = tool_input.get("actions")
-        for i, action in enumerate(actions if isinstance(actions, list) else []):
-            if not isinstance(action, dict):
-                continue
-            step = str(action.get("name") or "").split("__")[-1]
-            inner = action.get("input")
-            if step == "navigate" and isinstance(inner, dict):
-                out.append(("%s step %d" % (name, i + 1), inner.get("url")))
     return [(label, _with_scheme(u)) for label, u in out if _with_scheme(u)]
 
 
@@ -276,7 +262,7 @@ def record_degraded(payload, reasons):
     if flag:
         try:
             os.makedirs(os.path.dirname(flag), exist_ok=True)
-            open(flag, "w", encoding="utf-8").close()
+            open(flag, "w", encoding="utf-8", newline="\n").close()
         except OSError:
             pass
 
@@ -313,12 +299,9 @@ def selftest():
         v, _ = evaluate({"tool_name": tool, "tool_input": {"url": url}}, boards)
         if v != "deny":
             failures.append("%s did not deny a board host" % tool)
-    for tool in sorted(BATCH_TOOLS):
-        v, _ = evaluate({"tool_name": tool, "tool_input": {"actions": [
-            {"name": "computer", "input": {"action": "screenshot"}},
-            {"name": "navigate", "input": {"url": url}}]}}, boards)
-        if v != "deny":
-            failures.append("%s did not deny a navigate step on a board host" % tool)
+    v, _ = evaluate({"tool_name": "mcp__Claude_Browser__navigate", "tool_input": {"url": url}}, boards)
+    if v != "allow":
+        failures.append("a tool this guard no longer handles was denied")
     for other in ("https://boards.greenhouse.io/acme/jobs/1", "https://notjobs.board-selftest.example/",
                   "https://jobs.board-selftest.example.invalid/", "https://open.selftest.example/x"):
         v, _ = evaluate({"tool_name": GUARDED_BOARD_TOOLS[0], "tool_input": {"url": other}}, boards)
@@ -334,7 +317,7 @@ def selftest():
     if failures:
         print(json.dumps({"systemMessage":
                           "guard_board_hosts SELFTEST FAILED (%s) - the manual-candidate board guard "
-                          "may be inert; treat WebFetch and browser navigation as unguarded this session."
+                          "may be inert; treat WebFetch as unguarded this session."
                           % "; ".join(failures)}))
     return 0                                              # never block startup; the message is the point
 
@@ -377,4 +360,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    [_s.reconfigure(encoding="utf-8", errors=_s.errors, newline="\n") for _s in (sys.stdin, sys.stdout, sys.stderr) if hasattr(_s, "reconfigure")]; sys.exit(main())

@@ -146,7 +146,7 @@ entry whether you meant it to or not.
 `access` states what a source **requires**, not the mechanism used to reach it:
 
 - `public` — no login, reliable
-- `login-chrome` — needs your signed-in desktop browser (this is LinkedIn)
+- `login-chrome` — needs a signed-in browser (this is LinkedIn; since 0.103.0 that is jobsearch's own, and the name is from before)
 - `public-bot-limited` — searchable by hand, but automation gets blocked
 - `manual-candidate` — you review it yourself: a site whose terms forbid automated access. The engine never visits it; the review list shows it under **for you to open**, and only its alert email (if you set `alert_sender`) is read. Since 0.72.0 the sourcing routes know this value too
 - `human` — a recruiter or a referral
@@ -227,8 +227,8 @@ The facts it stores:
   - **unfinished**: `challenge`, `render-failed`, `surface-cannot-read` or `site-not-allowed`. The run's
     work is not done, and the role shows as a process failure until it is.
   - **withdrawn** (since 0.94.0): a read that turned out to be wrong is not deleted. A later `withdrawn` attempt names the read it cancels (`of`, its time) and says why; the read stays in the list, and the plugin no longer counts it. `record.py read-withdraw <role> --at <the read's time> --why "..."` writes it, a failed render of the same page in the same run writes it for a read with no `body`, and the 0.94.0 upgrade writes it for the ones already contradicted. It puts back the pay and place the read replaced, runs the screen again, and moves a research made on that read into `fit_prior` (see *Fit* below) so research runs again. A role you decided stays decided;
-  - **held** (since 0.85.0): `not-attempted` with outcome `pane-hidden`. The Browser pane was hidden, or the
-    reader's tab was not in front, so the page was never read. It is not a failure of the role and never counts
+  - **held** (since 0.85.0): `not-attempted` with outcome `pane-hidden`. The browser could not open or show
+    the page, so it was never read (the name is from before 0.103.0, when the Claude app's browser pane was used). It is not a failure of the role and never counts
     toward a stop; see [Posting fetch](posting-fetch.md).
 
   Absent `jd_read` means no attempt has been made. When you read a posting yourself, that is an attempt
@@ -716,7 +716,7 @@ on that role to that person works as it does for anyone else. There is no channe
 > whole history with this person?" answerable, now across every role and channel at once, not
 > just one.
 
-Query one person's full history with `python3 scripts/pipeline_index.py --person <name>`.
+Query one person's full history with `~/.claude/jobsearch/run pipeline_index.py --person <name>`.
 
 **A person with no role and no channel is a full relationship (since 0.62.0).** Someone you keep
 in touch with — a former colleague, a mentor, an introduction you are cultivating — needs no
@@ -773,7 +773,7 @@ one, decides one of two things:
   company (two different people, or one record with a wrong slug), or the same name at two
   different companies (a slug collision, or genuinely the same person across two jobs over
   time). Nothing in this second group is merged. It is printed in the upgrade's own report so you
-  can see it, and it stays available afterward from `python3 scripts/people.py --duplicates`
+  can see it, and it stays available afterward from `~/.claude/jobsearch/run people.py --duplicates`
   — a live query, not a one-time list, so it never goes stale even if you don't act on it right
   away.
 
@@ -789,7 +789,7 @@ writes once it has checked its own work is valid — if anything about your data
 result invalid, nothing is written and you keep exactly what you had before, with a report of
 what needs attention first.
 
-**`python3 scripts/people.py --duplicates` now also catches a name with a role or title stuffed
+**`~/.claude/jobsearch/run people.py --duplicates` now also catches a name with a role or title stuffed
 into it** — "Jordan Casey, VP Engineering" and "Jordan Casey" surface as the same pair, flagged
 with the mechanism named in the reason (`stuffed title`) rather than leaving you to notice it
 from two raw strings, the same discipline every other weak-signal pair already gets: surfaced for
@@ -1335,7 +1335,7 @@ what caused it, so a draft never sits unlinked to the application or reply that 
 
 A multi-step play — send part A, hold part B until the connection is accepted — used to live only
 as prose in a heading. `sequence_id`/`sequence_step` make "which sequences can move today" a real
-question, answered by `python3 scripts/trigger.py --sequences`; the hold on a staged step still
+question, answered by `~/.claude/jobsearch/run trigger.py --sequences`; the hold on a staged step still
 lives in the draft's own `**Blocked until:**` line, unchanged — a sequence only groups the steps,
 it never adds a second way to spell a hold.
 
@@ -1764,21 +1764,14 @@ order, nothing dropped. Your existing `receipt_subject_phrases` list moved into
 
 ## LinkedIn — `config.json.linkedin`
 
-A small settings block governing how the LinkedIn runner recovers from a stalled Browser pane
-(since 0.50.0, public #47/#96).
+A small settings block for the LinkedIn runner (since 0.50.0, public #47/#96). **Since 0.103.0 the Claude app's browser pane is retired**, so there is no pane
+lock for this to govern and you do not need to set it.
 
 | key | what it is |
 |---|---|
-| `pane_stale_minutes` | how many minutes a taken-but-never-released pane lock is trusted to mean "a run is genuinely still using it" before the next run treats it as abandoned and takes over. Defaults to **90** |
+| `pane_stale_minutes` | retired with the browser pane in 0.103.0. Before that: how many minutes a taken-but-never-released pane lock was trusted, default 90 |
 
-**This default is stated honestly as unverified**, not as a measured figure: no real pass
-duration exists anywhere in this plugin's own history to derive it from. `journal.py
---pass-durations` prints every run's actual wall-clock length, so you can set this key from your
-own real numbers once you have a few runs to look at, rather than trusting the placeholder.
-Staleness itself is checked two ways, in order — first whether the run that took the lock has
-actually ended (visible in the journal), and only when that is silent does the age threshold
-above apply — so a crashed run is recovered by the journal check well before this timer would
-otherwise matter.
+---
 
 ## Geography — `config.json.geography`
 
@@ -1913,7 +1906,7 @@ a role was found, rather than the application's own clock.
 | `feeds.enabled` | since 0.76.0, the full path is `sourcing.feeds.enabled`: a boolean, the on/off switch for **all** company feeds at once. **Absent means on**, exactly as in 0.72.0. `false` polls no company feed (every company is then read by the browser as before) and changes nothing else: no company's `ats` slug is touched, so turning it back on resumes where it was. A new profile gets an explicit `true`. Set it with `record.py source off company-feeds` / `source on company-feeds`, not by editing the file |
 | `feeds.deadline_s` | since 0.82.0, the full path is `sourcing.feeds.deadline_s`: how many seconds the company-feed poll may run before it stops and writes down what it reached. A whole number from 60 to 1800; defaults to **240**, and the 0.82.0 upgrade writes 240 where the key is absent. The poll starts from the company covered longest ago, so a poll cut short does not keep skipping the same companies. A company whose feed was cut short by the time limit on two polls in a row is listed as due for a browser review until one is done. If you raise it above 240, the daily run starts the poll in the background and waits for it to finish |
 | `linkless_grace_days` | since 0.48.0 — how many days a board/aggregator sighting with no link gets before it is named in the SOURCING advisory below. Defaults to **3** |
-| `route_preference` | the order the ways of reaching a board are tried. Since 0.96.0 the first is `connector` (a board's own official connector, where it has one: Indeed, Dice, ZipRecruiter), then `plugin`, `browser`, `chrome`. A stored value that lacks `connector` gets it first at the upgrade. Change it with `route.py --set-preference`, never by hand |
+| `route_preference` | the order the ways of reaching a board are tried. Since 0.96.0 the first is `connector` (a board's own official connector, where it has one: Indeed, Dice, ZipRecruiter), then `plugin`, `browser` (jobsearch's own; a stored `chrome` is ignored since 0.103.0). A stored value that lacks `connector` gets it first at the upgrade. Change it with `route.py --set-preference`, never by hand |
 | `browser_always` | since 0.96.0, a list of board ids (today only `indeed`) whose browser read runs every board day, as it did before 0.96.0, instead of only when the board's connector is missing or fails. The upgrade lists `indeed` here if you had turned the Indeed browser sweep on yourself; `route.py --browser-always indeed on` (or `off`) changes it. Absent means none |
 
 **The SOURCING advisory (since 0.48.0).** `doctor.py` now warns, at the start of every run, about
@@ -2070,7 +2063,7 @@ The upgrade does not write these into your file (absent means the default).
 | key | what it is |
 |---|---|
 | `search.intake_per_run` | **not read since 0.86.0**, retired in 0.86.0 and with it its replacement in 0.97.0. The upgrade leaves it in your file untouched, because a machine that has not updated yet still reads it; changing it does nothing on 0.86.0 |
-| `search.posting_fetch` | `on` or `off`; **off unless you turn it on**, and no upgrade ever sets it. With it on, a LinkedIn role the Browser pane could not read (hidden pane, or the page did not draw) is read once from LinkedIn's public posting page, at most 40 requests per run per machine and 3 seconds apart. Set it only with `posting_fetch.py --set on` (or `off`), which prints the terms first. It is automated access that LinkedIn's User Agreement section 8.2 restricts, and turning it on is your decision. See [Posting fetch](posting-fetch.md) |
+| `search.posting_fetch` | `on` or `off`; **off unless you turn it on**, and no upgrade ever sets it. With it on, a LinkedIn role jobsearch's browser could not read is read once from LinkedIn's public posting page, at most 40 requests per run per machine and 3 seconds apart. Set it only with `posting_fetch.py --set on` (or `off`), which prints the terms first. It is automated access that LinkedIn's User Agreement section 8.2 restricts, and turning it on is your decision. See [Posting fetch](posting-fetch.md) |
 | `search.intake_new_percent` | while older unread roles are still waiting, how much of a run's reading is held back for roles found since. A whole number from 0 to 100; defaults to **50**, so half. With no older unread roles every slot goes to whoever is next |
 
 ### Settings added in 0.86.0 (`config.json.search`, `config.json.network`, `config.json.access`)
@@ -2263,7 +2256,7 @@ reached the board does not count, so the next run tries again.
   them first and writes atomically.
 - **If you start a search yourself** (`/jobsearch:search ... attended`, or `/jobsearch:daily-run attended`), the schedule does not apply, and it does not use up the
   scheduled poll.
-- **A machine that cannot reach a due board** (no browser pane, no Chrome, no connector for it) answers "no route on this machine" and leaves the day open for a run
+- **A machine that cannot reach a due board** (no jobsearch browser because Node 20 is missing, no site plugin, no connector for it) answers "no route on this machine" and leaves the day open for a run
   on a machine that can.
 
 **What the run history records.** `data/runs.jsonl` gets one `dispatched` row per sweep, carrying `sweep: company` or `sweep: board`. A search you started yourself carries
@@ -2299,7 +2292,7 @@ the queue refuses free text that reads like a send.
 
 **Nothing is held by a setting.** Since 0.97.0 no cadence stops a run from researching or drafting, so no item waits for permission. A `research-role` item exists only for a role
 over the batch of 10 that one run researches, so the next run picks up the rest; it is refused, with the reason printed, when the role no longer passes the screen
-(`VERDICT keep`), because only a kept role is researched. An item that needs the signed-in LinkedIn pane waits for a machine that has it: a browserless machine can never claim
+(`VERDICT keep`), because only a kept role is researched. An item that needs a signed-in LinkedIn browser waits for a machine that has it: a browserless machine can never claim
 a LinkedIn item.
 
 **Carried roles.** When a LinkedIn or board pass sees a role that is not yet captured, known or
@@ -2391,7 +2384,7 @@ query that also showed it is enough to vouch for it. **Since 0.94.0 the card can
 **A job description only a browser can read (since 0.69.0, changed in 0.82.0).** When a posting cannot
 be read on a surface with no browser (a sign-in wall, a headless or cloud run), a `read-jd` item for that
 role can be queued with `deferred.py --add-jd-read <role id> --run <run id>`. It is one per role (asking
-twice adds nothing), needs the machine capability `chrome`, and is served only to a worker that has a
+twice adds nothing), needs the machine capability `chrome` (read as a browser since 0.103.0), and is served only to a worker that has a
 browser and did not itself queue it. That worker reads the posting and records it as a read attempt on the
 role (`jd_read`). **Nothing is written to the role on a timer any more:** the 0.69.0 rule that marked the
 role `unavailable: surface-cannot-read` after a number of days is gone. An item is closed (as superseded)
@@ -2466,6 +2459,25 @@ everything else in [the documents table above](#the-documents): `focus.md` →
 automatic, no-action-needed move as the rest of the tree.
 
 ---
+
+### What the 0.103.0 upgrade writes
+
+Two automatic steps, in this order. Neither removes anything; if one cannot handle a file, it names it and tries again next session.
+
+1. **Windows only: text files become UTF-8** (`m_0_103_0_utf8_text`). Older versions on Windows could save text in the Windows code page. This looks at the text files
+   in your profile folder (`.md`, `.json`, `.jsonl`, `.txt`, `.html`, `.csv`, `.tsv`, `.yml`, `.yaml`, `.toml`, `.log`, `.ics`), and in `~/.claude/jobsearch/`. A file that already is
+   UTF-8 is not touched. Any other is first copied to `<file>.pre-utf8`, then rewritten as UTF-8 and read back. Word files, PDFs and pictures are never touched.
+   A file that reads as neither UTF-8 nor the Windows code page is left as it is and named; the plugin will not read it until you save it as UTF-8. On a Mac or
+   Linux this step does nothing.
+2. **Old pane reminders are closed or re-pointed** (`m_0_103_0_retired_routes`), on every computer. The Claude app's browser pane is no longer used, so:
+   - for each open gap saying the pane was hidden, held or unreadable, one line is added to `data/runs.jsonl` closing it (the old line stays);
+   - each pending item in `data/pending_actions.jsonl` that names one of the removed pane scripts gets a replacement line saying to use jobsearch's browser, with your
+     original words kept in `what_original` and `requires_original`.
+   Before anything is added, the file is copied to `data/runs.jsonl.pre-0.103.0-routes` or `data/pending_actions.jsonl.pre-0.103.0-routes`. A profile with none of these is not
+   changed at all.
+
+**The `linkedin.pane_stale_minutes` setting and the browser pane are retired**; a stored value is left where it is and nothing needs doing. **To sign in to the new
+browser**, run `/jobsearch:browser-signin` once.
 
 ### What the 0.97.0 upgrade writes
 

@@ -10,11 +10,11 @@
       N14: prints `ADDRESS dropped=<none|a,b> added=<none|a,b>[ unapplied]`, the slots of this search's QUERY line: a location or filter the pass sent that the page's settled address lacks. When the
       settled address names other `keywords` than the pass sent, or another `start` than its first page, it prints `ADDRESS REFUSED reason=other-search|not-first-page ...` and exits 3: a stale or
       reused tab, or another page of results; take nothing from it.
-  search_page.py print links|warning|warning-posting|warning-reply|warning-panel
+  search_page.py print links|warning|warning-posting|warning-reply
       The shipped constant verbatim: `warning` is the results page's, `warning-posting` a LinkedIn posting page's (`agents/jd-reader.md` takes its copy from here, once a dispatch) and `warning-reply`
-      a reply-pass page's; `warning-panel` (jobsearch 0.96.0, dev 1124) the logged-in search panel's, which `jd-reader` runs on a `RETRY PANEL` address (no fence: the runner never opens one). The runner fences each of the first, third and fourth byte-equal (`<!-- page-warning:begin -->`, `-posting`, `-reply`) and a test holds the fence to this output.
+      a reply-pass page's; (`warning-panel`, the logged-in search panel's, is retired in 0.103.0 with the panel retry.) Since 0.103.0 no agent body carries one: each runs it by name through jobsearch-browser's `page_script` (`warning-results`, `warning-posting`, `warning-reply`), and `test_page_warning.py` holds the name to this output.
 
-The page-warning verdict is NOT here: `linkedin_sweep.py search-warning` judges the results script's result and records what a warning ends; `linkedin_sweep.py page-warning --kind posting|reply|panel|people` judges the others (`people`, 0.96.1, dev 1128, is judged on the reply script's result).
+The page-warning verdict is NOT here: `linkedin_sweep.py search-warning` judges the results script's result and records what a warning ends; `linkedin_sweep.py page-warning --kind posting|reply|people` judges the others (`people`, 0.96.1, dev 1128, is judged on the reply script's result).
 
 Python 3.9+. Standard library only."""
 
@@ -49,7 +49,7 @@ def main(argv=None):
     ad.add_argument("--sent", required=True, help="the query string the pass sent")
     ad.add_argument("--settled", required=True, help="the query string of the page's settled address")
     pr = sub.add_parser("print", help="emit a shipped constant verbatim")
-    pr.add_argument("which", choices=("links", "warning", "warning-posting", "warning-reply", "warning-panel"))
+    pr.add_argument("which", choices=("links", "warning", "warning-posting", "warning-reply"))
     args = ap.parse_args(argv)
     if args.cmd == "links":
         text = _roles_text(args.match)
@@ -57,7 +57,7 @@ def main(argv=None):
             return 2
         # The gate reads and writes the journal, and an entry point imports neither another entry point (G5.L2) nor `journaling` (a second importer of it grows the plugin's largest cycle,
         # G6, measured), so the call is `linkedin_sweep.py search-links`, which owns that import; its output and exit code are this command's.
-        cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "linkedin_sweep.py"), "search-links", "--run", args.run, "--n", str(args.n),
+        cmd = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "linkedin_sweep.py"), "search-links", "--run", args.run, "--n", str(args.n),
                "--match", args.match, "--result", args.result] + (["--tool-error"] if args.tool_error else [])
         sys.stdout.flush()
         return subprocess.call(cmd)
@@ -66,7 +66,7 @@ def main(argv=None):
         print(line)
         return 3 if line.startswith("ADDRESS REFUSED") else 0
     else:
-        print(link_read.LINKS_JS if args.which == "links" else page_warning.script({"warning": "results", "warning-posting": "posting", "warning-reply": "reply", "warning-panel": "panel"}[args.which]))
+        print(link_read.LINKS_JS if args.which == "links" else page_warning.script({"warning": "results", "warning-posting": "posting", "warning-reply": "reply"}[args.which]))
     return 0
 
 

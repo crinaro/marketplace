@@ -36,8 +36,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
+import _atomic
 import credentials as cred
-import mail_connectors            # the one table of connector values and their limits (dev #799)
 import mail_connectors            # the one table of connector values and their limits (dev #799)
 
 PROVIDER_HELP = {
@@ -67,10 +67,10 @@ def _load():
 def _save(data):
     p = _user_json_path()
     tmp = p + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(data, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
-    os.replace(tmp, p)          # atomic: a partial write would destroy the profile's identity
+    _atomic.replace(tmp, p)     # atomic: a partial write would destroy the profile's identity
 
 
 def _provider_note(address):

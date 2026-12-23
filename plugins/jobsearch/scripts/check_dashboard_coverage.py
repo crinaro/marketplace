@@ -281,16 +281,16 @@ def load_home(root, home, today):
     unreadable home is a PROBLEM, never an empty carry."""
     import subprocess
     if home == "panel":
-        argv = [sys.executable, os.path.join(HERE, "panel.py"), "--json", "--full",
+        argv = [sys.executable, "-X", "utf8", os.path.join(HERE, "panel.py"), "--json", "--full",
                 "--sections", "elsewhere", "--today", today.isoformat()]
     elif home in ("review-resume", "review-linkedin"):
-        argv = [sys.executable, os.path.join(HERE, "presence_set.py"), "--json", "--surface",
+        argv = [sys.executable, "-X", "utf8", os.path.join(HERE, "presence_set.py"), "--json", "--surface",
                 "print" if home == "review-resume" else "public-profile"]
     else:
         return None, "unknown home %r (known: %s)" % (home, ", ".join(ELSEWHERE_HOMES))
     env = dict(os.environ, CLAUDESEARCH_ROOT=root)
     try:
-        r = subprocess.run(argv, cwd=root, env=env, capture_output=True, text=True, timeout=180)
+        r = subprocess.run(argv, cwd=root, env=env, capture_output=True, text=True, timeout=180, encoding="utf-8")
     except (OSError, subprocess.TimeoutExpired) as e:
         return None, "%s could not be run (%s)" % (os.path.basename(argv[1]), e)
     try:

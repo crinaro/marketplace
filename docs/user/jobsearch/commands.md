@@ -37,9 +37,12 @@ the search reads and to check that each one can actually be searched. With no ar
 the list; `add` and `check` **run**. The account itself is registered with `/gmail-multi:accounts`.
 See [Mailboxes](mailboxes.md).
 
-**`/jobsearch:linkedin`**. Use it when LinkedIn is not signed in, or you want to check that it is. It
-walks you through signing in, in the desktop app's browser. **Runs** (it opens LinkedIn and reads the
-page; it never types your password).
+**`/jobsearch:linkedin`**. Use it when a run says LinkedIn is not being read, or you want to check that it is signed in. If it is not, it sends you to
+`/jobsearch:browser-signin`; then it runs and records one LinkedIn reply pass. **Runs** (it opens LinkedIn in jobsearch's browser and reads; it never types your password).
+
+**`/jobsearch:browser-signin`**. Use it once after setup, or when jobsearch says `NOT READY` about its browser. It
+installs the browser jobsearch keeps for itself, then opens a window for LinkedIn and one for Indeed so you can sign in.
+**Runs**, and asks before it installs. You type your own password and codes; it never does, and it never uses your own Chrome.
 
 ---
 
@@ -80,8 +83,8 @@ runs read LinkedIn messages. Nothing here turns off reading your messages or dra
 ### The LinkedIn job search (since 0.94.0)
 
 **`/jobsearch:search linkedin attended`**. Use it when the start line says `LINKEDIN JOB SEARCH DUE`, or when you want the LinkedIn job search now. **Runs** the search by each of your target titles and
-places, the first page of results of each (up to `search.linkedin_queries_per_pass`, 20), in the Claude desktop app's browser pane. It only reads: it never clicks, types or signs in. **The `linkedin` form needs the
-desktop app**: without `attended`, or in a session with no browser pane, it says where the search runs and stops. A scheduled run does the same search by itself when it is due (on the schedule you gave `linkedin-jobsearch`; never before the 0.94.0 update step has run); this command is for when it could not, or you want it now. It does not use up the daily LinkedIn limit.
+places, the first page of results of each (up to `search.linkedin_queries_per_pass`, 20), in jobsearch's own browser. It only reads: it never clicks, types or signs in. **The `linkedin` form needs that browser**
+(Node 20 or later, and a sign-in from `/jobsearch:browser-signin`): without `attended`, or without the browser, it says how the search is run and stops. A scheduled run does the same search by itself when it is due (on the schedule you gave `linkedin-jobsearch`; never before the 0.94.0 update step has run); this command is for when it could not, or you want it now. It does not use up the daily LinkedIn limit.
 
 - **`journal.py --linkedin-search-skip --until <date>`**. Use it to pause the LinkedIn job search for up to 30 days (the start line stops asking, and the summary says `skipped by you until <date>`).
 - **`record.py source off linkedin-jobsearch`** turns it off altogether; `source on linkedin-jobsearch` turns it back on.
@@ -100,8 +103,8 @@ as Indeed and Dice, alert emails, company feeds, curated and investment-firm boa
 on, and how it is reached. **Shows** the list. Naming something changes it, so these **run**:
 
 - `/jobsearch:sourcing on <source>` and `/jobsearch:sourcing off <source>` turn a source on or off.
-- `/jobsearch:sourcing browser,plugin,chrome` sets the order the search tries to reach a board: a site
-  plugin, Claude's built-in browser, or the Chrome extension. A board with an official connector
+- `/jobsearch:sourcing browser,plugin` sets the order the search tries to reach a board: jobsearch's own browser or a
+  site plugin (the Chrome extension is no longer used; a stored `chrome` is ignored). A board with an official connector
   (Indeed, Dice, ZipRecruiter) is read through that connector first; Dice and ZipRecruiter are read only that
   way. Indeed's browser read is the fallback when its connector is not there, unless you keep it
   running with `route.py --browser-always indeed on`.

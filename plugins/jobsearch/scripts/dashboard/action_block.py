@@ -25,7 +25,7 @@ one writer:
     Record this from my dashboard (copied from the dashboard; send it to /jobsearch:coordinator).
     Action: work-through
     Request: Go through these with me one at a time, and record what I decide.
-    Needs: jobsearch <the version in .claude-plugin/plugin.json, read at call time> or later
+    Needs: jobsearch <the version in the engine's manifest, read at call time> or later
     Records:
     - ["commit:cm-0031", "Coffee with Person-088"]
     - ["draft:Re: Note to Person-017#2", "Re: Note to Person-017"]
@@ -40,8 +40,10 @@ refuses the list form as `unknown action` or `no Record id`: the model reads the
 import json
 import os
 
-MANIFEST = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
-                        ".claude-plugin", "plugin.json")
+import _engine_version   # the one reader of the manifest (an OpenCode install has package.json, no .claude-plugin/)
+
+ENGINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+MANIFEST = ENGINE   # the engine root: `_engine_version` reads plugin.json there, else package.json (S7)
 FIRST_LINE = ("Record this from my dashboard (copied from the dashboard; "
               "send it to /jobsearch:coordinator).")
 TRIGGER = "Record this from my dashboard"
@@ -176,13 +178,9 @@ def block(action, rec_id, name=None, **fields):
 def plugin_version():
     """The jobsearch version this engine is, read from its own manifest at call time (never hard-coded, so the
     `Needs:` line moves with every release). Raises ActionError when the manifest cannot be read."""
-    try:
-        with open(MANIFEST, encoding="utf-8") as fh:
-            v = json.load(fh).get("version")
-    except (OSError, ValueError) as e:
-        raise ActionError("cannot read the plugin version from %s (%s)" % (MANIFEST, e))
-    if not isinstance(v, str) or not v:
-        raise ActionError("%s carries no version" % MANIFEST)
+    v = _engine_version.version(MANIFEST)
+    if not v:
+        raise ActionError("cannot read the plugin version from %s (no readable manifest, or it carries no version)" % MANIFEST)
     return v
 
 

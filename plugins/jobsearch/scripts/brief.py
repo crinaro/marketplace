@@ -53,6 +53,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
+import _engine_version as _engine_version_module
 import _tree
 import _localzone
 import config_keys
@@ -146,7 +147,7 @@ def append_ledger(root, rec):
         raise BriefError("brief id %r is already in the ledger (%s); refusing to write a second "
                          "row under it -- run brief.py again to draw a new id" % (rid, LEDGER))
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, "a", encoding="utf-8") as fh:
+    with open(p, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rec, sort_keys=True, ensure_ascii=False) + "\n")
     return rec
 
@@ -255,13 +256,7 @@ def ledger_message_ids(root):
 
 
 def _engine_version():
-    try:
-        here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(os.path.dirname(here), ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "0.0.0"
-    except Exception:                                     # noqa: BLE001
-        return "0.0.0"
+    return _engine_version_module.version(None, "0.0.0")
 
 
 def new_brief_id(now=None):

@@ -23,12 +23,12 @@ Say it back in one sentence and name which of the three it touches:
 Call each advisor by its scoped name: `site-studio:brand-advisor`, `site-studio:portfolio-advisor`,
 `site-studio:presence-advisor`. The bare name can be taken over by a file in the person's own
 `.claude/agents/` with the same name, and the scoped name is not (adopt warns about such a file).
-Each brief names the dev repo's root, the scripts directory (`${CLAUDE_PLUGIN_ROOT}/scripts`,
+Each brief names the dev repo's root, the scripts directory (`"${CLAUDE_PLUGIN_ROOT}/scripts"`,
 expanded) and that advisor's own REQUIRES from its definition. Pass on any constraint the person
 said in this session that is not yet in `decisions/`.
 
 **The site's addendum for `brand-advisor` (dev #1010).** `brand-advisor` has no shell, so you run it for it: before you
-dispatch it, run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/addendum.py" brand-advisor` from the dev repo, and paste what it
+dispatch it, run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/addendum.py" brand-advisor` from the dev repo, and paste what it
 printed, verbatim, into that brief under the heading `## Site addendum (addendum.py brand-advisor)`. If it printed
 nothing, write `nothing printed` under the heading. If it printed one line starting `site-studio: addendum`, paste that
 line the same way and tell the person. The other two advisors run it themselves.

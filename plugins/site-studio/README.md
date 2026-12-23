@@ -75,7 +75,8 @@ OpenCode checks that branch when it starts and again every 24 hours, and loads a
 published; `opencode plugin update` does it at once. If a new version fails to load, the previous one keeps
 running. The branch `opencode-site-studio` moves only when a site-studio release is published, so you never
 receive work in progress. You need the same things as above (Python 3.9 or newer, git, gh, Chrome for the steps
-that use it), and your own model provider set up in OpenCode; site-studio does not choose or change it.
+that use it), and your own model provider set up in OpenCode; site-studio does not choose or change it. From 0.15.0 it
+runs on Windows too: with Git for Windows installed, it uses Git Bash.
 
 What is the same: the skills, the commands and the six helper agents are registered under the same names, so
 `/site-studio:look`, `/site-studio:review` and the rest are typed the same way, and both run the same scripts of
@@ -103,8 +104,8 @@ What is different, and why:
   a session does not appear. Ask "what can I do" or "what next" and Claude reads where your site stands.
 - **The helper agents have no run cap, no pinned model and no colour,** and an agent that could write files can also
   edit them. They use the model your session uses, unless you choose one (below).
-- **Windows is refused for now:** on Windows the plugin stops at load with one line saying the OpenCode package does
-  not run on Windows yet and to use site-studio in Claude Code. It also stops when its folder path holds a space.
+- **Windows:** building, previewing, checking and the browser steps run; publishing is refused, as in Claude Code. It
+  needs Git for Windows (Git Bash). This was tested on GitHub's Windows machines, not on a personal Windows PC.
 
 **Moving one project between the two:** use a project in Claude Code or in OpenCode, one at a time. Running both
 on the same project at once is not supported, and has not been tried. If the copy of site-studio on one side is
@@ -126,7 +127,7 @@ To give the agents their own model, choose one by level or by agent. There are t
 yourself:
 
 ```
-python3 <site-studio folder>/scripts/opencode_models.py --model standard=ollama/qwen3:8b --model deep=ollama/qwen3:32b
+python3 -X utf8 <site-studio folder>/scripts/opencode_models.py --model standard=ollama/qwen3:8b --model deep=ollama/qwen3:32b
 ```
 
 Each `--model` is a level or an agent's name (such as `site-studio:visual-qa`), then `=`, then the model written as
@@ -165,7 +166,7 @@ model, a small local one especially, does the agents' work; try it on your own s
 | **Python 3.9 or newer** and **git** (on a Mac the Command Line Tools bring both) | everything; no npm or pip install |
 | **gh**, the GitHub command line, signed in | setup, publish and adopt |
 | **Google Chrome** (Chromium on Linux) | importing photos, visual checks, capturing a page, making the resume PDF, and (from 0.6.0) the pictures adopt makes of each page that differs. Building and publishing do not need it; without it adopt shows the differences as text |
-| **Git for Windows** (it brings Git Bash), **on Windows only** | the plugin's hooks. Without it every session shows a hook error and Monitor and terminal tools are blocked in every project where site-studio is enabled. Windows is new in 0.12.0 and UNVERIFIED (see Where it runs) |
+| **Git for Windows** (it brings Git Bash), **on Windows only** | the plugin's hooks and, in OpenCode, its commands. Without it every Claude Code session shows a hook error and Monitor and terminal tools are blocked in every project where site-studio is enabled (see Where it runs) |
 | **node**, only for an adopted site with its own builder | comparing your builder with site-studio's, and choosing the settings that make the two match |
 
 Setup checks all of this, says what is missing in plain words, and asks before it installs anything.
@@ -527,10 +528,12 @@ run `completed` or is `blocked at step N`, the cause, and the one next step.
 - **Scheduled runs:** nothing publishes, and setup and adopt cannot be started by a schedule.
 - **Phone, web or claude.ai:** there is no working copy of your repository, so site-studio does
   not run.
-- **Windows (new in 0.12.0, UNVERIFIED; needs Git for Windows):** site-studio builds, previews and checks a site and imports work from files. **Publishing, and the steps
-  that start Chrome (capturing a page, the resume PDF, visual checks, the pictures adopt makes), are refused for now (publish from a Mac or Linux):** each prints one
-  line saying so, with a probe command (`windows_probe.py`) that helps lift it. Nothing here has run on a real Windows computer yet. Setup creates your private
-  repo there and says the public one is made later, from a Mac or Linux, with `repos.py create-public`.
+- **Windows (needs Git for Windows):** site-studio builds, previews and checks a site, imports work from files, and, from
+  0.15.0, runs the steps that start Chrome (capturing a page, the resume PDF, visual checks, the pictures adopt makes).
+  **Publishing is refused on Windows for now (publish from a Mac or Linux):** it prints one line saying so, with a probe
+  command (`windows_probe.py`) that helps lift it. Setup creates your private repo there and says the public one is made
+  later, from a Mac or Linux, with `repos.py create-public`. Windows was tested on GitHub's Windows machines, not on a
+  personal Windows PC.
 
 ## Your published site does not change under you
 

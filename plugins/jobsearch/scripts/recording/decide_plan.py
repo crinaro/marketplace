@@ -21,14 +21,14 @@ def after(args, rc):
     """`rc` unchanged, after putting a just-pursued role on an approach. Nothing happens for another verb, a refusal, a `--dry-run` or a verdict that is not `pursue`."""
     if args.op != "decide" or rc != 0 or args.dry_run or args.rest != ["pursue"]:
         return rc
-    cmd = [sys.executable, "-B", os.path.join(profile_paths.ENGINE_SCRIPTS, CHILD), "--apply", "--opp", args.rid]
+    cmd = [sys.executable, "-X", "utf8", "-B", os.path.join(profile_paths.ENGINE_SCRIPTS, CHILD), "--apply", "--opp", args.rid]
     if getattr(args, "today_arg", None):
         cmd += ["--today", args.today_arg]
     if args.already_locked:
         cmd.append("--already-locked")
     env = dict(os.environ, CLAUDESEARCH_ROOT=profile_paths.ROOT)
     try:
-        done = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120)
+        done = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         print("NOT CHECKED: no plan chosen yet for this role (%s); the next run chooses it" % e)
         return rc

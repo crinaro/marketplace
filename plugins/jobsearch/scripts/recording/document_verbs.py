@@ -90,10 +90,10 @@ class _Rule(Exception):
 def gate_state(root, vid):
     """None when `resume_variants.py --check` (its own program, the profile pinned) does not list `vid` as failing;
     else `<state>: <why>`. A check that cannot run is `unknown: ...`, never a pass (R10)."""
-    cmd = [sys.executable, os.path.join(ENGINE_SCRIPTS, "resume_variants.py"), "--check"]
+    cmd = [sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "resume_variants.py"), "--check"]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120,
-                           env=dict(os.environ, CLAUDESEARCH_ROOT=root))
+                           env=dict(os.environ, CLAUDESEARCH_ROOT=root), encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         return "unknown: resume_variants.py --check did not run (%s)" % type(e).__name__
     if r.returncode not in (0, 1):
@@ -108,11 +108,11 @@ def gate_state(root, vid):
 def render_child(root, vid, out):
     """`variant_out.py --render <vid> --target docx --out <out>` as its own program: `(written, output lines)`. Exit 3
     (content loss) still wrote the file; its loud line is in the output."""
-    cmd = [sys.executable, os.path.join(ENGINE_SCRIPTS, "variant_out.py"), "--render", vid, "--target", "docx",
+    cmd = [sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "variant_out.py"), "--render", vid, "--target", "docx",
            "--out", out]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=120,
-                           env=dict(os.environ, CLAUDESEARCH_ROOT=root))
+                           env=dict(os.environ, CLAUDESEARCH_ROOT=root), encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         return False, ["variant_out.py did not run (%s)" % type(e).__name__]
     lines = [l for l in ((r.stdout or "") + (r.stderr or "")).splitlines() if l.strip()]

@@ -23,14 +23,14 @@ def notice_texts():
              "(terms: docs/user/jobsearch/posting-fetch.md)." % (POSTING_FETCH_CAP, MIN_INTERVAL_S))
     return {
         "absent": ("A LinkedIn job posting is now read automatically when no browser could read it",
-                   "When neither the Browser pane nor Claude in Chrome could read a LinkedIn posting during a run, this plugin reads "
+                   "When jobsearch's browser could not read a LinkedIn posting during a run, this plugin reads "
                    "its public logged-out page instead, only from a host your sandbox settings allow. " + terms +
                    " `posting_fetch.py --set off` stops it. Resolving this ask changes nothing."),
         "off": ("The automatic LinkedIn posting fetch is off",
                 "You turned the posting fetch off, and that also stops the automatic fetch: no browser-fallback GET is sent to "
                 "LinkedIn. `posting_fetch.py --set auto` allows it again. " + terms + " Resolving this ask changes nothing."),
         "on": ("The LinkedIn posting fetch you turned on also runs automatically",
-               "The posting fetch you turned on now also runs in the case neither the Browser pane nor Claude in Chrome could read a "
+               "The posting fetch you turned on now also runs in the case jobsearch's browser could not read a "
                "LinkedIn posting, only from a host your sandbox settings allow. " + terms +
                " `posting_fetch.py --set off` stops it. Resolving this ask changes nothing."),
     }

@@ -26,8 +26,8 @@ wires the same server through a manual `.mcp.json` instead of the plugin manifes
                                                     matcher should never route it here
     payload unreadable / tool_name absent        -> DENY (exit 2)
 
-⚠️ The unreadable-payload branch FAILS CLOSED, deliberately — the opposite of `guard_outbound_click.py`. That guard
-must CLASSIFY an ambiguous click, and a wrong deny there blocks legitimate work, so it fails open and says so. This
+⚠️ The unreadable-payload branch FAILS CLOSED, deliberately — the opposite of the click guard that retired in 0.103.0 (B7b).
+That guard had to CLASSIFY an ambiguous click, and a wrong deny there blocked legitimate work, so it failed open and said so. This
 guard performs no classification: `hooks.json`'s matcher (gated equal to GUARDED_MAIL_SEND_TOOLS by
 `check_mail_guard_matcher.py`) is the classifier, so the only way this script runs at all is that a send-family tool
 was called. A payload we cannot parse changes nothing about that, and the least reversible act in the system does not
@@ -36,7 +36,7 @@ get the benefit of a parsing doubt.
 ## SCOPE — this deny binds EVERY session where jobsearch is loaded. Decided, not drifted.
 
 A hook cannot tell whether a given send is "job-search work"; attribution is not mechanically decidable, and for the
-least reversible act ambiguity must fail closed (the same posture as guard_outbound_click's verb match). So the deny
+least reversible act ambiguity must fail closed (the same posture as the retired click guard's verb match, now `browser_server/refusals.py`'s). So the deny
 is unconditional while jobsearch is loaded — including a session where the user wants gmail-multi's send tools for
 unrelated mail. The named remedy for that user is real and per-project: disable jobsearch where mail is not job-search
 work (`claude plugin disable jobsearch`, or scope jobsearch's enablement to the profile project, which is how the
@@ -58,7 +58,7 @@ denied like any other call. Both entries keep `"onFailure": "block"` (Claude Cod
 - **The sweeps' own IMAP library (`mail_client.py`).** It has no send code at all — capability absence still guards
   the deterministic path; this guard exists for the model-invoked path, which is where the capability now lives.
 - **S6 (the server-side claude.ai install — docs/surfaces.md).** Whether hooks execute there is UNVERIFIED (same
-  standing caveat as guard_outbound_click). The behavioural rule in the plugin description — "It never sends anything
+  standing caveat as for every guard here). The behavioural rule in the plugin description — "It never sends anything
   itself" — remains the first line.
 
 ⭐⭐ THE CONNECTOR ENTRY (`--connector`, dev #799, design-mail-any-connector.md §5.1, §14 R2-M1, M5)
@@ -388,4 +388,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    [_s.reconfigure(encoding="utf-8", errors=_s.errors, newline="\n") for _s in (sys.stdin, sys.stdout, sys.stderr) if hasattr(_s, "reconfigure")]; sys.exit(main())

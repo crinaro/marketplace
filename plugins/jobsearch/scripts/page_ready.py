@@ -8,8 +8,8 @@ posting body had not, so the read came back with a few hundred characters of boi
 page has finished is a question with a mechanical answer, so the answer is a script: `READY_JS` runs on the
 browser's own executor after every `navigate` and returns a small object, and `verdict()` here reads that object
 strictly. Carrying the JavaScript as prose inside five agent files would let the copies drift; so it is a MODULE
-CONSTANT here and each agent that uses it carries it byte-equal between fence markers
-(`test_checks.py::ReadyJsFences` asserts the equality; this file never reads an agent).
+CONSTANT (`browser_fallback/ready_js.py`) and each agent runs it BY NAME, through jobsearch-browser's `page_script` (0.103.0): no agent carries a copy, so none can drift
+(`test_agent_grants.py::TestPageScriptNames` holds the names; this file never reads an agent).
 
 THE TEMPLATE
 ------------
@@ -67,78 +67,11 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from browser_fallback.ready_content import ABOUT_MIN, RESULTS_MIN, render_content
+from browser_fallback.ready_content import RESULTS_MIN  # noqa: E402
+from browser_fallback.ready_js import (ALLOWED_CALLS, CONTENT_KINDS, CONTENT_READY, GAP_MS, HIDDEN_BOUND_MS, NOMINAL_BOUND_MS, POLLS,  # noqa: F401,E402  (re-exported: tests and callers name them here)
+                                      READY_JS_TEMPLATE, STEP_READY, render, scripts)
 
-# The polling shape. POLLS x GAP_MS is the nominal bound; HIDDEN_BOUND_MS is the same chain with each timer rounded
-# up to a whole second, which is what a hidden page does (Chrome timer throttling). `test_page_ready.py::poll_bound`
-# pins POLLS <= 4, POLLS * GAP_MS <= 10000 and HIDDEN_BOUND_MS <= 12000.
-POLLS = 4
-GAP_MS = 2500
-NOMINAL_BOUND_MS = POLLS * GAP_MS
-HIDDEN_BOUND_MS = POLLS * (-(-GAP_MS // 1000) * 1000)
-
-# The only identifiers READY_JS may reference. Documentation the test's own failure message can point back to;
-# `test_checks.py::ReadyJsAllowlist` derives what the constant really contains, by regex, and checks it.
-ALLOWED_CALLS = ("document.readyState", "document.querySelector", "document.body", "innerText",
-                 "setTimeout", "Promise",
-                 # 0.94.0 (dev 1064): the two content kinds of `browser_fallback/ready_content.py`, read-only
-                 "document.querySelectorAll", "getAttribute", "closest", "parentElement", "children", "textContent")
-
-# ⭐ THE SINGLE SOURCE OF SELECTORS. kind -> {"SEL": CSS selector or None (read `body`), "MIN": characters}.
-# The kinds are the step kinds of design §4.1. SEL is None for every kind at release: see the module docstring.
-STEP_READY = {
-    "posting-read": {"SEL": None, "MIN": 200},
-    "linkedin-surface": {"SEL": None, "MIN": 200},
-    "board-sweep": {"SEL": None, "MIN": 200},
-    "research-render": {"SEL": None, "MIN": 200},
-    "profile-read": {"SEL": None, "MIN": 200},
-}
-
-# 0.94.0 (dev 1064, N11, N12): the two kinds that decide by content. `CHECK` names the content check of `browser_fallback/ready_content.py`; the numbers live there.
-CONTENT_READY = {
-    "posting-read-linkedin": {"CHECK": "posting-about", "MIN": ABOUT_MIN},
-    "linkedin-results": {"CHECK": "results-cards", "MIN": RESULTS_MIN},
-}
-CONTENT_KINDS = tuple(CONTENT_READY)
-
-# The template. `@@SEL@@`, `@@MIN@@`, `@@GAP@@` and `@@POLLS@@` are the only holes; `render()` fills them and
-# nothing else. Byte-equal to design §5 once rendered with SEL = null.
-READY_JS_TEMPLATE = """(async () => {
-  const SEL = @@SEL@@, MIN = @@MIN@@, GAP = @@GAP@@, POLLS = @@POLLS@@;
-  const len = () => { const el = SEL ? document.querySelector(SEL) : document.body;
-                      return el ? (el.innerText || '').trim().length : -1; };
-  let prev = -2;
-  for (let i = 0; i < POLLS; i++) {
-    const n = len();
-    if (document.readyState === 'complete' && n >= MIN && n === prev) return {ready: true, chars: n};
-    prev = n;
-    await new Promise(r => setTimeout(r, GAP));
-  }
-  const n = len();
-  return n >= MIN && n === prev && document.readyState === 'complete'
-    ? {ready: true, chars: n} : {ready: false, chars: n, state: document.readyState};
-})()"""
-
-
-def render(sel, min_chars, gap_ms=GAP_MS, polls=POLLS):
-    """The template with its four holes filled. `sel` is a CSS selector string or None; it is emitted as a JSON
-    string literal, so no character of it can end the literal or open a statement. `ValueError` on a `sel` that is
-    neither, and on a non-int or non-positive number: a typo must be loud, not rendered."""
-    if sel is not None and not isinstance(sel, str):
-        raise ValueError("SEL must be a string or None, not %r" % (sel,))
-    for name, val in (("MIN", min_chars), ("GAP", gap_ms), ("POLLS", polls)):
-        if isinstance(val, bool) or not isinstance(val, int) or val < 1:
-            raise ValueError("%s must be a positive int, not %r" % (name, val))
-    out = READY_JS_TEMPLATE
-    for hole, text in (("@@SEL@@", "null" if sel is None else json.dumps(sel)),
-                       ("@@MIN@@", str(min_chars)), ("@@GAP@@", str(gap_ms)), ("@@POLLS@@", str(polls))):
-        out = out.replace(hole, text)
-    return out
-
-
-# READY_JS: kind -> the constant an agent carries. Rendered from STEP_READY, so the two cannot disagree.
-READY_JS = {kind: render(spec["SEL"], spec["MIN"]) for kind, spec in STEP_READY.items()}
-READY_JS.update({kind: render_content(spec["CHECK"], spec["MIN"], GAP_MS, POLLS) for kind, spec in CONTENT_READY.items()})
+READY_JS = scripts()      # kind -> the script an agent runs by name; the one dict `browser_server/page_scripts.py` reads too
 
 # What the smallest shipped MIN is: a READY claiming fewer characters than this cannot have come from READY_JS.
 _MIN_FLOOR = min(spec["MIN"] for spec in STEP_READY.values())

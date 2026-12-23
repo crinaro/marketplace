@@ -64,8 +64,8 @@ def reason_of(row):
 
 
 def _child(here, *argv):
-    r = subprocess.run([sys.executable, os.path.join(here, "record.py")] + list(argv) + ["--file", "asks"],
-                       capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(here, "record.py")] + list(argv) + ["--file", "asks"],
+                       capture_output=True, text=True, encoding="utf-8")
     return r.returncode, (r.stdout + r.stderr).strip()[-200:]
 
 

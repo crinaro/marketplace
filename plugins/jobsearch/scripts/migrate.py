@@ -56,6 +56,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _diag import log as diag
+import migrate_s7
 from migrations.paths import HERE
 # Moved out of this file by split_module.py; the names this file still uses.
 from migrations.install_cache import prune_install_cache
@@ -73,7 +74,6 @@ from migrations.stamp import (
 )
 
 MARKERS = ("config.json", "data")
-
 
 def _hook_session_id():
     """The `session_id` Claude Code passes on stdin to every hook invocation — the same field
@@ -155,6 +155,7 @@ def _find_newest_complete_installed(marketplace, plugin):
     never be preferred over an older but genuinely complete one just because its name sorts
     higher. Numeric comparison only (`ver()`), never lexicographic."""
     import re
+    import _engine_version
     import _root
     base = os.path.join(_root.CACHE_ROOT, marketplace, plugin)
     if not os.path.isdir(base):
@@ -170,7 +171,7 @@ def _find_newest_complete_installed(marketplace, plugin):
         cand = os.path.join(base, name)
         if not os.path.isdir(os.path.join(cand, "scripts")):
             continue
-        if not os.path.isfile(os.path.join(cand, ".claude-plugin", "plugin.json")):
+        if not _engine_version.has_plugin_json(cand):
             continue
         tup = ver(name)
         if best is None or tup > best[0]:
@@ -206,8 +207,8 @@ def _maybe_trampoline_to_newest(argv):
     try:
         import _root
         my_root = _root.engine_root()
-        if not _root.is_installed_engine(my_root):
-            return False                              # a checkout — never second-guessed
+        if _root.install_class(my_root) != "claude":
+            return False                              # a checkout is never second-guessed, and an OpenCode install never hops into a Claude one
         import re
         import install_launcher
         marketplace, plugin = install_launcher._install_identity()
@@ -226,7 +227,7 @@ def _maybe_trampoline_to_newest(argv):
         diag("migrate", verdict="trampolined", frm=my_version, to=newest_version)
         env = dict(os.environ)
         env[_TRAMPOLINE_ENV] = "1"
-        r = subprocess.run([sys.executable, target] + list(argv), env=env)
+        r = subprocess.run([sys.executable, "-X", "utf8", target] + list(argv), env=env)
         sys.exit(r.returncode)
     except SystemExit:
         raise
@@ -299,8 +300,8 @@ def _data_problem_count(profile):
         env = dict(os.environ, CLAUDESEARCH_ROOT=profile, CLAUDESEARCH_DATA_DIR=os.path.join(profile, "data"),
                    CLAUDESEARCH_PROBLEMS_OUT=sidecar)
         try:
-            subprocess.run([sys.executable, os.path.join(HERE, "validate_data.py")], capture_output=True, text=True,
-                           env=env, cwd=profile, timeout=VALIDATE_TIMEOUT_S)
+            subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "validate_data.py")], capture_output=True, text=True,
+                           env=env, cwd=profile, timeout=VALIDATE_TIMEOUT_S, encoding="utf-8")
         except subprocess.TimeoutExpired:
             return None, "validate_data.py did not finish within %d s" % VALIDATE_TIMEOUT_S
         except OSError as exc:
@@ -363,6 +364,8 @@ def main():
     """`--hook` buffers stdout so a queued `systemMessage` can be emitted as one JSON document (see `_flush_hook_stdout`);
     every other mode prints as it goes, exactly as before."""
     del _SYSTEM_MESSAGES[:]
+    if migrate_s7.on_opencode():
+        return migrate_s7.run(_main, _SYSTEM_MESSAGES, diag)
     if "--hook" not in sys.argv[1:]:
         return _main()
     real, buf = sys.stdout, io.StringIO()
@@ -374,11 +377,83 @@ def main():
         _flush_hook_stdout(buf.getvalue(), real)
 
 
+def _machine_half(args):
+    """The machine half of a session start (acts on this machine's Claude Code install, needs no profile); moved out of `_main` (dev 1237, B1) so jobsearch-core runs the profile half alone."""
+    # ── install self-heal, BEFORE the profile half (marketplace issue #11, adr-014) ─────────
+    # One mechanism keeps both halves current with the running version: this hook migrates the user's DATA below, and heals the INSTALL here. The heal does not depend on a profile — the install
+    # belongs to the machine — so it runs even when the cwd has nothing to migrate. Its own envelope, so a heal crash can never cost the profile its migrations.
+    #
+    # ⭐ public #104 — captured in its OWN variable (`heal_verdict`, never the generic `verdict` the profile-migration branch below also uses) specifically so the "Profile is current" line further
+    # down can say what the TREE check actually found, instead of speaking only from the schema version string. Defaults to None: a heal that raised below could not verify the tree at all, and
+    # None is read the same as "not verified" there, never as "fine".
+    heal_verdict = None
+    try:
+        import heal_install
+        heal_verdict, h_lines = heal_install.heal_default(apply_it=not args.check)
+        if h_lines:
+            print("jobsearch: install self-heal (%s)" % heal_verdict)
+            print("\n".join(h_lines))
+    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
+        diag("migrate", verdict="heal-error", reason=type(e).__name__)
+        if not args.hook:
+            print("Install self-heal skipped: %s" % e, file=sys.stderr)
+
+    # ── update-availability line, dev #351 ───────────────────────────────────────────────────
+    # Same envelope as the heal above: machine state, not profile state, so it runs whether or not a profile exists. `check_update_available.py` is deliberately self-contained — it duplicates the
+    # small LOCAL-file autoUpdate read `scripts/check_install.py`'s `autoupdate_state()` already has, rather than importing that script, because `scripts/check_install.py` and
+    # `scripts/check_delivery.py` live in the MARKETPLACE repo's own `scripts/` and never ship with the plugin (dev #259/#278) — and it reads no network, ever: the "newer" version it can name is
+    # only what THIS MACHINE's already-registered marketplace clone happens to have on disk right now.
+    #
+    # ⚠️ UNLIKE THE SIBLINGS ABOVE, THIS STAYS LOUD EVEN IN --hook MODE ON FAILURE. dev #351's own plant forces this to raise, to prove the session still gets SOME visible evidence rather than
+    # the check silently vanishing — a courtesy notice that can disappear without a trace is the same "and then nothing tells the owner" gap dev #351 exists to close, just on its own failure path
+    # instead of the release path.
+    try:
+        import check_update_available
+        verdict, cu_lines = check_update_available.check_default()
+        if cu_lines:
+            print("\n".join(cu_lines))
+    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
+        diag("migrate", verdict="update-check-error", reason=type(e).__name__)
+        print("jobsearch: update-availability check skipped (%s: %s)" % (type(e).__name__, e),
+              file=sys.stderr)
+
+    # ── launcher self-heal, same envelope and same reason (marketplace identifier rename) ────
+    # `~/.claude/jobsearch/run` is a GENERATED file that bakes in the marketplace identity at the time it was last written (install_launcher.py's CACHE fallback line). A marketplace rename moves
+    # the cache path an installed copy actually sits at; regenerating the launcher whenever it already exists and disagrees with the currently-derived identity keeps it from freezing on a path
+    # that no longer resolves. Machine state, not profile state, so it runs even when the cwd has nothing to migrate — same reasoning as the heal above.
+    try:
+        import install_launcher
+        lv, l_lines = install_launcher.heal_if_stale(apply_it=not args.check)
+        if l_lines:
+            print("jobsearch: launcher (%s)" % lv)
+            print("\n".join(l_lines))
+    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
+        diag("migrate", verdict="launcher-heal-error", reason=type(e).__name__)
+        if not args.hook:
+            print("Launcher heal skipped: %s" % e, file=sys.stderr)
+
+    # ── install-cache hygiene, same envelope discipline (dev #167) ──────────────────────────
+    # Owned here and never by the launcher: a resolver that deletes is the wrong shape for a constantly-running sh script. Machine state, so it runs whether or not a profile exists.
+    try:
+        pv, p_lines = prune_install_cache(apply_it=not args.check)
+        if p_lines:
+            print("jobsearch: install cache (%s)" % pv)
+            print("\n".join(p_lines))
+    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
+        diag("migrate", verdict="prune-error", reason=type(e).__name__)
+        if not args.hook:
+            print("Cache prune skipped: %s" % e, file=sys.stderr)
+    return heal_verdict
+
+
 def _main():
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--check", action="store_true", help="report only; write nothing")
     ap.add_argument("--hook", action="store_true", help="silent when there is nothing to say")
+    half = ap.add_mutually_exclusive_group()
+    half.add_argument("--machine-half", dest="machine_half", action="store_true", help="only the machine half (install heal, update line, launcher heal, cache prune): the SessionStart hook")
+    half.add_argument("--profile-half", dest="profile_half", action="store_true", help="only the profile half (pin gate, rulebook, profile migrations): jobsearch-core's start-up")
     args = ap.parse_args()
 
     # ── trampoline to the newest COMPLETE installed copy, before anything else runs ──────────
@@ -393,84 +468,9 @@ def _main():
     from migrations import registry
     registry.assert_store_versions_known()
 
-    # ── install self-heal, BEFORE the profile half (marketplace issue #11, adr-014) ─────────
-    # One mechanism keeps both halves current with the running version: this hook migrates the
-    # user's DATA below, and heals the INSTALL here. The heal does not depend on a profile —
-    # the install belongs to the machine — so it runs even when the cwd has nothing to migrate.
-    # Its own envelope, so a heal crash can never cost the profile its migrations.
-    #
-    # ⭐ public #104 — captured in its OWN variable (`heal_verdict`, never the generic `verdict`
-    # the profile-migration branch below also uses) specifically so the "Profile is current"
-    # line further down can say what the TREE check actually found, instead of speaking only
-    # from the schema version string. Defaults to None: a heal that raised below could not
-    # verify the tree at all, and None is read the same as "not verified" there, never as "fine".
-    heal_verdict = None
-    try:
-        import heal_install
-        heal_verdict, h_lines = heal_install.heal_default(apply_it=not args.check)
-        if h_lines:
-            print("jobsearch: install self-heal (%s)" % heal_verdict)
-            print("\n".join(h_lines))
-    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
-        diag("migrate", verdict="heal-error", reason=type(e).__name__)
-        if not args.hook:
-            print("Install self-heal skipped: %s" % e, file=sys.stderr)
-
-    # ── update-availability line, dev #351 ───────────────────────────────────────────────────
-    # Same envelope as the heal above: machine state, not profile state, so it runs whether or
-    # not a profile exists. `check_update_available.py` is deliberately self-contained — it
-    # duplicates the small LOCAL-file autoUpdate read `scripts/check_install.py`'s
-    # `autoupdate_state()` already has, rather than importing that script, because
-    # `scripts/check_install.py` and `scripts/check_delivery.py` live in the MARKETPLACE repo's
-    # own `scripts/` and never ship with the plugin (dev #259/#278) — and it reads no network,
-    # ever: the "newer" version it can name is only what THIS MACHINE's already-registered
-    # marketplace clone happens to have on disk right now.
-    #
-    # ⚠️ UNLIKE THE SIBLINGS ABOVE, THIS STAYS LOUD EVEN IN --hook MODE ON FAILURE. dev #351's
-    # own plant forces this to raise, to prove the session still gets SOME visible evidence
-    # rather than the check silently vanishing — a courtesy notice that can disappear without a
-    # trace is the same "and then nothing tells the owner" gap dev #351 exists to close, just on
-    # its own failure path instead of the release path.
-    try:
-        import check_update_available
-        verdict, cu_lines = check_update_available.check_default()
-        if cu_lines:
-            print("\n".join(cu_lines))
-    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
-        diag("migrate", verdict="update-check-error", reason=type(e).__name__)
-        print("jobsearch: update-availability check skipped (%s: %s)" % (type(e).__name__, e),
-              file=sys.stderr)
-
-    # ── launcher self-heal, same envelope and same reason (marketplace identifier rename) ────
-    # `~/.claude/jobsearch/run` is a GENERATED file that bakes in the marketplace identity at
-    # the time it was last written (install_launcher.py's CACHE fallback line). A marketplace
-    # rename moves the cache path an installed copy actually sits at; regenerating the launcher
-    # whenever it already exists and disagrees with the currently-derived identity keeps it
-    # from freezing on a path that no longer resolves. Machine state, not profile state, so it
-    # runs even when the cwd has nothing to migrate — same reasoning as the heal above.
-    try:
-        import install_launcher
-        lv, l_lines = install_launcher.heal_if_stale(apply_it=not args.check)
-        if l_lines:
-            print("jobsearch: launcher (%s)" % lv)
-            print("\n".join(l_lines))
-    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
-        diag("migrate", verdict="launcher-heal-error", reason=type(e).__name__)
-        if not args.hook:
-            print("Launcher heal skipped: %s" % e, file=sys.stderr)
-
-    # ── install-cache hygiene, same envelope discipline (dev #167) ──────────────────────────
-    # Owned here and never by the launcher: a resolver that deletes is the wrong shape for a
-    # constantly-running sh script. Machine state, so it runs whether or not a profile exists.
-    try:
-        pv, p_lines = prune_install_cache(apply_it=not args.check)
-        if p_lines:
-            print("jobsearch: install cache (%s)" % pv)
-            print("\n".join(p_lines))
-    except Exception as e:                     # noqa: BLE001 — housekeeping must never block
-        diag("migrate", verdict="prune-error", reason=type(e).__name__)
-        if not args.hook:
-            print("Cache prune skipped: %s" % e, file=sys.stderr)
+    heal_verdict = None if args.profile_half else _machine_half(args)     # the machine half is the SessionStart hook's (--machine-half); the profile half is jobsearch-core's (--profile-half)
+    if args.machine_half:
+        return 0
 
     # ⭐⭐ dev #834 -- THE PIN GATE, before anything below writes to a profile. The machine half above (install heal, update
     # line, launcher heal, cache prune) ran as it always does: it is what updates THIS install, and the update line is the
@@ -524,7 +524,7 @@ def _main():
                 payload = {"to": engine_version(),
                            "session": _hook_session_id() if args.hook else "",
                            "nonce": "%016x" % int.from_bytes(os.urandom(8), "big")}
-                with open(os.path.join(st, "rulebook-refreshed"), "w", encoding="utf-8") as fh:
+                with open(os.path.join(st, "rulebook-refreshed"), "w", encoding="utf-8", newline="\n") as fh:
                     json.dump(payload, fh)
             except OSError:
                 pass
@@ -678,4 +678,4 @@ def _main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import _textio; _textio.reconfigure_stdio(); sys.exit(main())

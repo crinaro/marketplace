@@ -27,7 +27,7 @@ names one), so doctor wraps `get` and `sleep` instead.
 
 TWO NOTES (0.10.0; `doctoring/notes.py`; full report ONLY): a site that could set `blankMeta` or `sitemap` and has not is told, from files on disk.
 
-WINDOWS (0.12.0, dev #843; UNVERIFIED; dated 2026-12-02): the ordinary report, no longer one sentence; the Chrome line says it is refused there, and a dev repo with no `.gitattributes` gets one `NOTE` (`doctoring/notes.py`).
+WINDOWS (0.12.0, dev #843; UNVERIFIED; dated 2026-12-02): the ordinary report, no longer one sentence; the Chrome line is the ordinary lookup there (SS2, 2026-12-20: browser steps run on Windows), and a dev repo with no `.gitattributes` gets one `NOTE` (`doctoring/notes.py`).
 
 AS A SESSIONSTART HOOK (`--hook`, named change S7). Scheduled runs (S2) have nobody to answer a
 call that waits on a human, and docs/surfaces.md records that an unattended `gh` call from a
@@ -55,7 +55,6 @@ if HERE not in sys.path:
 
 from doctoring import notes  # noqa: E402
 
-CHROME_WINDOWS = "starting Chrome is refused on Windows for now (needed to import media from a page and for the visual checks)"
 GITATTRIBUTES_NOTE = notes.GITATTRIBUTES_NOTE
 # A site/site.json with no engine marker at all (dev #855, design 7.4): not a file to re-save, a site to adopt.
 UNMANAGED_SENTENCE = ("site/site.json was not made by site-studio: this is a site site-studio does not manage "
@@ -87,8 +86,6 @@ def chrome_lookup(env=None):
     points nowhere must not be silently replaced). The two disagreed, so the machine check could
     say "ready" while capture refused. It now asks browser.py, so a bad CHROME_PATH reads the same
     here and there. Never raises: a lookup that cannot load is reported as the reason."""
-    if os.name == "nt":              # refused, not absent: the lookup is not called (it would mark the process refused)
-        return None, CHROME_WINDOWS
     try:
         import browser
         return browser.lookup_chrome(env)

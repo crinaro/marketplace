@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import _engine_version
 from _root import is_unbound, say_unbound_once
 from journaling import where as _where
 from journaling.journal_file import _refuse_if_unwritable, append, pin_refusal
@@ -63,10 +64,7 @@ def _public_repo():
     `report_issue.py`'s `tracker()` uses, so this resolves from an INSTALLED copy with no
     knowledge of the private repo at all."""
     try:
-        here = _where.SCRIPTS_DIR
-        with open(os.path.join(os.path.dirname(here), ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            repo = str(json.load(fh).get("repository") or "")
+        repo = str(_engine_version.field(os.path.dirname(_where.SCRIPTS_DIR), "repository", ""))
         m = re.search(r"github\.com[:/]([\w.\-]+/[\w.\-]+?)(?:\.git)?/?$", repo)
         return m.group(1) if m else None
     except Exception:                                     # noqa: BLE001
@@ -80,7 +78,7 @@ def _private_repo():
     try:
         here = _where.SCRIPTS_DIR
         out = subprocess.run(["git", "-C", here, "remote", "get-url", "origin"],
-                             capture_output=True, text=True, timeout=10)
+                             capture_output=True, text=True, timeout=10, encoding="utf-8")
         m = re.search(r"github\.com[:/](.+?)(?:\.git)?$", (out.stdout or "").strip())
         return m.group(1) if m else None
     except Exception:                                     # noqa: BLE001
@@ -102,7 +100,7 @@ def issue_lookup(citation):
         return None, None
     try:
         out = subprocess.run(["gh", "issue", "view", num, "--repo", repo, "--json",
-                              "state,title"], capture_output=True, text=True, timeout=15)
+                              "state,title"], capture_output=True, text=True, timeout=15, encoding="utf-8")
     except (FileNotFoundError, OSError, subprocess.SubprocessError):
         return None, None
     if out.returncode != 0:
@@ -157,7 +155,7 @@ def write_coverage_cache(root, verdicts, checked_at):
     p = coverage_cache_path(root)
     os.makedirs(os.path.dirname(p), exist_ok=True)
     tmp = "%s.tmp-%d" % (p, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"checked_at": checked_at, "verdicts": verdicts}, fh, indent=1, sort_keys=True)
         fh.write("\n")
     os.replace(tmp, p)

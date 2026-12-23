@@ -17,7 +17,7 @@ the normal way to work, not a workaround: the plugin measures what the site adds
 and can offer it back to site-studio when it would help other sites ("Offer an addition back", below). Say it that
 way to the person.
 
-Every command runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/look.py" <command> [--repo <dev repo>]`
+Every command runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/look.py" <command> [--repo <dev repo>]`
 (the repo defaults to the current folder). Exit codes: `0` done, `1` refused (the line says what to
 do; nothing was written). **No command commits.** Each prints the paths it wrote; commit exactly
 those, with explicit paths, after the person has seen what changed.
@@ -58,7 +58,7 @@ A site can carry two look files, laid over each other construct by construct: th
 site `site/looks/derived.json`, which derive writes and the person may edit) and `site/looks/local.json`, which only
 the person writes and which wins. `site/site.json` switches the second on with one key,
 `"lookLocal": "site/looks/local.json"`; the file alone does nothing, and `check` says so ("is not used: site/site.json
-has no "lookLocal""). The key needs schema 7: raise the site first with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py"
+has no "lookLocal""). The key needs schema 7: raise the site first with `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py"
 raise-schema --repo . --to 7` (it lists every output difference first; from 6 to 7 it should say no page changes;
 show the person and add `--confirm` on their yes), add the key, then run `siteconfig.py check site/site.json` and
 `check`. Tell the person that a copy of the plugin older than 0.7.0 on another computer then says "update
@@ -242,7 +242,7 @@ starts with `@layer site-studio;`, which declares the plugin's layer first and s
 ## When the question is colours, fonts or brand direction (dev #1010)
 
 That is `brand-advisor`'s, not this skill's: call it as `site-studio:brand-advisor` (see `/site-studio:ideas`). It has no
-shell, so you run its addendum for it first: run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/addendum.py" brand-advisor` from the
+shell, so you run its addendum for it first: run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/addendum.py" brand-advisor` from the
 dev repo, and paste what it printed, verbatim, into its brief under the heading `## Site addendum (addendum.py
 brand-advisor)`. If it printed nothing, write `nothing printed` under the heading. If it printed one line starting
 `site-studio: addendum`, paste that line the same way and tell the person.
@@ -253,7 +253,7 @@ When something the person added to their look would help other sites, site-studi
 own maintainers from the addition's **structure alone**. Nothing leaves the computer here: this section ends at a
 printed draft, and filing is the person's own step in `/site-studio:adopt`.
 
-Every command runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt.py" [--repo <dev repo>] <command>`.
+Every command runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt.py" [--repo <dev repo>] <command>`.
 
 1. **Run `adopt.py suggest`.** It needs no network and writes nothing. It reads the committed look files, so ask the
    person to commit a look edit first; an uncommitted one is named in one line and not read. It prints one line per
@@ -296,6 +296,6 @@ the moment to offer this section; nothing else prompts it.
 ## Where it runs
 
 On the person's own computer: the desktop app or a terminal, macOS or Linux. On Windows (UNVERIFIED) a look is built,
-previewed and checked, but a step that starts Chrome is refused with one line. In a cloud session the plugin is usually absent; where it is present, `derive` may not
+previewed and checked, and a step that starts Chrome runs as elsewhere; publishing is refused with one line. In a cloud session the plugin is usually absent; where it is present, `derive` may not
 reach GitHub or the site, and its refusals say so. `adopt.py suggest` lists there too, and printing or recording a
 suggestion is refused. A look that holds no literal words and no live player changes nothing a visitor reads or loads.

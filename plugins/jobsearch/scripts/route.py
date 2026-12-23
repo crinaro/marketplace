@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How do I reach this channel — a site plugin, the in-app browser, or the Chrome extension?
+"""How do I reach this channel — a connector, a site plugin, or jobsearch-browser?
 
 ⭐ WHY THIS EXISTS
 ------------------
@@ -17,8 +17,7 @@ That separation lets the preference change in one place — a config edit — no
 ## ⚠️ WHAT THIS SCRIPT DELIBERATELY DOES NOT DO
 
 **It does not claim a mechanism is available.** A shell script cannot see which MCP servers this
-session has, whether the in-app pane holds a live LinkedIn session, or whether the Chrome
-extension's service worker is awake. So it returns the ORDERED LIST of mechanisms to try, and the caller
+session has, whether jobsearch-browser holds a live LinkedIn sign-in, or whether Node is installed. So it returns the ORDERED LIST of mechanisms to try, and the caller
 reports which one worked: a router that guesses availability produces a sweep that silently covered less
 than it claims; one that hands back a list produces a sweep that can say what it could not reach.
 
@@ -41,8 +40,9 @@ MECHANISMS (how we reach it) — the values of `config.sourcing.route_preference
     connector     a claude.ai connector (`connector_sweep.py`); Indeed: connector first, the browser the fallback
                   (`config.sourcing.browser_always` swaps that, CF-3)
     plugin        a dedicated site plugin, named per channel in `config.sourcing.plugins`
-    browser       Claude's in-app Browser pane
-    chrome        the Chrome extension
+    browser       jobsearch-browser: the plugin's own browser (lanes, a saved sign-in from /jobsearch:browser-signin)
+
+(An older profile's `route_preference` may still list `chrome`, the Chrome extension retired in jobsearch 0.103.0: it is read and ignored, never refused, and never offered.)
 
 A company-site channel linked (`company_id`) to a company that carries an `ats` feed prints `feed:<vendor>` FIRST (dev #751): `feed_poll.py` reviews that page every day, and the browser
 mechanisms after it are the FALLBACK `channels_due.py` lists only when the feed was not covered. `feed:` is not one of MECHANISMS, so `board-sweeper` never acts on it.
@@ -51,15 +51,14 @@ Usage:
     route.py --channel indeed                       # ordered mechanisms for one channel
     route.py --all                                  # every channel, including non-browsable
     route.py --check                                # exit 1 on unparseable or legacy access
-    route.py --set-preference browser,plugin,chrome # change the order mechanisms are tried
+    route.py --set-preference browser,plugin        # change the order mechanisms are tried
     route.py --set-plugin indeed indeed-jobs        # name the plugin serving one channel
     route.py --browser-always indeed on|off         # keep that board's browser sweep every board day (CF-3)
-    route.py --next --step posting-read-linkedin --attended yes --run <id> [--outcomes '<json>'] [--latch browser|none]   # next rung, or HELD after a LinkedIn warning
-    route.py --pick-browser '<list_connected_browsers json>'   # USE|SELECT <deviceId>, or a code
+    route.py --next --step posting-read-linkedin --run <id> [--outcomes '<json>']   # next rung, or HELD after a LinkedIn warning
 
 `/jobsearch:sourcing` is the command wrapper. ⚠️ Set these HERE, never by hand-editing config.json: the setters validate first, and a typo
 stored in config falls through to the default at run time and looks like it was honoured. THE FALLBACK CHAIN (dev 858,
-docs/design-browser-fallback.md section 4): `--next` and `--pick-browser` answer from `browser_fallback/rungs.py`.
+docs/design-browser-fallback.md section 4): `--next` answers from `browser_fallback/rungs.py`.
 
 Python 3.9+. Standard library only.
 """
@@ -73,7 +72,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 from browser_fallback import rungs as _rungs
 from browser_fallback.rungs import (DEFAULT_PREFERENCE, MECHANISMS, STEP_KINDS, RouteError, fallback_chain,  # noqa: F401
-                                    is_attended, next_rung, pick_browser, preference)
+                                    next_rung, preference)
 
 REQUIREMENTS = ("public", "bot-limited", "login", "human", "n/a", "manual-candidate", "connector")
 # Requirements with NO mechanism: not a surface the engine reaches (dev #751 adds manual-candidate).
@@ -170,7 +169,7 @@ def save(root, cfg):
     failure would land in the next unattended run rather than here."""
     path = os.path.join(root, "config.json")
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
     os.replace(tmp, path)
@@ -219,20 +218,17 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--check", action="store_true",
                     help="Exit 1 if any channel's access value is unparseable or still legacy.")
-    ap.add_argument("--set-preference", metavar="plugin,browser,chrome",
+    ap.add_argument("--set-preference", metavar="plugin,browser",
                     help="Set the ordered mechanism preference.")
     ap.add_argument("--set-plugin", nargs=2, metavar=("CHANNEL", "PLUGIN"),
                     help="Name the plugin serving one channel. Empty PLUGIN clears it.")
     ap.add_argument("--browser-always", nargs=2, metavar=("CHANNEL", "on|off"), help="List (on) or unlist (off) a board swept by the browser every board day.")
     ap.add_argument("--next", action="store_true", help="Print the next rung of one step's fallback chain (needs --step).")
     ap.add_argument("--step", choices=sorted(STEP_KINDS), help="The step kind, for --next.")
-    ap.add_argument("--attended", nargs="?", const="", default=None, help="The brief's attended value, for --next. Only `yes` is attended; anything else reads as no.")
     ap.add_argument("--outcomes", default="[]", help='JSON list of {"rung","word"} outcomes so far, for --next.')
-    ap.add_argument("--latch", default="none", help="browser or none, for --next.")
     ap.add_argument("--run", default=None, help="The run id, for --next --step posting-read-linkedin: refused (held) after a LinkedIn warning that run began before (0.94.0, WN2).")
-    ap.add_argument("--pick-browser", metavar="JSON", help="Which connected browser to drive, from list_connected_browsers' result.")
     args = ap.parse_args()
-    if args.next or args.pick_browser is not None:
+    if args.next:
         return _rungs.run_cli(args, profile_root)
     root = profile_root()
 

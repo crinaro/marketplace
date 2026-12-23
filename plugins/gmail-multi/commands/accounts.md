@@ -7,7 +7,7 @@ description: 'Configure or check WHICH Gmail accounts the gmail-multi connector 
 Run the deterministic status first; it answers most of this without judgement:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py" --status
+python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py" --status
 ```
 
 It prints the config file path, every account the server will search, and — for any
@@ -17,7 +17,7 @@ the tool prints the command and the person runs it (see `scripts/credentials.py`
 
 | the user wants | run |
 |---|---|
-| another mailbox searched | `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py" --add their@address` |
+| another mailbox searched | `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py" --add their@address` |
 | a mailbox dropped | `... --remove their@address` |
 
 After any change, run `--status` again and show the user the result (`--status --json`

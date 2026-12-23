@@ -13,6 +13,9 @@ in this marketplace (jobsearch) consume its mechanisms, but nothing about it ass
 job search, and there is no platform dependency between them: jobsearch names it as
 metadata and installs it for you the first time it is missing.
 
+It runs in Claude Code and, from 0.8.0, in [OpenCode](https://opencode.ai), on macOS and on Windows (see
+*Using gmail-multi in OpenCode*).
+
 **A consumer that must not send enforces that itself.** jobsearch, for example, is
 draft-only, by an explicit review policy: it denies this connector's send/reply/forward
 tools with its own `PreToolUse` guard for the whole session it is loaded in, in every
@@ -40,6 +43,7 @@ is installed at install time: the plugin is Python standard library and its own 
   - `heal_install.py` repairs this plugin's own install record after a version move. It reads the
     marketplace clone with `git show`.
   - `migrate.py` upgrades the account list in place.
+  In OpenCode neither hook runs; the server moves the account list itself on its first call.
 - To read the app password, your OS credential store's own tool: `security` on macOS,
   `secret-tool` on Linux, or PowerShell's PasswordVault on Windows.
 
@@ -66,8 +70,8 @@ where you create an app password. Nothing is sent to the plugin's authors.
    Then, in a session: `/gmail-multi:accounts`, or directly:
 
    ```bash
-   python3 scripts/accounts.py --add you@example.com
-   python3 scripts/accounts.py --status
+   python3 -X utf8 scripts/accounts.py --add you@example.com
+   python3 -X utf8 scripts/accounts.py --status
    ```
 
 2. `--status` prints the exact command to store each account's **app password** in your
@@ -133,6 +137,27 @@ do. All are optional; with none, the server behaves exactly as before.
 | `--accounts a,b` | a ceiling: the server uses these addresses and no others, and `all` means only these. Neither the registry nor a scope file can widen it; an address here that has no stored app password fails loudly when used. An empty list is refused when the server starts. |
 | `--scope-file <path>` | the addresses allowed are read from this JSON file at every call, and only those inside the `--accounts` ceiling count. A missing or unreadable file answers `NOT READY` naming the file; it is never read as "no limit" or as an empty list. |
 | `--capabilities` | prints one JSON line (the version, the registry schemas it reads, and the flags it supports) and exits, with no network and no credential read. A consumer runs it first to check this install is new enough: a gmail-multi older than 0.7.0 does not know the flag, and is refused by name. |
+
+## Where it runs, and what you need
+
+- **Claude Code 2.1.139 or later.** On an older one the server's first answer says `NOT READY`, naming the version you have.
+- **Python 3.9 or newer**, as `python3`. On Windows, use the Python install manager. No WSL is needed or used.
+- macOS, Windows or Linux. Windows support was tested on GitHub's Windows machines, not on a personal Windows PC.
+
+## Using gmail-multi in OpenCode
+
+From 0.8.0, from a terminal:
+
+```
+opencode plugin add "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi"
+```
+
+This line has not yet been tried against the published repository. It uses the same account list as Claude Code, and
+you add accounts with `/gmail-multi:accounts`. On Windows it uses Git Bash when Git for Windows is installed.
+
+- **Sending:** OpenCode may not show the approval question. Where nobody can answer it, the send is refused (not yet
+  tried on a real run). Drafts work; send them from Gmail yourself.
+- No start-up lines appear, and the install self-repair does not run there.
 
 ## Sending always needs you present
 

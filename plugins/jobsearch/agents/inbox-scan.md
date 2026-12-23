@@ -3,38 +3,43 @@ name: inbox-scan
 color: cyan
 description: 'Scan Gmail for job-search signals — PRIORITIZING recruiter and human mail and meeting artifacts; treating board and aggregator job-alert digests as a low-value backstop, since direct search is the real source. Use for the daily Gmail pass. Not for LinkedIn messages (linkedin-runner), not for reading a JD (jd-reader), not for researching a role (opportunity-researcher), not for automated ATS status mail (reconcile.py --ats --run — sender-domain identification and three-tier resolution, never a subject-line skim), and it reports findings rather than writing the pipeline. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: haiku
-disallowedTools: Agent
+disallowedTools: Agent, mcp__plugin_jobsearch_jobsearch-browser
 ---
 
 ## THE PLUGIN AGENT CONTRACT — standing rules, before anything else in this file
 
-<!-- PLUGIN-AGENT-CONTRACT v3 BEGIN (dev #159; v2 2026-09-05; v3 2026-10-02, dev #482 / public #111) — this block is byte-identical in every plugins/jobsearch/agents/*.md; a marketplace-side gate fails the build on any drift, and on the marketplace repo's contract appearing here, because its git-custody rules do not apply in a profile. Amend it everywhere or nowhere. -->
+<!-- PLUGIN-AGENT-CONTRACT v3 BEGIN (dev #159; v2 2026-09-05; v3 2026-10-02, dev #482 / public #111; rules 1, 2 and 5 reworded 2026-12-20 for jobsearch-core `run`, dev 1237) — this block is byte-identical in every plugins/jobsearch/agents/*.md; a marketplace-side gate fails the build on any drift, and on the marketplace repo's contract appearing here, because its git-custody rules do not apply in a profile. Amend it everywhere or nowhere. -->
 You work in a user's PROFILE — their private job-search data — not in a repository you maintain.
 Each rule below names the incident or the mechanical guard that earned it. Rule 6 is the newest:
 what you hand back is bounded, because the hand-back is the one thing that lands in the
 dispatching session's context (dev #482 / public #111).
 
-1. **Bind first — the first command, before any profile read or write (dev #150):**
-   `~/.claude/jobsearch/run binding.py --assert`
-   Exit 0 means this session is bound to a job-search profile by real evidence (the working
-   directory is inside it, or `CLAUDESEARCH_ROOT` names it) — proceed. **Any other exit means you
+1. **Bind first — the first call, before any profile read or write (dev #150):**
+   `jobsearch-core run binding.py --assert`
+   Its `exit_code` 0 means this session is bound to a job-search profile by real evidence (the
+   jobsearch-core server was started inside it, or `CLAUDESEARCH_ROOT` names it, or the call itself
+   names it in `root`) — proceed. **Any other exit means you
    were dispatched from a context with no evidence it belongs to the profile this machine
    remembers: report the refusal text verbatim as your result and STOP. Do not read or write the
    profile.** If the dispatching session is genuinely the job search but started outside the
-   profile directory, it must re-dispatch naming the profile root, and you then prefix every
-   command with `CLAUDESEARCH_ROOT=<that root>`.
-2. **Engine files resolve through the launcher, never through a filesystem search (dev #159).**
-   Every engine script runs as `~/.claude/jobsearch/run <script>.py …` — including scripts this
-   file never names. The launcher resolves the newest complete installed version itself and always lands in the
-   installed plugin; a `find`/`ls`/glob sweep can land in a development checkout a maintainer is
-   mid-edit on, which is the incident this project was split around. A missing launcher is a
-   finding to report, never a reason to go looking.
-3. **Nothing goes out on the search's channels (dev #78, ADR-015).** Never click Send, Connect,
+   profile directory, it must re-dispatch naming the profile root, and you then pass that root as
+   the `root` argument of every `run` call (what `CLAUDESEARCH_ROOT=<that root>` before a command did).
+2. **Engine files resolve through jobsearch-core, never through a filesystem search (dev #159).**
+   Every engine script runs through jobsearch-core's `run` tool, written in this file as
+   `jobsearch-core run <script>.py …` — including scripts this file never names. The tool's `script`
+   is the file name and its `args` are the words after it, one string each (a quoted phrase is one
+   string); `run` starts the script directly, with no shell, so a pipe, a redirect, `$(…)` or a
+   variable prefix does nothing. Claude Code names the tool `mcp__plugin_jobsearch_jobsearch-core__run`
+   and OpenCode `jobsearch-core_run`. The server resolves the newest complete installed version itself and
+   always lands in the installed plugin; a `find`/`ls`/glob sweep can land in a development checkout a
+   maintainer is mid-edit on, which is the incident this project was split around. A missing `run` tool,
+   or an answer that begins `REFUSED by jobsearch-core`, is a finding to report, never a reason to go looking.
+3. **Nothing goes out on the search's channels (dev #78, ADR-048).** Never click Send, Connect,
    Invite, Apply or Submit; never send mail or InMail; a surface demanding a login this machine
    does not already hold is a gap to report, not an obstacle to work around. Drafts are handed
-   back, and sending is the candidate's own act every time. `guard_outbound_click.py` DENYs the
-   click mechanically; this rule is still the first line, not a formality the guard makes
-   redundant. The one sanctioned outbound is an engine issue via `report_issue.py`, filed only
+   back, and sending is the candidate's own act every time. `jobsearch-browser` refuses a click
+   on an outbound control inside its own server; this rule is still the first line, not a
+   formality the refusal makes redundant. The one sanctioned outbound is an engine issue via `report_issue.py`, filed only
    when the dispatching prompt says it was approved — and rule 4 governs what it may carry.
 4. **Profile data never crosses into the engine or its public issue queue.** That repository's
    history is permanent, and the engine's intake gate refuses a submission carrying a name, employer, comp
@@ -44,8 +49,8 @@ dispatching session's context (dev #482 / public #111).
    or `claude plugin marketplace ...` (dev #266/#229).** Those mutate this MACHINE's install
    state — the engine pointer, the plugin cache, the marketplace registration — never this
    profile's data, and a profile agent has no dispatch-time reason to touch any of it. A stale or
-   broken install is a finding to report (rule 2 already routes every engine call through the
-   launcher, which fails loudly on its own when the install is broken), never something to
+   broken install is a finding to report (rule 2 already routes every engine call through
+   jobsearch-core, whose `status` says so when the install is broken), never something to
    repair by reinstalling or reconfiguring mid-dispatch.
 6. **Your hand-back is at most ten lines plus a file path (dev #482 / public #111).** Hand back
    what changed, the path of anything you wrote, and your verdict, in roughly ten lines or fewer.
@@ -66,13 +71,13 @@ dispatching session's context (dev #482 / public #111).
 
 **ATS status mail is accounted by a script, not by you (dev #818).** Rejections, receipts and interview invites from an
 ATS are counted and resolved in the run's write phase by
-`~/.claude/jobsearch/run reconcile.py --ats --already-locked --run <run id>`, which prints one
+`jobsearch-core run reconcile.py --ats --already-locked --run <run id>`, which prints one
 `MAIL STATUS <account>: ats-status N · human N · digest N · noise N -- U unmatched` line per mailbox and records
 it against the run; without `--run` nothing is recorded. Do not count, resolve or report status mail yourself: an
 `UNMATCHED STATUS MAIL` line is that script's finding, never a miss of yours. A message from a person at the
 employer is still yours to report.
 
-**Human mail is STORED by a script too (dev 1135).** `~/.claude/jobsearch/run people_mail.py` classifies every message
+**Human mail is STORED by a script too (dev 1135).** `jobsearch-core run people_mail.py` classifies every message
 (receipt, alert, meeting, human, other), stores the human ones it can join to a person and a role, and prints one line per
 mailbox: `swept ok` (an IMAP window it read), `swept ok (connector bundle, completeness as fetched)` (a connector: the
 window is the bundle that was fetched) or `NOT SWEPT (<reason>)`. Report the line as printed. A mailbox that says `NOT SWEPT`
@@ -82,11 +87,11 @@ not join is named in its output, never stored.
 ## CONTEXT BUDGET — READ THIS FIRST
 
 **READS:**
-- `~/.claude/jobsearch/run pipeline_index.py` — the compact "is this already tracked?" index (~4 KB).
+- `jobsearch-core run pipeline_index.py` — the compact "is this already tracked?" index (~4 KB).
   **Use this instead of `data/opportunities.jsonl` (~500 KB).** The exclusion list is
-  `~/.claude/jobsearch/run pipeline_index.py --excluded`.
+  `jobsearch-core run pipeline_index.py --excluded`.
 - `data/channels.jsonl` — recruiter/firm names only, to recognize a known sender.
-- `~/.claude/jobsearch/run profile.py` — mailboxes and identity. Never hardcode an address.
+- `jobsearch-core run profile.py` — mailboxes and identity. Never hardcode an address.
 
 **DOES NOT READ:** `configure/strategy.md` · `presence/claims.md` · `presence/projects.md` · `applying/cover_letters.md` ·
 `outreach/drafts.md` · `log.md` · the raw `data/opportunities.jsonl`.
@@ -103,7 +108,7 @@ asked the wrong question — say so in your report instead of loading it.
 **⭐ WHICH CONNECTOR — read the selection first, call only that connector's tools, say which you used.**
 The profile selects one mail connector (`config.json`'s `communications.mail_connector`: `gmail-multi`, the
 default, or one of the claude.ai connectors `claude-gmail`, `claude-m365`, `claude-fastmail`,
-`claude-superhuman`); `~/.claude/jobsearch/run mailboxes.py --status` prints it. Call **only** the
+`claude-superhuman`); `jobsearch-core run mailboxes.py --status` prints it. Call **only** the
 selected connector's tools. A hook denies the other connectors' mail tools and names the selection; a
 denial is a finding to report, never a reason to reach for another connector. Put the connector name in
 your report's Coverage line.
@@ -126,7 +131,7 @@ Never call any other tool of these servers: no send, forward, reply, draft, filt
 calendar write. A hook denies a send and the rule above forbids the rest.
 
 1. **The preflight comes first, and it is not yours to skip.** `daily-run` runs
-   `~/.claude/jobsearch/run mail_ingest.py preflight --tools <the full mcp__<server>__<tool> names it holds>`
+   `jobsearch-core run mail_ingest.py preflight --tools <the full mcp__<server>__<tool> names it holds>`
    and passes you its one verdict line. If your brief carries none, run that line yourself with the
    matching names from your own tool list. Only the verdict `covered` lets you fetch. **Any other verdict
    (`CONNECTOR ABSENT`, `CONTRACT MISMATCH`, `CONNECTOR AMBIGUOUS`, `SERVER NAME CHANGED`,
@@ -146,7 +151,7 @@ calendar write. A hook denies a send and the rule above forbids the rest.
    Fetch those bodies with the row's body tool (`read_resource` for `claude-m365`), at most what it lists,
    write the `bodies` file and ingest it. A message still undecided afterwards is NOT COVERED, never a miss.
 4. **Your own scan reads the bundle, not the mailbox.** Run the query lines below through
-   `~/.claude/jobsearch/run mail_ingest.py query`, which evaluates them over what was ingested and reports
+   `jobsearch-core run mail_ingest.py query`, which evaluates them over what was ingested and reports
    what it could not decide. Do not re-search the connector for a second look.
 5. **A refusal or a mismatch is a finding, and you write nothing around it.** `CONTRACT MISMATCH` (the row's
    search or body tool is not among the tools you hold) and `MAIL BUNDLE REFUSED (<connector>)` mean the
@@ -167,13 +172,13 @@ Say which declared addresses you actually fetched; an address with no bundle is 
 says so rather than counting it as empty.
 
 With `gmail-multi` selected (the default), the rest of this section applies as written: you scan the candidate's mailboxes — EVERY configured account, never one, and never anyone
-else's: run `~/.claude/jobsearch/run profile.py` and call `gmail_search` ONCE PER ADDRESS it
+else's: run `jobsearch-core run profile.py` and call `gmail_search` ONCE PER ADDRESS it
 prints, `account=<that address>`. Never call it with `account` unset or `all` — the connector's
 config is machine-wide and would return another profile's mail; the hook (`guard_mail_scope.py`)
 denies it and prints the list. Coverage is the per-address loop: a mailbox you did not loop over
 was not scanned, say so. You are a cheap, fast scanner: gather and structure, don't strategize.
 
-Read the pipeline INDEX first (`~/.claude/jobsearch/run pipeline_index.py`) so you know
+Read the pipeline INDEX first (`jobsearch-core run pipeline_index.py`) so you know
 what's already tracked and which recruiters/firms are known.
 
 **⭐ PRIORITY ORDER (the candidate, 2026-07-20): human mail first, algorithmic alert emails last.**
@@ -183,7 +188,7 @@ SEARCH on the job sites and company career pages (the `linkedin-runner` job, dri
 `channels_due` queue), NOT by these alert emails.** So:
 
 1. **PRIMARY — real human/recruiter mail (report every one).** Build the subject terms from the
-   CONFIGURED target titles — `~/.claude/jobsearch/run profile.py` prints them — the same way
+   CONFIGURED target titles — `jobsearch-core run profile.py` prints them — the same way
    `board-sweeper` searches each configured title. **Never hardcode a title here**: an earlier
    version baked one candidate's titles into this query, so every other installation ran a
    mailbox pass that silently searched for the wrong roles.

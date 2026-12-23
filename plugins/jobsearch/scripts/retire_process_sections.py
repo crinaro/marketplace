@@ -52,14 +52,8 @@ from _root import profile_root
 
 
 def engine_version():
-    try:
-        import json
-        here = os.path.dirname(os.path.abspath(__file__))
-        with open(os.path.join(os.path.dirname(here), ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "unversioned"
-    except Exception:
-        return "unversioned"
+    import _engine_version
+    return _engine_version.version(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "unversioned")
 
 # Matched loosely on the owner's name, which is DATA and differs per profile.
 REMOVE = (
@@ -156,7 +150,7 @@ def main():
                 with open(archive, encoding="utf-8") as fh:
                     existing = fh.read()
             tmp = archive + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(existing + payload)
             os.replace(tmp, archive)
             with open(archive, encoding="utf-8") as fh:
@@ -174,7 +168,7 @@ def main():
     out = "".join(kept)
     out = re.sub(r"\n{4,}", "\n\n\n", out)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(out)
     os.replace(tmp, path)
     print("\n✅ Removed %d section(s). '⚡ Needs …' left intact." % len(dropped))

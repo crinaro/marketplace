@@ -4,6 +4,7 @@ One module of `migrations/` (design-component-segmentation.md §5); moved out of
 
 import json
 import os
+import _atomic
 
 
 def _load_config(profile):
@@ -22,10 +23,10 @@ def _rewrite_config(path, cfg):
     """Key order preserved (json.load keeps it) so the owner's diff is the change and nothing
     else; indent=2 is what init_profile.py writes."""
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cfg, fh, indent=2, ensure_ascii=False)
         fh.write("\n")
-    os.replace(tmp, path)               # atomic: never a half-written config.json
+    _atomic.replace(tmp, path)          # atomic: never a half-written config.json
 
 
 def _merge_lists(keep, extra):

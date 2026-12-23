@@ -176,7 +176,7 @@ def _say(line):
 
 def _run_record(argv):
     """Run one `record.py` write (its own output goes straight to stdout); its exit code."""
-    return subprocess.run([sys.executable, os.path.join(HERE, "record.py")] + list(argv)).returncode
+    return subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "record.py")] + list(argv)).returncode
 
 
 def main():

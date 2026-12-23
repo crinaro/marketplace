@@ -79,6 +79,8 @@ from migrations import (
     m_0_95_0_letter_entries,
     m_0_96_0_records_and_routes,
     m_0_97_0_messaging_first,
+    m_0_103_0_retired_routes,
+    m_0_103_0_utf8_text,
 )
 from journaling.pins import MESSAGING_PIN
 from migrations.stamp import engine_version, read_stamp, ver
@@ -338,7 +340,14 @@ MIGRATIONS = (("0.4.0", m_0_4_0.m_0_4_0), ("0.13.0", m_0_13_0.m_0_13_0), ("0.14.
               # KEYED "0.97.0" (docs/design-jobsearch-0.97.0.md 5): 0.96.1 is the newest PUBLISHED release at the branch base (`jobsearch--v0.96.1` is tagged), so a profile
               # that installed it is stamped exactly "0.96.1" and pending_for()'s strict `<` fires this one. It runs LAST; after its backup, its first write is the pin.
               # `pending_for` also re-selects it for a lost 0.97.0 pin, which is how a profile scaffolded before the pin was written is pinned.
-              ("0.97.0", m_0_97_0_messaging_first.m_0_97_0_messaging_first))
+              ("0.97.0", m_0_97_0_messaging_first.m_0_97_0_messaging_first),
+              # KEYED "0.103.0" (docs/design-jobsearch-harness-neutral.md §W.6, W6): 0.102.0 is the newest PUBLISHED release at the branch base (`jobsearch--v0.102.0` is tagged), so a
+              # profile that installed it is stamped exactly "0.102.0" and pending_for()'s strict `<` fires this one. It runs LAST. Windows only: on macOS and Linux it writes nothing
+              # and returns done. It keeps each original as `<file>.pre-utf8` before converting, and returns PENDING (never done) on a file that decodes as neither UTF-8 nor the code page.
+              ("0.103.0", m_0_103_0_utf8_text.m_0_103_0_utf8_text),
+              # KEYED "0.103.0", every platform (docs/design-jobsearch-harness-neutral.md 4.6, brief P3): the same key as the UTF-8 migration above, and it runs after it (the two files it reads must be UTF-8 by then).
+              # It closes the open gaps of the three retired pane reasons and re-routes the pending free-text actions that name a retired script, each original kept, and returns PENDING (never done) on a file or row it could not read.
+              ("0.103.0", m_0_103_0_retired_routes.m_0_103_0_retired_routes))
 
 
 # Every value above must be a version key the MIGRATIONS registry actually knows, so a typo here

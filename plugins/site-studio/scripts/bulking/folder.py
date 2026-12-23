@@ -43,7 +43,7 @@ class BulkError(ValueError):
 
 
 class ChromeUnavailable(BulkError):
-    """A picture needs the resize step (Chrome) and it could not run: on Windows in 0.12.0, or Chrome would not start."""
+    """A picture needs the resize step (Chrome) and it could not run: Chrome was not found, or would not start."""
 
 
 class _NeedsChrome(Exception):

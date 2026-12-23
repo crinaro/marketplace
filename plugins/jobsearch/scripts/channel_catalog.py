@@ -594,12 +594,12 @@ def _problems(companies, channels):
 def _take_run_lock(why):
     """True when the run lock is ours, False when someone holds it (retry next session)."""
     lock = os.path.join(HERE, "runlock.py")
-    r = subprocess.run([sys.executable, lock, "--take", why, "--wait", "0"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", lock, "--take", why, "--wait", "0"], capture_output=True, text=True, encoding="utf-8")
     return r.returncode == 0
 
 
 def _release_run_lock():
-    subprocess.run([sys.executable, os.path.join(HERE, "runlock.py"), "--release"], capture_output=True)
+    subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "runlock.py"), "--release"], capture_output=True)
 
 
 def reconcile(profile, today=None, catalog=None):

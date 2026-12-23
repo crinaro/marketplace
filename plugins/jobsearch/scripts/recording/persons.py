@@ -92,7 +92,7 @@ def _upsert_involvement(opp_id, person_id, recipient_role=None, create_only=Fals
         fd, tmp = tempfile.mkstemp(dir=_paths.DATA, prefix=".record-involvements-", suffix=".tmp")
         landed = False
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
                 for r in involvements:
                     fh.write(json.dumps(r, ensure_ascii=False) + "\n")
                 fh.flush()

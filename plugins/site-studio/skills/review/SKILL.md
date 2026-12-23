@@ -9,8 +9,8 @@ One ordered list of what is wrong with the build that would be published, and a 
 bound to exactly that build. This skill never publishes; the person types `/site-studio:publish`
 when the list is clear.
 
-Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`. Agent briefs name the
-dev repo's root and the scripts directory (`${CLAUDE_PLUGIN_ROOT}/scripts`, expanded).
+Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`. Agent briefs name the
+dev repo's root and the scripts directory (`"${CLAUDE_PLUGIN_ROOT}/scripts"`, expanded).
 
 ## 1. Gates
 

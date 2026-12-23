@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root, engine_root, looks_like_profile
 from _atomic import write_jsonl, write_json
 from scheduling import our_runs as _our      # dev 1156: which scheduled tasks are ours
+from hostcheck.host import check_platform, harness_of_env    # 0.103.0: the HOST section (Claude Code floors, Node, Windows; OpenCode wording, dev 1237)
 
 ROOT, ENGINE = profile_root(), engine_root()
 OK, WARN, BAD = "  ok  ", " warn ", " FAIL "
@@ -358,8 +359,8 @@ def check_cost_matches_intent():
 
 
 def check_data():
-    r = subprocess.run([sys.executable, os.path.join(ENGINE, "scripts", "validate_data.py")],
-                       capture_output=True, text=True, cwd=ROOT)
+    r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE, "scripts", "validate_data.py")],
+                       capture_output=True, text=True, cwd=ROOT, encoding="utf-8")
     return [(OK if r.returncode == 0 else BAD, "data integrity",
              "" if r.returncode == 0 else "validate_data.py failed — see its output")]
 
@@ -393,31 +394,6 @@ def check_credentials():
                                   "(only you can fix this; mailboxes.py --status prints the command)"
                                   % _credentials.backend()))
     return out
-
-
-def check_click_guard():
-    """dev #111: the guard-status line docs/deployment.md promised from doctor/whoami during the
-    #78 audit — built here. REPORT ONLY: a probe result must never gate whether the hook runs
-    (deployment.md's own rule), and nothing here changes the guard's fail-open posture — whether
-    a known-inert guard should refuse instead of warn stays the owner's open decision.
-
-    The verdict comes from guard_status(): recorded observations (the coded guard_status events
-    every SessionStart selftest and click-path diagnosis writes to the diagnostics log) plus the
-    executable parser fixture — never from the guard file merely existing, because a line that
-    says 'live' against an inert guard is worse than no line."""
-    try:
-        import guard_outbound_click as _guard
-        st = _guard.guard_status()
-    except Exception as e:
-        return [(WARN, "outbound-click guard", "status unavailable — %s: %s"
-                 % (type(e).__name__, e))]
-    sev = {"ACTIVE": OK, "UNKNOWN": WARN, "INERT": BAD, "BROKEN": BAD}.get(st["verdict"], WARN)
-    rows = [(sev, "outbound-click guard", st["line"])]
-    if st["verdict"] in ("INERT", "BROKEN"):
-        rows.append((WARN, "what this means",
-                     "clicks are ALLOWED unclassified (fail-open, by design); route the reason "
-                     "above to engine-reporter — only the engine can fix it"))
-    return rows
 
 
 # ⭐ dev #155 — the recurrence check. install_rulebook.py now REFUSES to write a stamped
@@ -577,10 +553,8 @@ def main():
                 ("DATA", check_data()),
                 ("SOURCING (public #83 — board/aggregator sightings with no recoverable link)",
                  check_linkless_sightings()),
-                ("OUTBOUND-CLICK GUARD (report only — a probe never gates the hook)",
-                 check_click_guard()),
-                ("STRAY RULEBOOKS (dev #155 — a stamped CLAUDE.md outside any profile)",
-                 check_stray_rulebooks()),
+                ("HOST (the hook floors on Claude Code, Node; on Windows Git Bash, Python, home)", check_platform(harness=harness_of_env(os.environ))),
+                ("STRAY RULEBOOKS (dev #155 — a stamped CLAUDE.md outside any profile)", check_stray_rulebooks()),
                 ("ENGINE POINTER (repair frequency — one is housekeeping, many is a poisoner)",
                  check_pointer_health()),
                 ("CREDENTIALS (yours to place)", check_credentials())]

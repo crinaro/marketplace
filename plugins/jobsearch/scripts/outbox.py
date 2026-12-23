@@ -76,8 +76,8 @@ def _jsonl(root, name):
 def sendability(root):
     """`{title: report row}` for drafts.md from `precondition.py --json`, the one owner of sendability (run, not imported)."""
     env = dict(os.environ, CLAUDESEARCH_ROOT=root)
-    r = subprocess.run([sys.executable, os.path.join(HERE, "precondition.py"), "--json"], capture_output=True, text=True,
-                       env=env, timeout=120)
+    r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "precondition.py"), "--json"], capture_output=True, text=True,
+                       env=env, timeout=120, encoding="utf-8")
     text = r.stdout[r.stdout.find("["):] if "[" in r.stdout else ""
     try:
         rows = json.loads(text)
@@ -146,8 +146,8 @@ def pick_account(given, reply_account=None):
 def _gate(root):
     """`(exit code or None, stderr)` of `resume_variants.py --check`, run as its own program (design-resume-docx §7.1 step 4)."""
     try:
-        r = subprocess.run([sys.executable, os.path.join(HERE, "resume_variants.py"), "--check"], capture_output=True,
-                           text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=root), timeout=120)
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "resume_variants.py"), "--check"], capture_output=True,
+                           text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=root), timeout=120, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as exc:
         return None, "resume_variants.py --check did not run (%s)" % type(exc).__name__
     return r.returncode, r.stderr

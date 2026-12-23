@@ -11,7 +11,7 @@ FALLBACK of the drain's read stage, never its first move:
 
   * `record.py read-batch --fetch` (the first pass) never sends a GET to a LinkedIn address. A LinkedIn role goes to the
     render residue as `RESIDUE <id> (render): browser-first`, whatever the key says.
-  * `jd-reader` reads every `(render)` role in the Browser pane first, then, for an attended run, in Claude in Chrome. Only a role
+  * `jd-reader` reads every `(render)` role in jobsearch's own browser first (jobsearch-browser). Only a role
     whose browser reads could not happen (design 6.1, applied by `record.py`) can reach the fallback, and only when `auto_gate`
     says go: the key is not `off` or unreadable, the host is `admitted`, and, for an `absent` key, the notice row exists.
   * It GETs ONE public address per eligible role, `https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/<job id>`,
@@ -131,7 +131,7 @@ AUDIENCES = ("everyone", "opted-in")
 AUTO_FETCH_AUDIENCE = "everyone"
 SANDBOX_PRE_COPY = "pre-posting-fetch"
 TERMS_LINES = (
-    "posting_fetch: the logged-out posting fetch for LinkedIn roles neither the Browser pane nor Claude in Chrome could read.",
+    "posting_fetch: the logged-out posting fetch for LinkedIn roles jobsearch's browser could not read.",
     "  Sent: one GET per role to https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/<id>, with only a User-Agent "
     "naming this plugin. No cookie, no sign-in.",
     "  Pace: at most 40 per run on this machine, at least 3 s apart. Machines behind one address add up.",
@@ -647,7 +647,7 @@ def set_key(root, value, out=print):
             return 1
         out("posting_fetch: off. No fetch of any kind will run. %s stays in .claude/settings.json sandbox.network.allowedDomains "
             "if it was there; remove it by hand if you no longer want it." % HOST if value == "off" else
-            "posting_fetch: auto. %s is no longer set, so a LinkedIn role neither the Browser pane nor Claude in Chrome could read "
+            "posting_fetch: auto. %s is no longer set, so a LinkedIn role jobsearch's browser could not read "
             "is read from its public posting when the host is allowed (at most %d per run). Turn it off with "
             "`posting_fetch.py --set off`." % (KEY, POSTING_FETCH_CAP))
         return 0
@@ -667,7 +667,7 @@ def set_key(root, value, out=print):
     except ValueError as e:
         out("posting_fetch: REFUSED -- %s. %s was not turned on." % (e, KEY))
         return 1
-    out("posting_fetch: on. A LinkedIn role neither the Browser pane nor Claude in Chrome could read is now read from its public "
+    out("posting_fetch: on. A LinkedIn role jobsearch's browser could not read is now read from its public "
         "posting (at most %d per run). Turn it off with `posting_fetch.py --set off`." % POSTING_FETCH_CAP)
     return 0
 

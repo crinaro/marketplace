@@ -57,7 +57,7 @@ def _shadow_validate(profile, overrides):
                 if name.endswith(".jsonl") and name not in overrides:
                     shutil.copy2(os.path.join(real_data, name), os.path.join(shadow_data, name))
         for name, rows in overrides.items():
-            with open(os.path.join(shadow_data, name), "w", encoding="utf-8") as fh:
+            with open(os.path.join(shadow_data, name), "w", encoding="utf-8", newline="\n") as fh:
                 for r in rows:
                     fh.write(json.dumps(r, ensure_ascii=False) + "\n")
         rc, _out, _err, problems = _record.validate(data_dir=shadow_data)

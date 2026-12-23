@@ -1,0 +1,130 @@
+{
+  "agents": [
+    {
+      "body_line": 10,
+      "description": "Search and read mail across several Gmail accounts and hand back a short digest: who wrote, when, about what, which account, and whether coverage was complete. Use when a question needs more than one search or reading several messages, so the raw mail stays out of the conversation. Not for drafting, replying or sending, which stay in the main session because sending needs a person present; not for adding or checking accounts, which is /gmail-multi:accounts. See \"When to invoke\" in the agent body.",
+      "id": "gmail-multi:mail-reader",
+      "level": "fast",
+      "mode": "subagent",
+      "permissions": [
+        {
+          "action": "*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "read",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_search",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_get_message",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "gmail-multi_gmail_get_attachment",
+          "effect": "allow",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        }
+      ],
+      "sha256": "e827bbc2ddc44343484b1ab7aa2c45b189489140488d8c11f4cdbebf6b6abc2f",
+      "source": "agents/mail-reader.md"
+    }
+  ],
+  "commands": [
+    {
+      "body_line": 4,
+      "description": "Configure or check WHICH Gmail accounts the gmail-multi connector searches — add or remove an address, see whether each account's app password is stored, and get the exact command to store a missing one. Use when a gmail-multi tool says NO ACCOUNTS CONFIGURED, when a search reports INCOMPLETE COVERAGE, or when the user wants another mailbox covered. This configures the CONNECTOR itself and needs no other plugin; a job-search profile's mailbox list is jobsearch's own /jobsearch:mailboxes.",
+      "name": "gmail-multi:accounts",
+      "sha256": "121f69871be7f4bfac17b299c50dc9730d852f198746e3ac032f6cde7e771d15",
+      "source": "commands/accounts.md",
+      "template": null
+    },
+    {
+      "body_line": null,
+      "description": "Work across several Gmail accounts in one session: check which accounts are registered and reachable, then route — searching and reading to mail-reader, drafting and sending here with the user's approval. Use when mail work spans more than one account or more than one step. Not for adding or removing an account (/gmail-multi:accounts), and not for a job search, which jobsearch's own coordinator runs.",
+      "name": "gmail-multi:coordinator",
+      "sha256": null,
+      "source": null,
+      "template": "Load the skill `gmail-multi:coordinator` and follow it. The person's words after the command: $ARGUMENTS"
+    }
+  ],
+  "degradations": [
+    {
+      "label": "READ",
+      "what": "No start-up line from heal_install.py or migrate.py on OpenCode: it has no session-start hook. The server moves the account registry itself on its first call, and the install self-heal does not run there"
+    },
+    {
+      "label": "TESTED",
+      "what": "Agents carry no run cap, effort setting or pinned model on OpenCode (color, maxTurns, model are not carried); a subagent runs on the model of the session that calls it unless the person maps one under agents in opencode.jsonc"
+    },
+    {
+      "label": "INFERRED",
+      "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.5.1 is not denied (it fails open on upgrade)"
+    },
+    {
+      "label": "INFERRED",
+      "what": "1 agent(s) whose tools list names a tool of this plugin's servers are held to that list by a deny of every action followed by an allow of exactly what the list grants, so another server's tools are denied to them; the allows stand after the person's own rules and so override a deny the person wrote for those same actions"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "A send, reply or forward asks the person through the server's own approval question, which OpenCode 2.5.1 may not show; where nobody can answer, the server refuses the send"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "Remote and CI OpenCode hosts are not supported"
+    }
+  ],
+  "generator": "the marketplace OpenCode generator",
+  "guard": null,
+  "mcp_servers": [
+    {
+      "command": [
+        "python3",
+        "${CLAUDE_PLUGIN_ROOT}/scripts/gmail_mcp_server.py"
+      ],
+      "name": "gmail-multi"
+    }
+  ],
+  "plugin": "gmail-multi",
+  "root": {
+    "must_exist": [
+      "scripts",
+      "skills",
+      "agents"
+    ],
+    "safe": "^([A-Za-z]:)?[A-Za-z0-9._/@+ -]+$",
+    "token": "${CLAUDE_PLUGIN_ROOT}",
+    "up": 1
+  },
+  "schema": 1,
+  "skills": [
+    {
+      "body_line": 5,
+      "description": "Work across several Gmail accounts in one session: check which accounts are registered and reachable, then route — searching and reading to mail-reader, drafting and sending here with the user's approval. Use when mail work spans more than one account or more than one step. Not for adding or removing an account (/gmail-multi:accounts), and not for a job search, which jobsearch's own coordinator runs.",
+      "hidden": false,
+      "id": "gmail-multi:coordinator",
+      "name": "gmail-multi:coordinator",
+      "sha256": "229cc2a5c15df2e0ba347ae699df7f5d79fa5a9f6cb5b1b3c025473ffe2d74d8",
+      "source": "skills/coordinator/SKILL.md"
+    }
+  ],
+  "substitutions": [],
+  "tested_opencode": "2.5.1",
+  "tested_versions": [
+    "2.5.1"
+  ],
+  "version": "0.8.0",
+  "withheld": []
+}

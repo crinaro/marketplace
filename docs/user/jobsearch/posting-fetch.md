@@ -6,46 +6,30 @@ can decide whether to keep it.
 
 ## The problem it answers
 
-To read a LinkedIn posting, the plugin opens it in the Browser pane. Before 0.94.0, when the pane was hidden, or the page did not
-draw, the posting was not read. **Since 0.94.0 a hidden pane no longer stops a LinkedIn posting from being read:** each posting opens in a
-fresh tab of its own, set to a large fixed size, and it is accepted when its description is complete on two reads in a row, whatever the app says about drawing.
-When it still cannot be read, since 0.85.0 such a role is *held*: it is not counted as a failure, it is tried
-again on a later run, and the run summary says so:
-
-```
-HELD: 5 (oldest 2d; 0 now your read; 4 by pane line, 1 by tab only): the Browser pane was hidden or the reader's tab was not in front, so these roles were not read. Show the pane during a run, or see docs/user/jobsearch/posting-fetch.md (search.posting_fetch).
-```
-
-The simplest fix is to show the Browser pane during a run. The posting fetch is the last step after the browsers,
-for a run where that did not happen.
+To read a LinkedIn posting, the plugin opens it in **jobsearch's own browser** (since 0.103.0; the Claude app's browser pane
+and the Claude in Chrome extension are no longer used). When that browser cannot open the page (it is not set up, or the
+page does not load), the posting is not read. Such a role is *held*: it is not counted as a failure, it is tried again on a
+later run, and the run summary says so with a `HELD:` line. Roles set aside before 0.103.0 because the
+old browser pane could not read them are tried again by themselves. The fix is usually `/jobsearch:browser-signin`, or installing Node 20 or
+later. The posting fetch is the last step after the browser, for a run where the browser did not work.
 
 ## The order for one posting
 
-1. **The Browser pane.** The plugin reads the page, and when the read comes back empty it checks whether the page is
-   actually drawing. A hidden pane on its own no longer stops the read; whether the page draws decides.
-2. **Claude in Chrome**, if the pane cannot draw the page and you are at the computer for this run. It works in a tab
-   of its own in your Chrome on this computer, and the run says so once when it starts. A scheduled run that nobody
-   is watching skips this step, because Chrome may stop to ask you to allow the site and nobody would answer.
-3. **The posting fetch**, described below, only when both browsers could not read the page for a reason that is
-   about the browser, not the posting.
-4. **Nothing.** The role is held and tried again on a later run. The run summary names it as `NOT CHECKED`.
-
-The run summary counts each step:
-
-```
-BROWSER FALLBACK: extension read 2, could not 1 (not-connected 1), fetch read 3, withheld 1 (sandbox-unconfirmed 1), NOT CHECKED 1
-```
+1. **jobsearch's browser.** It opens the page and waits for the content.
+2. **The posting fetch**, described below, only when the browser could not open the page for a reason that is about the
+   browser, not the posting.
+3. **Nothing.** The role is held and tried again on a later run. The run summary names it as `NOT CHECKED`.
 
 ## What it does
 
-After the browsers have tried a role on this run and could not read it, the plugin makes one request for that role's
+After the browser has tried a role on this run and could not read it, the plugin makes one request for that role's
 public, logged-out posting page and copies the description it finds, word for word. It never summarises. If the page
 says the role is no longer accepting applications, the role is recorded as closed. Anything else (an unfamiliar page,
 a refusal, a wrong page) records nothing about the role, and the role keeps the result the browser gave it.
 
 It runs **only after a browser read could not happen** on this run. It never runs first, and it never runs on a role a
-browser read. If the pane drew the page and the posting still could not be read, that is the posting's own result,
-and the fetch does not run. If Chrome showed a sign-in wall or a CAPTCHA, or you declined Chrome's request to allow
+browser read. If the browser opened the page and the posting still could not be read, that is the posting's own result,
+and the fetch does not run. If the page showed a sign-in wall or a CAPTCHA, or you declined a request to allow
 the site, the fetch does not run either: a logged-out read must not get round a wall or your "no".
 
 The first automatic request of each run prints the terms below once.
@@ -102,13 +86,13 @@ The limits are per machine and per run. Machines that share one internet address
 ## What it never does
 
 - **It never sends a GET to a LinkedIn job-view address on the first pass.** Every LinkedIn role first prints
-  `RESIDUE <id> (render): browser-first` and waits for the browsers.
+  `RESIDUE <id> (render): browser-first` and waits for the browser.
 - It never sends anything when the setting is `off`, when the setting holds a value it cannot read, or when your
   sandbox settings do not show the host is allowed.
 - It never summarises or rewrites a posting.
 - It never signs in, sends a cookie, or acts on your account. LinkedIn actions are never automated.
 - It never records a role as gone, blocked or failed because of what the endpoint answered.
-- It never quits or relaunches your Chrome.
+- It never touches your own Chrome.
 
 ## The terms: your decision
 
@@ -128,7 +112,7 @@ notice above tells you so. If you are not comfortable with it, turn it off. Noth
 
 | setting | what the fetch does |
 |---|---|
-| not set (the default) | automatic: runs after both browsers could not read the page, when your sandbox settings allow the host and the notice entry exists |
+| not set (the default) | automatic: runs after the browser could not read the page, when your sandbox settings allow the host and the notice entry exists |
 | `off` | **never runs**, automatic or not. An `off` you set before 0.90.0 stays `off` |
 | `on` | runs after any failed browser read of the page on this run (the 0.85.0 rule), when your sandbox settings allow the host |
 | any other value | never runs; the run prints why |

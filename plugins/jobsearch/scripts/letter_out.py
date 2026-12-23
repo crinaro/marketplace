@@ -126,8 +126,8 @@ def _inputs():
     root, cfg, user = profile_root(), _load_config(), prof.user()
     skew = False
     try:        # `lifecycle.py` is an entry point (G5.L2: never imported), so its own `--report --json` says it: rc 3 = a mismatch, still read
-        skew = bool(json.loads(subprocess.run([sys.executable, os.path.join(HERE, "lifecycle.py"), "--report", "--json"],
-                                              capture_output=True, text=True, timeout=60).stdout)["skew"])
+        skew = bool(json.loads(subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "lifecycle.py"), "--report", "--json"],
+                                              capture_output=True, text=True, timeout=60, encoding="utf-8").stdout)["skew"])
     except Exception as e:      # noqa: BLE001 - said, never silent
         print("NOT CHECKED: engine skew (%s: %s); read as no skew" % (type(e).__name__, str(e)[:120]), file=sys.stderr)
     return (_rules.writing_rules(cfg, user), _guide.check_guide(cfg, root),

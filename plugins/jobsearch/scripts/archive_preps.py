@@ -81,8 +81,8 @@ LOCK_WAIT = int(os.environ.get("CLAUDESEARCH_ARCHIVE_LOCK_WAIT") or 10)
 
 
 def _runlock(*args):
-    return subprocess.run([sys.executable, os.path.join(HERE, "runlock.py")] + list(args),
-                          capture_output=True, text=True)
+    return subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "runlock.py")] + list(args),
+                          capture_output=True, text=True, encoding="utf-8")
 
 
 def take_lock():
@@ -129,7 +129,7 @@ def archive(root, today=None, apply_it=True):
                 text = text.rstrip("\n") + "\n\n" + PROMOTED_MARKER + "\n"
             os.makedirs(dst_dir, exist_ok=True)
             tmp = dst + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(text)
             os.replace(tmp, dst)                 # the archive copy is complete before...
             os.unlink(os.path.join(src_dir, name))   # ...the live one goes

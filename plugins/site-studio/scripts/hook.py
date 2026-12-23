@@ -51,7 +51,7 @@ def _program(script, args, env, stdin_text, timeout):
     child = dict(os.environ)
     child.update(env or {})
     child["PYTHONIOENCODING"] = "utf-8"
-    done = subprocess.run([sys.executable, os.path.join(HERE, script)] + list(args), input=stdin_text, env=child, timeout=timeout,
+    done = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, script)] + list(args), input=stdin_text, env=child, timeout=timeout,
                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, encoding="utf-8", errors="replace")
     return done.returncode, done.stdout, done.stderr
 

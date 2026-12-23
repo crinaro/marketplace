@@ -8,7 +8,7 @@ Capability module of `run_summary.py`, which prints these lines in a run's detai
 `jd_read` attempts in `opportunities.jsonl` (the only place they live), and each is a line the summary prints or does not:
 
   BROWSER FALLBACK: extension read <n>, could not <m> (<code> <k>, ...), fetch read <f>, withheld <w> (<code> <k>, ...), NOT CHECKED <x>
-  NOT CHECKED <id>: pane not painting; extension <code|none>; fetch <code|none>             one per role the chain left unread
+  NOT CHECKED <id>: page not read; extension <code|none>; fetch <code|none>             one per role the chain left unread
   READY CHECK: <n> not-ready reads on a painting page                                       a selector that may no longer match
   UNPARSEABLE fallback <id>                                                                 a stored code this engine does not know
 
@@ -134,7 +134,7 @@ def browser_fallback_lines(root, run_id):
                      % (ext_read, sum(could_not.values()), _codes_text(could_not), fetch_read, sum(withheld.values()),
                         _codes_text(withheld), len(not_checked)))
     for oid, ext_code, fetch_code in not_checked[:NOT_CHECKED_LINE_CAP]:
-        lines.append("NOT CHECKED %s: pane not painting; extension %s; fetch %s" % (oid, ext_code or "none", fetch_code or "none"))
+        lines.append("NOT CHECKED %s: page not read; extension %s; fetch %s" % (oid, ext_code or "none", fetch_code or "none"))
     if len(not_checked) > NOT_CHECKED_LINE_CAP:
         lines.append("NOT CHECKED: %d more role(s) not listed here (the count above names every one); read their `jd_read` attempts"
                      % (len(not_checked) - NOT_CHECKED_LINE_CAP))

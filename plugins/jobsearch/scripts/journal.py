@@ -908,4 +908,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import _textio; _textio.reconfigure_stdio(); sys.exit(main())

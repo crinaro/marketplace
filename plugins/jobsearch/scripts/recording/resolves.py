@@ -148,7 +148,7 @@ def _rewrite_asks(asks, hit):
         pass
     fd, tmp = tempfile.mkstemp(dir=_paths.DATA, prefix=".record-asks-", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             for a in asks:
                 fh.write(json.dumps(a, ensure_ascii=False) + "\n")
             fh.flush()
@@ -207,7 +207,7 @@ def _resolve_plan_goal(opp_id, new_stage):
                                                                           today_iso)
     fd, tmp = tempfile.mkstemp(dir=_paths.DATA, prefix=".record-plans-", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             for p in plans:
                 fh.write(json.dumps(p, ensure_ascii=False) + "\n")
             fh.flush()

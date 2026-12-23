@@ -5,7 +5,7 @@ description: 'Show the person their site as it will look, drafts included, befor
 
 # Preview
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/preview.py"` builds the site with drafts into a temporary
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/preview.py"` builds the site with drafts into a temporary
 folder, serves it on `127.0.0.1` under `/<repo>/` (the same path the published project site uses,
 so a link that only works at the root shows up here), and prints the URL. Nothing is published,
 and the preview build has no digest: a preview is never reviewed or published.

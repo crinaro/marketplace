@@ -13,7 +13,7 @@ of it out of this conversation; this skill is the order of operations around the
 ## ORIENT — one script call, no judgement
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py" --status --json
+python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/accounts.py" --status --json
 ```
 
 It prints every registered account, whether each one's app password is stored, and whether a

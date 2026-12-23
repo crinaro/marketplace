@@ -19,7 +19,7 @@ def run_gates(tree, repo, label):
     if not os.path.isfile(GATE_SCRIPT):
         raise DeployError("NOT CHECKED: %s is not present, so the gates (%s) cannot run, and "
                           "publishing is refused; update or reinstall the plugin, then publish again" % (os.path.basename(GATE_SCRIPT), label))
-    p = subprocess.run([sys.executable, GATE_SCRIPT, "--out", tree, "--repo", repo], stdout=subprocess.PIPE,
+    p = subprocess.run([sys.executable, "-X", "utf8", GATE_SCRIPT, "--out", tree, "--repo", repo], stdout=subprocess.PIPE,
                        stderr=subprocess.STDOUT, universal_newlines=True, timeout=GIT_TIMEOUT)
     if p.returncode != 0:
         first = "; ".join(l for l in p.stdout.strip().splitlines()[:5])
@@ -30,7 +30,7 @@ def _gate_findings(out_dir, tree):
     """([{family, path, message}], NOT CHECKED reason or None) from `check_site.py --out --json`, offline."""
     if not os.path.isfile(GATE_SCRIPT):
         return [], "%s is not present" % os.path.basename(GATE_SCRIPT)
-    p = subprocess.run([sys.executable, GATE_SCRIPT, "--out", out_dir, "--repo", tree, "--json"],
+    p = subprocess.run([sys.executable, "-X", "utf8", GATE_SCRIPT, "--out", out_dir, "--repo", tree, "--json"],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, timeout=GIT_TIMEOUT)
     if p.returncode not in (0, 1):
         return [], "the gates exited %d" % p.returncode

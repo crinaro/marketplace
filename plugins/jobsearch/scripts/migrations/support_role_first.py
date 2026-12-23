@@ -264,7 +264,7 @@ def take_run_lock(profile, who="migrate 0.94.0"):
         fd = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
     except FileExistsError:
         raise LockBusy(lock_path)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+    with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
         json.dump({"who": who, "pid": os.getpid(), "taken_at": datetime.datetime.now().isoformat(timespec="seconds")}, fh)
     return lock_path, made_dir
 

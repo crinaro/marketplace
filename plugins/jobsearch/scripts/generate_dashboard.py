@@ -69,7 +69,7 @@ from pathlib import Path
 import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
-import _tree
+import _tree, _textio                                           # _textio (W1): one UTF-8, \n text writer
 import profile as _profile
 import your_move as _ym
 # dev #820 / public #175: the role lifecycle, `lifecycle.py` (`process_report` is the one text every
@@ -607,11 +607,11 @@ def main(run_id=None, now=None):
     page_html, ledger = build_page(ROOT, now, run_id)
     # ── The output: the ONE artifact. Nothing outside views/ is written (dev #546). ──
     (ROOT / "views").mkdir(exist_ok=True)
-    (ROOT / "views" / "dashboard_artifact.html").write_text(page_html, encoding="utf-8")
+    _textio.write_text(ROOT / "views" / "dashboard_artifact.html", page_html)
     # The coverage ledger (Class C) — verified against the HTML by check_dashboard_coverage.py;
     # never trusted on its own.
-    (ROOT / "views" / "dashboard_coverage.json").write_text(
-        json.dumps(ledger.doc, indent=1, sort_keys=True, ensure_ascii=False), encoding="utf-8")
+    _textio.write_text(ROOT / "views" / "dashboard_coverage.json",
+                       json.dumps(ledger.doc, indent=1, sort_keys=True, ensure_ascii=False))
 
     print("Wrote views/dashboard_artifact.html (%d bytes)"
           % len(page_html.encode("utf-8")))

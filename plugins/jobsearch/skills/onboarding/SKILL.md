@@ -11,7 +11,7 @@ description: Set up a NEW user's job search from scratch — read their resume, 
 
     ~/.claude/jobsearch/run validate_data.py
 
-`${CLAUDE_PLUGIN_ROOT}` is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
+The plugin-root variable is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
 a variable exported once does not carry. Resolving the engine per command worked but produced a
 COMPOUND command with a QUOTED path — **which a permission allowlist cannot match, so every call
 stopped for approval. An unattended run that stops for a prompt is a run that does not happen.**
@@ -19,7 +19,7 @@ The launcher makes each call a single unquoted command with a stable prefix; one
 covers all of them, and the engine can move without editing any skill.
 
 If the launcher is missing, reinstall it with
-`python3 <plugin>/scripts/install_launcher.py`.
+`python3 -X utf8 <plugin>/scripts/install_launcher.py`.
 
 
 
@@ -62,8 +62,8 @@ Ask for it in any form (paste, file, PDF). Then:
   an executive-facing page and a technical-facing page), each becomes its own variant file,
   declared in `data/resume_variants.jsonl` — see `docs/data_model.json`'s `resume_variants` store
   entry. A printed version the candidate already has as a file (`.docx`, `.md`, `.txt`, or a Google Doc
-  fetched through the Drive connector as one of those) goes into its declared variant with `~/.claude/jobsearch/run
-  record.py presence-import <variant-id> --from-file <file>`, which copies it word for word and records it.
+  fetched through the Drive connector as one of those) goes into its declared variant with
+  `~/.claude/jobsearch/run record.py presence-import <variant-id> --from-file <file>`, which copies it word for word and records it.
   Then `~/.claude/jobsearch/run record.py presence-docx <variant-id> --attended` writes the variant's Word file in
   the default layout (local `.docx` output only). Tell the candidate that they may fix its spacing, text size and
   margins in Word, the team keeps that layout on every update, and a change to its words is asked about, never
@@ -161,10 +161,10 @@ not just in tokens: a reply may sit until the next message hour, never because a
 Point at `CREDENTIALS.md` and stop. **Do not ask for a password, do not offer to store one, do not
 accept one if it is pasted.** If they paste a credential, tell them plainly to rotate it.
 
-They need: an IMAP app password in their own OS keychain, and Chrome plus the extension signed in
-if they want LinkedIn. **Say clearly that LinkedIn requires a desktop and cannot work from a phone
-or the cloud** — it is the one irreducible local dependency, and it is roughly half the outreach
-funnel.
+They need: an IMAP app password in their own OS keychain, and, if they want LinkedIn or
+Indeed read, one run of `/jobsearch:browser-signin`: jobsearch has its own browser (Node 20 or later)
+and they sign in to each site themselves, in its window. **Say clearly that this runs on the computer
+where they signed in, never from a phone or the cloud**; it is roughly half the outreach funnel.
 
 ## 5. Verify, then prove it works
 
@@ -237,7 +237,7 @@ reports a quiet week forever, because it has nothing to read.
    beside the browser: a notice is positive evidence to act on, and no notice proves nothing. The browser is what looks for
    replies, acceptances and message requests. Once signed in, the session persists across runs. The LinkedIn job search
    (off until `/jobsearch:sourcing` turns it on) is a step of its own: it runs from the scheduled daily run when its page
-   reads, and `/jobsearch:search linkedin attended` in the desktop app runs it with the person present. If LinkedIn ever
+   reads, and `/jobsearch:search linkedin attended` runs it with the person present. If LinkedIn ever
    shows a warning, the scheduled search turns itself off and the next session starts with a `LINKEDIN WARNING` line.
 
 ⛔ **The user signs in themselves, in their own browser.** Never ask for a password, never store

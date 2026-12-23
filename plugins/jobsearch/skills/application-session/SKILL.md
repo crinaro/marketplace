@@ -27,7 +27,8 @@ and never park a decision in a free-text field the view cannot read back.
 ## 1. Open the working view
 
 ```bash
-~/.claude/jobsearch/run applying.py && ~/.claude/jobsearch/run trigger.py --check
+~/.claude/jobsearch/run applying.py
+~/.claude/jobsearch/run trigger.py --check
 ```
 
 Regenerates `views/applying.md`, the candidate's to-do list: each role queued to apply or
@@ -81,8 +82,9 @@ the highest-value ask in outreach/drafts.md was the one not referencing its appl
 ## 4. Close the session
 
 ```bash
-~/.claude/jobsearch/run trigger.py --check && ~/.claude/jobsearch/run precondition.py --check \
-  && ~/.claude/jobsearch/run brief.py --check
+~/.claude/jobsearch/run trigger.py --check
+~/.claude/jobsearch/run precondition.py --check
+~/.claude/jobsearch/run brief.py --check
 ~/.claude/jobsearch/run applying.py
 ```
 

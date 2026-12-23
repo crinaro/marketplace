@@ -112,14 +112,14 @@ def git_state(root):
         return state
     try:
         r = subprocess.run(["git", "-C", root, "rev-parse", "--is-inside-work-tree"],
-                           capture_output=True, text=True, timeout=15)
+                           capture_output=True, text=True, timeout=15, encoding="utf-8")
         state["repo"] = r.returncode == 0 and r.stdout.strip() == "true"
     except Exception:
         return state
     if state["repo"]:
         try:
             r = subprocess.run(["git", "-C", root, "remote", "get-url", "origin"],
-                               capture_output=True, text=True, timeout=15)
+                               capture_output=True, text=True, timeout=15, encoding="utf-8")
             if r.returncode == 0:
                 state["origin"] = r.stdout.strip()
         except Exception:
@@ -232,7 +232,7 @@ def end_of_run(root):
 
     if verdict == "ok" and mode == "remote":
         r = subprocess.run(["bash", os.path.join(HERE, "push.sh")],
-                           cwd=root, capture_output=True, text=True)
+                           cwd=root, capture_output=True, text=True, encoding="utf-8")
         if r.returncode == 0:
             print("pushed to origin (%s)." % state["origin"])
             return 0

@@ -5,7 +5,7 @@ Everything here is DERIVED from the journal rows `recs` the caller already read,
 
   `warning_line`      WN4: `LINKEDIN WARNING <date> (<kind>): scheduled LinkedIn search is OFF. Open LinkedIn yourself and look. To turn it back on: ~/.claude/jobsearch/run journal.py
                       --linkedin-search-on --attended --warning <date>`, while the newest warning has not been turned back on. The FIRST line of the run summary and of the coordinator's start.
-  `due_line`          `LINKEDIN JOB SEARCH DUE: last <date>. It needs you in the desktop app: /jobsearch:search linkedin attended. Skip: journal.py --linkedin-search-skip --until <date>`,
+  `due_line`          `LINKEDIN JOB SEARCH DUE: last <date>. It needs you at the computer: /jobsearch:search linkedin attended. Skip: journal.py --linkedin-search-skip --until <date>`,
                       only when the profile is asked (the source row is present and on, or a search is on record), the search is neither off nor skipped, and scheduled searching cannot
                       do it: the newest search came back `unreachable`, or it is STOPPED, or a warning turned it off, or nothing has searched for twice `every_days`.
   `not_run_reason`    why a run that did not search did not: `off`, `LinkedIn warning (<kind>)`, `stopped`, `skipped by you until <date>`, `not due until <date>`, `no browser`, or
@@ -27,6 +27,7 @@ import _dates
 import json
 import os
 
+from browser_fallback import hidden_passes
 from journaling import search_state as ss
 from journaling.journal_file import now_iso, read
 from journaling.pins import pin_missing_line
@@ -105,6 +106,13 @@ def not_due(recs, every_days, now):
     return due.astimezone().date().isoformat(), due
 
 
+def since_own_browser(recs):
+    """dev 1237: `recs` without the search outcomes of runs that used the retired Browser pane, so searches the pane could not read never stop the scheduled search under jobsearch's own browser.
+    The rows stay in the journal; only the stop's count leaves them out."""
+    old = {r.get("run_id") for r in recs if r.get("event") == "start" and hidden_passes.pane_era(r.get("engine"))}
+    return [r for r in recs if not (r.get("event") == "pass" and r.get("phase") == "returned" and r.get("run_id") in old)]
+
+
 def _asked(root, recs):
     return source_state(root) == "on" or ss.last_searched(recs) is not None
 
@@ -114,7 +122,7 @@ def due_line(root, recs, now):
     if source_state(root) == "off" or not _asked(root, recs) or ss.skip_until(recs, now):
         return None
     every_days, _per_pass = qp.settings(load_config(root))
-    stopped, _n = ss.scheduled_stopped(recs)
+    stopped, _n = ss.scheduled_stopped(since_own_browser(recs))
     newest = ss.newest_search_pass(recs)
     last, now_dt = ss.last_searched(recs), _dt(now)
     last_dt = _dt(last.get("at")) if last else None
@@ -123,7 +131,7 @@ def due_line(root, recs, now):
     if not (failed or stopped or ss.scheduled_search_off(recs)[0] or stale):
         return None
     skip = (now_dt + datetime.timedelta(days=SKIP_SUGGEST_DAYS)).date().isoformat() if now_dt else "YYYY-MM-DD"
-    return ("LINKEDIN JOB SEARCH DUE: last %s. It needs you in the desktop app: /jobsearch:search linkedin attended. Skip: journal.py --linkedin-search-skip --until %s"
+    return ("LINKEDIN JOB SEARCH DUE: last %s. It needs you at the computer: /jobsearch:search linkedin attended. Skip: journal.py --linkedin-search-skip --until %s"
             % (last_label(recs), skip))
 
 
@@ -136,7 +144,7 @@ def not_run_reason(root, recs, now, run_ids=()):
     if off:
         short = ss.reason_short(warn)
         return "LinkedIn warning (%s%s)" % (warn.get("kind"), ("; %s" % short) if short else "")
-    if ss.scheduled_stopped(recs)[0]:
+    if ss.scheduled_stopped(since_own_browser(recs))[0]:
         return "stopped"
     until = ss.skip_until(recs, now)
     if until:

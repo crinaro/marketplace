@@ -80,7 +80,7 @@ class Stop(Exception):
 
 def run_deploy(argv, cwd):
     try:
-        p = subprocess.run([sys.executable, "-B", DEPLOY] + list(argv), cwd=cwd, stdout=subprocess.PIPE,
+        p = subprocess.run([sys.executable, "-X", "utf8", "-B", DEPLOY] + list(argv), cwd=cwd, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=DEPLOY_TIMEOUT)
     except subprocess.TimeoutExpired:
         return 124, "deploy refused: deploy.py did not finish in %d minutes" % (DEPLOY_TIMEOUT // 60)

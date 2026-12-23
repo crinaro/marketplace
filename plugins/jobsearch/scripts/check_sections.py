@@ -181,7 +181,7 @@ def read(name):
     path = os.path.join(ROOT, name)
     if not os.path.exists(path):
         return ""
-    fh = open(path, "r", errors="replace")
+    fh = open(path, "r", errors="replace", encoding="utf-8")
     try:
         return fh.read()
     finally:

@@ -75,9 +75,9 @@ def render(v):
 def _access_json(root, as_of, since=None):
     """`access.py --json` for the profile at `root` (named to the child, never resolved twice), or raise `NotChecked`/`ValueError`
     with the child's own words."""
-    cmd = [sys.executable, os.path.join(HERE, "access.py"), "--json", "--as-of", as_of.isoformat()]
+    cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "access.py"), "--json", "--as-of", as_of.isoformat()]
     p = subprocess.run(cmd + (["--since", since.isoformat()] if since else []), capture_output=True, text=True,
-                       env=dict(os.environ, CLAUDESEARCH_ROOT=root, CLAUDESEARCH_DATA_DIR=os.path.join(root, "data")))
+                       env=dict(os.environ, CLAUDESEARCH_ROOT=root, CLAUDESEARCH_DATA_DIR=os.path.join(root, "data")), encoding="utf-8")
     if p.returncode == 1:
         raise _ms.NotChecked(p.stdout.strip())
     if p.returncode != 0:
@@ -126,8 +126,8 @@ def main(argv=None):
             return 2
         print(json.dumps(w, indent=2, default=str) if args.json else _ms.render(w))
         return 0
-    cmd = [sys.executable, os.path.join(HERE, "access.py"), "--json"] + (["--as-of", args.as_of] if args.as_of else [])
-    p = subprocess.run(cmd, capture_output=True, text=True)
+    cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "access.py"), "--json"] + (["--as-of", args.as_of] if args.as_of else [])
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8")
     if p.returncode != 0:
         sys.stdout.write(p.stdout)
         sys.stderr.write(p.stderr.replace("access.py:", "build_reach.py (from access.py):"))

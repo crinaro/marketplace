@@ -14,12 +14,12 @@ from recording.body_evidence import body_refusal
 from browser_fallback.closed_wordings import closed_hit
 from recording.common import _Refused, _Usage, _engine_version, _now, _profile_mod, _words
 from recording.read_withdraw import Refused as _WithdrawRefused, contradiction, withdraw_in_row
-from recording.evidence_keys import PROBE_RETIRED, new_evidence
+from recording.evidence_keys import new_evidence
 from recording.store_files import _load_or_empty, load
 
 
 JD_READ_OPS = ("read-jd", "read-failed")
-BATCH_OPS = ("capture-batch", "read-batch", "not-attempted")
+BATCH_OPS = ("capture-batch", "read-batch")
 CAPTURE_DEADLINE_S_DEFAULT = 120
 FETCH_DEADLINE_S_DEFAULT = 240
 EXIT_ITEM_REFUSED = 4                  # capture-batch: at least one item was refused (the others still landed)
@@ -270,14 +270,12 @@ JD_READ_USAGE = ("read-jd <opp> --run <id> --url <u|-> --via fetch|render|feed|a
                  "--location \"<text|?>\" --evidence \"<1-200 characters>\" [--body \"<60-200 characters of the DESCRIPTION: --via render, required "
                  "once the profile is pinned to 0.94.0>\"] [--status-text \"<the page's status line, or "
                  "none shown>\": --via render only] [--body-sha1 <sha1>: required with --via "
-                 "fetch] [--browser pane|extension: --via render only] [--dry-run] [--already-locked]\n"
+                 "fetch] [--dry-run] [--already-locked]\n"
                  "       read-failed <opp> --run <id> --url <u|-> --via fetch|render|feed|ats-api --outcome "
                  "closed|dead-link|manual-board|no-url|login-wall|challenge|render-failed|surface-cannot-read|"
                  "site-not-allowed --evidence \"<1-200 characters>\" [--page-result chars=<N>|error=<text>: required "
-                 "with --via render, except for no-url, manual-board and site-not-allowed] [--pane \"<the tabs_context "
-                 "line>\": required for render-failed unless --browser extension] [--gate paints|not-painting|probe-error: "
-                 "required for render-failed] [--browser pane|extension] [--ready READY|NOT-READY|READY-ERROR] "
-                 "[--fallback-extension <code>] [--dry-run] [--already-locked]")
+                 "with --via render, except for no-url, manual-board and site-not-allowed] [--ready READY|NOT-READY|READY-ERROR] "
+                 "[--dry-run] [--already-locked]")
 
 
 def _jd_read_common(args, rec):
@@ -329,18 +327,11 @@ _PAGE_RESULT_RE = re.compile(r"^(?:chars=\d+|error=[^\r\n]{1,120})$")
 
 
 def _failed_page_evidence(args, via, outcome):
-    """The extra evidence keys (`page`, `pane`, and from 0.90.0 `browser`, `ready`, `gate`, `fallback`) a `read-failed` stores,
-    after the per-page requirement above. `page` is the page result as given and `pane` the PARSED state (never the raw line);
-    `gate` is the word `pane_probe.py --gate` printed. Raises `_Usage` (exit 2, nothing written) when a required flag is missing
-    or malformed, when `--probe` is given (retired: `gate` replaces it), or when the gate says the page never painted for a
-    `render-failed` (a page that did not paint is `not-attempted --reason pane-hidden`). A hidden pane LINE alone is no longer a
-    refusal (design 3.3): the pane line is recorded and the gate decides."""
-    import pane_probe as _pp
+    """The extra evidence keys (`page`, and from 0.90.0 `ready`) a `read-failed` stores, after the per-page requirement above. `page` is the page result as given. Raises `_Usage` (exit 2, nothing
+    written) when a required flag is missing or malformed. jobsearch 0.103.0: the pane state, the paint `gate`, the `browser` and the extension's `fallback` are no longer written (the Desktop pane and the
+    Chrome extension are retired; an attempt an earlier release wrote keeps them and `jd_read` still reads them), and a `render-failed` is any page that was opened and did not read."""
     on_page = via == "render" and outcome not in RENDER_EXEMPT_OUTCOMES
-    on_render_failed = via == "render" and outcome == "render-failed"
     extra = {}
-    if args.probe_json is not None:
-        raise _Usage(PROBE_RETIRED + "\nusage: " + JD_READ_USAGE)
     page = (args.page_result or "").strip()
     if page:
         if not _PAGE_RESULT_RE.match(page):
@@ -350,26 +341,9 @@ def _failed_page_evidence(args, via, outcome):
     elif on_page:
         raise _Usage("read-failed --via render --outcome %s needs --page-result chars=<N>|error=<text>: no page outcome is "
                      "recorded for a page that was not opened and read, by itself, in this dispatch. A role you did not open "
-                     "is reported in your hand-back (or, when the pane was hidden, recorded with `record.py not-attempted "
-                     "--reason pane-hidden`), never given another role's outcome\nusage: %s" % (outcome, JD_READ_USAGE))
+                     "is reported in your hand-back, never given another role's outcome\nusage: %s" % (outcome, JD_READ_USAGE))
     new_keys = new_evidence(args, "read-failed", via, JD_READ_USAGE)
     extra.update(new_keys)
-    if args.pane_line is not None and str(args.pane_line).strip():
-        extra["pane"] = _pp.pane_state(args.pane_line)
-    elif on_render_failed and new_keys.get("browser") != "extension":
-        raise _Usage("read-failed --outcome render-failed needs --pane \"<the last line of tabs_context>\": the pane state is "
-                     "parsed from the harness's own line (a read on the Chrome extension has no pane line: pass --browser "
-                     "extension instead)\nusage: " + JD_READ_USAGE)
-    if on_render_failed and "gate" not in new_keys:
-        raise _Usage("read-failed --outcome render-failed needs --gate paints|not-painting|probe-error: the word `pane_probe.py "
-                     "--gate --result '<json>'` printed for the frame probe run on this page (pane_probe.PROBE_JS, with this "
-                     "tab's tabId). A failed render is a page that PAINTED and still did not read\nusage: " + JD_READ_USAGE)
-    if on_render_failed and new_keys.get("gate") in ("not-painting", "probe-error"):
-        raise _Usage("a page that does not paint is not a failed render: with the gate at %s the page never rendered, which is "
-                     "no evidence about the role. Try the next rung (the Chrome extension, then the fetch), and when none "
-                     "reads, record `record.py not-attempted <opp_id> ... --run <run id> --via render --reason pane-hidden "
-                     "--pane \"<line>\" --tab-active yes|no --gate %s --evidence \"<the status line>\"`\nusage: %s"
-                     % (new_keys["gate"], new_keys["gate"], NOT_ATTEMPTED_USAGE))
     return extra
 
 
@@ -585,13 +559,10 @@ def _jd_read_mutation(args, rec):
         return ("read-failed via %s: %s (%s)" % (via, outcome, _jd.outcome_class(outcome))), apply_failed
 
     # ---- read-jd ----
-    if args.probe_json is not None:
-        raise _Usage(PROBE_RETIRED + "\nusage: " + JD_READ_USAGE)
-    for flag, val in (("--page-result", args.page_result), ("--pane", args.pane_line)):
-        if val is not None:
-            raise _Usage("%s belongs to `read-failed` (it describes a page that did not render as a posting), not to read-jd\n"
-                         "usage: %s" % (flag, JD_READ_USAGE))
-    new_read_keys = new_evidence(args, "read-jd", via, JD_READ_USAGE)   # a read records its --browser only (and needs the pin)
+    if args.page_result is not None:
+        raise _Usage("--page-result belongs to `read-failed` (it describes a page that did not render as a posting), not to read-jd\n"
+                     "usage: %s" % JD_READ_USAGE)
+    new_read_keys = new_evidence(args, "read-jd", via, JD_READ_USAGE)   # a read records no browser key since 0.103.0 (and --ready is refused for it)
     if via == "fetch" and not (args.body_sha1 or "").strip():
         raise _Usage("read-jd --via fetch needs --body-sha1 <sha1>: it records the reader's read of a body the fallback saved "
                      "(`RESIDUE <id> (body)`), and is refused unless the sha1, the evidence, the location and every --pay "
@@ -746,9 +717,3 @@ def _apply_failed(r, *, run, url, via, outcome, text, at_iso):
     except _jd.JdReadError as e:
         raise KeyError("the failed read cannot be recorded (%s); nothing was written" % e)
     r["jd_read"] = {"attempts": [dict(a) for a in existing] + [attempt]}
-
-
-NOT_ATTEMPTED_USAGE = ("not-attempted <opp id> [<opp id> ...] --run <id> --via render --reason pane-hidden "
-                       "--pane \"<the tabs_context line>\" --tab-active yes|no --evidence \"<1-200 characters>\" "
-                       "[--gate paints|not-painting|probe-error] [--ready READY|NOT-READY|READY-ERROR] "
-                       "[--fallback-extension <code>] [--browser pane] [--dry-run] [--already-locked]")

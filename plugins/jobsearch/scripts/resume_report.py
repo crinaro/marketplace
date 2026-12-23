@@ -78,8 +78,8 @@ def read_variants(root):
     --json`. A variant the report cannot place or read is left out and named in the reason."""
     env = dict(os.environ, CLAUDESEARCH_ROOT=root)
     try:
-        r = subprocess.run([sys.executable, os.path.join(SCRIPTS, "resume_variants.py"), "--json"],
-                           capture_output=True, text=True, env=env, timeout=120)
+        r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(SCRIPTS, "resume_variants.py"), "--json"],
+                           capture_output=True, text=True, env=env, timeout=120, encoding="utf-8")
         rep = json.loads(r.stdout) if r.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         return [], "the variant report is unreadable (%s)" % type(e).__name__

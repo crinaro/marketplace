@@ -49,7 +49,7 @@ def _merge_would_cycle(people_rows, dup_id, survivor_id):
             r["merged_into"] = survivor_id
     tmpdir = tempfile.mkdtemp(prefix=".record-merge-check-")
     try:
-        with open(os.path.join(tmpdir, "people.jsonl"), "w", encoding="utf-8") as fh:
+        with open(os.path.join(tmpdir, "people.jsonl"), "w", encoding="utf-8", newline="\n") as fh:
             for r in shadow:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")
         g = _graph.Graph(data_dir=tmpdir)

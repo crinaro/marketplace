@@ -36,7 +36,7 @@ where the engine is and tells the run to read its instructions from there:
     ENGINE=<the plugin directory>
     TRIGGER=scheduled
     Run instructions: the `jobsearch:daily-run` skill
-    Scripts: ~/.claude/jobsearch/run <name>.py, run from the user's search directory
+    Scripts: ~/.claude/jobsearch/run cadence.py and the engine's other scripts, run from the user's search directory
 
 The `TRIGGER=scheduled` line is how a run tells itself from one a person typed: it passes `--scheduled` to `cadence.py drift`, and without the line drift is silent, which is the
 safe direction for a task made before 0.97.0 (re-run this command to add it).
@@ -46,13 +46,13 @@ safe direction for a task made before 0.97.0 (re-run this command to add it).
     ENGINE=<the plugin directory>
     TRIGGER=scheduled
     Run instructions: the `jobsearch:weekly-review` skill
-    Scripts: ~/.claude/jobsearch/run <name>.py, run from the user's search directory
+    Scripts: ~/.claude/jobsearch/run cadence.py and the engine's other scripts, run from the user's search directory
 
 **Do not restate the run steps in the task prompt.** A duplicated instruction is a stale
 instruction: a prompt that repeated the whole run drifted so far it was still telling runs to edit
 files retired weeks earlier.
 
-⚠️ **`${CLAUDE_PLUGIN_ROOT}` is EMPTY in a plain shell** — write the absolute engine path into the
+⚠️ **The plugin-root variable is EMPTY in a plain shell** — write the absolute engine path into the
 task, not the variable.
 
 ⚠️ **The user's search directory is the working directory**, always. A run that `cd`s into the

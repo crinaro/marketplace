@@ -92,7 +92,7 @@ def row_w1():
         return "not-checked", "other", "this machine is not Windows"
     # browser.py is an ENTRY POINT (segmentation G5.L2: nothing imports one), so the launch runs as the program it is and answers one JSON line.
     try:
-        done = _run([sys.executable, os.path.join(HERE, "browser.py"), "--probe-windows"])
+        done = _run([sys.executable, "-X", "utf8", os.path.join(HERE, "browser.py"), "--probe-windows"])
     except subprocess.TimeoutExpired:
         return "fail", "timeout", "Chrome started and did not answer"
     except (OSError, subprocess.SubprocessError) as e:
@@ -184,7 +184,7 @@ def row_hooks():
     for tool, cmd, want in HOOK_CASES:
         payload = json.dumps({"tool_name": tool, "tool_input": {"command": cmd}, "cwd": PLUGIN_ROOT, "permission_mode": "default"})
         try:
-            p = subprocess.run([sys.executable, hook, "pre-tool-use"], input=payload.encode("utf-8"), stdout=subprocess.PIPE,
+            p = subprocess.run([sys.executable, "-X", "utf8", hook, "pre-tool-use"], input=payload.encode("utf-8"), stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, timeout=SUBPROCESS_TIMEOUT)
         except (OSError, subprocess.SubprocessError):
             return "fail", "no-python", "the interpreter that runs this script could not start hook.py"
@@ -206,7 +206,7 @@ def row_refusal():
     work = tempfile.mkdtemp(prefix="ss-probe-site-")
     try:
         deploy = os.path.join(HERE, "deploy.py")
-        p = _run([sys.executable, deploy, "--confirm", "0" * 64, "probe", "--repo", work])
+        p = _run([sys.executable, "-X", "utf8", deploy, "--confirm", "0" * 64, "probe", "--repo", work])
         said = p.stdout.decode("utf-8", "replace").strip()
         if p.returncode == 1 and "is refused on Windows" in said and len(said.splitlines()) == 1:
             return "pass", "ok", "one line, exit 1"
@@ -253,7 +253,7 @@ def line_for(row, result, reason, detail, env=None):
 
 
 def report_command(tokens):
-    return '"%s" "%s" %s' % (sys.executable or "python", os.path.join(PLUGIN_ROOT, "scripts", "report_probe.py"), " ".join(tokens))
+    return '"%s" -X utf8 "%s" %s' % (sys.executable or "python", os.path.join(PLUGIN_ROOT, "scripts", "report_probe.py"), " ".join(tokens))
 
 
 SESSION_STEPS = (

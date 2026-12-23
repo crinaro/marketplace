@@ -116,7 +116,7 @@ def _pointer_advisory():
     poisoner does not require someone to think to run `doctor.py` before it is noticed.
 
     ⚠️ "since this engine's version last changed" is APPROXIMATED by this install's own
-    `.claude-plugin/plugin.json` mtime — no exact "version changed at" timestamp exists anywhere
+    manifest file's mtime (`_engine_version.manifest_path`: plugin.json, else package.json) — no exact "version changed at" timestamp exists anywhere
     on disk, and a file's own write time is the closest honest proxy available without inventing
     a new stamp. Good enough to separate "before this release" from "under it," not exact to the
     second — said here rather than implied, per this file's own rule about honest limits.
@@ -126,8 +126,8 @@ def _pointer_advisory():
     try:
         from _root import engine_root
         import _diag
-        pj = os.path.join(engine_root(), ".claude-plugin", "plugin.json")
-        since = os.path.getmtime(pj)
+        import _engine_version
+        since = os.path.getmtime(_engine_version.manifest_path(engine_root()))
     except Exception:                                    # noqa: BLE001
         return
     try:

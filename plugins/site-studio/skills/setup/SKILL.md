@@ -10,13 +10,13 @@ The person typed this. Go one step at a time. Before each step, say in one plain
 does. Ask before every install. Every password is typed by the person into the system's own
 prompt, never into this chat. Never run `sudo`.
 
-Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
+Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
 
 ## Step 0: is there already a site here?
 
 Before anything is created, run:
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" existing-site --dir .`
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" existing-site --dir .`
 
 It only reads. Its exit code decides:
 
@@ -52,10 +52,9 @@ Run `doctor.py` and read its report. Fix only what it reports, by platform:
 - **Windows (new in 0.12.0, UNVERIFIED: nothing has run on a real Windows computer):** do not run an install. Name what is missing and point at the
   vendor pages: **Git for Windows** (it brings Git Bash, which the plugin's hooks need: without it every session shows a hook error and Monitor
   and terminal tools are blocked), `gh` from GitHub CLI's Windows install page, Python 3.9 or newer, and Chrome. Then `gh auth login` and
-  `gh auth setup-git`. Say plainly what works and what does not: **building, previewing and checking a site, and importing work from files,
-  work; publishing does not yet, and neither do the steps that start Chrome** (capturing a page, the resume PDF, visual checks, parity
-  pictures). `repos.py create` makes the private repo and says the public one is created later, from macOS or Linux, with
-  `repos.py create-public --owner O --name N`. Each refused step prints one line with the probe command, `windows_probe.py`, that helps lift it.
+  `gh auth setup-git`. Say plainly what works and what does not: **building, previewing and checking a site, importing work from files, and the
+  steps that start Chrome (capturing a page, the resume PDF, visual checks, parity pictures) run; publishing does not yet.** `repos.py create` makes the private repo and says the public one is created later, from macOS or Linux, with
+  `repos.py create-public --owner O --name N`. A refused step prints one line with the probe command, `windows_probe.py`, that helps lift it.
 
 Run `doctor.py` again. Go on only when its report is clean, or the person chooses to go on without
 Chrome (then adding photos and capturing pages will refuse until Chrome is there; say so).
@@ -81,7 +80,7 @@ Chrome (then adding photos and capturing pages will refuse until Chrome is there
 4. **The resume paper size, Letter or A4, only for `portfolio`.** Ask; do not guess it from the
    computer's language. A hub or custom site has no resume, so do not ask.
 5. **Ask GitHub whether a site is already there.** Run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" existing-site --dir . --repo <owner>/<name>`
+   `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" existing-site --dir . --repo <owner>/<name>`
    and treat its exit exactly as in Step 0: 0 go on, 4 stop, 5 the two choices, anything else NOT
    CHECKED (ask the person). It asks about two names only, `<owner>/<name>` and `<owner>/<owner>.github.io`, so say
    what it said: "no site found under <name> or <owner>.github.io", never "no site exists".
@@ -121,17 +120,17 @@ Say in one sentence: "This stops anyone, you included, from force-pushing to the
 `main` or deleting it; publishing still works, because it only adds commits." Ask. Run it on yes,
 and only on yes:
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect`
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect`
 
 Read out what it printed. Its exit code says what happened:
 
 - **0:** the protection is in place, or was just added.
 - **3:** a ruleset of that name exists but differs from the plugin's. Read out each difference, ask,
-  and on yes run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --fix`.
+  and on yes run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --fix`.
 - **5, GitHub's rulesets are not available on this plan:** say "GitHub's rulesets are not available
   on this plan; classic branch protection gives the same two protections (no force-push, no
   deletion) and publishing still works." Ask, and on yes run
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --classic`. If that is refused too, or
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --classic`. If that is refused too, or
   the person says no, report it as **not available on this plan** and go on: `main` is not
   protected against force-push or deletion, and publishing still works.
 - **1, any other refusal** (most often "only an admin of the repo can add this"): read out its
@@ -141,13 +140,13 @@ A "no" is respected for the rest of the session. Protection is never a condition
 
 ## Step 4: the first publish, and what is left on GitHub's side
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" first-publish`. It builds and checks the starter
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" first-publish`. It builds and checks the starter
 site, pushes it to the public repo, turns on Pages from `main`, and reads back the first Pages
 build. Report what it printed; a build still running after its wait is said as "not live yet",
 never as live.
 
 Then run the Pages check, which only reads and never changes anything:
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pages_check.py"`. Read out every line it printed, each with
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/pages_check.py"`. Read out every line it printed, each with
 the "Who" it names (for example "you" or "GitHub"), and its summary line. Exit 3 is amber, not a
 failure: it means something is still to resolve or still waiting. Exit 1 means the check could not
 run; say why, and go on. On a new site a build that is still running, or a rule to add, is normal.

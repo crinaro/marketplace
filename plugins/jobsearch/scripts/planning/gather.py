@@ -69,9 +69,9 @@ def world(root, today):
 
 def warm_actions(root, today):
     """`warm_path.py --json` as a child (read-only; it reaches `plays.py` by import, so it is never imported here). `PlanPathError` when it fails."""
-    argv = [sys.executable, os.path.join(ENGINE_SCRIPTS, "warm_path.py"), "--json", "--today", today]
+    argv = [sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "warm_path.py"), "--json", "--today", today]
     try:
-        r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root)), timeout=180)
+        r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root)), timeout=180, encoding="utf-8")
         if r.returncode:
             raise PlanPathError("the warm-path route could not be derived (exit %d)" % r.returncode)
         return json.loads(r.stdout)

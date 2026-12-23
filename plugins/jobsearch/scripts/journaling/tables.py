@@ -212,7 +212,7 @@ REASONS = {"browser-unavailable", "credential-missing", "rate-limited", "timeout
            "surface-unreachable",
            # design-linkedin-runner-resilience.md §8 (public #47/#96) — closing the two tokens
            # the comment above named as not-yet-built. `pane-held`: a `--take` on
-           # `runlock.py --resource pane` was refused because another run genuinely holds it
+           # the pane lock (retired in 0.103.0) was refused because another run genuinely held it
            # (§1) — distinct from `browser-unavailable` (nothing answers at all). `render-stalled`:
            # the pane's own paint-proof missed twice, 4s apart, while the document stayed visible
            # (§2) — the page answered, a click may have landed, nothing painted. Reusing

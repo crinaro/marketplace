@@ -1,6 +1,6 @@
 # Privacy and your data — gmail-multi
 
-gmail-multi gives Claude access to the Gmail accounts you register. This page says what it reads,
+gmail-multi gives Claude (or, in OpenCode, the model you use there) access to the Gmail accounts you register. This page says what it reads,
 where that goes, and how long it stays.
 
 ## What it reads
@@ -27,7 +27,7 @@ There is no server of ours, no telemetry and no analytics. The plugin's authors 
 ## What Claude sees
 
 The mail the plugin reads in a session is part of your conversation with Claude, and is handled under
-your Claude account's terms and privacy settings.
+your Claude account's terms and privacy settings. In OpenCode it goes to the model provider you set up there.
 
 ## How long it keeps it
 

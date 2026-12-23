@@ -1,7 +1,7 @@
 ---
 name: sourcing
-description: "See every job source this search uses (LinkedIn, boards such as Indeed and Dice, alert emails, company job-board feeds, curated boards), whether each is on and covered, and turn any on or off. Also choose how each board is reached: a site plugin, the in-app browser, or Chrome. `employers attended` finds feeds for tracked companies that have none, for you to accept or decline. Not for recording a role you saw (`record.py board-sighting`) or searching now (/jobsearch:search)."
-argument-hint: "[on <source> | off <source> | browser,plugin,chrome | <channel> <plugin-name> | employers [attended]]"
+description: "See every job source this search uses (LinkedIn, boards such as Indeed and Dice, alert emails, company job-board feeds, curated boards), whether each is on and covered, and turn any on or off. Also choose how each board is reached: a site plugin or jobsearch's own browser. `employers attended` finds feeds for tracked companies that have none, for you to accept or decline. Not for recording a role you saw (`record.py board-sighting`) or searching now (/jobsearch:search)."
+argument-hint: "[on <source> | off <source> | browser,plugin | <channel> <plugin-name> | employers [attended]]"
 disable-model-invocation: true
 ---
 
@@ -118,7 +118,7 @@ on a board host is recorded `unavailable: manual-board`, never read.
 
 ## Employers: find the feeds of companies you track (0.78.0)
 
-`$ARGUMENTS` of `employers` or `employers attended` comes here. A company is polled only when `companies[].ats`
+The arguments `employers` or `employers attended` come here. A company is polled only when `companies[].ats`
 names its board, and that is filled only from addresses the profile already holds. A company whose careers page is
 on its own site, with the board linked from that page, is never found that way. `ats_finder.py` reads that one page
 (plus at most one same-site link) for a company you already track, and **proposes** the board it names. It writes
@@ -173,10 +173,10 @@ the machine that found them: if `--review` lists an ask that belongs to another 
 
 ## Change the order mechanisms are tried
 
-`$ARGUMENTS` may already name one. Valid mechanisms: `plugin`, `browser`, `chrome`.
+The arguments may already name one. Valid mechanisms: `plugin`, `browser` (`chrome` is retired in 0.103.0: a stored preference that names it still reads, and is ignored).
 
 ```bash
-~/.claude/jobsearch/run route.py --set-preference browser,plugin,chrome
+~/.claude/jobsearch/run route.py --set-preference browser,plugin
 ```
 
 **What each one means:**
@@ -184,14 +184,9 @@ the machine that found them: if `--review` lists an ask that belongs to another 
 | mechanism | what it is | when it is the right first choice |
 |---|---|---|
 | `plugin` | a dedicated plugin for that site | it is installed, and it beats scraping the site's HTML |
-| `browser` | Claude's own in-app Browser pane | the usual default — in-process, holds a signed-in session |
-| `chrome` | the Chrome extension | the in-app pane is not signed in, or the site only works in a real profile |
+| `browser` | jobsearch's own browser (jobsearch-browser, signed in with `/jobsearch:browser-signin`) | the usual default — it holds the saved sign-in and never touches the person's own Chrome |
 
-⭐ **`chrome` was the original default and is no longer the best one.** This plugin was built
-before Claude had a browser of its own, so everything authenticated went through the extension.
-The in-app pane arrived later and needs no second application awake. Chrome remains a genuine
-fallback — not a legacy artifact — because a site that only works in the candidate's real,
-signed-in profile still needs it.
+⭐ **`chrome` is retired (jobsearch 0.103.0).** This plugin was built before Claude had a browser of its own, so everything authenticated went through the Chrome extension. jobsearch-browser replaced it, and the extension is no longer a rung.
 
 ## Point a channel at a plugin
 
@@ -228,5 +223,5 @@ If `--check` reports legacy values, the migration handles it; nothing here needs
 - **Do not change a channel's `access` to force a mechanism.** `access` states what the site
   requires. Rewriting it to steer the route is how the two got fused in the first place.
 - **Do not read a route as proof a mechanism works.** `route.py` reports the ordered list to try;
-  it cannot see whether the pane is signed in or a plugin is installed. Whichever surface is
+  it cannot see whether the browser is signed in or a plugin is installed. Whichever surface is
   actually used should be reported by the run.

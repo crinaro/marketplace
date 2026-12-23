@@ -13,7 +13,7 @@ def owned_host_command(repo, host, url=None):
     """The command the person runs in their own terminal to confirm a host: every part absolute and quoted, built
     fresh from the running install (R5N-16), never stored."""
     script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "look.py")
-    cmd = [os.path.abspath(sys.executable), script, "derive", "--owned-host", host]
+    cmd = [os.path.abspath(sys.executable), "-X", "utf8", script, "derive", "--owned-host", host]
     if url:
         cmd += ["--url", url]
     return "cd %s && %s" % (shlex.quote(os.path.abspath(repo)), " ".join(shlex.quote(c) for c in cmd))

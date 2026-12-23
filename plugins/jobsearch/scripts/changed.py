@@ -188,7 +188,7 @@ def main():
 
     if args.mark:
         os.makedirs(os.path.dirname(MARK), exist_ok=True)
-        with open(MARK, "w", encoding="utf-8") as fh:
+        with open(MARK, "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"at": datetime.datetime.now().isoformat(timespec="seconds"),
                        "reader": args.reader, "files": now}, fh)
         print("Marked for reader %r. %d file(s) recorded as seen." % (args.reader, len(now)))

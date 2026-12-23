@@ -1,12 +1,11 @@
 """inbox_read: `linkedin_sweep.py inbox`, the LinkedIn message check by script (jobsearch 0.97.0, decision 1; docs/design-jobsearch-0.97.0.md 3.10, 4.2, 13 surfaces 1).
 
-The session (never an agent) opens LinkedIn's messaging list, takes `get_page_text` (in hidden mode too: lists are read by text), writes it to a scratch file and runs the verb; this module
+The session (never an agent) opens LinkedIn's messaging list, takes the list's text with jobsearch-browser's `page_read`, writes it to a scratch file and runs the verb; this module
 judges that read and says which threads have a new inbound line. Only a named thread is then read by `linkedin-runner`, at most 10. The verb writes ONE row and nothing else: a `pass linkedin`
 row of `scope: messages` (`linkedin_passes.record_messages_pass`).
 
-WHAT DECIDES (the reason is keyed on what the read RETURNED, never on the pane line, which is recorded and decides nothing: 0.94.0, MEASURED), in this order:
-  `no-browser`       `--no-browser`: no pane and no extension tool exists in the session. An UNATTENDED run never uses the extension (`browser_fallback/rungs`), so its row says `ext:
-                     unattended-unprobed`; an attended one says `--ext` (default `tools-absent`)
+WHAT DECIDES (the reason is keyed on what the read RETURNED), in this order:
+  `no-browser`       `--no-browser`: no jobsearch-browser tool exists in the session; the row says `ext: tools-absent` (jobsearch 0.103.0 retired the extension, and `--ext` and `--attended` with it)
   `tool-error`       `--tool-error TEXT`: the read tool call itself failed
   `linkedin-warning` a warning stands for this run (`search_state.warning_for_run`, the owner's clear honoured), or the text holds a STRONG phrase of a warning kind (`page_warning.PHRASES`
                      less `ORDINARY_PHRASES`, which an employer or a message may also say). A warning holds LinkedIn off: messages stop too (ADR-045 row 9)
@@ -32,7 +31,6 @@ from browser_fallback import page_warning as PW
 from journaling import linkedin_passes as LP
 from journaling import search_state as SS
 from journaling.journal_file import read
-from jd_read import EXTENSION_CODES
 
 EXIT_READ, EXIT_NOT_READ, EXIT_UNUSABLE = 0, 2, 3
 NAME_MAX = 60
@@ -212,19 +210,15 @@ def _open(recs, run_id):
     return any(r.get("event") == "start" and r.get("run_id") == run_id for r in recs) and not any(r.get("event") == "end" and r.get("run_id") == run_id for r in recs)
 
 
-def _usage(args, pane_states, recs):
+def _usage(args, recs):
     """The refusal sentence for an unusable call, or None."""
     given = [n for n, v in (("--page-file", args.page_file), ("--tool-error", args.tool_error), ("--no-browser", args.no_browser or None)) if v is not None]
     if len(given) != 1:
         return "inbox: give exactly one of --page-file, --tool-error, --no-browser (got %s)" % (", ".join(given) or "none")
-    if args.pane_line is not None and args.pane_line not in pane_states:
-        return "inbox: --pane-line %r is not one of %s" % (args.pane_line, ", ".join(pane_states))
     try:
         args.today and datetime.date.fromisoformat(args.today)
     except ValueError:
         return "inbox: --today %r is not YYYY-MM-DD" % args.today
-    if args.ext is not None and (not args.no_browser or args.ext not in EXTENSION_CODES):
-        return "inbox: --ext goes with --no-browser and is one of %s" % ", ".join(EXTENSION_CODES)
     return None if _open(recs, args.run) else "inbox: run %s is not open (journal.py --start opens one)" % args.run
 
 
@@ -235,17 +229,17 @@ def _read_text(path):
         return fh.read()
 
 
-def run(root, args, pane_states, out=print, today=None):
+def run(root, args, out=print, today=None):
     """Judge one message-list read, write the one `scope: messages` row, print the result. Exit 0 read (even with no new thread), 2 not read, 3 unusable input (nothing written)."""
     recs = read(root)
-    why = _usage(args, pane_states, recs)
+    why = _usage(args, recs)
     if why:
         out(why)
         return EXIT_UNUSABLE
     today = today or (datetime.date.fromisoformat(args.today) if args.today else datetime.date.today())
     text, reason, threads, ext = "", None, [], None
     if args.no_browser:
-        reason, ext = "no-browser", (args.ext or ("tools-absent" if args.attended else "unattended-unprobed"))
+        reason, ext = "no-browser", "tools-absent"
     elif args.tool_error is not None:
         reason = "tool-error"
     else:
@@ -255,9 +249,9 @@ def run(root, args, pane_states, out=print, today=None):
             out("inbox: cannot read %s: %s" % (args.page_file, exc))
             return EXIT_UNUSABLE
         reason, threads = judge(text, today, _rows(root, "messages"), _rows(root, "people"), SS.warning_for_run(recs, args.run))
-    LP.record_messages_pass(root, args.run, len(threads), reason is None, reason, pane=args.pane_line, ext=ext)
+    LP.record_messages_pass(root, args.run, len(threads), reason is None, reason, ext=ext)
     if args.json:
-        out(json.dumps({"read": reason is None, "reason": reason, "threads": threads, "pane": args.pane_line}))
+        out(json.dumps({"read": reason is None, "reason": reason, "threads": threads}))
     elif reason:
         out(not_read_line(reason, recs))
     else:

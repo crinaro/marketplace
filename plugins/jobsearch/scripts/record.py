@@ -88,21 +88,16 @@ Usage:
                                   --pay none|stated:<range> --setting "<text>" --location "<text|?>" --evidence "<quote>"
                                   [--body-sha1 <sha1>]   # --via fetch: the reader's read of a saved body (0.85.0, dev #838 / public #183)
     python3 scripts/record.py read-failed <opp_id> --run <id> --url <u|-> --via render --outcome <outcome> --evidence "<text>"
-                                  --page-result chars=<N>|error=<text> [--pane "<tabs_context line>" --gate <word>
-                                  --browser pane|extension --ready <word> --fallback-extension <code>]
-                                              # 0.85.0: no page outcome without a page (dev #838). 0.90.0 (dev #858): `render-failed`
-                                              # needs --pane and --gate (`pane_probe.py --gate`'s word; `--probe` is retired)
+                                  --page-result chars=<N>|error=<text> [--ready <word>]
+                                              # 0.85.0: no page outcome without a page (dev #838). 0.103.0: `--pane`, `--gate`, `--browser`,
+                                              # `--fallback-extension` and `--probe` are gone with the Desktop pane and the Chrome extension
     python3 scripts/record.py read-batch --run <id> --fetch [--deadline-s N] [--check]
                                               # 0.85.0: never a GET to a LinkedIn address (RESIDUE ... (render): browser-first)
     python3 scripts/record.py read-batch --run <id> --fallback [--ids <opp id> ...] [--deadline-s N] [--check]
                                               # 0.85.0 (dev #840), automatic from 0.90.0 (dev #858): the logged-out posting read of a
                                               # LinkedIn role no browser could read (posting_fetch.py; not when the key is `off`)
-    python3 scripts/record.py not-attempted <opp_id> [<opp_id> ...] --run <id> --via render --reason pane-hidden
-                                  --pane "<the tabs_context line>" --tab-active yes|no --evidence "<the status line>"
-                                  [--gate <word> --ready <word> --fallback-extension <code> --browser pane]   # 0.90.0 (dev #858)
-                                              # 0.85.0 (dev #839 / public #182): the page was NEVER READ because the Browser
-                                              # pane was hidden or the reader's tab stayed in the background. ALL ids or none.
-                                              # read-jd / read-failed / not-attempted / read-batch are the ONLY writers of `jd_read`
+                                              # read-jd / read-failed / read-batch are the ONLY writers of `jd_read`
+                                              # (`not-attempted` retired with the Desktop pane, jobsearch 0.103.0; the attempts it wrote still read)
     python3 scripts/record.py screened <opp_id>            # store the minimal screen it computes
     python3 scripts/record.py lean <opp_id> --lean pursue|pass|ask --line "<one line>" [--jd-file P]
     python3 scripts/record.py listed-pay <opp_id> --none-shown --pay-source candidate | --stated R[;R] | --estimate R[;R]
@@ -255,7 +250,7 @@ _paths.bind(_profile_root())
 #   render-failed                               required         required    required (refused when the gate says not painting)
 #   closed dead-link login-wall challenge
 #     surface-cannot-read                       required         optional    optional (each stored when given)
-#   no-url manual-board site-not-allowed        exempt           exempt      exempt (no page exists to measure: the pane refused
+#   no-url manual-board site-not-allowed        exempt           exempt      exempt (no page exists to measure: the browser refused
 #                                                                              the site, the role has no address, or a board's
 #                                                                              terms forbid opening it)
 #
@@ -318,19 +313,6 @@ _paths.bind(_profile_root())
 #      (`_fallback_ineligible`) `pane-hidden` or `render-failed` for a key `on`, else not painting and carrying an extension code;
 #   3. a saved body younger than 7 days is reused with no GET; otherwise one GET (`posting_fetch.Session`);
 #   4. only `read` and `closed` are outcomes about the role; any other answer is stored as a `via fetch` `pane-hidden` attempt.
-
-# ---- not-attempted: a browser read that could not HAPPEN (0.85.0; design-hidden-pane-reads.md section 5.4) ------------
-#
-# `record.py not-attempted <opp_id> [<opp_id> ...] --run <id> --via render --reason pane-hidden --pane "<tabs_context line>"
-#                          --tab-active yes|no --evidence "<the status line>" [--dry-run] [--already-locked]`
-#
-# Appends ONE `pane-hidden` attempt (through `jd_read.make_attempt`) to EVERY id named, in one locked, validated,
-# rollback-verified write: all the ids or none, so a refused id refuses the call. It records that the page was never read
-# because the Browser pane was hidden or the reader's tab stayed in the background, which is NOT a failed read: it is an
-# `environment`-class cause that never counts toward retry-stop (`lifecycle`). The evidence is `{text, pane, tab_active}`:
-# `pane` is the PARSED state (`pane_probe.pane_state`, never the raw line), and `tab_active` is the reader's OWN WORD about
-# its tab, which the name says (the engine cannot check it). The verb is refused unless the pane line said hidden or the
-# reader says its tab is in the background: a displayed pane with the tab in front is a page that could have rendered.
 
 # ---- the network-first verbs: company-status, chat, attended, intro-offered, via (dev #834, jobsearch 0.86.0) ----------------
 #
@@ -435,9 +417,6 @@ def _dispatch(args):
     if args.op == "read-batch":
         from recording.fetching import cmd_read_batch
         return cmd_read_batch(args)
-    if args.op == "not-attempted":
-        from recording.fallback import cmd_not_attempted
-        return cmd_not_attempted(args)
     if args.op == "company-status":
         from recording.network_verbs import cmd_company_status
         return cmd_company_status(args)

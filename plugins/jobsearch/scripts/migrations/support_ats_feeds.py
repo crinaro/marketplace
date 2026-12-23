@@ -105,7 +105,7 @@ def _ats_feeds_settings_step(profile, apply_it, hosts=None, label="0.72.0", pre_
     tmp = path + ".tmp"
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(new, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
         os.replace(tmp, path)

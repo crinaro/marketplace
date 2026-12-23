@@ -38,8 +38,8 @@ def describe(pair, by_id):
 
 def _file(root, row):
     env = dict(os.environ, CLAUDESEARCH_ROOT=root, CLAUDESEARCH_DATA_DIR=os.path.join(root, "data"))
-    r = subprocess.run([sys.executable, os.path.join(HERE, "record.py"), "create", row["id"], json.dumps(row), "--file", "asks"],
-                       capture_output=True, text=True, timeout=180, env=env, cwd=root)
+    r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "record.py"), "create", row["id"], json.dumps(row), "--file", "asks"],
+                       capture_output=True, text=True, timeout=180, env=env, cwd=root, encoding="utf-8")
     return r.returncode, " ".join(((r.stdout or "") + " " + (r.stderr or "")).split())
 
 

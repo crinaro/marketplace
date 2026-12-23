@@ -8,6 +8,7 @@ import json
 import os
 import re
 import subprocess
+import _engine_version
 from _root import is_tracked_fixture, is_unbound, engine_root
 from journaling.row_shapes import PIN_EVENT, _MACHINE_RE, _ROW_CHECKS, _pin_ver
 from journaling.tables import CITATION_RE, DISPATCH_FIELDS, EVENTS, JOURNAL, JournalError
@@ -32,7 +33,7 @@ def head_sha(root):
     caller records as an ABSENT field rather than a guess."""
     try:
         r = subprocess.run(["git", "-C", root, "rev-parse", "--verify", "-q", "HEAD"],
-                           capture_output=True, text=True, timeout=10)
+                           capture_output=True, text=True, timeout=10, encoding="utf-8")
     except (OSError, subprocess.SubprocessError):
         return None
     sha = (r.stdout or "").strip()
@@ -59,7 +60,7 @@ def _git_common_dir(root):
     machine."""
     try:
         r = subprocess.run(["git", "-C", root, "rev-parse", "--git-common-dir"],
-                           capture_output=True, text=True, timeout=10)
+                           capture_output=True, text=True, timeout=10, encoding="utf-8")
     except (OSError, subprocess.SubprocessError):
         return None
     out = (r.stdout or "").strip()
@@ -90,7 +91,7 @@ def machine_id(root, create=False):
     try:
         import uuid
         v = uuid.uuid4().hex
-        with open(p, "w", encoding="utf-8") as fh:
+        with open(p, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(v + "\n")
         return v
     except OSError:
@@ -102,7 +103,7 @@ def dirty_paths(root):
     journal file itself, sorted; None when git cannot answer. None is "could not ask": the caller omits the field."""
     try:
         r = subprocess.run(["git", "-C", root, "status", "--porcelain", "--untracked-files=no", "-z"],
-                           capture_output=True, text=True, timeout=15)
+                           capture_output=True, text=True, timeout=15, encoding="utf-8")
     except (OSError, subprocess.SubprocessError):
         return None
     if r.returncode != 0:
@@ -253,7 +254,7 @@ def append(root, rec):
         raise JournalError(refusal)
     p = path(root)
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    with open(p, "a", encoding="utf-8") as fh:
+    with open(p, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rec, sort_keys=True) + "\n")
     return rec
 
@@ -310,15 +311,11 @@ ENGINE_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+$")
 
 
 def engine_version():
-    """The running engine's version, from its `.claude-plugin/plugin.json`. Raises `JournalError` when
+    """The running engine's version, from its manifest (`_engine_version`: plugin.json, else package.json). Raises `JournalError` when
     it cannot be read as `X.Y.Z`: a `start` written without one would read as an OLDER engine and print a
     bogus ENGINE SKEW, so `--start` refuses rather than write it (dev #820, G3)."""
-    try:
-        with open(os.path.join(engine_root(), ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            v = json.load(fh).get("version")
-    except (OSError, ValueError):
-        v = None
+    v = _engine_version.field(engine_root(), "version")
     if not isinstance(v, str) or not ENGINE_VERSION_RE.match(v):
-        raise JournalError("cannot read this engine's version from .claude-plugin/plugin.json (got %r): a "
+        raise JournalError("cannot read this engine's version from its manifest (got %r): a "
                            "run start without its engine cannot be told from a pre-0.82.0 run" % (v,))
     return v

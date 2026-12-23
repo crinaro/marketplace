@@ -137,7 +137,7 @@ def _git(root, *args):
     precondition), so this is a defensive fallback, not the expected path."""
     try:
         r = subprocess.run(["git", "-C", root] + list(args),
-                           capture_output=True, text=True, timeout=15)
+                           capture_output=True, text=True, timeout=15, encoding="utf-8")
     except (FileNotFoundError, OSError):
         return None
     if r.returncode != 0:
@@ -870,8 +870,8 @@ def expiry_line(recs, run_id, root, kind=None):
 
 def _plan_lines(root, start_at, as_of, day):
     """The summary's lines about the plans (`play_drafts.py --summary`, a child: `journal.py` imports this module and the plan path imports half the engine, so an import would grow the segmentation cycle, G6)."""
-    argv = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "play_drafts.py"), "--summary", "--from", start_at, "--to", as_of, "--today", day]
-    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root))) if root else None
+    argv = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "play_drafts.py"), "--summary", "--from", start_at, "--to", as_of, "--today", day]
+    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root)), encoding="utf-8") if root else None
     return [] if r is None else r.stdout.splitlines() if r.returncode == 0 else ["Next messages from your plans could not be worked out this run (the check did not run); replies were drafted as usual."]
 
 

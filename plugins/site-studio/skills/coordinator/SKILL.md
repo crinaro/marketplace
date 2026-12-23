@@ -10,15 +10,15 @@ computed; this skill is the order of operations around them, and it routes every
 
 **Durable state:** `HANDOFF.md` in the dev repo (where things stand, written at RECORD) and `decisions/` (what is settled, one file per decision); privacy verdicts live in `.site-studio/reviews.jsonl`, written only by `review_record.py`.
 
-Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`, from the dev repo's root.
+Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`, from the dev repo's root.
 
 ## ORIENT — scripts first, then the handoff
 
 1. `doctor.py`: the machine check (Python, git identity, `gh` login, the dev repo reachable,
    Chrome, `main` current). It prints one plain report and always exits 0. On Windows (new in 0.12.0,
-   UNVERIFIED) it prints the same report, with the Chrome line saying that starting Chrome is refused there for now, and the
-   entry point adds one note saying what works (building, previewing, checking, importing) and what does not (publishing and the
-   steps that start Chrome). Read the report out; go on, and say plainly which steps are refused when one comes up.
+   UNVERIFIED) it prints the same report, with the ordinary Chrome line, and the
+   entry point adds one note saying what runs (building, previewing, checking, importing and the steps that start Chrome) and what does not
+   (publishing). Read the report out; go on, and say plainly that publishing is refused when it comes up.
 2. `git branch --show-current` and `git status --short`. On the desktop app a session usually runs
    in a worktree on a `claude/<name>` branch, not on `main`. That is normal; it matters at publish
    (the reviewed commit must reach `origin/main` first) and at adopt (which branches from
@@ -90,7 +90,7 @@ path or to the plugin's source repository: neither is on their computer.
   line says what was refused and, where it can, the fix: restate both in one plain sentence. Then:
   - it names a `site.json` setting, a front-matter key, a block, a layout token, a reference or
     an image size: read the matching section of the installed reference,
-    `${CLAUDE_PLUGIN_ROOT}/reference/content-model.md` (expand the variable to its real path
+    `"${CLAUDE_PLUGIN_ROOT}/reference/content-model.md"` (expand the variable to its real path
     before reading or quoting it). Its sections: Where things live, site.json, Portfolio settings,
     Page front matter, A piece's front matter, References, Layout tokens, Markdown, Images and size
     copies. Quote the rule that applies and the fix;
@@ -111,14 +111,14 @@ path or to the plugin's source repository: neither is on their computer.
   names a `site.json` key and says what it should hold (for example a publish refusal that says to
   set `publicRepo` to the public site repo), set that one key, to the value the person gives you
   (never one you guessed), then run
-  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/siteconfig.py check site/site.json` (expand the variable)
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/siteconfig.py" check site/site.json` (expand the variable to its real path)
   and the step that refused, again. Never change `schema` or `engine`, and never loosen a rule
   (`privateTerms`, `publicEmails`, `budgets`) to make a refusal go away. If neither the line nor the
   reference explains it, say so, show the line, and do not guess.
 - **"Can the advisors run on another model?"** Only in OpenCode, where each runs on the session's
   model unless the person maps it. Ask which `provider/model` they want for a level (`fast`,
   `standard`, `deep`) or for one agent, then run
-  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/opencode_models.py --model <level or agent ID>=<provider/model>`
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/opencode_models.py" --model <level or agent ID>=<provider/model>`
   (expand the variable; repeat `--model`; with none it lists each agent's level). Show the block it
   prints for them to paste into their `opencode.jsonc`. Never edit that file yourself. In Claude
   Code the plugin sets each agent's model.
@@ -126,7 +126,7 @@ path or to the plugin's source repository: neither is on their computer.
 ## ROUTE — how to dispatch an advisor or reviewer
 
 - Every agent brief names the dev repo's root and the scripts directory
-  (`${CLAUDE_PLUGIN_ROOT}/scripts`, expanded), then the role's own REQUIRES, from the agent's
+  (`"${CLAUDE_PLUGIN_ROOT}/scripts"`, expanded), then the role's own REQUIRES, from the agent's
   definition. A brief missing its REQUIRES is refused by the agent, so give it whole.
 - Advisors run in parallel when the question touches more than one of look, content and presence
   (`ideas` does this).

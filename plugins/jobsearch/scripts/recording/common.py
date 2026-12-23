@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import re
+import _engine_version as _engine_version_module
 import _fold
 from recording.profile_paths import ENGINE_SCRIPTS
 
@@ -77,12 +78,7 @@ _ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def _engine_version():
     """The plugin version this engine ships as, read from its own plugin.json -- stamped into a
     stored `screen` so a later reader knows which rules computed it. "0.0.0" if unreadable."""
-    try:
-        with open(os.path.join(os.path.dirname(ENGINE_SCRIPTS), ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "0.0.0"
-    except (OSError, ValueError):
-        return "0.0.0"
+    return _engine_version_module.version(os.path.dirname(ENGINE_SCRIPTS), "0.0.0")
 
 
 def _run_date(args):

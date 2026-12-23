@@ -82,8 +82,7 @@ import tempfile
 
 import credentials as _cred
 from drafting import attachments as _attachments
-from gmail_server import launch_policy as _policy
-from gmail_server import registry_home as _home
+from gmail_server import client_floor as _floor, launch_policy as _policy, registry_home as _home
 
 # ⭐ COMPATIBILITY CONSTANT — the credential store IS the shared interface. The service
 # name ("claudesearch-imap") is how every consumer of this connector, and every credential
@@ -1347,6 +1346,7 @@ def handle(req):
     if method == "initialize":
         client_version = (params.get("protocolVersion")
                           or DEFAULT_PROTOCOL_VERSION)
+        _floor.owe(params.get("clientInfo"))   # W-floor (B12): the NOT READY line below Claude Code 2.1.139, owed once to the first tool result
         respond(msg_id, {
             "protocolVersion": client_version,
             "capabilities": {"tools": {}},
@@ -1364,11 +1364,11 @@ def handle(req):
             return
         try:
             text = handler(args)
-            respond(msg_id, {"content": [{"type": "text", "text": text}]})
+            respond(msg_id, {"content": [{"type": "text", "text": _floor.take(text)}]})
         except Exception as exc:  # surfaced to the model, not swallowed
             respond(msg_id, {
                 "content": [{"type": "text",
-                             "text": "ERROR (%s): %s" % (name, exc)}],
+                             "text": _floor.take("ERROR (%s): %s" % (name, exc))}],
                 "isError": True,
             })
     elif method in ("ping",):
@@ -1400,5 +1400,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import _textio; _textio.reconfigure_stdio(); main()
 

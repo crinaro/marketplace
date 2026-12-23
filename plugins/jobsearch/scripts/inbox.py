@@ -109,7 +109,7 @@ def append(records):
     So state is now a LOG, not a document: `--ack` appends an ack record, and current status is
     derived by replaying the file. Appends of this size are atomic; a rewrite never is.
     """
-    with open(INBOX, "a", encoding="utf-8") as fh:
+    with open(INBOX, "a", encoding="utf-8", newline="\n") as fh:
         for r in records:
             fh.write(json.dumps(r, ensure_ascii=False) + "\n")
 
@@ -189,8 +189,8 @@ def main():
     if args.prune:
         # The ONLY safe rewrite: take the write lock first, so no watcher can be appending.
         import subprocess as _sp
-        lock = _sp.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "runlock.py"),
-                        "--take", "inbox prune"], capture_output=True, text=True)
+        lock = _sp.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "runlock.py"),
+                        "--take", "inbox prune"], capture_output=True, text=True, encoding="utf-8")
         if lock.returncode:
             print("Refused — a writer holds the lock. Pruning REWRITES the file, which would")
             print("race a watcher's append. Try again when the lock is free.")
@@ -202,7 +202,7 @@ def main():
             print("Pruned %d handled finding(s) older than %d days."
                   % (len(rows) - len(keep), args.prune))
         finally:
-            _sp.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "runlock.py"), "--release"],
+            _sp.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "runlock.py"), "--release"],
                     capture_output=True)
         return 0
 

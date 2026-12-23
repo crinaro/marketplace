@@ -164,7 +164,7 @@ except ImportError:
                     lines = fh.readlines()[-499:]
             lines.append(json.dumps(rec, sort_keys=True) + "\n")
             tmp = path + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as fh:
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
                 fh.writelines(lines)
             os.replace(tmp, path)
         except Exception:                                 # noqa: BLE001 — diagnostics never break a run
@@ -425,7 +425,7 @@ def _try_clone_repair(root, plugins_dir, plugin_id, entry, doc, disk, recorded, 
         del heals[:-MAX_HEAL_RECORDS]
         tmp = man_path + ".tmp"
         try:
-            with open(tmp, "w", encoding="utf-8") as fh:
+            with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
                 json.dump(doc, fh, indent=1)
                 fh.write("\n")
             os.replace(tmp, man_path)                  # atomic: never a half-written manifest
@@ -534,7 +534,7 @@ def _heal(root, plugins_dir, apply_it):
     del heals[:-MAX_HEAL_RECORDS]
     tmp = man_path + ".tmp"
     try:
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(doc, fh, indent=1)
             fh.write("\n")
         os.replace(tmp, man_path)              # atomic: never a half-written manifest
@@ -601,4 +601,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    [_s.reconfigure(encoding="utf-8", errors=_s.errors, newline="\n") for _s in (sys.stdin, sys.stdout, sys.stderr) if hasattr(_s, "reconfigure")]; sys.exit(main())

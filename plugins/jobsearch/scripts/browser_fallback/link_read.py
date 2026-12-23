@@ -8,7 +8,7 @@ is certain.
 THE OWNER'S DECISION (OD-6, yes, 2026-11-25) AND ITS EXPOSURE. LinkedIn bars software that scrapes or automates. `LINKS_JS` is a script that reads a page for data, so it sits nearer the
 prohibited side than reading text. It is NOT claimed to be permitted. It runs at most once per results page, at most 25 links a search and 500 a pass (OD-10, OD-11), in any session.
 
-`LINKS_JS` (fenced byte-equal in `agents/linkedin-runner.md`, `<!-- links-js:begin -->`) returns `{path, search, state, cards, entries: [{id, text}]}` for the page it runs on:
+`LINKS_JS` (run by name, `script: links` of jobsearch-browser's `page_script`, since 0.103.0; no agent body carries a copy) returns `{path, search, state, cards, entries: [{id, text}]}` for the page it runs on:
 
   path, search  `location.pathname` and `location.search` (the SETTLED address: `address_drift` compares it with the address the pass sent, N14; the query string is never stored)
   state         `document.readyState`

@@ -50,7 +50,7 @@ EVIDENCE
   any failure      {text}  1-200 characters: the status line, the error text or the page's own words, and
                    (0.85.0, written by `record.py read-failed --via render`) optionally `page` (the page result
                    as given), `pane` (the PARSED pane state: hidden | displayed | unknown, never the raw line)
-                   and `probe` (the verdict `pane_probe.verdict` returned)
+                   and `probe` (the render-stall verdict an earlier release's pane probe returned; no writer remains)
   not-attempted    {text, pane, tab_active}  `pane` is the parsed pane state, and `tab_active` (yes | no) is the
                    MODEL'S word about its own tab, which its name says: the engine cannot check it
   via `legacy`     {legacy}  `fit.jd_source=<value, at most 200 characters>`, for EVERY outcome
@@ -67,7 +67,7 @@ each value is checked here, so an unknown code is refused at write and is never 
   browser   pane | extension          `via render` only: the browser that made the attempt (absent on an older row
                                       = a pre-0.90.0 row, read as `pane`)
   ready     READY | NOT-READY | READY-ERROR     the `page_ready.py --verdict` word, on a failed or not-attempted attempt
-  gate      paints | not-painting | probe-error the `pane_probe.py --gate` word (`probe-again` is never stored: it is
+  gate      paints | not-painting | probe-error the pane's paint-gate word (retired in 0.103.0; an older row still carries it) (`probe-again` is never stored: it is
                                       a request to probe again), on a failed or not-attempted attempt
   fallback  {"extension": <code>}     `via render`: why the extension rung did not read (EXTENSION_CODES)
             {"fetch": <code>}         `via fetch`, outcome `pane-hidden` only: what the scripted fetch did when it
@@ -123,7 +123,7 @@ ALL_OUTCOMES = OUTCOMES + NOT_ATTEMPTED + WITHDRAWAL
 NOT_ATTEMPTED_VIA = ("render", "fetch")
 NOT_ATTEMPTED_VERB_VIA = "render"
 NOT_ATTEMPTED_FETCH_OUTCOMES = ("pane-hidden",)
-PANE_EVIDENCE_STATES = ("hidden", "displayed", "unknown")     # `pane_probe.pane_state`'s answers, mirrored (pure module)
+PANE_EVIDENCE_STATES = ("hidden", "displayed", "unknown")     # the pane state an earlier release's `--pane` line parsed to, kept so an older row still reads
 TAB_ACTIVE_VALUES = ("yes", "no")
 
 # The closed set `fit.jd_source: "unavailable: <reason>"` accepted from 0.67.0 (validate_data.
@@ -152,7 +152,7 @@ NEW_KEYS_PIN = "0.90.0"
 ROLE_FIRST_PIN = "0.94.0"
 BROWSERS = ("pane", "extension")
 READY_WORDS = ("READY", "NOT-READY", "READY-ERROR")             # page_ready.py --verdict's words, mirrored (pure module)
-GATE_WORDS = ("paints", "not-painting", "probe-error")          # pane_probe.paint_gate's words that are STORED (not probe-again)
+GATE_WORDS = ("paints", "not-painting", "probe-error")          # the paint gate's words that are STORED (not probe-again); no writer remains since 0.103.0, an older row still carries one
 # `fallback.extension`: why the extension rung did not read (design 4.2); the value says whether the scripted fetch is
 # admitted after it (the table's own "admits the fetch" cell, read by `record.py` and `posting_fetch.auto_gate`).
 EXTENSION_CODES = {
@@ -356,7 +356,7 @@ def parse_attempt(att):
         raise JdReadError("a withdrawn attempt is written by a verb or the migration, never via 'legacy'")
     if outcome in NOT_ATTEMPTED and (via not in NOT_ATTEMPTED_VIA
                                      or (via == "fetch" and outcome not in NOT_ATTEMPTED_FETCH_OUTCOMES)):
-        raise JdReadError("a %s attempt is written only via %s (got via %r): it records a page the Browser pane "
+        raise JdReadError("a %s attempt is written only via %s (got via %r): it records a page the browser "
                           "could not render, or (pane-hidden only) a scripted fetch that did not read, never a read by "
                           "another route" % (outcome, " or ".join(NOT_ATTEMPTED_VIA), via))
     if via == "candidate" and outcome != READ and outcome not in WITHDRAWAL:

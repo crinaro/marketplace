@@ -278,13 +278,13 @@ def _append_sightings(row_id, sightings, already_locked=False, wait=None):
     in-process dispatch. Returns None, or the reason one failed (the ones before it stay: each is
     its own validated write)."""
     for sg in sightings:
-        cmd = [sys.executable, _paths.RECORD_PY, "append", row_id, "sightings",
+        cmd = [sys.executable, "-X", "utf8", _paths.RECORD_PY, "append", row_id, "sightings",
                json.dumps(sg)]
         if already_locked:
             cmd.append("--already-locked")
         if wait is not None:
             cmd += ["--wait", str(wait)]
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, encoding="utf-8")
         if r.returncode != 0:
             return "record.py append to %s exited %d: %s" % (
                 row_id, r.returncode, " ".join((r.stdout + r.stderr).split())[-300:])

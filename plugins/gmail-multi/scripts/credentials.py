@@ -88,7 +88,7 @@ def _run(cmd, shell_kind="bash"):
         argv = ["powershell", "-NoProfile", "-NonInteractive", "-Command", cmd]
     else:
         argv = cmd
-    return subprocess.run(argv, capture_output=True, text=True, timeout=20)
+    return subprocess.run(argv, capture_output=True, text=True, timeout=20, encoding="utf-8")
 
 
 def get_app_password(account):

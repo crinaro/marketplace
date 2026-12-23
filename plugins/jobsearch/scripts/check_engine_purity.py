@@ -152,7 +152,7 @@ def _tracked_engine_files():
     neither filters by extension."""
     try:
         out = subprocess.run(["git", "-C", ENGINE_ROOT, "ls-files"],
-                             capture_output=True, text=True, timeout=60)
+                             capture_output=True, text=True, timeout=60, encoding="utf-8")
         if out.returncode == 0 and out.stdout.strip():
             return sorted(os.path.join(ENGINE_ROOT, p)
                           for p in out.stdout.split("\n") if p.strip())
@@ -561,12 +561,13 @@ def _publisher_allowances():
     hard-coded, because a hard-coded name here is the very thing this gate exists to stop.
     """
     vals = set()
-    candidates = [os.path.join(ENGINE_ROOT, ".claude-plugin", "plugin.json")]
+    import _engine_version
+    candidates = [_engine_version.manifest_path(ENGINE_ROOT) or os.path.join(ENGINE_ROOT, _engine_version.PLUGIN_JSON)]
     try:
         top = subprocess.run(["git", "-C", ENGINE_ROOT, "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True, timeout=30).stdout.strip()
+                             capture_output=True, text=True, timeout=30, encoding="utf-8").stdout.strip()
         if top:
-            candidates.append(os.path.join(top, ".claude-plugin", "marketplace.json"))
+            candidates.append(os.path.join(top, _engine_version.CATALOG_JSON))
     except (OSError, subprocess.SubprocessError):
         pass
     for path in candidates:
@@ -1150,7 +1151,7 @@ def _read_json(path):
 def _write_json_atomic(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(obj, fh, indent=2, sort_keys=True)
     os.replace(tmp, path)
 
@@ -1178,7 +1179,7 @@ def _engine_files_for(engine):
     (`engine` param) rather than only the module-level ENGINE_ROOT."""
     try:
         out = subprocess.run(["git", "-C", engine, "ls-files"],
-                             capture_output=True, text=True, timeout=60)
+                             capture_output=True, text=True, timeout=60, encoding="utf-8")
         if out.returncode == 0 and out.stdout.strip():
             return sorted(os.path.join(engine, p) for p in out.stdout.split("\n") if p.strip())
     except (OSError, subprocess.SubprocessError):
@@ -1191,11 +1192,8 @@ def _engine_files_for(engine):
 
 
 def _engine_version_of(engine):
-    try:
-        with open(os.path.join(engine, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "unknown"
-    except Exception:
-        return "unknown"
+    import _engine_version
+    return _engine_version.version(engine, "unknown")
 
 
 # ⭐⭐ dev #710 / public #148 (jobsearch 0.82.1) — THE ANSWER IS PER ENTRY, AND IT IS DURABLE.
@@ -1612,7 +1610,7 @@ def hook_step(profile, engine, budget_s=8, migrations_verdict="current"):
         try:
             os.makedirs(state_dir, exist_ok=True)
             probe = os.path.join(state_dir, ".purity-write-probe")
-            with open(probe, "w", encoding="utf-8") as fh:
+            with open(probe, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write("x")
             os.remove(probe)
         except OSError:

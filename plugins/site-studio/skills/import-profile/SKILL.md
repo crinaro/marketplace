@@ -10,7 +10,7 @@ data export. This skill never signs in, never opens the profile in a browser and
 
 ## 1. Read the file
 
-- **A profile PDF:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pdftext.py"` recovers its text and
+- **A profile PDF:** `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/pdftext.py"` recovers its text and
   says whether it read the file. If it reports NOT READ (a scanned or encrypted PDF), say so and
   ask for the data export instead. Never guess the text.
 - **A data export:** read its files (CSV or JSON) directly. Use only the sections that belong on a

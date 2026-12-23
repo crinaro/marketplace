@@ -122,7 +122,7 @@ def summary_lines(root, runner=subprocess.run):
     if not root or not _chosen_plan(root):
         return []
     try:
-        r = runner([sys.executable, PLAYS_PY, "--research-owed"], capture_output=True, text=True, timeout=60,
+        r = runner([sys.executable, "-X", "utf8", PLAYS_PY, "--research-owed"], capture_output=True, text=True, timeout=60,
                    env=dict(os.environ, CLAUDESEARCH_ROOT=root))
     except (OSError, subprocess.SubprocessError) as e:
         return ["research: NOT CHECKED (plays.py --research-owed: %s)" % e]

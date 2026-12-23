@@ -1,0 +1,7 @@
+# gmail-multi .gitattributes (jobsearch 0.103.0, W4): the plugin checkout keeps text LF, as plugins/site-studio/.gitattributes does.
+# On Windows git can check text files out with CRLF line endings (core.autocrlf=true), which changes the bytes a shipped script, hook or template reads.
+# `text=auto eol=lf` keeps every text file LF in the working tree; the rules below keep a binary file out of that rule.
+# UNVERIFIED on Windows until the W-eol cell runs there; the engine's plugin-gitattributes test (scripts/tests) checks the first rule and that every tracked binary is matched.
+* text=auto eol=lf
+*.png binary
+*.gz binary

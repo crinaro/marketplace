@@ -5,7 +5,7 @@ description: 'Save public web pages the person names as references and preview c
 
 # Capture
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/capture.py" <url> …` (or `--from-list FILE`, or `--supplied`, below) saves each page the person named into
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/capture.py" <url> …` (or `--from-list FILE`, or `--supplied`, below) saves each page the person named into
 `content/references/<slug>/`: `reference.json` (the URL, title, description, site, published date,
 kind and capture date, and the person's role, project, type and channel for it when they gave them), `text.md` (raw material, never
 published as it is) and a card image. After each page it prints a **suggested layout** (below); the suggestion is never saved by itself.
@@ -16,7 +16,7 @@ The rules, all enforced by the script:
 - **Logged out**, in a fresh browser profile (a screenshot the person supplies is the one other way in, below). A page that needs a login is reported as "not
   publicly viewable" and is not captured. Never sign in, and never ask for a password.
 - A 45-second limit per page.
-- **It needs Chrome**, except `--supplied`. With no Chrome, it refuses and names the install step. On Windows in 0.12.0 it refuses with one line, before any page is read.
+- **It needs Chrome**, except `--supplied`. With no Chrome, it refuses and names the install step. On Windows it runs as it does elsewhere (new in 0.12.0 and still UNVERIFIED there).
 - **An unlisted Vimeo link** (`vimeo.com/<id>/<code>`) is loaded from its player with the code, so the video the person named is the
   one captured. Capture publishes nothing; the code stays in `reference.json`'s `url` as they gave it.
 - **In a cloud session**, capture works only when the session's network allows the site; when it
@@ -36,7 +36,7 @@ about a page ("I only want it listed"), leave `--role` off and the reference has
 
 `role` is a schema 4 setting. On a site whose `site/site.json` says a lower schema, `capture.py` refuses
 the `--role` run before it opens a browser, writes nothing, and says so. Tell the person, and offer to raise the site first with
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" raise-schema --to 4 --repo <dev repo>` (show its report
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" raise-schema --to 4 --repo <dev repo>` (show its report
 and wait for their yes, as `/site-studio:add-work` does), then capture again. If it prints `NOT CHECKED`
 (the site's schema could not be read), say that to the person too: the role is stored, and the build
 refuses it unless the site is at schema 4. To add or change a role on a page already captured, edit the
@@ -62,7 +62,7 @@ authority. They may also say no to all three; a reference with none of them is c
 
 **Below schema 9** the block still prints, headed "to keep this, the site must be at schema 9". The three keys are a schema 9 setting,
 exactly as `role` is a schema 4 one: run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" raise-schema --to 9 --repo <dev repo>`, show its report, and **wait for their yes**
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" raise-schema --to 9 --repo <dev repo>`, show its report, and **wait for their yes**
 before capturing again with the flags (the flags are refused, before any browser starts, on a site below 9). Tell the person plainly that
 a site at schema 9 can no longer be read by an older site-studio, though nothing a visitor sees changes. If the block says `NOT CHECKED`, the
 site's schema could not be read: tell the person, and note that the build refuses these keys unless the site is at schema 9. A hub or
@@ -71,15 +71,14 @@ custom site gets one line and takes none of the flags: its references are not lo
 ### A pasted list of links (0.12.0)
 
 When the person pastes many links, put them in a text file, one address per line (a line starting with `#` is a note), and run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/capture.py" --from-list <file> --repo <dev repo>`. A line that is not an `http://` or `https://` address
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/capture.py" --from-list <file> --repo <dev repo>`. A line that is not an `http://` or `https://` address
 refuses the **whole** list before any browser starts, naming each such line: show the person, fix the file with them, run it again. A repeated
 address is captured once. It then does exactly what one address does: logged out, one page per address, never crawling. `--name`, `--role`,
 `--project`, `--type` and `--channel` are for one page, so they are refused with a list; ask what they did on a page, or which piece it is for,
 by capturing that page alone afterwards with `--force`. **A video address (YouTube, Vimeo, a reel, a short) is not captured**: it is printed
 as a proposed `:::videos` row, `<title> | <address>`, for a page the person names. Show them the row and write it only on their word.
-Exit 1 when any address was not captured: say which, and why. **Chrome does not start on Windows in 0.12.0**, so on Windows the list is
-refused with one line before it is read; the person can run it on a Mac or Linux computer, or use `--supplied` below for a page they can
-screenshot.
+Exit 1 when any address was not captured: say which, and why. A list runs on Windows as it does elsewhere; if Chrome is not found there, the
+refusal names the install step, and `--supplied` below is the way for a page the person can screenshot.
 
 ### A post that needs a sign-in: a screenshot the person supplies (schema 12, 0.12.0)
 
@@ -87,10 +86,11 @@ A post the person can only see signed in (a private account, an app) cannot be c
 password. The person can **give you files instead**: a screenshot of the post, and optionally the platform's own export file (`.json` or
 `.html`) that holds its text.
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/capture.py" --supplied <screenshot> --url <the post's address> [--export <file>] [--title "<their words>"] --repo <dev repo>`
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/capture.py" --supplied <screenshot> --url <the post's address> [--export <file>] [--title "<their words>"] --repo <dev repo>`
 
-- The card is the screenshot, imported as any picture is (metadata stripped). **No browser starts to read anything**, so this runs on Windows too
-  (a screenshot that needs the resize step, over 2000 px or rotated, does start Chrome and is refused there with the one browser line).
+- The card is the screenshot, imported as any picture is (metadata stripped). **No browser starts to read anything**, so this runs wherever Chrome
+  is not installed too (a screenshot that needs the resize step, over 2000 px or rotated, does start Chrome, and is refused with the reason when
+  Chrome is not found).
 - `--url` is required: it is the address printed on the card as a link. `--title` is the person's one-line title; without it the title is the
   address's host.
 - With `--export`, `text.md` holds the one post the file names at that address (the file may be a whole account, so **it is read, never copied

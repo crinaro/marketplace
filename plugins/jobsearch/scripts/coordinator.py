@@ -332,12 +332,12 @@ def main():
 
     # ---- 1. is anyone else writing right now? ---------------------------------
     rule("1. WRITE LOCK — is a background run mid-flight?")
-    out = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "runlock.py"),
-                          "--status"], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "runlock.py"),
+                          "--status"], capture_output=True, text=True, encoding="utf-8")
     print("  " + (out.stdout.strip().replace("\n", "\n  ") or "?"))
     if args.take:
-        t = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "runlock.py"),
-                            "--take", "coordinator session"], capture_output=True, text=True)
+        t = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "runlock.py"),
+                            "--take", "coordinator session"], capture_output=True, text=True, encoding="utf-8")
         print("  " + t.stdout.strip().replace("\n", "\n  "))
         print("  ⚠️ You are holding the lock for the WHOLE session. Every background run will")
         print("     degrade until you --release. Release as soon as the edit sequence is done.")
@@ -351,10 +351,10 @@ def main():
 
     # ---- 1b. did anything move under this session since it last looked? --------
     rule("1b. STALENESS — has a background run written since you last looked?")
-    ch = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "changed.py"),
-                         "--as", "coordinator"], capture_output=True, text=True)
+    ch = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "changed.py"),
+                         "--as", "coordinator"], capture_output=True, text=True, encoding="utf-8")
     print("  " + ch.stdout.strip().replace("\n", "\n  ")[:900])
-    subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "changed.py"), "--mark",
+    subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "changed.py"), "--mark",
                     "--as", "coordinator"],
                    capture_output=True)
 
@@ -474,8 +474,8 @@ def main():
             print("      %s" % _line)
         _done = True
         for _field, _value in (("resolved_on", datetime.date.today().isoformat()), ("resolution", "shown")):
-            _r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "record.py"), "set", _a["id"], _field, _value,
-                                 "--file", "asks"], capture_output=True, text=True)
+            _r = subprocess.run([sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "record.py"), "set", _a["id"], _field, _value,
+                                 "--file", "asks"], capture_output=True, text=True, encoding="utf-8")
             _done = _done and _r.returncode == 0
         if not _done:
             print("      (could not mark this notice as shown, so it will print again next session)")
@@ -562,17 +562,17 @@ def main():
         # ⚠️ test_checks.py is NOT here. It is the maintainer regression suite and does not
         # ship, so on an installed plugin this checklist reported it FAILING every run with
         # no way to clear it (#1). A gate a user cannot satisfy is not a gate.
-        rc = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, name)] + extra_args,
-                            capture_output=True, text=True).returncode
+        rc = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, name)] + extra_args,
+                            capture_output=True, text=True, encoding="utf-8").returncode
         print("  %-26s %s" % (label, "OK" if rc == 0 else "❌ FAILING — fix before writing"))
     # dev #133 / public #22 — the published dashboard is a deliverable with its own drift: a
     # publish that lost a version-conflict race used to be dropped SILENTLY, leaving the
     # candidate reading a stale published view as current. Checked here mechanically so every
     # coordinator startup sees it, whatever prompt loaded. The fix is a republish, not a
     # write-freeze, so the message says exactly that.
-    rc = subprocess.run([sys.executable,
+    rc = subprocess.run([sys.executable, "-X", "utf8",
                          os.path.join(ENGINE_SCRIPTS, "check_dashboard_fresh.py"),
-                         "--publish-state"], capture_output=True, text=True).returncode
+                         "--publish-state"], capture_output=True, text=True, encoding="utf-8").returncode
     print("  %-26s %s" % ("published dashboard",
                           "OK" if rc == 0 else
                           "❌ BEHIND the repo — republish (check_dashboard_fresh.py --fix, "
@@ -580,8 +580,8 @@ def main():
     # Class C (dev/audit 2026-09-02) — the page must ACCOUNT for every record: rendered,
     # counted in a remainder, or terminal, and nothing outside its window. A gap is a
     # renderer defect surfaced at startup; the remedy is a regeneration, never a hand-edit.
-    cov = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "check_dashboard_coverage.py")],
-                         capture_output=True, text=True)
+    cov = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "check_dashboard_coverage.py")],
+                         capture_output=True, text=True, encoding="utf-8")
     print("  %-26s %s" % ("dashboard coverage", coverage_line(cov.returncode, cov.stdout)))
     expired = expiry_line(_profile_root())
     if expired:
@@ -590,9 +590,9 @@ def main():
     # was only ever declared. 'never generated' is informational (rc 0, see the script's own
     # docstring) so a profile that has not yet run application-session is not nagged forever —
     # only an EXISTING view that has since fallen behind its records is reported here.
-    rc = subprocess.run([sys.executable,
+    rc = subprocess.run([sys.executable, "-X", "utf8",
                          os.path.join(ENGINE_SCRIPTS, "check_applying_fresh.py")],
-                        capture_output=True, text=True).returncode
+                        capture_output=True, text=True, encoding="utf-8").returncode
     print("  %-26s %s" % ("applying view",
                           "OK" if rc == 0 else
                           "❌ STALE — regenerate (check_applying_fresh.py --fix)"))

@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import _atomic
 from recording import profile_paths as _paths
 from recording.profile_paths import ENGINE_SCRIPTS
 
@@ -91,15 +92,15 @@ DEFAULT_WAIT = 10
 
 
 def take_lock(why, wait=DEFAULT_WAIT):
-    r = subprocess.run([sys.executable, LOCK, "--take", why, "--wait", str(wait)],
-                       capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", LOCK, "--take", why, "--wait", str(wait)],
+                       capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         raise LockError(r.stdout.strip() or "could not take the write lock")
 
 
 def lock_is_held():
     """True if ANY writer currently holds the run lock. runlock --status exits 1 when locked."""
-    r = subprocess.run([sys.executable, LOCK, "--status"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", LOCK, "--status"], capture_output=True, text=True, encoding="utf-8")
     return r.returncode != 0
 
 
@@ -125,7 +126,7 @@ def lock_held_by_wrapper():
 
 
 def release_lock():
-    subprocess.run([sys.executable, LOCK, "--release"], capture_output=True)
+    subprocess.run([sys.executable, "-X", "utf8", LOCK, "--release"], capture_output=True)
 
 
 def load(store):
@@ -157,12 +158,12 @@ def save_atomic(store, rows):
     p = os.path.join(_paths.DATA, STORES[store])
     fd, tmp = tempfile.mkstemp(dir=_paths.DATA, prefix=".record-", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             for r in rows:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, p)
+        _atomic.replace(tmp, p)
     except Exception:
         if os.path.exists(tmp):
             os.unlink(tmp)
@@ -195,7 +196,7 @@ def restore(store, blob):
             fh.write(blob)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, p)
+        _atomic.replace(tmp, p)
     except Exception:
         if os.path.exists(tmp):
             os.unlink(tmp)

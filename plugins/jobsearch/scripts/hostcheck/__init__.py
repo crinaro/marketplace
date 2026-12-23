@@ -1,0 +1,1 @@
+"""What the machine jobsearch runs on offers, read and never assumed (jobsearch 0.103.0, design-jobsearch-harness-neutral.md B8): Claude Code's version against the floors the hooks need, Node, and on Windows Git Bash, Python and the home check."""

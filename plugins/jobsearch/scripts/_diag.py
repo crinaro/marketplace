@@ -51,6 +51,11 @@ import re
 import sys
 import time
 
+try:
+    import _atomic
+except ImportError:     # a lone copy of this file (the launcher's self-heal checkout copy) has no sibling
+    _atomic = None
+
 
 def _default_log():
     """`<state_root>/diagnostics.log` — per-profile when a genuine profile resolves (dev #151),
@@ -169,9 +174,12 @@ def _log_to(path, event, when, fields):
                 lines = fh.readlines()[-(MAX_LINES - 1):]
         lines.append(json.dumps(rec, sort_keys=True) + "\n")
         tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             fh.writelines(lines)
-        os.replace(tmp, path)
+        if _atomic is not None:
+            _atomic.replace(tmp, path)
+        else:
+            os.replace(tmp, path)       # the lone copy: the one direct rename left here, pinned in check_text_io
     except Exception:
         pass
 

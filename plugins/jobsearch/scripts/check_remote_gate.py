@@ -47,7 +47,7 @@ WORKFLOW = os.path.join(ROOT, ".github", "workflows", "gates.yml")
 
 def repo_slug():
     r = subprocess.run(["git", "remote", "get-url", "origin"],
-                       capture_output=True, text=True, cwd=ROOT)
+                       capture_output=True, text=True, cwd=ROOT, encoding="utf-8")
     url = r.stdout.strip()
     if not url:
         return None
@@ -60,7 +60,7 @@ def repo_slug():
 def gh_available():
     if not shutil.which("gh"):
         return False, "gh is not installed"
-    r = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True)
+    r = subprocess.run(["gh", "auth", "status"], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         return False, "gh is installed but not authenticated"
     return True, ""
@@ -79,7 +79,7 @@ def default_branch(slug):
     and `main` is the default for every repo created since 2020.
     """
     r = subprocess.run(["gh", "api", "repos/%s" % slug, "--jq", ".default_branch"],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     name = (r.stdout or "").strip()
     return name if r.returncode == 0 and name else "main"
 
@@ -90,7 +90,7 @@ def protection(slug, branch=None):
     r = subprocess.run(
         ["gh", "api", "repos/%s/branches/%s/protection" % (slug, branch),
          "--jq", ".required_status_checks.contexts"],
-        capture_output=True, text=True)
+        capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         err = (r.stderr or "").strip()
         # ⭐ THE PLAN WALL — found 2026-08-04. Branch protection is NOT AVAILABLE on a private

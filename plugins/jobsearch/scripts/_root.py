@@ -190,7 +190,7 @@ def _remember(path):
                 if fh.read().strip() == path:
                     return                      # unchanged; avoid rewriting on every import
         os.makedirs(os.path.dirname(POINTER), exist_ok=True)
-        with open(POINTER, "w", encoding="utf-8") as fh:
+        with open(POINTER, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(path)
     except OSError:
         pass
@@ -275,9 +275,10 @@ def state_root(start=None):
 
 
 # design-script-first.md §8.2 (public #111) — where the CURRENT session's Claude Code
-# transcript path is stashed by `guard_outbound_click.py`'s SessionStart selftest, so
-# `journal.py --fold-dispatches` can find it later without re-deriving
-# `resolve_transcript_path()` a second time. Lives under `state_root()` so it is per-profile
+# transcript path was stashed, so `journal.py --fold-dispatches` can find it later. Since 0.103.0
+# (B7b) NOTHING WRITES IT: its writer was the click guard's SessionStart selftest, which
+# retired with that guard. A fold with no stash and no `--transcript` says `no transcript on this
+# surface` and writes nothing (never a false zero). Lives under `state_root()` so it is per-profile
 # (dev #151) and, for a real profile, never committed (`.jobsearch/` is gitignored — see
 # `_diag.py`'s own docstring). One definition, imported by both writer and reader, rather than
 # hand-duplicated (the same "one definition" rule `check_ledger_reads.py` follows for
@@ -516,16 +517,8 @@ _INSTALLED_PLUGIN_NAME = "jobsearch"  # this engine's own identity — fixed, un
 INSTALL_CACHE = os.path.join(CACHE_ROOT, "crinaro-marketplace", _INSTALLED_PLUGIN_NAME)
 
 
-def is_installed_engine(path):
-    """Is this a marketplace-installed copy rather than a working tree?
-
-    Deliberately a path test and not a content test: a checkout and an installed copy hold the
-    same files, so nothing INSIDE them can tell the two apart. Where it sits is the only signal.
-
-    ⭐⭐ dev #199 — STRUCTURAL: `~/.claude/plugins/cache/<anything>/jobsearch/...`. The marketplace
-    segment (`rest[0]`) is read and ignored, never matched against a literal — see the comment
-    above `CACHE_ROOT` for why a name-pinned test was the bug.
-    """
+def _is_claude_install(path):
+    """A Claude Code install: `~/.claude/plugins/cache/<one marketplace segment>/jobsearch/...` (the body `is_installed_engine` had until P2)."""
     p = os.path.realpath(path or "")
     if not p:
         return False
@@ -534,6 +527,63 @@ def is_installed_engine(path):
         return False
     rest = p[len(root):].lstrip(os.sep).split(os.sep)
     return len(rest) >= 2 and rest[1] == _INSTALLED_PLUGIN_NAME
+
+
+# ⭐⭐ P2 (jobsearch 0.103.0, finding 2643) — A SECOND KIND OF INSTALL: the OpenCode package.
+#
+# OpenCode installs a plugin package under `<cache>/opencode/npm/git-<name>-<hash>/<timestamp>/node_modules/<package>/`, `<cache>` being
+# `$XDG_CACHE_HOME` when that is set to an absolute path, else `~/.cache` (TESTED on macOS with OpenCode 2.5.1: the folder on this machine
+# is `~/.cache/opencode/npm/git-<name>-<hash>/<timestamp>/node_modules/<package>`; design docs/design-opencode-gmail-jobsearch.md 5.3 item 2 wrote
+# the middle segment `git-src-*`, a scratch repository's name, so the test is structural: `git-` and anything). Still a path test, never a
+# content test: a checkout and an install hold the same files. Linux's and Windows's cache layouts are NOT known (the Desktop app's service
+# path is another): a root in neither layout is a CHECKOUT, never a Claude install and never an OpenCode one, which is the safe side of
+# the dev #411 boundary (a checkout never reads or writes the owner's real machine state).
+OPENCODE_PACKAGE = "jobsearch-opencode"   # plugins/jobsearch/package.json `name`: the folder under node_modules
+
+
+def opencode_cache_roots():
+    """The `opencode` cache folders a package can sit under, read from the environment at call time (a test sets `HOME` and `XDG_CACHE_HOME`)."""
+    roots = []
+    xdg = os.environ.get("XDG_CACHE_HOME")
+    if xdg and os.path.isabs(xdg):
+        roots.append(os.path.join(xdg, "opencode"))
+    roots.append(os.path.join(os.path.expanduser("~"), ".cache", "opencode"))
+    return roots
+
+
+def is_opencode_install(path):
+    """Is this the jobsearch package OpenCode installed (S7), as opposed to a checkout or a Claude Code install?"""
+    p = os.path.realpath(path or "")
+    if not p:
+        return False
+    for cache in opencode_cache_roots():
+        root = os.path.realpath(cache)
+        if not p.startswith(root + os.sep):
+            continue
+        rest = p[len(root):].lstrip(os.sep).split(os.sep)
+        if len(rest) >= 5 and rest[0] == "npm" and rest[1].startswith("git-") and rest[3] == "node_modules" and rest[4] == OPENCODE_PACKAGE:
+            return True
+    return False
+
+
+def install_class(path):
+    """`claude` (a Claude Code install), `opencode` (the OpenCode package) or `checkout` (anything else: a working tree, a scratch copy)."""
+    if _is_claude_install(path):
+        return "claude"
+    return "opencode" if is_opencode_install(path) else "checkout"
+
+
+def is_installed_engine(path):
+    """Is this a marketplace-installed copy rather than a working tree?
+
+    Deliberately a path test and not a content test: a checkout and an installed copy hold the same files, so nothing INSIDE them can tell
+    the two apart. Where it sits is the only signal.
+
+    ⭐⭐ dev #199 — STRUCTURAL: `~/.claude/plugins/cache/<anything>/jobsearch/...`. The marketplace segment (`rest[0]`) is read and ignored,
+    never matched against a literal — see the comment above `CACHE_ROOT` for why a name-pinned test was the bug.
+    ⭐ P2 — also true for the OpenCode package (`is_opencode_install`). A caller that must act differently on the two asks `install_class`.
+    """
+    return install_class(path) != "checkout"
 
 
 # ⭐⭐ dev #167 (closing #249) — THE IMPORT-TIME POINTER WRITE IS GONE, AND SO IS ITS GUARD

@@ -42,6 +42,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root, engine_root, is_tracked_fixture, is_engine_root, looks_like_profile
+import _engine_version
 
 # ⭐⭐ dev #834 (jobsearch 0.86.0; design-network-first.md section 14.2) -- THE PROVENANCE MARKER CHANGED, ON PURPOSE.
 #
@@ -126,12 +127,7 @@ _NOT_A_PROFILE_REFUSAL = (
 
 
 def engine_version():
-    path = os.path.join(engine_root(), ".claude-plugin", "plugin.json")
-    try:
-        with open(path, "r", encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "unversioned"
-    except Exception:
-        return "unversioned"
+    return _engine_version.version(engine_root(), "unversioned")
 
 
 def source_text():
@@ -274,7 +270,7 @@ def refresh_if_stale(dest_dir=None, apply_it=True):
         return "bad-source", ["  ⛔ the engine's RULEBOOK.md already carries a stamp; not installed"]
     try:
         tmp = dest_file + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(STAMP % version + "\n" + text)
         os.replace(tmp, dest_file)
     except OSError as e:
@@ -360,7 +356,7 @@ def main():
               % os.path.join(engine_root(), "RULEBOOK.md"), file=sys.stderr)
         return 2
 
-    with open(dest_file, "w", encoding="utf-8") as fh:
+    with open(dest_file, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(STAMP % version + "\n" + text)
     print("✅ Installed the rulebook into %s (from jobsearch %s)." % (dest_file, version))
     print("   ⚠️ It loads at SESSION START — this session still has the old one, if any.")

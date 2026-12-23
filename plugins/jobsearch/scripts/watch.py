@@ -300,7 +300,7 @@ def main():
     if findings and not args.dry_run:
         # APPEND ONLY. This is the single file this script writes, and the reason it
         # cannot conflict with an interactive session or a daily run.
-        with open(INBOX, "a", encoding="utf-8") as fh:
+        with open(INBOX, "a", encoding="utf-8", newline="\n") as fh:
             for f in findings:
                 fh.write(json.dumps(f, ensure_ascii=False) + "\n")
         print("\n  Queued %d finding(s) -> data/inbox.jsonl" % len(findings))

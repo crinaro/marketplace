@@ -667,7 +667,7 @@ def parse_line(line):
     The quote runs from the first `"` after the keyword to the LAST `"` on the line, so a quote may contain
     `'`, `"`, `$`, a backtick and `;` and comes back byte for byte (N1). Only a trailing newline is removed.
     A `live` line via fetch or render with no quote is refused; so is a `render-unavailable` with none.
-    N2: `negative <url> render-unavailable site-not-allowed` (a site the pane refused) is read as a LOOK
+    N2: `negative <url> render-unavailable site-not-allowed` (a site the browser refused) is read as a LOOK
     (`looked ... site-not-allowed`), never as a negative: a refusal is never counted toward a dead verdict.
     Raises `PostingLineError`."""
     if not isinstance(line, str):
@@ -772,7 +772,7 @@ def note_look(root, opp_id, outcome, today):
     path = looks_path(root)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(looks, fh, indent=1, sort_keys=True)
         fh.write("\n")
     os.replace(tmp, path)
@@ -1071,14 +1071,14 @@ def _default_record(root, today):
         os.makedirs(os.path.join(root, ".jobsearch"), exist_ok=True)
         fd, path = tempfile.mkstemp(prefix="posting_line.", suffix=".txt", dir=os.path.join(root, ".jobsearch"))
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(line + "\n")
             env = dict(os.environ)
             env["CLAUDESEARCH_ROOT"] = root
-            cmd = [sys.executable, os.path.join(HERE, "record.py"), "posting", "--from-file", path,
+            cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "record.py"), "posting", "--from-file", path,
                    "--today", today]
             try:
-                r = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=env)
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=env, encoding="utf-8")
             except subprocess.TimeoutExpired:
                 return 124, "record.py posting timed out"
             return r.returncode, " ".join((r.stdout + r.stderr).split())[-300:]

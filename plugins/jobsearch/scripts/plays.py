@@ -580,8 +580,8 @@ def adopt(root, pattern_id, plan_id, replace=False):
 
 def _warm(root, as_of):
     """{opp_id: warm-path action} (dev #751) from `warm_path.py --json` as a child (it reaches this file by import); a failure is said on stderr."""
-    argv = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "warm_path.py"), "--json", "--today", as_of]
-    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root))) if root else None
+    argv = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "warm_path.py"), "--json", "--today", as_of]
+    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root)), encoding="utf-8") if root else None
     if r is not None and r.returncode:
         print("NOT CHECKED: the warm-path action could not be derived (%s)" % r.stdout.strip()[:100], file=sys.stderr)
     return {i: a for a in json.loads(r.stdout) for i in a["opp_ids"]} if r is not None and not r.returncode else {}

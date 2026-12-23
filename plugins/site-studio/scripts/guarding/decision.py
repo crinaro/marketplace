@@ -63,7 +63,7 @@ def show_suggestion(repo, sid):
     """(the first SHOWN_LINES body lines, the digest the dry print gives) of `adopt.py report --suggestion ID` run on `repo`
     (it writes nothing), or (None, why). Its own process, so the guard imports no look code; bounded by SHOW_TIMEOUT."""
     try:
-        p = subprocess.run([sys.executable, ADOPT, "--repo", repo, "report", "--suggestion", sid], stdout=subprocess.PIPE,
+        p = subprocess.run([sys.executable, "-X", "utf8", ADOPT, "--repo", repo, "report", "--suggestion", sid], stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE, timeout=SHOW_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         return None, "it did not run: %s" % type(e).__name__

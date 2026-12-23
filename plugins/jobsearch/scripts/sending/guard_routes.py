@@ -81,7 +81,7 @@ def node_route(matcher, names):
               "process.stdout.write(JSON.stringify(n.map(x=>m.test(x))));")
     try:
         r = subprocess.run([node, "-e", script, matcher], input=json.dumps(names),
-                           capture_output=True, text=True, timeout=120)
+                           capture_output=True, text=True, timeout=120, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         return None, "node did not run: %s" % e
     if r.returncode != 0:

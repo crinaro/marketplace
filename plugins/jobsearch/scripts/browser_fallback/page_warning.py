@@ -17,25 +17,22 @@ requests `/messaging/`, invitations and connections `/mynetwork/`, `/notificatio
 
   `WARN_JS_FOR[kind]`  a read-only script, run once on a page that has loaded, on the pane's own executor. It reads the page TWICE, `GAP` apart (timers only, never a frame), and returns
                        `{first: <read>, second: <read>}`; a `<read>` is the facts below and never page text. Rendered from ONE template (`SCRIPT`), so the three differ only in the facts they add. Each is
-                       fenced byte-equal in `agents/linkedin-runner.md` (`<!-- page-warning:begin -->`, `<!-- page-warning-posting:begin -->`, `<!-- page-warning-reply:begin -->`).
+                       run BY NAME (jobsearch 0.103.0): an agent calls jobsearch-browser's `page_script` with `warning-results`, `warning-posting` or `warning-reply`, and the server sends the constant
+                       (`browser_server/page_scripts.py`); no agent body carries a copy.
   `WARN_JS`            is `WARN_JS_FOR["results"]`, unchanged in name for every caller.
   `fingerprint(kind)`  the `fp` a read of the shipped script of `kind` carries (below).
 
-THE FOURTH KIND, `panel` (jobsearch 0.96.0, dev 1124; OD-4; design 2F step 1). The logged-in search panel `/jobs/search-results/?currentJobId=<id>` is where a failed or removed job view is
-retried (`browser_fallback/panel_retry.py`). Its script is the posting kind's with ONE more fact, `search: location.search`; no table inside `_consts()` changes and `FUNCTION` is untouched, so the
-`results`, `posting` and `reply` scripts and fingerprints are byte-unchanged (`tests/test_sent_scripts_transport.py` pins all four). The panel is ORDINARY only when its `search` carries
-`currentJobId=<digits>` equal to the id of the address the judge was GIVEN (`job=`): any other answer, including no address, is `UNREAD reason=wrong-job`, so a panel that shows another role is never
-read as this one's. A panel LinkedIn shows as removed is `REMOVED` as a posting is. Its script is printed by `search_page.py print warning-panel` (it has no fence in the runner: the runner never opens a
-panel). INFERRED, not seen on a live page (P-F1): that the panel's details pane carries the "About the job" block the `about` expression reads; a panel whose block is not found is `UNREAD reason=no-about`.
+THE `panel` KIND IS RETIRED (jobsearch 0.103.0). It judged the logged-in search panel a failed or removed job view was retried in; the retry is gone with its module, and a stored row that says `page: panel`, `step: retry` or
+`reason: wrong-job` still reads (`REASONS` keeps the word).
 
-THE FIFTH KIND, `people` (jobsearch 0.96.1, dev 1128). A contact-path lookup (`linkedin-runner` §4) opens a people-search results page (`/search/results/people/`, `/search/results/all/`), a
+THE `people` KIND (jobsearch 0.96.1, dev 1128). A contact-path lookup (`linkedin-runner` §4) opens a people-search results page (`/search/results/people/`, `/search/results/all/`), a
 company page and its People tab (`/company/`), a profile (`/in/`), the feed it starts from (`/feed/`) and (jobsearch 0.97.0, dev 1134) a posting's page when the lookup starts from its "Meet the hiring
 team" block (`/jobs/view/`, `/comm/jobs/view/`: a posting layout is a people-kind START page; a posting READ is still `--kind posting`, and `WRONG_KIND` no longer sends a `/jobs/view/` page under `--kind
 people` to `posting`). Before 0.96.1 no kind covered them: judged as `reply` they were `wrong-path`, so the
 advertised lookup could not run. Its script IS the reply script (`_EXTRA["people"]` is `_EXTRA["reply"]`: same source, same fingerprint, no new fence), and its evidence is the reply kind's
-(`main` holds `REPLY_MIN` characters). Every account signal is judged on it as on every kind, before any page rule. A page rule belongs to its kind (`KIND_REASONS`): `no-about` and `wrong-job`
-are reached only for a posting or a panel, the card reasons only for a results page, and a kind with no rule of its own raises rather than borrowing another's.
-  `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply, panel), `REMOVED` (posting and panel; the panel only for the job it was given), `WARNING <kind>` (an account
+(`main` holds `REPLY_MIN` characters). Every account signal is judged on it as on every kind, before any page rule. A page rule belongs to its kind (`KIND_REASONS`): `no-about`
+is reached only for a posting, the card reasons only for a results page, and a kind with no rule of its own raises rather than borrowing another's.
+  `verdict(raw, kind="results")`  STRICT, in Python, never the agent's reading: `ORDINARY cards=<n>` (results), `ORDINARY` (posting, reply, people), `REMOVED` (posting), `WARNING <kind>` (an account
                        signal, `SEVERITY`), `UNREAD reason=<word>` (`REASONS`: this page could not be read; 0.95.4), `REFUSED reason=not-the-script` or `NO-PAGE`. Before 0.95.4 every `UNREAD` was
                        `WARNING unclear reason=<word>`; the judge no longer says that.
   `phrases_for(raw, kind)`  the phrases that decided a warning, with the in-region ones beside them: what the journal row records.
@@ -158,12 +155,11 @@ Pure. Python 3.9+, standard library only."""
 import json
 import re
 
-from browser_fallback.panel_retry import search_job
 from browser_fallback.ready_content import ABOUT_MIN
 
 GAP_MS = 2500                       # between the two reads (timers only; a chain of 3 timers at most, well under 4)
 WAIT_POLLS = 2                      # at most this many extra waits for `readyState` to be complete before the first read
-KINDS = ("results", "posting", "reply", "panel", "people")      # `panel`: jobsearch 0.96.0, dev 1124; `people`: 0.96.1, dev 1128
+KINDS = ("results", "posting", "reply", "people")      # `people`: 0.96.1, dev 1128
 REPLY_MIN = 20                      # characters of the `main` landmark a reply page must hold
 PROSE_WORDS = 5                     # words of a block of prose the `banner` rule reads
 FN_NAME = "pageWarning"             # the name of the script's one async function expression (`fp` is a fingerprint of its own source)
@@ -206,7 +202,7 @@ EMPTY_REGION = 'main, [role="main"], [class*="jobs-search-results-list"], [class
 JOB_LINK = 'a[href*="/jobs/view/"]'
 SEVERITY = ("challenge", "unusual-activity", "usage-limit", "restricted", "sign-in")      # the most severe kind the evidence names is the verdict's
 PATH_KINDS = (("/checkpoint", "challenge"), ("/authwall", "sign-in"), ("/uas/", "sign-in"), ("/login", "sign-in"), ("/signup", "sign-in"))
-KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/"), "panel": ("/jobs/search-results/",),
+KIND_PATHS = {"results": ("/jobs/",), "posting": ("/jobs/view/", "/comm/jobs/view/"), "reply": ("/messaging/", "/mynetwork/", "/notifications/", "/feed/", "/in/"),
               "people": ("/search/results/people/", "/search/results/all/", "/company/", "/in/", "/feed/", "/jobs/view/", "/comm/jobs/view/")}      # `people`: a contact-path lookup (0.96.1, dev 1128); 0.97.0 (dev 1134): also the posting layout a lookup may START from (its "Meet the hiring team" block), judged by the same `main` evidence
 RESULTS_PATH = KIND_PATHS["results"][0]
 CARD_IDS = '[componentkey^="job-card-component-ref-"], [data-occludable-job-id], [data-job-id]'     # `ready_content.CARD_ID_SELECTOR`, held equal by a test
@@ -228,17 +224,17 @@ BLOCKS = 'div, p, section, article, ul, ol, li, table, form, h1, h2, h3, h4, h5,
 NOISE = 'script, style, noscript, template, code, svg'
 BROWSER_PROTOS = ("", "about:", "chrome-error:", "chrome:", "edge:", "data:", "blob:")
 COMMON_KEYS = ("proto", "host", "path", "ready", "password", "challenge", "modal", "notice", "banner", "lang", "kinds", "phrases", "fp")
-KIND_KEYS = {"results": ("cards", "text", "dismiss", "empty", "jobs"), "posting": ("about", "removed"), "reply": ("region",), "panel": ("about", "removed", "search"), "people": ("region",)}
-STR_KEYS = ("proto", "host", "path", "lang", "fp", "search")      # `search`: the panel kind's own key (a read holds only its kind's keys)
+KIND_KEYS = {"results": ("cards", "text", "dismiss", "empty", "jobs"), "posting": ("about", "removed"), "reply": ("region",), "people": ("region",)}
+STR_KEYS = ("proto", "host", "path", "lang", "fp")
 INT_KEYS = ("password", "challenge", "modal", "notice", "banner", "cards", "text", "dismiss", "about", "region", "jobs")
 PHRASE_KEYS = ("kind", "phrase", "in_region")
 READ_KEYS = {kind: COMMON_KEYS + KIND_KEYS[kind] for kind in KINDS}
 # Every `reason=` word that can follow `UNREAD` (jobsearch 0.95.4, dev 1103; before it, `WARNING unclear`): this page could not be read as an ordinary page of its kind. Never an account warning.
-REASONS = ("shape", "changing", "not-linkedin", "loading", "wrong-path", "language", "modal", "notice", "banner", "no-cards", "cards-without-text", "no-dismiss", "no-about", "no-main", "wrong-job")      # `wrong-job`: a panel whose `currentJobId` is not the address it was judged against (0.96.0, dev 1124)
-POSTINGS = ("posting", "panel")      # the kinds that read an "About the job" block and may be `REMOVED`
+REASONS = ("shape", "changing", "not-linkedin", "loading", "wrong-path", "language", "modal", "notice", "banner", "no-cards", "cards-without-text", "no-dismiss", "no-about", "no-main", "wrong-job")      # `wrong-job` is no longer produced (the panel kind is retired, 0.103.0) and stays here so a stored row still reads
+POSTINGS = ("posting",)      # the kinds that read an "About the job" block and may be `REMOVED`
 REGION_KINDS = ("reply", "people")   # the kinds whose evidence is the `main` landmark (`no-main`)
 # A page rule belongs to its kind (0.96.1, dev 1128; owner: a layout rule of one page kind never fires on another): these words are reached only for these kinds, held by a test.
-KIND_REASONS = {"results": ("no-cards", "cards-without-text", "no-dismiss"), "posting": ("no-about",), "panel": ("no-about", "wrong-job"), "reply": ("no-main",), "people": ("no-main",)}
+KIND_REASONS = {"results": ("no-cards", "cards-without-text", "no-dismiss"), "posting": ("no-about",), "reply": ("no-main",), "people": ("no-main",)}
 REFUSED_REASON = "not-the-script"   # `REFUSED reason=...`: the result did not come from the shipped script (its `fp` differs or is absent)
 
 # The only identifiers the scripts may reference: documentation the test's own failure points back to. The test derives what each constant really contains and holds it to this list.
@@ -356,7 +352,6 @@ _EXTRA = {
                "empty: @@EMPTY@@.filter(p => Array.from(document.querySelectorAll(@@EMPTY_REGION@@)).some(r => norm(text(r)).includes(p))), jobs: document.querySelectorAll(@@JOB_LINK@@).length",
     "posting": "about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p)))",
     "reply": "region: Array.from(document.querySelectorAll(MAIN)).reduce((m, e) => Math.max(m, text(e).length), 0)",
-    "panel": "about: about, removed: REMOVED.filter(p => outside.some(t => t.includes(p))), search: location.search",
 }
 _EXTRA["people"] = _EXTRA["reply"]      # 0.96.1, dev 1128: the people kind runs the reply script byte for byte (same fingerprint, no new fence); only the judge's paths differ
 
@@ -421,7 +416,7 @@ def function_source(kind):
     a typo is loud, never rendered."""
     if kind not in KINDS:
         raise ValueError("unknown page kind %r; the kinds are %s" % (kind, ", ".join(KINDS)))
-    # `@@EMPTY@@` (dev 1149) is written into the results read alone, never into the shared `const` list, so the posting, reply, panel and people scripts stay byte-unchanged
+    # `@@EMPTY@@` (dev 1149) is written into the results read alone, never into the shared `const` list, so the posting, reply and people scripts stay byte-unchanged
     extra = _EXTRA[kind].replace("@@EMPTY@@", js_literal(EMPTY_PHRASES)).replace("@@EMPTY_REGION@@", js_literal(EMPTY_REGION)).replace("@@JOB_LINK@@", js_literal(JOB_LINK))
     return FUNCTION.replace("@@CONSTS@@", _consts()).replace("@@EXTRA@@", extra)
 
@@ -540,15 +535,13 @@ def _loose_evidence(read):
     return kinds
 
 
-def _unclear_reason(read, kind, job=None):
+def _unclear_reason(read, kind):
     """The word of the first rule an equal, LinkedIn, kind-less-of-evidence read breaks, or None when the page is recognized as an ordinary page of `kind` with nothing unexplained on it. For a posting
     whose block is absent and which holds one of LinkedIn's removed-posting sentences it is `"removed"`, which is not a reason word and not a warning."""
     if not read["ready"]:
         return "loading"
     if not read["path"].startswith(KIND_PATHS[kind]):
         return "wrong-path"
-    if kind == "panel" and (not job or search_job(read["search"]) != job):
-        return "wrong-job"
     if not _english(read["lang"]):
         return "language"
     for key, word in (("modal", "modal"), ("notice", "notice"), ("banner", "banner")):
@@ -581,7 +574,7 @@ def _decisive(read, warn):
     return decisive + [dict(p) for p in read["phrases"] if p["in_region"]] if decisive else []
 
 
-def _judge(raw, tool_error, kind, job=None):
+def _judge(raw, tool_error, kind):
     """`(word, warning kind, cards, reason, phrases)`: the five-part answer behind `judge_reason` and `phrases_for` (see `judge_reason`; `word` is also `removed`, `empty`, `refused` or `unread`).
     jobsearch 0.95.4 (dev 1103): the account evidence of a well-formed answer is judged BEFORE the host and before the two reads are compared, so a page off LinkedIn, or one that changed
     between the reads, still stops when either read names a challenge, a sign-in or a phrase kind; every other page that is not ordinary is `unread`, never a warning."""
@@ -616,7 +609,7 @@ def _judge(raw, tool_error, kind, job=None):
         return "unread", None, None, "changing", []           # the page was still changing between the two reads
     if not _on_linkedin(first["host"]):
         return "unread", None, None, "not-linkedin", []
-    reason = _unclear_reason(first, kind, job)
+    reason = _unclear_reason(first, kind)
     if reason == "removed":
         return "removed", None, None, None, []
     if reason == "empty":
@@ -626,19 +619,18 @@ def _judge(raw, tool_error, kind, job=None):
     return "ordinary", None, (first["cards"] if kind == "results" else None), None, []
 
 
-def judge_reason(raw, tool_error=False, kind="results", job=None):
+def judge_reason(raw, tool_error=False, kind="results"):
     """`(word, warning kind, cards, reason)`: `("ordinary", None, cards or None, None)`, `("warning", kind, None, None)` (an account signal: `SEVERITY`), `("unread", None, None, reason)` (the
     page could not be read as an ordinary page of `kind`: `REASONS`), `("no-page", None, None, None)`, and two words only the script's own answer can reach: `("removed", None, None, None)` (a
     posting LinkedIn shows as removed), `("empty", None, 0, None)` (a results page LinkedIn says holds no result: dev 1149) and `("refused", None, None, "not-the-script")` (the answer did not come from the shipped script) for what the script of `kind` returned (`raw`: its result
     as text, or an already-parsed value). `tool_error=True` says the tool call itself failed and gives `no-page` here; the journal's step makes it `unread reason=tool-error`. Text that is not
-    JSON is `unread reason=shape`. `job` is the LinkedIn job id (digits) the page must show: a `panel` is ordinary only when its `search` names it (else `unread reason=wrong-job`); other kinds
-    ignore it. `ValueError` on a `kind` that is not one of `KINDS`."""
-    return _judge(raw, tool_error, kind, job)[:4]
+    JSON is `unread reason=shape`.  `ValueError` on a `kind` that is not one of `KINDS`."""
+    return _judge(raw, tool_error, kind)[:4]
 
 
-def judge(raw, tool_error=False, kind="results", job=None):
+def judge(raw, tool_error=False, kind="results"):
     """`judge_reason` without the reason: `("ordinary", None, cards)`, `("warning", kind, None)`, `("unread", None, None)` or `("no-page", None, None)` (and `removed`, `refused`)."""
-    word, warn, cards, _ = judge_reason(raw, tool_error, kind, job)
+    word, warn, cards, _ = judge_reason(raw, tool_error, kind)
     return word, warn, cards
 
 
@@ -648,10 +640,10 @@ def phrases_for(raw, kind="results", tool_error=False):
     return _judge(raw, tool_error, kind)[4]
 
 
-def verdict(raw, kind="results", tool_error=False, job=None):
-    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply, panel), `REMOVED` (posting, panel), `EMPTY` (results), `WARNING <kind>` (an account signal), `UNREAD reason=<word>` (this page could not be read: never an
+def verdict(raw, kind="results", tool_error=False):
+    """`ORDINARY cards=<n>` (results) or `ORDINARY` (posting, reply, people), `REMOVED` (posting), `EMPTY` (results), `WARNING <kind>` (an account signal), `UNREAD reason=<word>` (this page could not be read: never an
     account warning, dev 1103), `REFUSED reason=not-the-script` or `NO-PAGE`: the one line the steps act on (see `judge_reason`)."""
-    word, warn, cards, reason = judge_reason(raw, tool_error, kind, job)
+    word, warn, cards, reason = judge_reason(raw, tool_error, kind)
     if word == "ordinary":
         return "ORDINARY cards=%d" % cards if kind == "results" else "ORDINARY"
     if word == "removed":

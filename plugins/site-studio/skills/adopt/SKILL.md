@@ -23,7 +23,7 @@ which:
 Adopt reads the public repo in steps 1 and 2 of `apply` (one clone, `gh` reads only) and writes to it
 only in step 3, only through `deploy.py`, the path `/site-studio:publish` takes.
 
-Every step runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt.py" [--repo <dev repo>] <step>`
+Every step runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/adopt.py" [--repo <dev repo>] <step>`
 (the repo defaults to the current directory). Exit codes: `0` done (for `apply`: **completed**), `1`
 refused (the line says why; nothing changed), `2` a usage error, or `report` found a report it would
 not file, `3` adopt needs an answer from the person (ask it, record it, re-run), `4` **`apply` ended
@@ -143,8 +143,8 @@ read the parity result, not take it on trust.
    nothing**, and prints `adopt completed (hand-made)`. Tell the person plainly: **their own pushes to
    the public repo still publish it until they run `/site-studio:publish`**, which asks first.
 
-On Windows `apply` (without `--dry-run`), `report --file` and `parity --accept` print one refusal line and
-exit 1 (publishing and the browser are UNVERIFIED there); `preview`, `check` and `hand-made` work.
+On Windows `apply` (without `--dry-run`) and `report --file` print one refusal line and
+exit 1 (publishing is UNVERIFIED there); `preview`, `check`, `hand-made` and `parity` (`--accept` and the pictures included) run.
 
 ## 1. Inventory: match by what each file does
 
@@ -400,7 +400,7 @@ reference grid (`blocks.loneReferenceGrid`); the home page's `<title>` form
 its parts (`partOrder`); and a portfolio's index view (`view.<portfolio>`: from 0.6.0 also `roles`,
 `map`, `steps` or `showcase`, offered by the keys the pieces carry).
 
-From 0.6.0 adopt also measures, each a schema-6 key (`${CLAUDE_PLUGIN_ROOT}/reference/content-model.md`): the featured
+From 0.6.0 adopt also measures, each a schema-6 key (`"${CLAUDE_PLUGIN_ROOT}/reference/content-model.md"`): the featured
 shelf printed as each portfolio's index, group by group (`featuredView`: `flat` or `grouped`); the
 menu's first item as the site title (`nav.home`: `"title"`) and the `https:` and `mailto:` links every
 old menu holds after the built-in items (`nav.extra`); the text between a page's title and the site

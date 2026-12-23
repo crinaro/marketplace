@@ -59,6 +59,8 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import _engine_version  # noqa: E402
 
 # ⚠️ Kept deliberately in step with `scripts/intake.py` in the marketplace repo. They cannot
 # share an import — one ships, the other does not — so a test asserts both refuse the same
@@ -80,20 +82,12 @@ LEAK_PATTERNS = (
 
 
 def engine_version():
-    try:
-        with open(os.path.join(ENGINE, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            return str(json.load(fh).get("version") or "unknown")
-    except (OSError, ValueError):
-        return "unknown"
+    return _engine_version.version(ENGINE, "unknown")
 
 
 def tracker():
     """The PUBLIC marketplace, from this plugin's own manifest — never a filesystem search."""
-    try:
-        with open(os.path.join(ENGINE, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            repo = str(json.load(fh).get("repository") or "")
-    except (OSError, ValueError):
-        repo = ""
+    repo = str(_engine_version.field(ENGINE, "repository", ""))
     m = re.search(r"github\.com[:/]([\w.\-]+/[\w.\-]+?)(?:\.git)?/?$", repo)
     return m.group(1) if m else ""
 
@@ -108,11 +102,7 @@ def author_email():
 
     Returns "" when the field is missing, not a string, or not address-shaped, so the caller
     refuses rather than printing a To line a mail client would mangle."""
-    try:
-        with open(os.path.join(ENGINE, ".claude-plugin", "plugin.json"), encoding="utf-8") as fh:
-            author = json.load(fh).get("author")
-    except (OSError, ValueError, AttributeError):
-        return ""
+    author = _engine_version.field(ENGINE, "author")
     addr = author.get("email") if isinstance(author, dict) else None
     addr = addr.strip() if isinstance(addr, str) else ""
     return addr if _ADDRESS.match(addr) else ""
@@ -229,7 +219,7 @@ def main(argv=None):
     try:
         r = subprocess.run(["gh", "issue", "create", "--repo", repo,
                             "--title", args.title, "--body", body],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, encoding="utf-8")
         rc, first_err, out = r.returncode, r.stderr.strip().split("\n")[0][:120], r.stdout
     except FileNotFoundError:
         rc, first_err, out = 1, "the `gh` CLI is not on this surface", ""

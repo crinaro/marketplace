@@ -31,6 +31,23 @@ and never state that the cron matches or differs when you did not look.
 If they disagree, that is the finding that costs real money — say which one is winning, and offer
 `/jobsearch:cadence` to show the cadence and `/jobsearch:setup-routines` to apply it.
 
+## ⭐ The HOST section: the floors the guards stand on
+
+`doctor.py` prints a **HOST** section. It reads the machine it runs on and never assumes it, and what it cannot look at it says is `NOT CHECKED`, with
+the reason, never a quiet ok:
+
+- **Claude Code's version** against two floors (on OpenCode, where the hooks do not run, the section says so and checks no floor). **2.1.139** is the first version that runs a hook written as a command plus its arguments with no
+  shell (exec form); on 2.1.138 such a hook silently does not run and a guard that exits 2 does not block, so every guard would fail **open**. Below it
+  is a FAIL. **2.1.295** is the first version that honours `onFailure: "block"` on a guard; between the two the guards run, but one that crashes lets
+  the call through instead of blocking it. That is a warning. Say which floor was missed and tell the person to update Claude Code.
+- **Node**, because the browser server needs it (Playwright MCP asks for Node.js 20 or newer).
+- **On Windows only:** **Git Bash** (the skills call the launcher from the Bash tool, which is Git Bash; missing is NOT READY), **Python** 3.9 or newer
+  with `python3` on `PATH`, and the **home check**: Git Bash's home must be the same folder as Windows' (the launcher lives in the second and the skills
+  look in the first). A mismatch is a FAIL naming both folders. A Windows line about a missing program ends by naming the app to restart ("restart the Claude app",
+  or OpenCode when you are running there), because an app that is already running does not see a `PATH` entry an installer just added: pass that on in the same words.
+
+None of these is something `--fix` can repair. They are the person's to install or update; say which, plainly.
+
 ## Then report like a person, not a linter
 
 Group what you found into three buckets and lead with the one that matters:

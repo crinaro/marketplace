@@ -28,7 +28,7 @@ Two `resume` settings in `site/site.json` change how the body prints, and both a
   person moved from. The default `shift` prints it as h2, because the page title owns the h1.
 
 To set one, put that one key in the site's `resume` object at the value the person chose, then run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/siteconfig.py" check site/site.json`. A site below schema 4 refuses
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/siteconfig.py" check site/site.json`. A site below schema 4 refuses
 these keys (`needs "schema": 4`): raise it first with `build.py raise-schema --to 4`, show its report and
 wait for the person's yes, as `/site-studio:add-work` does. Raising changes no page.
 
@@ -51,7 +51,7 @@ prints, under that entry, a line listing the pieces that name it ("Projects: ...
 
 ## 2. Make the PDF
 
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/resume_pdf.py"` builds the resume page with drafts and
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/resume_pdf.py"` builds the resume page with drafts and
 prints it to PDF at the paper size in `resume.paper` (Letter or A4), with backgrounds. It writes
 the sidecar `resume.pdf.json` beside the PDF (hashes of the source, the PDF and its text), which is
 committed and never published.

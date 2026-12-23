@@ -29,12 +29,58 @@ inside a lock is still a truncating write — the lock stops a SECOND writer, no
 `record.py.save_atomic` is bound to its own `STORES` map and `DATA` directory, so the other six
 could not call it without importing a store abstraction they do not use. This takes a path.
 
+## The rename can be refused on Windows (dev 1237, W2)
+
+On Windows an `os.replace` over a file another process holds open can raise `PermissionError` (winerror 5):
+measured by probe PW4 (run 50671344895, `windows-latest`). `replace()` below retries it every 50 ms for up to
+2 s, then refuses loudly, naming the file (`ReplaceRefused`, a `PermissionError`, so a caller that already catches
+`OSError` still does). The temp file is removed on every exit path. Every writer of a file two processes touch calls
+`replace()` (design-jobsearch-harness-neutral.md section W.5); `check_text_io.py` pins what still calls `os.replace`
+directly, per file, and the number only goes down.
+
 Python 3.9+. Standard library only.
 """
 
 import json
 import os
 import tempfile
+import time
+
+REPLACE_STEP = 0.05         # seconds between tries
+REPLACE_DEADLINE = 2.0      # seconds in all before it refuses
+
+
+class ReplaceRefused(PermissionError):
+    """The rename kept being refused until the deadline. The message names the file and why it may be held."""
+
+
+def replace(tmp, path, step=None, deadline=None):
+    """`os.replace(tmp, path)`, retried while it raises `PermissionError`, then refused loudly naming `path`.
+
+    Only `PermissionError` is retried: any other error is not a held file and is raised at once. On every way out
+    but success the temp file `tmp` is removed (a leftover would be read as a store by the next run). `step` and
+    `deadline` default to `REPLACE_STEP` and `REPLACE_DEADLINE`, read at call time."""
+    step = REPLACE_STEP if step is None else step
+    deadline = REPLACE_DEADLINE if deadline is None else deadline
+    waited = 0.0
+    try:
+        while True:
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError as exc:
+                if waited >= deadline:
+                    raise ReplaceRefused(
+                        "could not replace %s: it was still refused after %.1f s (%s). Another process may "
+                        "hold it open; close it and run this again." % (path, waited, exc)) from exc
+                time.sleep(step)
+                waited += step
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def _replace(path, write_body):
@@ -47,11 +93,11 @@ def _replace(path, write_body):
     os.makedirs(d, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=d, prefix=".atomic-", suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             write_body(fh)
             fh.flush()
             os.fsync(fh.fileno())
-        os.replace(tmp, path)
+        replace(tmp, path)
     except Exception:
         if os.path.exists(tmp):
             os.unlink(tmp)

@@ -20,7 +20,7 @@ description: 'Start (or resume) the JOB SEARCH coordinator — the one session t
 
     ~/.claude/jobsearch/run validate_data.py
 
-`${CLAUDE_PLUGIN_ROOT}` is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
+The plugin-root variable is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
 a variable exported once does not carry. Resolving the engine per command worked but produced a
 COMPOUND command with a QUOTED path — **which a permission allowlist cannot match, so every call
 stopped for approval. An unattended run that stops for a prompt is a run that does not happen.**
@@ -28,7 +28,7 @@ The launcher makes each call a single unquoted command with a stable prefix; one
 covers all of them, and the engine can move without editing any skill.
 
 If the launcher is missing, reinstall it with
-`python3 <plugin>/scripts/install_launcher.py`.
+`python3 -X utf8 <plugin>/scripts/install_launcher.py`.
 
 
 
@@ -57,6 +57,9 @@ startup is identical every time, rather than depending on what anyone remembers.
 
 ## 1. ORIENT — stand the session up
 
+**If nothing here can run because `python3` is not found** (on Windows, `jobsearch-core` then shows as failed), stop and say:
+`NOT READY: jobsearch needs Python 3.9 or later, found as python3; install it, then restart the Claude app.` Improvise no other start-up.
+
 ```bash
 ~/.claude/jobsearch/run coordinator.py    # run from YOUR search directory
 ```
@@ -84,7 +87,7 @@ runs queued · lists **what is blocked on the candidate**, act-by date first · 
 --linkedin-search-on --attended --warning <date>` line is the FIRST line after the MESSAGES FROM PEOPLE block, before everything else, in every session until the person acts.** Say in
 plain words that LinkedIn showed a warning, that scheduled searching is off, and that they should open LinkedIn themselves and look. The plain form is the one just given. **A warning with a reason prints it in the label and says in a sentence what it may mean:** `LINKEDIN WARNING <date> (<kind>, reason=<word>): scheduled LinkedIn search is OFF. <note> Open LinkedIn yourself and look. To turn it back on: ...`, where the note is `This may be a LinkedIn layout change or a search with no results rather than a warning; it is treated as a warning.` after the reasons `no-cards`, `cards-without-text`, `no-dismiss`, `no-about`, `no-main`, `shape` and `language`, and `The page could not be judged (a tool error or an answer nobody could read), which counts as a warning.` after `tool-error`, `empty-result`, `unparsable-verdict` and `judge-error`. Say the note as printed: it is why the search is off, and a layout change is the likeliest cause of the first. A `kind=unclear` warning is only ever one recorded before jobsearch 0.95.4 (dev 1103): since then such a page is an unread page of the run, never a warning, and it still stands until the person turns the search back on. **Run the turn-on command
 only when the person says, in this session, to turn scheduled searching back on**, with the date of the NEWEST warning (a good search, time or an update never
-clears it). **If `--linkedin-search-on` is refused** with `⛔ not turned back on: this turn-on is stamped <at> (UTC <at>), BEFORE the warning it names (<at>, UTC <at>). This machine's clock is behind the warning's, or the profile came from another time zone. Nothing was written: wait until the clock is past the warning's time (or correct it), then run it again.` (exit 2), nothing was written and the search is still off: tell the person that, in those words, and run the same call again only after the clock has passed the warning's time. Never edit the journal, and never name another date to get past it. After the pipeline lines it may print `LINKEDIN JOB SEARCH DUE: last <date|date (before 0.94.0)|none recorded>. It needs you in the desktop app:
+clears it). **If `--linkedin-search-on` is refused** with `⛔ not turned back on: this turn-on is stamped <at> (UTC <at>), BEFORE the warning it names (<at>, UTC <at>). This machine's clock is behind the warning's, or the profile came from another time zone. Nothing was written: wait until the clock is past the warning's time (or correct it), then run it again.` (exit 2), nothing was written and the search is still off: tell the person that, in those words, and run the same call again only after the clock has passed the warning's time. Never edit the journal, and never name another date to get past it. After the pipeline lines it may print `LINKEDIN JOB SEARCH DUE: last <date|date (before 0.94.0)|none recorded>. It needs you at the computer:
 /jobsearch:search linkedin attended. Skip: journal.py --linkedin-search-skip --until <date>` (scheduled searching cannot read, or has stopped, or nothing has
 searched for twice the cadence); offer the attended command and the skip, and run neither yourself. The first five scheduled searches also print `linkedin job
 search (scheduled <date>): <planned · read · cards · ids · recorded · held · cut short · filters dropped · stopped by>` so the person sees what several
@@ -125,8 +128,8 @@ gates with `;` after `--run`** — a `;`-chained validate runs even when the wri
 for writes that cannot touch data, but leave gating on; it is cheap.
 
 **Why this replaced the manual sequence: it failed twice on 2026-08-03.** An idle session held
-the lock and cost a run; and `--take ... >/dev/null && python3 ...` **silently skipped a write**
-when the take was refused, because the refusal went to `/dev/null` and `&&` short-circuited.
+the lock and cost a run; and a take whose output was thrown away, followed by the write after a double ampersand, **silently skipped a write**
+when the take was refused, because the refusal went to the null device and the double ampersand short-circuited.
 `--run` cannot do either: a refused lock **exits non-zero and does not run the command**, saying
 `COMMAND NOT RUN`.
 
@@ -217,8 +220,7 @@ cannot see the scheduler; you can see the scheduler and must not trust it by its
 — **dispatch the agent, do not hand-build a `report_issue.py` command.** That agent checks the tracker
 for an existing issue first, and a second issue for a known defect splits the discussion across
 two threads where neither has the whole picture.
-`~/.claude/jobsearch/run` — and `python3 <marketplace-dev>/plugins/jobsearch/scripts/_diag.py`'s
-log at `.jobsearch/diagnostics.log` inside the profile (dev #151; profile-less sessions fall back to `~/.claude/jobsearch/diagnostics.log`) — record what the machinery decided; that log carries
+The engine's scripts log what the machinery decided at `.jobsearch/diagnostics.log` inside the profile (dev #151; profile-less sessions fall back to `~/.claude/jobsearch/diagnostics.log`); that log carries
 no personal data, so it can be pasted into an issue as-is.
 
 ## 2. Arm the background-run watcher — ⚠️ ONLY THE COORDINATOR · ONCE AT STARTUP
@@ -409,13 +411,10 @@ with the cause `company`, and a role that meets them waits for intake. A criteri
 `criteria not checked`. A passed role is counted, never a failure; companies are tracked by the engine and the candidate maintains them in chat.
 Anything left unfinished is a PROCESS FAILURE, printed, never hidden.
 
-**The render route.** Declare `--render-route yes` when `mcp__Claude_Browser__preview_start` is among your
-tools (a deferred one counts: load it through ToolSearch, then declare `yes`); `no` otherwise, and always
-for a `mcp__remote-devices__Claude_Browser__` tool.
+**The render route.** Declare `--render-route yes` when `~/.claude/jobsearch/run whoami.py --can browser` exits 0 (the browsing agents hold jobsearch-browser; this session does not); `no` otherwise.
 
-**⭐ This session's own tab.** If this session itself uses the Browser pane, open your own tab with
-`preview_start` and pass its `tabId` on every call. In the drain the readers and researchers render, each in
-its own tab; this session renders nothing itself.
+**⭐ This session opens no page.** In the drain the readers and researchers render, each in
+its own lane; this session renders nothing itself.its own tab; this session renders nothing itself.
 
 **The steps, in this order:**
 
@@ -446,7 +445,7 @@ its own tab; this session renders nothing itself.
 6. `jd-reader` over the residue (the `RESIDUE <opp_id> (render)` lines), each role's page in its own fresh tab: chunks of at most 15, at most
    `fanout` at once, each `solo` id alone, each written first with `journal.py --run <id> --pass reader --phase
    dispatched --ids <the opportunity ids of the chunk, as the RESIDUE lines print them>` and closed with
-   `--phase returned --ids <the same ids>` (an opportunity id, never an `act-` item id: dev #837). Brief it `attended: yes`: the candidate is here to approve a site the pane
+   `--phase returned --ids <the same ids>` (an opportunity id, never an `act-` item id: dev #837). Brief it `attended: yes`: the candidate is here to approve a site the browser
    asks about. Then run step 5's call once more: it re-screens what lifecycle puts back at `read`.
 7. Research the keeps: for each admitted role, `~/.claude/jobsearch/run deferred.py --add-research <opp_id>`
    is the gate (exit 0: research it; exit 2: refused, with the reason). Dispatch `opportunity-researcher`

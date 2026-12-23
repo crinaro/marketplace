@@ -65,7 +65,7 @@ def serve(repo, seconds=0, port=0, out=print):
         raise Refused("there is nothing converted to show yet; run `adopt.py hand-made O/N` for a hand-made site, or `adopt.py inventory` for one with an old builder")
     root = scratch_repo(files)
     try:
-        cmd = [sys.executable, "-B", PREVIEW, "--repo", root, "--port", str(port)] + (["--seconds", str(seconds)] if seconds else [])
+        cmd = [sys.executable, "-X", "utf8", "-B", PREVIEW, "--repo", root, "--port", str(port)] + (["--seconds", str(seconds)] if seconds else [])
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
         try:
             for line in proc.stdout:

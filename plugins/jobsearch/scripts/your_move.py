@@ -1275,8 +1275,8 @@ YOUR_READ_REASONS = {
     "no-url": "the role has no posting address on record",
     "login-wall": "the posting is behind a login only you have",
     # 0.85.0 (dev #840 / public #181): reached by `lifecycle.HELD_ROUTE_AFTER` consecutive environment closes, not by a
-    # candidate-class outcome. The Browser pane was never shown on the runs that tried, so the page was never read.
-    "pane-hidden": "the Browser pane was hidden on every run that tried to read it",
+    # candidate-class outcome. 0.103.0 (dev 1237): only runs that read with jobsearch's own browser count; the key is the stored cause's name.
+    "pane-hidden": "jobsearch's own browser and the posting fetch could not read it on the last runs that tried",
 }
 YOUR_READ_REMEDY = "record.py read-jd %s --via candidate"
 
@@ -1398,10 +1398,10 @@ def group_why(group, st, opp, act=""):
             return ("waiting for intake — your screening rules changed since this was screened; "
                     "the next run re-screens it")
         if st.detail == "readmitted":
-            # 0.85.0 (dev #840 / public #181): runs DID take it on, and its reads kept failing, so it was set aside.
-            # The 0.85.0 migration let it back in, because those failures may have been a hidden browser pane.
-            return ("waiting for intake — it was set aside after reads that failed, which may have been a hidden "
-                    "browser pane, and has been let back in; a run will try it again")
+            # 0.85.0 (dev #840 / public #181), 0.87.0 (dev #861), 0.103.0 (dev 1237): runs DID take it on, and it was left
+            # unfinished for no fault of the role's (the retired Browser pane could not show its page, for one), so it is back in.
+            return ("waiting for intake — it was set aside after a try that failed for no fault of the role, and has been "
+                    "let back in; a run will try it again, reading the page with jobsearch's own browser")
         return "waiting for intake — no run has taken it on yet"
     return "in progress — a run has this role open (%s)" % st.name
 

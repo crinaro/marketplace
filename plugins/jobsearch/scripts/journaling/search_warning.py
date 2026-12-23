@@ -2,7 +2,7 @@
 criteria WN1, WN2, WN3; owner review 2026-11-25).
 
   linkedin_sweep.py search-warning --run <id> --n <plan n> (--result '<WARN_JS json>' | --tool-error)         a results page of a search
-  linkedin_sweep.py page-warning   --run <id> --kind posting|reply|panel|people [--url <address>] (--result '<json>' | --tool-error)    a posting, reply or search-panel page of any run
+  linkedin_sweep.py page-warning   --run <id> --kind posting|reply|people [--url <address>] (--result '<json>' | --tool-error)    a posting, reply or people page of any run
 
 The runner calls this ONCE for each LinkedIn page it loads, with what `WARN_JS` returned (`browser_fallback/page_warning.py`), BEFORE it takes anything from the page. The word comes from
 `page_warning`'s judge, never from the agent. THE OWNER'S RULE, AS AMENDED IN 0.95.4 (dev 1103; ADR-045 row 9 amendment): AN ACCOUNT SIGNAL IS A WARNING, DOUBT IS AN UNREAD PAGE. A tool
@@ -25,7 +25,7 @@ error, a timeout, an empty answer, an unparsable answer, a judge that raises and
              (`PAGE NO-PAGE ...`, exit 0, for a posting or reply page: nothing was shown, nothing is recorded).
   EMPTY      (jobsearch 0.98.0, dev 1149, public 339; a RESULTS page only) LinkedIn says the search found nothing (`page_warning.EMPTY_PHRASES`, no card): the gate holds as for ORDINARY, the page
              is counted as a `step: page` row with `count: 0` (a read page: it resets the unread count, and the run's search closes `reached`), prints `PAGE EMPTY: ...` (`EMPTY_LINE`: the
-             address check, then `QUERY ... shown=0 total=0`; no card, no ROLE line, no links call) and exits 0. A posting, reply or panel judge that says EMPTY is `unparsable-verdict`.
+             address check, then `QUERY ... shown=0 total=0`; no card, no ROLE line, no links call) and exits 0. A posting, reply or people judge that says EMPTY is `unparsable-verdict`.
   REMOVED    (jobsearch 0.95.2, dev 1084; a POSTING page only) LinkedIn shows the posting as removed: prints `PAGE REMOVED: LinkedIn shows this posting as removed (nothing recorded)`, exit 0, writes
              nothing. It is not a warning and the scheduled search stays on; the reader records the role `read-failed --outcome dead-link` and goes on.
   REFUSED    (jobsearch 0.95.2, dev 1082) the result did not come from the shipped script (its `fp` differs or is absent: a copy, an edit, a hand-assembled answer): prints `PAGE REFUSED
@@ -33,15 +33,8 @@ error, a timeout, an empty answer, an unparsable answer, a judge that raises and
              written (no warning, no `returned` row, no count) and the scheduled search stays on; the page is not read. One more run of the printed script is allowed; a second refusal
              ends the run's LinkedIn work (no other LinkedIn page this run), because a page can defeat the fingerprint too (one that replaces `Function.prototype.toString`).
 
-THE PANEL RETRY (jobsearch 0.96.0, dev 1124; OD-4; design 2F). A job view that failed (`UNREAD`, or `--tool-error`) or is shown as removed (`REMOVED`) is retried in the logged-in search panel
-(`browser_fallback/panel_retry.py`): with `--url <the job view address>` and a profile pinned at 0.96.0, `page-warning --kind posting` writes ONE `linkedin-search-page` row `step: retry` (`page: posting`,
-`reason` the unread word or `removed`; it neither counts nor resets the unread count) and prints `RETRY PANEL <panel address>. ...` (exit 0) INSTEAD OF an outcome. The reader opens that address and
-judges it with `page-warning --kind panel --url <panel address>`: an ordinary panel is a `read` row (`PAGE ORDINARY`, exit 0; the reader records `closed` or reads the JD), a REMOVED panel is a `read` row
-too (LinkedIn answered with a readable page: `PAGE REMOVED ... dead-link`, exit 0), an unread one (`wrong-job` included: the panel names another job id than `--url`) is an `unread` row, the role's ONE
-stop unit (`PAGE UNREAD ...`, exit 3, outcome `surface-cannot-read`: the guest fetch stays closed, 0.95.4 D4). EXACTLY ONE UNIT PER FAILED ROLE, ON EVERY SURFACE, S2 and hidden mode included. A run
-already at its three-unread stop gets the STOP line and no retry. A profile pinned only at 0.94.0 keeps the 0.95.4 behaviour (no retry, no panel row). The pin is asked FIRST: an unpinned profile keeps the
-"not pinned" line naming the version that row needs (0.96.0 for a panel or retry row, else 0.94.0); a pinned profile whose write the journal refuses prints `PAGE REFUSED (<the journal's error>)` and
-exits 2, nothing counted.
+THE PANEL RETRY IS RETIRED (jobsearch 0.103.0). A job view that failed or is shown as removed is no longer retried in the logged-in search panel: `page-warning --kind posting` records the page and prints its
+outcome line at once, the role's ONE unit. `--kind panel` is not a kind (`UNSUPPORTED_KIND`). The `linkedin-search-page` rows an earlier release wrote (`page: panel`, `step: retry`) still read.
 
 A WARNING DECIDED BY A PHRASE writes `phrases` on its `linkedin-warning` row (dev 1090): the decisive list phrases and the in-region ones, `{kind, phrase, in_region}` each, words of the list only.
 
@@ -67,10 +60,10 @@ import inspect
 import json
 import re
 
-from browser_fallback import page_warning, panel_retry
+from browser_fallback import page_warning
 from journaling import search_state as ss
 from journaling.journal_file import now_iso, read
-from journaling.pins import RECORDS_PIN, ROLE_FIRST_PIN, earliest_pin_at
+from journaling.pins import ROLE_FIRST_PIN, earliest_pin_at
 from journaling.row_kinds import record_linkedin_warning, record_search_page
 from journaling.search_pass import record_search_pass
 from journaling.tables import JournalError
@@ -78,7 +71,7 @@ from journaling.tables import JournalError
 EXIT_OK, EXIT_USAGE, EXIT_STOP = 0, 2, 3
 EXIT_REFUSED_SCRIPT = EXIT_USAGE    # a result that did not come from the shipped script is refused with exit 2 (nothing recorded, the search stays on)
 MAX_SEARCHES = 20                   # results pages (one a search) in one pass (design 19.5; the owner's limit, held in code whatever the plan says)
-PAGE_KINDS = ("posting", "reply", "panel", "people")       # `panel`: 0.96.0, dev 1124; `people`: a contact-path lookup page, 0.96.1, dev 1128
+PAGE_KINDS = ("posting", "reply", "people")       # `people`: a contact-path lookup page, 0.96.1, dev 1128; `panel` retired in 0.103.0
 UNSUPPORTED_KIND = ("page-warning: --kind %r is not supported: the kinds are %s. Nothing was recorded, and this is NOT a LinkedIn warning. Judge a people search, a company page or "
                     "People tab, a profile, the feed or the posting page (its \"Meet the hiring team\" block) a contact-path lookup starts from with --kind people (the reply script); "
                     "a reply-pass page with --kind reply.")
@@ -104,24 +97,14 @@ UNREAD_NEXT = {"results": "Write no QUERY or ROLE line from it (the pair is NOT-
                "posting": ("Record this role `record.py read-failed <opp_id> --run <run id> --url <the address> --via render --outcome surface-cannot-read --evidence \"PAGE UNREAD "
                            "reason=%s (the page check)\" --page-result chars=0`, close your tab and go on to the next role."),
                "reply": "Leave this surface for the next run, close your tab and go on to the next surface.",
-               "panel": ("Record this role `record.py read-failed <opp_id> --run <run id> --url <the panel address> --via render --outcome surface-cannot-read --evidence \"PAGE UNREAD "
-                         "reason=%s (the page check, panel)\" --page-result chars=0`, close your tab and go on to the next role. The job view was retried here already: open no other page for this role."),
                "people": "Report this lookup page as not read (it waits for the next lookup, never a \"no one found\"), close your tab and go on to the next page of the lookup."}
 UNREAD_STOP_TAIL = {"results": STOP_TAIL,
                     "posting": ("This run opens no other LinkedIn page: record THIS role `record.py read-failed <opp_id> --run <run id> --url <the address> --via render --outcome "
                                 "surface-cannot-read --evidence \"PAGE UNREAD reason=<the reason word above> (the page check)\" --page-result chars=0`, close your tab, then hand back what "
                                 "you already hold (every LinkedIn role you did not reach is held for the next run) and return."),
                     "reply": STOP_TAIL_PAGE,
-                    "panel": ("This run opens no other LinkedIn page: record THIS role `record.py read-failed <opp_id> --run <run id> --url <the panel address> --via render --outcome "
-                              "surface-cannot-read --evidence \"PAGE UNREAD reason=<the reason word above> (the page check, panel)\" --page-result chars=0`, close your tab, then hand back what "
-                              "you already hold (every LinkedIn role you did not reach is held for the next run) and return."),
                     "people": STOP_TAIL_PAGE}
-RETRY_LINE = ("RETRY PANEL %s. The job view %s, so nothing is recorded for this role yet. Open that address in a fresh tab (the size and the wait of your other pages), run the panel script "
-              "(`search_page.py print warning-panel`) once, and hand its whole result to `page-warning --run <run id> --kind panel --url %s --result '<that result>'`. Read the role from "
-              "the panel only if it answers `PAGE ORDINARY`, and never retry it twice.")
-PANEL_REMOVED_LINE = ("PAGE REMOVED: LinkedIn shows this posting as removed in the search panel as well. Record the role `record.py read-failed <opp_id> --run <run id> --url %s --via render "
-                      "--outcome dead-link --evidence \"PAGE REMOVED (the page check, panel)\" --page-result chars=0`, close your tab and go on to the next role.")      # `panel_retry.outcome("removed")`
-PANEL_REFUSED = "PAGE REFUSED (%s). Nothing was recorded or counted: take nothing from this page, record nothing for this role and open no other LinkedIn page in this run."
+PAGE_REFUSED = "PAGE REFUSED (%s). Nothing was recorded or counted: take nothing from this page, record nothing for this role and open no other LinkedIn page in this run."
 _WORD_RE = re.compile(r"^[a-z][a-z0-9-]{0,39}$")
 
 
@@ -152,32 +135,31 @@ def parse_verdict(line):
     return ("warning", kind, None, reason) if kind else ("warning", "unclear", None, reason or "unparsable-verdict")
 
 
-def judge_page(raw, tool_error=False, kind="results", job=None):
-    """`(word, kind, cards, reason)` for what `WARN_JS` returned on a `kind` page (`results`, `posting`, `reply` or `panel`; `job` is the job id a panel must show, else `wrong-job`). A tool error, a blank answer and a judge that raises are unread pages
+def judge_page(raw, tool_error=False, kind="results"):
+    """`(word, kind, cards, reason)` for what `WARN_JS` returned on a `kind` page (`results`, `posting`, `reply` or `people`). A tool error, a blank answer and a judge that raises are unread pages
     (`tool-error`, `empty-result`, `judge-error`; 0.95.4, dev 1103: none says anything about the account). The judge is `page_warning.verdict(raw, kind=kind)`; an older one that takes no `kind`
-    is called as `verdict(raw)`. `removed` is a posting's and a panel's word only: a results or reply judge that says it is a verdict nobody can read (`unparsable-verdict`), never a removed page."""
+    is called as `verdict(raw)`. `removed` is a posting's word only: a results or reply judge that says it is a verdict nobody can read (`unparsable-verdict`), never a removed page."""
     if tool_error:
         return "unread", None, None, "tool-error"
     if raw is None or (isinstance(raw, (str, bytes, bytearray)) and not raw.strip()):
         return "unread", None, None, "empty-result"
     try:
         params = inspect.signature(page_warning.verdict).parameters
-        args = dict(({"kind": kind} if "kind" in params else {}), **({"job": job} if kind == "panel" and "job" in params else {}))
-        line = page_warning.verdict(raw, **args)
+        line = page_warning.verdict(raw, **({"kind": kind} if "kind" in params else {}))
     except Exception:                   # noqa: BLE001 - a judge that cannot answer is an unread page, never a crash and never an ordinary one
         return "unread", None, None, "judge-error"
     parsed = parse_verdict(line)
-    if parsed[0] == "removed" and kind not in ("posting", "panel"):
+    if parsed[0] == "removed" and kind != "posting":
         return "unread", None, None, "unparsable-verdict"
     if parsed[0] == "empty" and kind != "results":       # dev 1149: only a results page can say its search found nothing
         return "unread", None, None, "unparsable-verdict"
     return parsed
 
 
-def judge_page_detail(raw, tool_error=False, kind="results", job=None):
+def judge_page_detail(raw, tool_error=False, kind="results"):
     """`judge_page`'s four parts and a fifth, `phrases` (dev 1090): for a warning decided by a phrase, `page_warning.phrases_for(raw, kind)` held to the verdict's own kind (the decisive phrases of that kind
     and the in-region ones), else `[]`. A judge with no `phrases_for`, or one that raises, gives `[]`: the row loses its naming, never its warning."""
-    word, wkind, cards, reason = judge_page(raw, tool_error, kind, job)
+    word, wkind, cards, reason = judge_page(raw, tool_error, kind)
     phrases = []
     if word == "warning" and not tool_error and getattr(page_warning, "phrases_for", None):
         try:
@@ -325,33 +307,19 @@ def run(root, run_id, n, raw, tool_error=False, now=None, out=print):
 
 
 def _page_row(root, recs, run_id, step, kind, reason, now, out):
-    """`(row, None)` after writing the `linkedin-search-page` row of one page, `(None, <version>)` when the profile is not pinned to the release that row needs (0.96.0 for a panel or a retry
-    row, 0.94.0 otherwise: the pin is asked FIRST, so a refused write is never read as an unpinned profile), and `(None, True)` when a pinned profile's write was refused (the line is printed)."""
-    need = RECORDS_PIN if kind == "panel" or step == "retry" else ROLE_FIRST_PIN
+    """`(row, None)` after writing the `linkedin-search-page` row of one page, `(None, <version>)` when the profile is not pinned to the release that row needs (the 0.94.0 pin: it is asked FIRST, so a refused write is never read as an unpinned profile), and `(None, True)` when a pinned profile's write was refused (the line is printed)."""
+    need = ROLE_FIRST_PIN
     if earliest_pin_at(recs, need) is None:
         return None, need
     try:
         return record_search_page(root, run_id, 1, step, 0, at=now, page=kind, reason=reason), None
     except JournalError as e:
-        out(PANEL_REFUSED % e)
+        out(PAGE_REFUSED % e)
         return None, True
 
 
-def _offer_retry(root, recs, run_id, url, reason, now, out):
-    """A posting page that failed (`reason` the unread word) or is shown as removed (`reason` `removed`): write its `retry` row and print `RETRY PANEL <address>`, and return the exit code (0, or 2 when
-    the journal refused the row). None when no retry can be offered (no `--url`, an address with no job id, or a profile not pinned to 0.96.0): the caller then does what 0.95.4 did."""
-    panel = panel_retry.panel_url(url) if url else None
-    if not panel or earliest_pin_at(recs, RECORDS_PIN) is None:
-        return None
-    row, bad = _page_row(root, recs, run_id, "retry", "posting", reason, now, out)
-    if bad:
-        return EXIT_USAGE
-    out(RETRY_LINE % (panel, "is shown as removed" if reason == "removed" else "could not be read (reason=%s)" % reason, panel))
-    return EXIT_OK
-
-
 def _read_page(root, recs, run_id, kind, now, out, line):
-    """An ordinary page (or a removed panel: LinkedIn answered with a readable page): the `read` row that resets the run's unread count, then `line`. An unpinned profile stores no count: the page is still ordinary."""
+    """An ordinary page (LinkedIn answered with a readable page): the `read` row that resets the run's unread count, then `line`. An unpinned profile stores no count: the page is still ordinary."""
     row, bad = _page_row(root, recs, run_id, "read", kind, None, now, out)
     if bad is True:
         return EXIT_USAGE
@@ -361,7 +329,7 @@ def _read_page(root, recs, run_id, kind, now, out, line):
 
 def _unread_page(root, recs, run_id, kind, reason, now, out):
     """One page the check could not read: the `unread` row (a unit), then the page's line, or the STOP when it is the third in a row. Exit 3."""
-    nxt = UNREAD_NEXT[kind] % reason if kind in ("posting", "panel") else UNREAD_NEXT[kind]
+    nxt = UNREAD_NEXT[kind] % reason if kind == "posting" else UNREAD_NEXT[kind]
     row, bad = _page_row(root, recs, run_id, "unread", kind, reason, now, out)
     if bad is True:
         return EXIT_USAGE
@@ -388,23 +356,18 @@ def _other_kind(raw, kind):
 
 
 def run_page(root, run_id, kind, raw, tool_error=False, now=None, out=print, url=None):
-    """Judge one posting, reply or panel page (`kind`) of run `run_id` (the owner's condition covers any LinkedIn page, 19.6). A warning is recorded exactly as a search's is (the scheduled search goes off,
-    every opener refuses in this run) and ends the run's LinkedIn work; a page after a warning is not let through. `url` is the address the page was opened from: a posting's is the job view's (a failed
-    or removed one is retried in the panel, `_offer_retry`), a panel's names the job the page must show (`wrong-job`). Returns 0 (ordinary, removed, a retry offered, or no page was shown), 3 (stop),
-    or 2 (a result that is not the shipped script's, a panel call with no job address, or a write the journal refused: nothing counted)."""
+    """Judge one posting, reply or people page (`kind`) of run `run_id` (the owner's condition covers any LinkedIn page, 19.6). A warning is recorded exactly as a search's is (the scheduled search goes off,
+    every opener refuses in this run) and ends the run's LinkedIn work; a page after a warning is not let through. `url` is the address the page was opened from (kept for the callers that pass it; nothing reads it since 0.103.0). Returns 0 (ordinary, removed, or no page was shown), 3 (stop),
+    or 2 (a result that is not the shipped script's, or a write the journal refused: nothing counted)."""
     if kind not in PAGE_KINDS:
         out(UNSUPPORTED_KIND % (kind, ", ".join(PAGE_KINDS)))
-        return EXIT_USAGE
-    job = panel_retry.job_id(url) if kind == "panel" else None
-    if kind == "panel" and not job:
-        out("page-warning: --kind panel needs --url <the panel address> naming the job (currentJobId=<digits>) (nothing recorded)")
         return EXIT_USAGE
     recs = read(root)
     now = now or now_iso()
     warn, unread = ss.warning_for_run(recs, run_id), ss.unread_end_for_run(recs, run_id)
     if warn or unread:
         return _stop(out, _ended_headline(warn, None, unread), STOP_TAIL_PAGE)
-    word, wkind, _cards, reason, phrases = judge_page_detail(raw, tool_error, kind, job)
+    word, wkind, _cards, reason, phrases = judge_page_detail(raw, tool_error, kind)
     if word == "refused":
         return _not_the_script(out)
     if word == "ordinary":
@@ -415,14 +378,8 @@ def run_page(root, run_id, kind, raw, tool_error=False, now=None, out=print, url
             out(WRONG_KIND % (other[0], other[1], kind, other[1]))
             return EXIT_USAGE
     if word == "unread":
-        retried = _offer_retry(root, recs, run_id, url, reason, now, out) if kind == "posting" else None
-        return retried if retried is not None else _unread_page(root, recs, run_id, kind, reason, now, out)
+        return _unread_page(root, recs, run_id, kind, reason, now, out)
     if word == "removed":
-        if kind == "panel":
-            return _read_page(root, recs, run_id, kind, now, out, PANEL_REMOVED_LINE % url)
-        retried = _offer_retry(root, recs, run_id, url, "removed", now, out) if kind == "posting" else None
-        if retried is not None:
-            return retried
         out(REMOVED_LINE)
         return EXIT_OK
     if word == "no-page":

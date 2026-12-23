@@ -329,32 +329,25 @@ BOARD_TYPES = ("job-board", "aggregator", "company-site")
 
 
 # dev #811 / public #170 (design-sweep-partial-failure.md N2) -- the route mechanisms the board
-# sweeper's own tool allowlist can drive: `plugin` (a site plugin's tools) and `browser` (the built-in
-# browser pane's `mcp__Claude_Browser__*` tools). `chrome` is NOT here although `agents/board-sweeper.md` now holds extension tools
-# (dev 858): they are a fallback rung inside a pane dispatch (`route.py --next`), not a dispatch route, so a machine with only the
-# extension gets no board dispatch. Making `chrome` a dispatch route is a capability change with its own review; when it lands this
-# constant moves with it, and `TestSweeperCanUseRoute` (which reads the `tools:` line) fails until it does.
+# sweeper's own tool allowlist can drive: `plugin` (a site plugin's tools) and `browser` (jobsearch-browser's tools, jobsearch 0.103.0). `chrome` is retired
+# with the Chrome extension (0.103.0): a stored route that still names it is not runnable, so the next mechanism of the route is taken.
 SWEEPER_MECHANISMS = ("plugin", "browser")
 
 
 def _capable(mechanism, caps):
     """Can THIS machine run a `route.route()` mechanism with a tool the board sweeper's allowlist could hold? `plugin:<name>` and
     `connector` are taken as runnable (whether the plugin is installed, or the connector connected, is not probed here: the
-    connector's is the preflight's, per dispatch). `chrome` needs `caps["chrome"]`. `browser` needs `caps["pane"]`, the Browser
-    PANE probe (`whoami.probe_with_pane()`), NOT `caps["browser"]`: `whoami._has_browser()` falls back to `_has_chrome()`, so a
-    machine with only the Claude in Chrome extension reports `browser=True` and would dispatch a sweeper with no pane tool (dev
-    #811 / public #170, N2). A `caps` without `pane` reads as no pane, loudly. `feed:<vendor>` is not a mechanism the sweeper acts on."""
+    connector's is the preflight's, per dispatch). `browser` is jobsearch-browser, which ships with the plugin: whether Node is installed or a lane is signed in is the
+    preflight's answer (`NOT READY`), per dispatch, never this machine probe's. `chrome` (retired in 0.103.0) and `feed:<vendor>` are not mechanisms the sweeper acts on."""
     if mechanism.startswith("plugin:") or mechanism == "connector":     # whether a connector is connected is the preflight's, per dispatch (0.96.0)
         return True
-    if mechanism == "browser":
-        return bool(caps.get("pane"))
-    return bool(caps.get("chrome")) if mechanism == "chrome" else False
+    return mechanism == "browser" and bool(caps.get("browser"))
 
 
 def _runnable(mechanism, caps):
     """Can the BOARD SWEEPER use a `route.route()` mechanism on THIS machine: the machine can run it
     (`_capable`) AND `SWEEPER_MECHANISMS` names it (dev #811 / public #170, N2). A mechanism the
-    machine has but the sweeper holds no tool for (`chrome`) is not runnable."""
+    machine has but the sweeper holds no tool for is not runnable."""
     return mechanism.split(":", 1)[0] in SWEEPER_MECHANISMS + _cb.DISPATCH_MECHANISMS and _capable(mechanism, caps)
 
 
@@ -593,7 +586,7 @@ def board_worklist(chans, companies, recs, cfg, today, caps, *, sched, attended=
     accident. A channel of a closed, off or unreadable kind, or whose split day is closed, is absent.
     `attended=True` lifts the schedule (never the worklist).
 
-    Returns `(rows, unroutable, warnings)`. With `caps` (a `whoami.probe_with_pane()` dict), `rows` are
+    Returns `(rows, unroutable, warnings)`. With `caps` (a `whoami.probe()` dict), `rows` are
     `(channel, runnable_mechanisms, why)` for channels with at least one mechanism from
     `route.route()` this machine can run, and `unroutable` are `(channel, why)` for the rest. With
     `caps=None` nothing is routed: `rows` carries every channel the definition admits (mechanisms
@@ -1036,7 +1029,7 @@ def _board_decision_cli(args):
         return 3
     import whoami as _whoami
     code, lines = board_decision(chans, companies, recs, load_cfg(), today, args.run,
-                                 args.dry_run, args.attended, _whoami.probe_with_pane(), root=ROOT,
+                                 args.dry_run, args.attended, _whoami.probe(), root=ROOT,
                                  fresh=fresh, kinds=[args.kind] if args.kind else None)
     for line in lines:
         print(line)

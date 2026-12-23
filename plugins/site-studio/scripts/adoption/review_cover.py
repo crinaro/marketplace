@@ -71,7 +71,7 @@ class CoverRefused(Exception):
 def run_tool(script, argv, cwd):
     """Run one of the plugin's scripts as a process: (exit code, its output)."""
     try:
-        p = subprocess.run([sys.executable, "-B", os.path.join(SCRIPTS, script)] + list(argv), cwd=cwd, stdout=subprocess.PIPE,
+        p = subprocess.run([sys.executable, "-X", "utf8", "-B", os.path.join(SCRIPTS, script)] + list(argv), cwd=cwd, stdout=subprocess.PIPE,
                            stderr=subprocess.STDOUT, timeout=TOOL_TIMEOUT)
     except subprocess.TimeoutExpired:
         return 124, "%s did not finish in %d minutes" % (script, TOOL_TIMEOUT // 60)

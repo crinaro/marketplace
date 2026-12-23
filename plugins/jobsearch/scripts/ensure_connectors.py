@@ -61,6 +61,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _engine_version  # noqa: E402
+
 INSTALL_TIMEOUT = 60          # hard cap per install attempt; the hook entry allows 90
 BANNER = "!! CONNECTOR MISSING"
 
@@ -99,11 +102,8 @@ def declared_connectors(root=None):
 
     Strings only; anything else is ignored rather than guessed at. An unreadable manifest
     returns [] — the caller prints the loud line, because silence is the one wrong answer."""
-    manifest = os.path.join(root or plugin_root(), ".claude-plugin", "plugin.json")
-    try:
-        with open(manifest, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
+    data = _engine_version.manifest(root or plugin_root())
+    if data is None or "metadata" not in data:   # package.json (an OpenCode install) carries no connectors: unknown, not none
         return None
     names = (data.get("metadata") or {}).get("connectors") or []
     return [n for n in names if isinstance(n, str) and n]
@@ -135,7 +135,7 @@ def _run_install(spec):
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         timeout=INSTALL_TIMEOUT,
-        text=True,
+        text=True, encoding="utf-8",
     )
     return proc.returncode, (proc.stdout or "").strip()
 
@@ -167,7 +167,7 @@ def ensure(root=None, runner=None, out=None):
 
     connectors = declared_connectors(root)
     if connectors is None:
-        print("%s — this plugin's own manifest (.claude-plugin/plugin.json) is unreadable, so "
+        print("%s — this plugin's own manifest (its manifest) is unreadable, so "
               "its declared connectors are UNKNOWN, not absent. Nothing attempted." % BANNER,
               file=out)
         return 0
@@ -214,4 +214,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    import _textio; _textio.reconfigure_stdio(); sys.exit(main())

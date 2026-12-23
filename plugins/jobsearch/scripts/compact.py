@@ -114,7 +114,7 @@ def compact_inbox(cutoff, dry):
     keep += [r for r in rows if r.get("kind") == "_ack" and r.get("id") in kept_ids]
     dropped = len(rows) - len(keep)
     if dropped and not dry:
-        with open(INBOX, "w", encoding="utf-8") as fh:
+        with open(INBOX, "w", encoding="utf-8", newline="\n") as fh:
             for r in keep:
                 fh.write(json.dumps(r, ensure_ascii=False) + "\n")
     return dropped, len(rows)
@@ -183,7 +183,7 @@ def compact_log(cutoff, dry, floor_cutoff=None, max_bytes=None):
         for year, es in moved.items():
             path = os.path.join(ARCHIVE, "log_%s.md" % year)
             new = not os.path.exists(path)
-            with open(path, "a", encoding="utf-8") as fh:
+            with open(path, "a", encoding="utf-8", newline="\n") as fh:
                 if new:
                     fh.write("# Run log — %s (archived)\n\n"
                              "Rolled out of `log.md` by `scripts/compact.py`. **Nothing here is "
@@ -191,7 +191,7 @@ def compact_log(cutoff, dry, floor_cutoff=None, max_bytes=None):
                              "exists so git stops re-committing years of narrative on every "
                              "2-hourly run.\n\n" % year)
                 fh.write("".join(es))
-        with open(LOG, "w", encoding="utf-8") as fh:
+        with open(LOG, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(head + "".join(keep))
     return n_moved, len(entries)
 
@@ -214,8 +214,8 @@ def main():
 
     took_lock = False
     if not args.dry_run:
-        lock = subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "runlock.py"),
-                               "--take", "compaction"], capture_output=True, text=True)
+        lock = subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "runlock.py"),
+                               "--take", "compaction"], capture_output=True, text=True, encoding="utf-8")
         if lock.returncode == 0:
             took_lock = True
         elif args.holding_lock:
@@ -261,7 +261,7 @@ def main():
         print("    the archives               already the cold tier")
     finally:
         if took_lock:
-            subprocess.run([sys.executable, os.path.join(ENGINE_SCRIPTS, "runlock.py"),
+            subprocess.run([sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "runlock.py"),
                             "--release"], capture_output=True)
     return 0
 

@@ -1,13 +1,13 @@
 ---
 name: search
-description: "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for a board's scheduled days (`cadence.boards`), or run the LinkedIn job search (`linkedin`, in the desktop app). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended)."
+description: "Look for roles now: sweep employer career pages (`companies`), job boards and aggregators (`boards`), or both, on any day, without waiting for a board's scheduled days (`cadence.boards`), or run the LinkedIn job search (`linkedin`, with jobsearch's own browser). Needs the explicit `attended` form, in a session you are present for. Not the full daily run (that is /jobsearch:daily-run attended); not finding a company's job-board feed (that is /jobsearch:sourcing employers attended)."
 argument-hint: "[companies|boards|linkedin] [attended]"
 disable-model-invocation: true
 ---
 
 # Search now
 
-`$ARGUMENTS` picks the kind and the form:
+The arguments (the words after the command) pick the kind and the form:
 
 | you type | sweeps | the gate call's kind flag |
 |---|---|---|
@@ -16,7 +16,7 @@ disable-model-invocation: true
 | `/jobsearch:search boards attended` | job boards and aggregators (`job-board`, `aggregator`) | `--kind board` |
 | `/jobsearch:search linkedin attended` | the LinkedIn job search, one results page a search (jobsearch 0.94.0): [its own form, below](#the-linkedin-form) | none: `linkedin_sweep.py search-plan --attended` |
 | `companies` or `boards`, **without** `attended` | nothing: a preview of what is due | the same, with `--dry-run` |
-| `linkedin` **without** `attended` | nothing: it says the search runs only as `/jobsearch:search linkedin attended`, in the desktop app, and stops | none |
+| `linkedin` **without** `attended` | nothing: it says the search runs only as `/jobsearch:search linkedin attended`, with jobsearch's own browser, and stops | none |
 
 This is one sweep and what it finds, not a full run. It does not read mail, run LinkedIn's reply pass, draft, or rebuild the
 dashboard; the next daily run does those. (`linkedin attended` is its one LinkedIn step, and it is the job search only: it never reads
@@ -30,7 +30,7 @@ not this command either: they run every daily run.
 A scheduled task's prompt can be a slash command, and Claude Code documents no in-session marker that tells a
 scheduled session from a typed one. If this command were attended by default, a scheduled prompt of
 `/jobsearch:search boards` would sweep on every fire and walk around the boards' schedules. So it follows
-daily-run's rule: **never infer attended.** Only the literal word `attended` in `$ARGUMENTS` passes `--attended`.
+daily-run's rule: **never infer attended.** Only the literal word `attended` in the arguments passes `--attended`.
 Never add it because the session looks interactive, the time of day, or a missing scheduler line.
 
 ## The bare form: a preview, nothing swept
@@ -83,11 +83,14 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
    `--add-roles` output is a worklist channel that was `unreachable`, `not-attempted` or
    `channel-unaccounted` (the sweeper handed back nothing for it), with its reason. **Name every one of
    them to the person present, with its reason**, and what they can do about it:
-   - `upstream-error` (a challenge or block page) or `credential-missing` (a sign-in wall): they can
-     open that channel in their own browser, clear the challenge or sign in, and re-run
-     `/jobsearch:search boards attended`. The sweeper never clicks through either.
-   - `surface-unreachable`: if the browser asked you to approve this site, approve it once in the
-     Claude desktop app's Browser pane, then re-run `/jobsearch:search boards attended`.
+   - `upstream-error` (a challenge or block page): they can open that channel in their own browser and look.
+     The sweeper never clicks through it; a later search tries it again.
+   - `credential-missing` (a sign-in wall): for LinkedIn or Indeed, sign in with `/jobsearch:browser-signin`,
+     then re-run `/jobsearch:search boards attended`. For any other site jobsearch saves no sign-in, so they
+     open that channel in their own browser.
+   - `surface-unreachable`: the page did not load, or jobsearch's browser would not open the site. It asks for
+     no site approval, so there is nothing to approve: they can open it in their own browser, and a later
+     search tries it again.
    - `channel-unaccounted`: the sweeper stopped without saying why. Say so; the channel waits for the
      next sweep.
 
@@ -106,7 +109,7 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
    fails one is **passed with its clause** (`title`, `pay` or `place`), a role at a company the candidate passed is passed
    with the cause `company`, and a role that meets them waits for intake like any other. A criterion the engine cannot
    read passes nothing: the role waits, `criteria not checked`. Companies are tracked by the engine and the candidate maintains
-   them in chat; this command asks about no company and decides none). Read `${CLAUDE_PLUGIN_ROOT}/skills/daily-run/SKILL.md` section
+   them in chat; this command asks about no company and decides none). Read `"${CLAUDE_PLUGIN_ROOT}/skills/daily-run/SKILL.md"` section
    **4b. THE DRAIN** (its research step is **5. RESEARCH**) and follow it as written, with this session's run id and
    this session's own render-route declaration. It is the one definition; this command restates none of its rules, so
    a change to it reaches this command with no edit here. The scripts it runs, in its order, so you know what you are
@@ -117,8 +120,8 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
      `solo` from what it prints, never a number of your own;
    - capture: `record.py capture-batch --run <id> --admitted`, repeated until `deadline-left 0`;
    - read: `record.py read-batch --run <id> --fetch` for what a script can read, then `jd-reader` for the
-     `RESIDUE (render)` lines, each role's page in its own fresh tab, and a posting only the candidate can open is listed under YOUR READ
-     with its link and reason, never skipped. A LinkedIn role neither the Browser pane nor Claude in Chrome could read
+     `RESIDUE (render)` lines, each role's page in its own fresh page, and a posting only the candidate can open is listed under YOUR READ
+     with its link and reason, never skipped. A LinkedIn role jobsearch-browser could not read
      is read from its public posting automatically, when your sandbox settings allow the host; `posting_fetch.py --set
      on|auto|off` changes that (`off` stops it; terms in docs/user/jobsearch/posting-fetch.md);
    - re-screen what was read: `record.py read-batch --run <id> --fetch` again, until `deadline-left 0`;
@@ -147,10 +150,9 @@ Print its output verbatim. Then say that the sweep runs only from the attended f
 
 ## The linkedin form
 
-`/jobsearch:search linkedin attended` (jobsearch 0.94.0, dev 1055, 1064, 1065; design-role-first.md 8.1, 19.5, 19.6). It needs the Browser pane of the
-Claude desktop app, and it is the only way the search runs with a person at it. It is a search of its own, with its own run and its own gate, **not** the
+`/jobsearch:search linkedin attended` (jobsearch 0.94.0, dev 1055, 1064, 1065; design-role-first.md 8.1, 19.5, 19.6). It needs jobsearch-browser (`whoami.py --can browser`), and it is the only way the search runs with a person at it. It is a search of its own, with its own run and its own gate, **not** the
 board gate above: no board schedule, no quota and no `channels_due.py` call apply. Only the literal word `attended` passes `--attended`. Without it, run nothing
-and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attended, in the desktop app`.
+and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attended, with jobsearch-browser`.
 
 1. Journal the start and keep the run id it prints:
 
@@ -158,8 +160,7 @@ and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attende
    ~/.claude/jobsearch/run journal.py --start search
    ```
 
-2. Declare the browser, as the drain declares its render route: `--browser yes` when `mcp__Claude_Browser__preview_start` is among your tools (a
-   deferred one counts: load it through ToolSearch, then declare `yes`); `no` otherwise, and always `no` for a `mcp__remote-devices__Claude_Browser__` tool.
+2. Declare the browser, as the drain declares its render route: `--browser yes` when `~/.claude/jobsearch/run whoami.py --can browser` exits 0; `no` otherwise.
    Then ask the gate, which also writes the dispatch row and the plan, so it cannot be forgotten:
 
    ```bash
@@ -177,7 +178,7 @@ and say `LinkedIn job search: it runs only as /jobsearch:search linkedin attende
 
 4. **Exit 3 is a refusal, a complete answer.** The first line reads `SEARCH-PLAN REFUSED reason=<word>: <sentence>`: print it, say
    `linkedin job search: NOT RUN (<the reason word>)`, close the journal with `journal.py --run <id> --end`, and dispatch nothing. The reasons an attended call can
-   meet: `no-browser` (this session has no Browser pane: run it in the desktop app), `linkedin-warning` (LinkedIn warned during this very run: this run opens no
+   meet: `no-browser` (jobsearch's own browser is not ready here: Node 20+ is missing or no sign-in is saved; `/jobsearch:browser-signin` saves one), `linkedin-warning` (LinkedIn warned during this very run: this run opens no
    further LinkedIn page, so start a new run later), `off` (the person turned the source off; `record.py source on linkedin-jobs` turns it on), `no-pin` (the
    profile has not been moved to 0.94.0 yet; its sentence names the migration) and `no-titles` (`targets.titles` is empty). Exit 2 is a malformed call: report it.
 

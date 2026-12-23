@@ -60,7 +60,7 @@ Usage:
     ~/.claude/jobsearch/run deferred.py --add-posting-check <opp_id>
                                                                   # re-check a role's employer page in a browser
     ~/.claude/jobsearch/run deferred.py --claimable [--attended] [--browser-in-session]
-    ~/.claude/jobsearch/run deferred.py --site-not-allowed <id>   # close a posting-check the pane refused
+    ~/.claude/jobsearch/run deferred.py --site-not-allowed <id>   # close a posting-check the browser refused
     ~/.claude/jobsearch/run deferred.py --add-roles <hand-back file> --run <id> --surface board
                                                                   # or linkedin-jobsearch
     ~/.claude/jobsearch/run deferred.py --add-roles <hand-back file> --run <id> --surface board --check
@@ -114,7 +114,7 @@ Browser family, attended or not. A session that has made its own check of the fa
 `chrome`, never `linkedin`) and prints that it did; with `--session-tools` (the names it has) and
 `--deferred-tools` (the names its harness lists as loadable through ToolSearch) the script judges the
 family itself, and a family that is only deferred counts as present. The item is never withheld by
-the pane lock and writes no `_withheld` row. A site the pane refuses, or one that asks for an approval
+the pane lock and writes no `_withheld` row. A site the browser refuses, or one that asks for an approval
 and does not open, is closed with `--site-not-allowed <id>`: never waited on, never retried, never a
 dead signal, and nothing is written to the role. `--settle` closes the item when the role is gone or
 off the watch list, when a check has been recorded since, or after `RECHECK_DAYS` with no worker.
@@ -254,13 +254,13 @@ SUPERSEDED_JD_READ = "superseded:jd_read"
 #     queued it may drain it in the same run (daily-run §4b), where `read-jd` must not (§7.4);
 #   * there is NO unattended hold and no `UNATTENDED_RENDER_PROVEN` (N2, owner decision
 #     2026-11-02): it renders on every run that has the browser family, attended or not;
-#   * a site the pane refuses, or one that asks for an approval and does not open, closes the item
+#   * a site the browser refuses, or one that asks for an approval and does not open, closes the item
 #     as `POSTING_CHECK_SITE_REFUSED` and nothing else: never waited on, never retried, never a
 #     dead signal.
 KIND_POSTING_CHECK = "posting-check"
 POSTING_CHECK_WHAT = ("Check whether role %s is still open on the employer's own page: render it "
                       "in the browser, quote the visible status text, record it with "
-                      "record.py posting --from-file, then mark this item done. A site the pane "
+                      "record.py posting --from-file, then mark this item done. A site the browser "
                       "refuses is closed with deferred.py --site-not-allowed, never waited on.")
 POSTING_CHECK_WHY = "the re-check needs a browser render of the employer's own page"
 POSTING_CHECK_REQUIRES = ("browser",)
@@ -271,8 +271,8 @@ POSTING_CHECK_SITE_REFUSED = "negative render-unavailable site-not-allowed"
 # AND the page-text reader are each either loaded or listed as deferred and loadable through
 # ToolSearch (a deferred family is the common case in a fresh session, and reading only the loaded
 # tools would call it absent).
-BROWSER_NAVIGATE_TOOLS = ("mcp__Claude_Browser__navigate", "mcp__Claude_Browser__preview_start")
-BROWSER_READ_TOOL = "mcp__Claude_Browser__get_page_text"
+BROWSER_NAVIGATE_TOOLS = ("mcp__plugin_jobsearch_jobsearch-browser__page_open",)       # jobsearch-browser (0.103.0), the plugin's own browser
+BROWSER_READ_TOOL = "mcp__plugin_jobsearch_jobsearch-browser__page_read"
 TOOL_LOADER = "ToolSearch"
 
 # ⭐ THE ROLES GRAMMAR (dev #692 / public #140, N7) -- byte-equal to the fenced copy between
@@ -288,7 +288,6 @@ QUERY geo=<remote|local> title="<query>" unreachable reason=<journal.REASONS cod
 CHANNEL <channel_id> <unreachable|not-attempted> reason=<journal.REASONS code>
 SEEN distinct=<n>
 LINKS <matched=<m> unmatched=<k>|NO-IDS cards=<n>|NOT-LOADED|READ-ERROR|PARTIAL cards=<n> ids=<m>>
-PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>
 ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>" [req=<id|?>]
 ROLE nourl title="<t>" company="<c>" reason=<journal.REASONS code>
 --- END ROLES ---"""
@@ -455,87 +454,8 @@ def claim_is_live(rec, now):
     return held < CLAIM_LEASE_MINUTES
 
 
-# design-linkedin-runner-resilience.md §5.1 (public #47/#96, D-6) — the skip is DATA, never
-# skill prose. `#96` is exactly the loop the old (withdrawn) draft left open: a stalled pane
-# was keyed to THIS session's run_id and the rule lived in daily-run's prose, so the next
-# scheduled session — a fresh run_id, a fresh reading of the skill — re-claimed the same
-# still-stalled item. `pane_withhold_reason()` below reads ANY run_id's record: the fact that
-# matters is the SURFACE's state, not who last observed it.
-
-def _pane_lock_path():
-    return os.environ.get("CLAUDESEARCH_PANE_LOCK_PATH") or \
-        os.path.join(ROOT, ".git", "pane_lock.json")
-
-
-def _pane_stale_minutes():
-    """`linkedin.pane_stale_minutes` — the SAME registered key `runlock.py --resource pane`
-    reads for the opposite question (should the lock be taken over). Here it answers "is this
-    OBSERVATION still fresh enough to act on" — a `stalled_at`/`verdict_at` older than the
-    window is assumed superseded by now, so it stops withholding rather than blocking forever."""
-    try:
-        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-        import config_keys as _ck
-        try:
-            with open(os.path.join(ROOT, "config.json"), encoding="utf-8") as fh:
-                cfg = json.load(fh)
-        except (OSError, ValueError):
-            cfg = {}
-        value, _ = _ck.describe(cfg, _ck.LINKEDIN_PANE_STALE_MINUTES)
-        return value
-    except Exception:
-        return 90
-
-
-def _minutes_since(iso_ts):
-    if not iso_ts:
-        return None
-    try:
-        t = _dates.fromiso(iso_ts)
-    except (TypeError, ValueError):
-        return None
-    return (datetime.datetime.now() - t).total_seconds() / 60.0
-
-
-def pane_withhold_reason():
-    """Why a `requires: chrome` item should be withheld right now, or None. Two conditions,
-    either sufficient: a recent confirmed render-stall (`stalled_at`), or a recent
-    not-signed-in preflight verdict (`last_verdict`/`verdict_at`) — both within
-    `linkedin.pane_stale_minutes`, both written by `runlock.py --resource pane` (§1, §5.2).
-    A missing or unreadable lock file withholds nothing: no evidence of a problem is not
-    evidence of one."""
-    p = _pane_lock_path()
-    if not os.path.exists(p):
-        return None
-    try:
-        with open(p, encoding="utf-8") as fh:
-            rec = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    limit = _pane_stale_minutes()
-    age = _minutes_since(rec.get("stalled_at"))
-    if age is not None and age <= limit:
-        return "pane-stalled %s %s" % (rec.get("run_id"), rec.get("stalled_at"))
-    if rec.get("last_verdict") == "not-signed-in":
-        age = _minutes_since(rec.get("verdict_at"))
-        if age is not None and age <= limit:
-            return "not-signed-in %s" % rec.get("verdict_at")
-    return None
-
-
-def pane_gated(rec):
-    """dev #776 / public #166 (B4, design §15 N6) -- does the pane lock gate this item at all? Only an
-    item that `requires: chrome` (the signed-in LinkedIn pane) does, and a `posting-check` item NEVER
-    does, whatever else it is given: it renders a public employer page in the unauthenticated
-    browser, which a stalled or signed-out LinkedIn pane says nothing about. So it is never withheld,
-    and no `_withheld` row is ever written for the kind."""
-    return "chrome" in (rec.get("requires") or []) and rec.get("kind") != KIND_POSTING_CHECK
-
-
-def _record_withheld(rid, reason, now):
-    rec = {"id": rid, "kind": "_withheld", "because": reason,
-          "at": now.isoformat(timespec="seconds")}
-    with open(QUEUE, "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+# jobsearch 0.103.0: the pane lock and the withholding it drove are retired with the Desktop pane. `_withheld` rows an older release appended still fold (`withheld_because`) and are shown;
+# nothing writes one.
 
 
 def _append_unquarantine(rid, because, now=None):
@@ -546,7 +466,7 @@ def _append_unquarantine(rid, because, now=None):
     now = now or datetime.datetime.now()
     rec = {"id": rid, "kind": KIND_UNQUARANTINE, "because": because,
            "at": now.isoformat(timespec="seconds")}
-    with open(QUEUE, "a", encoding="utf-8") as fh:
+    with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
 
@@ -558,7 +478,7 @@ def _append_sibling(rid, url, location, now=None):
     now = now or datetime.datetime.now()
     rec = {"id": rid, "kind": KIND_SIBLING, "url": url, "location": location,
            "at": now.isoformat(timespec="seconds")}
-    with open(QUEUE, "a", encoding="utf-8") as fh:
+    with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
 
@@ -570,7 +490,7 @@ def close_item(rid, closed_as, now=None):
     now = now or datetime.datetime.now()
     rec = {"id": rid, "kind": "_done", "done_at": now.isoformat(timespec="seconds"),
            "closed_as": closed_as}
-    with open(QUEUE, "a", encoding="utf-8") as fh:
+    with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
 
@@ -665,7 +585,7 @@ def _append_item(what, why="", requires=(), kind="action", ref=None, role=None,
         rec["channel_id"] = channel_id
     if source is not None:
         rec["source"] = source
-    with open(QUEUE, "a", encoding="utf-8") as fh:          # append-only, like the inbox
+    with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:          # append-only, like the inbox
         fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return rec
 
@@ -686,11 +606,11 @@ def _link_listing(row_id, sighting, already_locked=False):
     writer of `opportunities.jsonl`: the lock, the validator and the rollback all apply; this script
     never opens the store for writing). A subprocess on this interpreter. Returns None, or why not."""
     import subprocess
-    cmd = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "record.py"),
+    cmd = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "record.py"),
            "append", str(row_id), "sightings", json.dumps(sighting)]
     if already_locked:
         cmd.append("--already-locked")
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, encoding="utf-8")
     if r.returncode != 0:
         return "record.py exit %d: %s" % (r.returncode, " ".join((r.stdout + r.stderr).split())[-300:])
     return None
@@ -997,7 +917,7 @@ def close_linkedin_passes(rows=None, now=None):
     now = now or datetime.datetime.now()
     closed = []
     for r in pending_linkedin_passes(rows):
-        with open(QUEUE, "a", encoding="utf-8") as fh:
+        with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps({"id": r["id"], "kind": "_done",
                                  "done_at": now.isoformat(timespec="seconds")}) + "\n")
         closed.append(r["id"])
@@ -2403,7 +2323,7 @@ def settle(out=print, now=None, already_locked=False):
             rec = {"id": r["id"], "kind": "_done", "done_at": now.isoformat(timespec="seconds")}
             if closed_as:
                 rec["closed_as"] = closed_as
-            with open(QUEUE, "a", encoding="utf-8") as fh:
+            with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
                 fh.write(json.dumps(rec) + "\n")
             closed.append(r["id"])
             out("SETTLED    %s (%s %s)" % (r["id"], r.get("kind"), r.get("ref")))
@@ -2426,8 +2346,11 @@ def claim_capabilities(attended=False):
     return caps, me, report
 
 
+RETIRED_REQUIRES = {"chrome": "browser"}   # 0.103.0: the Chrome extension is retired; a stored `requires: chrome` row is a browser row (jobsearch-browser), so it stays claimable
+
+
 def can_run(rec, caps):
-    return all(caps.get(r) for r in (rec.get("requires") or []))
+    return all(caps.get(RETIRED_REQUIRES.get(r, r)) for r in (rec.get("requires") or []))
 
 
 def main():
@@ -2446,7 +2369,7 @@ def main():
                          "pending, and stores no queued_run (the run that queued it may drain it).")
     ap.add_argument("--site-not-allowed", dest="site_not_allowed", metavar="ID",
                     help="Close this posting-check item as `negative render-unavailable "
-                         "site-not-allowed`: the pane refused the site, or it asked for an approval "
+                         "site-not-allowed`: the browser refused the site, or it asked for an approval "
                          "and did not open. Never waited on, never retried, never a dead signal; "
                          "writes nothing to the role.")
     ap.add_argument("--browser-in-session", dest="browser_in_session", action="store_true",
@@ -2512,7 +2435,7 @@ def main():
                          "to it (dev #723).")
     ap.add_argument("--why", metavar="WHY", default="")
     ap.add_argument("--requires", metavar="CAPS", default="",
-                    help="Comma-separated capabilities this work NEEDS (e.g. chrome,keychain). "
+                    help="Comma-separated capabilities this work NEEDS (e.g. browser,keychain). "
                          "Routing depends on it: a worker claims only what it can finish.")
     ap.add_argument("--unquarantine", metavar="ID",
                     help="Release one QUARANTINED capture-role item (dev #722 / public #156): a "
@@ -2704,16 +2627,6 @@ def main():
                 print("   Leave it for a worker that can. A claimed task that fails is WORSE than")
                 print("   an unclaimed one, because it looks handled.")
                 return 1
-            # design-linkedin-runner-resilience.md §5.1 — ALWAYS a LIVE check, never the stored
-            # `withheld_because`: that field is folded state from whenever `--claimable` last
-            # observed a withholding condition, and only `_claim` clears it — a pane that
-            # recovered since then must not stay gated on a stale marker. `pane_withhold_reason`
-            # is itself time-windowed (stalled_at/verdict_at vs linkedin.pane_stale_minutes), so
-            # recomputing it here is cheap and always current.
-            reason = pane_withhold_reason() if pane_gated(cur) else None
-            if reason:
-                print("⛔ WITHHELD — %s. Leave it; the pane is not usable right now." % reason)
-                return 1
             # Owner ruling O5 -- re-checked at CLAIM time, not only when queued: a role removed (or
             # sent to review) after its research was queued must not drain into research.
             if cur.get("kind") == KIND_RESEARCH:
@@ -2731,13 +2644,13 @@ def main():
                    "claimed_at": now.isoformat(timespec="seconds")}
         else:
             rec = {"id": rid, "kind": "_release"}
-        with open(QUEUE, "a", encoding="utf-8") as fh:
+        with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
         print("%s %s" % ("Claimed" if args.claim else "Released", rid))
         return 0
 
     if args.done:
-        with open(QUEUE, "a", encoding="utf-8") as fh:
+        with open(QUEUE, "a", encoding="utf-8", newline="\n") as fh:
             fh.write(json.dumps({"id": args.done, "kind": "_done",
                                  "done_at": now.isoformat(timespec="seconds")}) + "\n")
         print("Marked %s done." % args.done)
@@ -2745,37 +2658,16 @@ def main():
 
     pending = [r for r in rows if r.get("status") == "pending"]
 
-    # design-linkedin-runner-resilience.md §5.1 — ALWAYS a LIVE recomputation (never gated on a
-    # stale folded `withheld_because`, which only `_claim` clears and would otherwise stick
-    # past a pane that already recovered): computed for every listing, so the header stat is
-    # honest even without --claimable, but only APPENDED as a durable `_withheld` record on
-    # --claimable — that is the moment a worker actually attempted to see what it could claim,
-    # which is what makes the row worth recording.
-    # dev #481 / public #112 -- the owed LinkedIn pass never reaches the claim or withholding
-    # paths: it is closed by `linkedin_sweep.py record`, not by a worker, and a `_withheld` row
-    # appended for it on every listing while the pane is stalled would grow the raw queue
-    # without a pass having failed again.
+    # dev #481 / public #112 -- the owed LinkedIn pass never reaches the claim path: it is closed by `linkedin_sweep.py record`, not by a worker.
     owed_ids = {r["id"] for r in pending_linkedin_passes(rows)}
     # dev #722 / public #156 -- a QUARANTINED item (a role seen only through degraded queries) is
-    # served to no worker: it leaves the pool here, before capability and pane checks, and is
+    # served to no worker: it leaves the pool here, before the capability check, and is
     # listed apart so a held role is visible rather than missing.
     quarantined = [r for r in pending if r.get("quarantine") and r["id"] not in owed_ids]
     # dev #723 -- an item THIS run queued (`--run <id>`) is not served back to it either.
     claim_pool = [r for r in pending if r["id"] not in owed_ids and not r.get("quarantine")
                   and not (args.run and r.get("queued_run") == args.run)]
-    withheld_now = {}
-    for r in claim_pool:
-        if pane_gated(r) and can_run(r, caps):
-            reason = pane_withhold_reason()
-            if reason:
-                withheld_now[r["id"]] = reason
-                if args.claimable:
-                    _record_withheld(r["id"], reason, now)
-    if args.claimable and withheld_now:
-        rows = replay(load())
-        pending = [r for r in rows if r.get("status") == "pending"]
-        claim_pool = [r for r in pending if r["id"] not in owed_ids and not r.get("quarantine")
-                      and not (args.run and r.get("queued_run") == args.run)]
+    withheld_now = {}      # nothing withholds an item since 0.103.0 (the pane lock is retired); the listings below still print a stored `withheld_because`
 
     def _is_withheld(r):
         return r["id"] in withheld_now
@@ -2832,7 +2724,7 @@ def main():
         print("\n  ⇢ LINKEDIN PASS OWED — %d row(s), oldest queued %s; closed by daily-run's pass "
               "(linkedin_sweep.py record), never claimed" % (len(owed), owed[0].get("queued_at")))
     if withheld and args.claimable:
-        print("\n  ⏸ WITHHELD — a stalled or not-signed-in pane makes these unclaimable "
+        print("\n  ⏸ WITHHELD — the browser is not ready or not signed in, so these are unclaimable "
               "right now (the item stays queued for a session whose probe says otherwise):")
         for r in withheld:
             print("     %-52s %s" % ((r.get("what") or "")[:52],

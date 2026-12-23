@@ -74,10 +74,6 @@ OPS = ("create", "set", "set-in", "append", "show", "fields",
        # `capture-batch` and `read-batch` are early-return verbs writing OPPORTUNITIES (and COMPANIES, and the append-only
        # queue and journal) in one locked, validated, rollback-verified transaction, `--dry-run` being `--check`.
        "read-jd", "read-failed", "capture-batch", "read-batch",
-       # jobsearch 0.85.0 (dev #839 / public #182, dev #840 / public #181) -- record that a browser read could not HAPPEN (the
-       # Browser pane was hidden, or the reader's tab stayed in the background): several ids in one call, ALL or none, an
-       # early-return verb writing OPPORTUNITIES in one locked, validated, rollback-verified transaction.
-       "not-attempted",
        # jobsearch 0.86.0 (dev #834) -- the network-first verbs: the candidate's answers about a company, a chat, an introduction and
        # a source. Each writes ONE store in one locked, validated, rollback-verified transaction and is never run unattended; the
        # `--dry-run` of each is proven in test_record_company_status.py / test_record_chat.py.
@@ -517,7 +513,7 @@ def _sourcing_arguments(ap):
 
 
 def _pipeline_arguments(ap):
-    """The flags of the role pipeline's verbs: read-jd, read-failed, not-attempted, capture-batch, read-batch."""
+    """The flags of the role pipeline's verbs: read-jd, read-failed, capture-batch, read-batch."""
     # jobsearch 0.82.0 (dev #820 / public #175) -- the role pipeline's flags. `--url` and `--via` are the existing ones
     # (read-jd / read-failed reuse them); `--json` belongs to `show`.
     ap.add_argument("--run", dest="run_id_arg", default=None,
@@ -547,36 +543,14 @@ def _pipeline_arguments(ap):
     ap.add_argument("--outcome", dest="outcome_arg", default=None,
                     help="read-failed: closed | dead-link | manual-board | no-url | login-wall | challenge | "
                          "render-failed | surface-cannot-read | site-not-allowed.")
-    ap.add_argument("--reason", dest="reason_text", default=None,
-                    help="not-attempted: pane-hidden (the only reason: the Browser pane was hidden, or the reader's tab "
-                         "stayed in the background after one re-front).")
-    ap.add_argument("--pane", dest="pane_line", default=None,
-                    help="not-attempted / read-failed (required for render-failed): the last line of "
-                         "`mcp__Claude_Browser__tabs_context`, as the harness wrote it. The "
-                         "pane state is PARSED from it (`pane_probe.pane_state`) and stored; the raw line never is.")
     ap.add_argument("--page-result", dest="page_result", default=None,
                     help="read-failed --via render: what THIS page's read gave -- `chars=<N>` (the length of its get_page_text "
                          "result) or `error=<the tool's own error text, 1-120 characters>`. Required for every outcome but "
                          "no-url, manual-board and site-not-allowed: no page outcome is recorded for a page that was not opened "
                          "and read (dev #838 / public #183).")
-    ap.add_argument("--probe", dest="probe_json", default=None,
-                    help="RETIRED (jobsearch 0.90.0, dev 858): `gate` replaces `probe` for new writes. Any value is refused "
-                         "and the refusal says what to run (`pane_probe.py --gate`) and which flag to pass (--gate).")
-    ap.add_argument("--browser", dest="browser_arg", default=None,
-                    help="read-jd / read-failed / not-attempted, --via render (0.90.0, dev 858): which browser made the "
-                         "attempt, pane | extension. Refused below the 0.90.0 profile pin.")
     ap.add_argument("--ready", dest="ready_arg", default=None,
-                    help="read-failed / not-attempted (0.90.0): the word `page_ready.py --verdict` printed for this page, "
+                    help="read-failed (0.90.0): the word `page_ready.py --verdict` printed for this page, "
                          "READY | NOT-READY | READY-ERROR.")
-    ap.add_argument("--gate", dest="gate_arg", default=None,
-                    help="read-failed / not-attempted (0.90.0): the word `pane_probe.py --gate --result <json>` printed for "
-                         "the frame probe run on this page, paints | not-painting | probe-error. render-failed requires it and "
-                         "is refused on not-painting or probe-error (a page that does not paint was never read).")
-    ap.add_argument("--fallback-extension", dest="fallback_ext_arg", default=None,
-                    help="read-failed / not-attempted (0.90.0): why the Chrome extension rung did not read this page, one of "
-                         "the jd_read.EXTENSION_CODES (tools-absent, not-connected, not-this-computer, browser-ambiguous, "
-                         "unattended-unprobed, not-preferred, lock-held, navigate-timeout, not-painting, not-ready, "
-                         "challenge, permission-denied, not-signed-in).")
     ap.add_argument("--body-sha1", dest="body_sha1", default=None,
                     help="read-jd --via fetch: the sha1 the `RESIDUE <id> (body)` line printed. The read is refused unless it "
                          "matches the saved body's index entry and file, and the evidence, location and every --pay figure are "
@@ -590,9 +564,6 @@ def _pipeline_arguments(ap):
                     help="read-withdraw (0.94.0): the `at` of the read to withdraw (YYYY-MM-DDTHH:MM:SS), with --why.")
     ap.add_argument("--no-target", dest="no_target", action="store_true",
                     help="decide <opp> pursue (0.94.0, P5): pursue the role without targeting its company.")
-    ap.add_argument("--tab-active", dest="tab_active", default=None, choices=("yes", "no"),
-                    help="not-attempted: yes | no, the reader's own word about whether its tab was in front (the engine "
-                         "cannot check it, and the stored evidence names it `tab_active` for that reason).")
     ap.add_argument("--link-only", dest="link_only", action="store_true",
                     help="capture-batch: link every open capture-role item that is a sighting of a known role "
                          "(before intake; they never consume it).")

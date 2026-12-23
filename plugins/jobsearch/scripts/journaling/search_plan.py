@@ -19,7 +19,7 @@ refusal of a valid call (the run says NOT RUN and goes on); exit 2 is a malforme
   linkedin-warning  a warning of ANY run stands that was appended after this RUN began (WN2: no LinkedIn page in a run that began before a warning, in any session), or, for `--scheduled`, the scheduled search is off
                     until the owner turns it on (WN3). An attended search in a LATER run is allowed and prints the warning first
   no-browser        `--browser no`
-  stopped           `--scheduled`: three scheduled searches in a row came back unreachable (`search_state.scheduled_stopped`)
+  stopped           `--scheduled`: three scheduled searches in a row came back unreachable (`search_state.scheduled_stopped`; runs before 0.103.0 are not counted)
   skipped           `--scheduled`: the owner skipped it until a date
   not-due           `--scheduled`: `cadence.boards.linkedin-jobsearch` has no slot that has passed since the newest search that REACHED LinkedIn (`scheduling.slots.linkedin_due`, a calendar date in
                     the profile's timezone), or no schedule (`NOT SCHEDULED`, or `off`) is set for it. A search that crashed before reaching a query leaves its slot open
@@ -41,7 +41,8 @@ from journaling import search_due as sd
 
 REFUSED = "SEARCH-PLAN REFUSED"
 EXIT_OK, EXIT_USAGE, EXIT_REFUSED = 0, 2, 3
-WHERE = "the LinkedIn job search needs the Browser pane of the desktop app: run /jobsearch:search linkedin attended there"
+WHERE = ("the LinkedIn job search reads LinkedIn with jobsearch's own browser, which is not ready here (it needs Node 20 or later and a saved sign-in): "
+         "run /jobsearch:browser-signin, then /jobsearch:search linkedin attended")
 
 
 def _refuse(out, reason, sentence, code=EXIT_REFUSED):
@@ -115,7 +116,7 @@ def _scheduled_refusal(root, recs, cfg, now, warning):
     off, warn = ss.scheduled_search_off(recs)
     if off:
         return "linkedin-warning", warning
-    stopped, n = ss.scheduled_stopped(recs)
+    stopped, n = ss.scheduled_stopped(sd.since_own_browser(recs))
     if stopped:
         return "stopped", "%d scheduled searches in a row came back unreachable: scheduled searching stays stopped until an attended search reaches LinkedIn" % n
     until = ss.skip_until(recs, now)

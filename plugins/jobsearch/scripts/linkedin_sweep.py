@@ -25,11 +25,11 @@ Three defects shared one shape: the model was asked to make a judgement a script
 Usage:
     python3 scripts/linkedin_sweep.py worklist --run <id> [--one-off contact:<id>]
     python3 scripts/linkedin_sweep.py record   --run <id> [--one-off contact:<id>] [--file PATH] [--check]
-    python3 scripts/linkedin_sweep.py inbox    --run <id> (--page-file PATH | --tool-error TEXT | --no-browser) [--pane-line S] [--attended] [--json]   (0.97.0, `journaling/inbox_read.py`)
+    python3 scripts/linkedin_sweep.py inbox    --run <id> (--page-file PATH | --tool-error TEXT | --no-browser) [--json]   (0.97.0, `journaling/inbox_read.py`)
 `record` reads the runner's hand-back from `--file` (or stdin). Exit codes (precedence 4 > 2 > 5 > 3 > 0):
     0  every watched person concluded            3  some person NOT concluded (pass still closes)
     2  STRUCTURAL refusal (no block, two blocks, a bad header, a run that is not this call's, no END
-       line), a kept line's date that cannot be stored, `--pane-state displayed` from a daily run, or an unreadable --file; no sighting
+       line), a kept line's date that cannot be stored, or an unreadable --file; no sighting
        journaled; the raw hand-back is kept (an unreadable file cannot be) and `--check` prints the `verdict:` line; the owed pass stays owed
     4  the pass FAILED (a reserved first line, or no list surface REACHED, with or without line faults);
        the owed row stands, the raw hand-back is kept when a block was present
@@ -65,24 +65,10 @@ gate closure** — they have their own reporting; a pass that read a list but sk
 still the pass that was owed. A failed or garbled `record --one-off` hand-back NEVER queues the
 daily pass: the one-off runs with the owner present and is not the daily pass.
 
-## The pane rides the block (dev #826 / public #177, jobsearch 0.83.0)
-A SWEEP block carries a required `PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>` line, and (0.90.0, dev 858) an optional tail (`browser_fallback/pane_line.py`).
-A hidden Browser pane is not a stalled pane (public #96): the runner reads the harness's own display line,
-and when the pane is hidden it reads the lists by text only (HIDDEN MODE). `record` then stores `pane`,
-`mode` and `partial` on the pass row and decides what that means, in `_judge_pane`:
-* `mode=hidden`: every reached surface is `partial`, a `pane-hidden` gap opens (scope `linkedin:pane-hidden`,
-  or `linkedin:chrome-tab-hidden` for the extension) with the user's remedy, and a hidden pass NEVER closes
-  one. A hidden pass that reaches a list still closes the owed pass row (the text rows are real rows) and is
-  never re-queued;
-* `state=displayed` / `not-pane` with `mode=normal` closes that executor's open `pane-hidden` gap;
-* `state=unknown` applies the pre-0.83 rule loudly and opens a `pane-unreadable` gap, closed by a pass that
-  reads `displayed` or `hidden`;
-* no readable line: a block-level fault, `pane: unreported`, every reached surface `partial`;
-* a `RENDER STALLED` first line over a block whose PANE line says hidden is a contradiction, not a stall.
-THE STATE IS SELF-REPORTED (PARTIAL), and a pane that reads `displayed` but is not painting keeps the
-pre-0.83 outcome (UNVERIFIED). One scope per reason, never `linkedin:pane` for the new gaps: that scope
-already carries `render-stalled` and `pane-held`, and `journal.record_gap` derives the gap id from (run,
-scope) alone, so two reasons on one scope would share an id and one close would close both.
+## No pane account rides the block (jobsearch 0.103.0)
+The Desktop pane is retired (design-jobsearch-harness-neutral.md 4.6): the browsing agents hold jobsearch-browser, whose lanes never paint-stall and never hide. A SWEEP block carries no
+`PANE` line, `record` judges no pane account, opens no `pane-hidden` or `pane-unreadable` gap and writes no `pane`, `mode` or `partial` key to the pass row. A `PANE` line an older runner
+still prints is ignored. Rows an earlier release wrote keep their `pane`, `mode` and `partial` keys, and the journal still reads them.
 
 ## The grammar (one definition; `agents/linkedin-runner.md` carries it byte-equal, test-enforced)
 
@@ -108,7 +94,6 @@ from _root import profile_root  # noqa: E402
 import deferred  # noqa: E402
 import graph as _graph  # noqa: E402
 import handback  # noqa: E402     # handback.py: the hand-back contract (dev #811 / #812)
-from browser_fallback import pane_line as _pane_line  # noqa: E402     # the optional `fallback=` / `ext=` tail (dev 858)
 import journal  # noqa: E402
 from searching import jobsearch_line as _jsl  # noqa: E402
 _sp, _ss, _sw, _sl, _ib = journal.search_plan, journal.search_state, journal.search_warning, journal.search_links, journal.inbox_read     # the LinkedIn search dispatch and the page warning (0.94.0, dev 1065), through `journal`
@@ -135,10 +120,8 @@ OPEN_OUTCOMES = ("awaiting", "accepted")
 THREAD_URL_RE = re.compile(r"^https://www\.linkedin\.com/messaging/thread/[^/\s]+/?$")
 PROFILE_URL_RE = re.compile(r"^https://www\.linkedin\.com/in/[^/\s]+/?$")
 
-# A hand-back whose FIRST line starts with one of these did not complete a pass. `PANE HELD` is a
-# different thing: another run holds the pane and is doing the work, so nothing is queued.
-PASS_FAILURES = ("BROWSER UNAVAILABLE", "NOT SIGNED IN", "RENDER STALLED")
-PANE_HELD = "PANE HELD"
+# A hand-back whose FIRST line starts with one of these did not complete a pass.
+PASS_FAILURES = ("BROWSER UNAVAILABLE", "NOT SIGNED IN")
 
 EXIT_OK, EXIT_REFUSED, EXIT_INCOMPLETE, EXIT_PASS_FAILED, EXIT_LINE_FAULTS = 0, 2, 3, 4, 5
 
@@ -155,7 +138,6 @@ THREAD contact:<id> url=<messaging thread url>
 --- END WORKLIST ---
 
 --- SWEEP v1 run=<run-id> ---                         (what you hand back, in your hand-back file)
-PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden> [fallback=<extension|none> ext=<code|->]
 SURFACE <token> REACHED shown=<n> total=<m|?> oldest=<YYYY-MM-DD|?> [order=<newest-first|mixed>]
 SURFACE <token> UNREACHABLE reason=<journal.REASONS code>
 SURFACE <token> NOT-ATTEMPTED
@@ -175,68 +157,6 @@ _VIEW = re.compile(r"^VIEW contact:(?P<id>\S+) kind=(?P<kind>thread|profile) at=
                    r"saw=(?P<saw>empty|message:%s|degree:(?:1|2|3|pending))$" % _DATE)
 _BEGIN = re.compile(r"^--- SWEEP v1 run=(?P<run>\S+) ---$")
 _END = "--- END SWEEP ---"
-
-# ---------------------------------------------------------------------------------------------
-# the pane (dev #826 / public #177, jobsearch 0.83.0; design-sweep-misfires.md section 2.4)
-# ---------------------------------------------------------------------------------------------
-#
-# The SWEEP block's required `PANE state=<...> mode=<normal|hidden>` line. `state` is what the runner read
-# from the harness (`pane_probe.pane_state`), or `not-pane` for the Chrome extension; `mode` is whether any part
-# of the pass ran in HIDDEN MODE (reads by text only, no click). They are separate so that a hidden Chrome tab
-# (`state=not-pane mode=hidden`) is never recorded as full coverage. THE STATE IS SELF-REPORTED (PARTIAL): this
-# script judges what it is handed, and the hook that would record the harness line itself is a follow-up.
-# UNVERIFIED: a pane that reads `displayed` and is not painting (an occluded window, another Space, a sleeping
-# display, a locked screen) is reported `displayed mode=normal` and keeps the pre-0.83 outcome.
-PANE_LINE_STATES = ("displayed", "hidden", "unknown", "not-pane")
-PANE_LINE_MODES = ("normal", "hidden")
-_PANE_LINE = _pane_line.PANE_LINE
-
-# One scope per REASON, never `linkedin:pane` for all of them. `journal.record_gap` builds the gap id from
-# (run, scope) alone and a close is by gap id, so two gaps of different reasons on one scope, opened by one run,
-# would share an id and a close of either would close both. `linkedin:pane` already carries `render-stalled` and
-# `pane-held` (written by the runner), and a hidden pass must neither be deduped away by them nor close them.
-PANE_HIDDEN_SCOPES = {"pane": "linkedin:pane-hidden", "chrome-tab": "linkedin:chrome-tab-hidden"}
-PANE_UNREADABLE_SCOPE = "linkedin:pane-unreadable"
-
-# The remedy, worded WITHOUT "this session": a scheduled pass prints it too, and "this session" there would be
-# the scheduled session, which the owner cannot put in view (R2-SURF-5).
-PANE_REMEDY = {
-    "pane": ("Click-dependent LinkedIn work runs only while the Browser pane is shown: run /jobsearch:linkedin "
-             "in the desktop app and keep it in view."),
-    "chrome-tab": ("Click-dependent LinkedIn work runs only while the browser tab is shown: run "
-                   "/jobsearch:linkedin with the Chrome window open and in view."),
-}
-PANE_HIDDEN_CLOSES_WHEN = {
-    "pane": ("a LinkedIn pass runs with the Browser pane shown (PANE state=displayed mode=normal): run "
-             "/jobsearch:linkedin in the desktop app and keep it in view"),
-    "chrome-tab": ("a LinkedIn pass runs on the Chrome extension with the tab shown (PANE state=not-pane "
-                   "mode=normal): run /jobsearch:linkedin with the Chrome window open and in view"),
-}
-PANE_UNREADABLE_CLOSES_WHEN = ("a LinkedIn pass reads the Browser pane's display line (PANE state=displayed or "
-                               "hidden). If every pass reads unknown, the harness wording has changed: report it")
-
-
-def _executor(state):
-    """`pane` (the in-app Browser pane) or `chrome-tab` (the extension, `state=not-pane`)."""
-    return "chrome-tab" if state == "not-pane" else "pane"
-
-
-def close_pane_gaps(root, scope, reason, at=None, out=print):
-    """The ONE writer that closes a pane gap: every OPEN gap with exactly this `scope` AND this `reason` gets a
-    `gap-closed` row. Keyed on both, so a gap of another reason (`render-stalled`, `pane-held`) is never closed
-    by a pane pass that did not examine it. Returns the closed gap ids; a journal that cannot be written is
-    reported through `out`, never swallowed."""
-    closed = []
-    at = at or journal.now_iso()
-    try:
-        for g in journal.open_gaps(journal.read(root)):
-            if g.get("scope") == scope and g.get("reason") == reason:
-                journal.append(root, {"event": "gap-closed", "gap_id": g["gap_id"], "at": at})
-                closed.append(g["gap_id"])
-                out("GAP CLOSED %s (%s)" % (scope, reason))
-    except journal.JournalError as e:
-        out("⚠️ could not close the gap %s (%s)" % (scope, e))
-    return closed
 
 # Which (state, surface) pairs are meaningful. Anything else is a hand-back this parser cannot
 # read, and refusing it is the point.
@@ -512,7 +432,6 @@ def parse_sweep(text, run_id, watch, pinned=False):
         raise SweepRefused("the SWEEP block has no `%s` line" % _END)
 
     surfaces, seen, views, dropped = {}, [], [], []
-    panes, pane_shaped = [], False      # every well-formed PANE line; whether any PANE-shaped line was seen
     surface_line = {}                   # token -> (line number, text) of its first report
     doubled = set()                     # tokens reported more than once: every report is dropped
 
@@ -547,17 +466,7 @@ def parse_sweep(text, run_id, watch, pinned=False):
             continue
         n = i + 1
         if raw.startswith("PANE "):
-            # dev #826 / public #177: the pane line names no person, so a bad one is T1 (taints nothing)
-            pane_shaped = True
-            pm = _PANE_LINE.match(raw)
-            if not pm:
-                drop(n, raw, "not a `PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden> [fallback=<extension|none> "
-                         "ext=<code|->]` line", "T1")
-            elif _pane_line.line_error(pm, PANE_LINE_STATES, PANE_LINE_MODES):
-                drop(n, raw, _pane_line.line_error(pm, PANE_LINE_STATES, PANE_LINE_MODES), "T1")
-            else:
-                panes.append((n, raw, pm.group("state"), pm.group("mode"), pm.group("fb"), pm.group("ext")))
-            continue
+            continue                    # jobsearch 0.103.0: the pane account is retired; a line an older runner prints is ignored
         sm = _SURF_REACHED.match(raw)
         if sm:
             shown, total = int(sm.group("shown")), sm.group("total")
@@ -632,24 +541,8 @@ def parse_sweep(text, run_id, watch, pinned=False):
         if _GRAMMAR_SHAPED.match(raw) and not _ROLES_SEEN.match(raw):
             drop(i + 1, raw, "%s: a SEEN, VIEW or SURFACE line outside the SWEEP block is judged by "
                              "nobody, so it may hold a fact" % OUTSIDE_BLOCK, "T3")
-    # dev #826 / public #177 -- the PANE line. Exactly one well-formed line is the pane account. Two are
-    # contradictory, so BOTH are dropped (the SURFACE rule); a missing line is a block-level fault the caller
-    # files (`pane_missing`); a malformed one is already dropped above. 0.94.0 (design 19 N1): the pane line is recorded and
-    # never decides, so on a `pinned` profile `state=hidden mode=normal` (a hidden pane whose lists read in full) is a real pass;
-    # without the pin it is 0.93.0's line fault, recorded as the hidden-mode pass (RF4).
-    pane = None
-    if len(panes) > 1:
-        for pn, praw, _s, _m, _f, _e in panes:
-            drop(pn, praw, "PANE is reported twice (all PANE lines dropped)", "T1")
-    elif panes:
-        pn, praw, state, mode, fb, ext = panes[0]
-        pane = {"state": state, "mode": mode, "fallback": fb, "ext": ext}
-        if state == "hidden" and mode == "normal" and not pinned:
-            drop(pn, praw, "PANE state=hidden requires mode=hidden (a hidden pane is read without clicks); recorded as mode=hidden", "T1")
-            pane["mode"] = "hidden"
     dropped.sort(key=lambda d: d[0])
-    return {"surfaces": surfaces, "seen": kept_seen, "views": views, "dropped": dropped,
-            "pane": pane, "pane_missing": not pane_shaped}
+    return {"surfaces": surfaces, "seen": kept_seen, "views": views, "dropped": dropped}
 
 
 # ---------------------------------------------------------------------------------------------
@@ -701,9 +594,7 @@ class Verdict(object):
     `"queue"` | `None`: what to do to the owed pass row), `keep` (copy the raw hand-back), `judged`
     (the block's lines were judged, so stale line gaps may close), `reached` / `unreachable` /
     `not_attempted` (the parsed SURFACE statuses), `concluded` / `not_concluded`, `one_off`,
-    `not_measured` (print the NOT MEASURED line) and `summary` (print the SWEEP RECORDED line). dev #826:
-    `pane` / `mode` / `partial` (the pass row's account of the Browser pane) and `pane_actions` (the pane
-    gaps to open or close)."""
+    `not_measured` (print the NOT MEASURED line) and `summary` (print the SWEEP RECORDED line)."""
 
     def __init__(self, one_off=False):
         self.name = self.exit = self.detail = self.owed = None
@@ -713,10 +604,7 @@ class Verdict(object):
         self.concluded = self.not_concluded = 0
         self.one_off = one_off
         self.not_measured = self.summary = False
-        # dev #826 / public #177: the pane account of a judged block (None until parsed), the gap writes it implies, run by `apply` only. `accepted`: [(pid, invitation touch id, day)].
-        self.pane = self.mode = None
-        self.partial, self.accepted = [], []
-        self.pane_actions = []
+        self.accepted = []         # [(pid, invitation touch id, day)]
 
     def verdict_line(self):
         """The one `verdict:` line (§3.4), through `handback.verdict_line`; `verdict: clean` only for exit 0."""
@@ -731,68 +619,7 @@ class Verdict(object):
             return handback.verdict_line("refused", detail=self.detail)
         if self.name == "pass-failed":
             return handback.verdict_line("pass-failed", detail=self.detail)
-        return handback.verdict_line("pane-held")
-
-
-def _block_says_hidden(lines):
-    """True when a well-formed `PANE` line in the hand-back says `state=hidden` or `mode=hidden`. Used
-    only to refuse a `RENDER STALLED` first line that contradicts it (a hidden pane is not a stalled pane)."""
-    for ln in lines:
-        m = _PANE_LINE.match(ln.strip())
-        if m and "hidden" in (m.group("state"), m.group("mode")):
-            return True
-    return False
-
-
-def _judge_pane(v, pane, surfaces, pane_state=None):
-    """dev #826 / public #177 (design-sweep-misfires.md section 2.4) -- what a block's `PANE` line means:
-    fill `v.pane`, `v.mode`, `v.partial`, print the loud lines, and list the pane gaps to open or close.
-    PURE, like `judge`: it writes nothing (`apply` runs `v.pane_actions`).
-
-      * `mode=hidden` (any state): every reached surface is `partial` (read by text from a pane that was not
-        painting), one `pane-hidden` gap opens on the EXECUTOR's scope, and a hidden pass NEVER closes one;
-      * `mode=normal` with `state` `displayed` / `not-pane`: closes that executor's open `pane-hidden` gap;
-      * `state=unknown`: the pre-0.83 rule applied. A `!!` line and a `pane-unreadable` gap say so, and the gap
-        stays open until a pass reads one of the two pinned literals;
-      * no readable line: `pane` / `mode` are `unreported` and every reached surface is `partial`. A missing
-        line is not evidence of a hidden pane, so no pane gap opens or closes (the block fault is the signal).
-    `covers()` is untouched: rows read by text from a non-painting pane are real rows, and a lazily-loaded
-    list only ever makes `covers` refuse more. dev 1147 (ruling 1): `pane_state` is the DISPATCHING session's own read of the pane (`record --pane-state`); it is what is recorded, and the
-    runner's line (a subagent reads a shown pane as hidden) is printed as information only. It never applies to the Chrome extension (`not-pane`)."""
-    if pane_state and (pane or {}).get("state") != "not-pane":
-        mode = "normal" if pane_state == "displayed" else "hidden"
-        if pane and (pane["state"], pane["mode"]) != (pane_state, mode):
-            v.lines.append("PANE the runner reported state=%s mode=%s; the dispatching session read the pane as %s, which is recorded" % (pane["state"], pane["mode"], pane_state))
-        pane, v.pane_source = dict(pane or {}, state=pane_state, mode=mode), "dispatcher"   # review 3 item 7: where the recorded state came from
-    if pane is None:
-        v.pane = v.mode = "unreported"
-        v.partial = sorted(v.reached)
-        return
-    state, mode = pane["state"], pane["mode"]
-    v.pane, v.mode = state, mode
-    ex = _executor(state)
-    gap_fb = _pane_line.judge_tail(v.lines, pane.get("fallback"), pane.get("ext"))   # the code a `pane-hidden` gap carries (dev 858)
-    if mode == "hidden":
-        v.partial = sorted(v.reached)
-        what = "pane" if ex == "pane" else "browser tab"
-        for tok in v.partial:
-            info = surfaces[tok]
-            total = "?" if info.get("total") is None else info["total"]
-            v.lines.append("!! PARTIAL linkedin:%s — read from a %s that was not painting (shown %d of %s). %s"
-                           % (tok, what, info["shown"], total, PANE_REMEDY[ex]))
-        if not v.partial:
-            v.lines.append("!! PANE %s mode=hidden — nothing was read from a %s that was not painting. %s"
-                           % (state, what, PANE_REMEDY[ex]))
-        v.pane_actions.append(("open", PANE_HIDDEN_SCOPES[ex], "pane-hidden", PANE_HIDDEN_CLOSES_WHEN[ex], gap_fb))
-    elif state in ("displayed", "not-pane"):
-        v.pane_actions.append(("close", PANE_HIDDEN_SCOPES[ex], "pane-hidden", None, None))
-    if state == "unknown":
-        v.lines.append("!! PANE unknown — the Browser pane's display line could not be read; the pre-0.83 "
-                       "stall rule applied. A pane-unreadable gap stays open until a pass reads it. Report "
-                       "this: the harness wording may have changed.")
-        v.pane_actions.append(("open", PANE_UNREADABLE_SCOPE, "pane-unreadable", PANE_UNREADABLE_CLOSES_WHEN, None))
-    elif state in ("displayed", "hidden"):
-        v.pane_actions.append(("close", PANE_UNREADABLE_SCOPE, "pane-unreadable", None, None))
+        raise ValueError("no verdict line for the verdict %r" % (self.name,))
 
 
 def _refused(one_off, why):
@@ -801,7 +628,7 @@ def _refused(one_off, why):
     return v.lines.append("⛔ REFUSED — %s. No sighting or conclusion was journaled." % why) or v
 
 
-def judge(text, run_id, watch, one_off=False, recs=None, pane_state=None):
+def judge(text, run_id, watch, one_off=False, recs=None):
     """⭐ dev #812 / public #169 -- PURE: judge one hand-back and return a `Verdict`; write nothing.
     `recs` is the journal's records (for the gaps already open). Precedence, highest first: 4 > 2 > 5 >
     3 > 0. A reserved first line is a pass outcome the runner meant to report and wins over a refusal;
@@ -813,20 +640,8 @@ def judge(text, run_id, watch, one_off=False, recs=None, pane_state=None):
     first = next((ln.strip() for ln in lines if ln.strip()), "")
     has_block = any(ln.startswith("--- SWEEP") for ln in lines)
 
-    if first.startswith(PANE_HELD):
-        v.name, v.exit, v.keep = "pane-held", EXIT_PASS_FAILED, has_block
-        v.lines.append("PANE HELD — another run holds the pane and is doing this work; nothing "
-                       "queued, no sighting recorded.")
-        return v
-    stall_contradiction = None
     for token in PASS_FAILURES:
         if first.startswith(token):
-            if token == "RENDER STALLED" and has_block and _block_says_hidden(lines):
-                # dev #826 / public #177 (P4): a hidden pane is not a stalled pane. The block is judged as the
-                # hidden-mode pass it was; the contradiction is a loud, block-tainting fault, and no stall is
-                # recorded or queued.
-                stall_contradiction = first
-                break
             v.name, v.exit, v.keep, v.owed = "pass-failed", EXIT_PASS_FAILED, has_block, "queue"
             v.detail = token.lower()
             v.lines.append("PASS FAILED — %s (the hand-back's first line). The block, if any, was "
@@ -847,27 +662,10 @@ def judge(text, run_id, watch, one_off=False, recs=None, pane_state=None):
             tainted |= names
         elif cls == "T3":
             block_taint = True
-    pane = parsed["pane"]
-    if stall_contradiction:
-        n1 = next(i for i, ln in enumerate(lines) if ln.strip()) + 1
-        v.faults.append(handback.Fault(
-            n1, " ".join(stall_contradiction.split())[:200], "%d:%s" % (n1, _h8(stall_contradiction)),
-            "the first line says RENDER STALLED but the PANE line says the pane was hidden: a hidden pane is "
-            "not a stalled pane, so no stall is recorded and nothing is queued; the pass is recorded as the "
-            "hidden-mode pass it was"))
-        block_taint = True
-    if pane is None and parsed["pane_missing"]:
-        # a missing line is not evidence of a hidden pane: it is a block-level fault, and the pass row says
-        # `unreported` rather than guessing a state
-        v.faults.append(handback.Fault(
-            None, None, "block:pane",
-            "the SWEEP block has no `PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>` line: "
-            "every reached surface is recorded partial, because nothing says the pane was painting"))
     v.lines += [handback.describe(f) for f in v.faults]
     for tok, info in sorted(surfaces.items()):          # dev 1147 (ruling 3): `requests` is never unreachable or not attempted
         if tok != "requests" or info["status"] == "REACHED":
             {"REACHED": v.reached, "UNREACHABLE": v.unreachable, "NOT-ATTEMPTED": v.not_attempted}[info["status"]].append(tok)
-    _judge_pane(v, pane, surfaces, pane_state)
 
     out = v.lines
     exit_incomplete = False
@@ -969,13 +767,6 @@ def judge(text, run_id, watch, one_off=False, recs=None, pane_state=None):
         v.not_measured = True
         out.append("!! NO LIST SURFACE REACHED — the pass read nothing it can conclude from; "
                    "the owed pass row stays pending.")
-        if v.mode == "hidden":
-            # dev #826 / public #177 (design 2.3 rule 4): a hidden pass is never re-queued. On a scheduled
-            # surface nobody is there to show the pane, so a queued pass would recur daily; the open
-            # pane-hidden gap and its remedy line are the signal. An owed row already pending stays pending.
-            v.owed = None
-            out.append("(a hidden pass is not re-queued; the open %s gap carries the remedy)"
-                       % PANE_HIDDEN_SCOPES[_executor(pane["state"] if pane else None)])
         return v
     v.owed, v.summary, v.not_measured = "close", True, True
     if v.faults:
@@ -1022,7 +813,7 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
                 "pass is closed. Do not re-dispatch the runner. The faulty lines are gaps: %s" % (where or "(not kept)"))
     for ln in v.lines:
         out(ln)
-    if v.name in ("refused", "pass-failed", "pane-held") and where:
+    if v.name in ("refused", "pass-failed") and where:
         out("   The raw hand-back is kept at %s" % where)
 
     recs = journal.read(root)
@@ -1055,20 +846,6 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
 
         current = handback.file_line_gaps(root, run_id, scope_fmt, v.faults, closes, out)
         handback.close_stale_line_gaps(root, run_id, scope_fmt % "", current, out)
-    if v.judged and not v.one_off:
-        # dev #826 / public #177: the pane gaps. A one-off is a look the owner is present for and is not the
-        # daily pass, so it neither opens nor closes one. Dedupe and close on (scope, reason).
-        for act, scope, reason, closes_when, gap_fb in v.pane_actions:
-            if act == "open":
-                if any(g.get("scope") == scope and g.get("reason") == reason
-                       for g in journal.open_gaps(journal.read(root))):
-                    continue
-                try:
-                    journal.record_gap(root, run_id, scope, reason, closes_when=closes_when, at=at, fallback=gap_fb)
-                except journal.JournalError as e:
-                    out("⚠️ could not journal the gap %s (%s)" % (scope, e))
-            else:
-                close_pane_gaps(root, scope, reason, at=at, out=out)
     for scope, reason, closes_when in v.gaps:
         journal.record_gap(root, run_id, scope, reason, closes_when=closes_when, at=at)
 
@@ -1091,18 +868,17 @@ def apply(root, run_id, text, v, at=None, out=print, check=False):
 
     if not v.one_off:
         try:
-            pane_row = {"pane": v.pane, "mode": v.mode, "partial": v.partial, "pane_source": getattr(v, "pane_source", "runner")} if v.pane is not None else {}   # a block never read has no pane account
             journal.record_pass(root, run_id, "linkedin", "recorded", reached=v.reached,
                                 unreachable=v.unreachable, not_attempted=v.not_attempted, at=at,
                                 verdict=v.name, faults=len(v.faults), kept=rel,
-                                concluded=v.concluded, not_concluded=v.not_concluded, **pane_row)
+                                concluded=v.concluded, not_concluded=v.not_concluded)
         except journal.JournalError as e:
             out("⚠️ could not journal the `recorded` pass row (%s): the quota will count this pass" % e)
     out(v.verdict_line())
     return v.exit
 
 
-def record(root, run_id, text, watch, one_off=False, at=None, out=print, check=False, pane_state=None):
+def record(root, run_id, text, watch, one_off=False, at=None, out=print, check=False):
     """Judge one hand-back and (unless `check`) journal what it proves; return the exit code (module docstring). `judge` decides, `apply` writes (dev #812)."""
     at, recs = at or journal.now_iso(), journal.read(root)
     try:                                                         # review 4 E: only the lines the grammar keeps are date-checked
@@ -1110,9 +886,7 @@ def record(root, run_id, text, watch, one_off=False, at=None, out=print, check=F
     except SweepRefused:                                         # judge refuses the block itself; only the recording time is checked here
         dropped = None
     bad = journal.sweep_date_refusals(text if dropped is not None else "", at, dropped or ())   # review 3 item 9: a date that cannot be stored refuses the whole pass
-    if pane_state == "displayed" and any(r.get("event") == "start" and r.get("run_id") == run_id and r.get("kind") == "daily" for r in recs):   # review 3 item 7
-        bad.insert(0, "--pane-state displayed from a scheduled run (%s, kind daily); record without it, and the runner's PANE line is recorded" % run_id)
-    v = _refused(one_off, "; ".join(bad)) if bad else judge(text, run_id, watch, one_off=one_off, recs=recs, pane_state=pane_state)   # review 4 A: kept and printed like every exit 2
+    v = _refused(one_off, "; ".join(bad)) if bad else judge(text, run_id, watch, one_off=one_off, recs=recs)   # review 4 A: kept and printed like every exit 2
     return apply(root, run_id, text, v, at=at, out=out, check=check)
 
 
@@ -1142,16 +916,13 @@ def main(argv=None):
     sp.add_argument("--browser", help="yes|no: your own declaration from your tool list")
     sw = sub.add_parser("search-warning", help="judge one results page of the search by script and record what a warning ends (0.94.0)")
     sw.add_argument("--n", type=int, required=True, help="the plan entry (SEARCH n=) this page belongs to")
-    pw = sub.add_parser("page-warning", help="judge a posting, reply or search-panel page of any run by script; a warning ends the run's LinkedIn work (0.94.0; panel 0.96.0)")
-    pw.add_argument("--kind", required=True, help="posting, reply, panel or people (a contact-path lookup page); another word prints what is supported, exit 2")   # no `choices` (dev 1128)
-    pw.add_argument("--url", default="", help="the address the page was opened from: a posting's job view (a failed one is retried in the panel), a panel's own address (0.96.0)")
+    pw = sub.add_parser("page-warning", help="judge a posting, reply or people page of any run by script; a warning ends the run's LinkedIn work (0.94.0)")
+    pw.add_argument("--kind", required=True, help="posting, reply or people (a contact-path lookup page); another word prints what is supported, exit 2")   # no `choices` (dev 1128)
+    pw.add_argument("--url", default="", help="the address the page was opened from (a posting's job view)")
     ib = sub.add_parser("inbox", help="judge the LinkedIn message list's text and name the threads with a new inbound line (0.97.0, `journaling/inbox_read.py`)")
     ib.add_argument("--page-file", metavar="PATH", help="the get_page_text text of the messaging list, UTF-8 (- reads stdin)")
     ib.add_argument("--tool-error", metavar="TEXT", help="the read tool's own error")
-    ib.add_argument("--no-browser", action="store_true", help="no pane and no extension tool exists in the session")
-    ib.add_argument("--pane-line", help="the pane line's state; recorded only, it decides nothing")
-    ib.add_argument("--ext", help="with --no-browser: why the extension did not read (an EXTENSION_CODES word)")
-    ib.add_argument("--attended", action="store_true", help="the run was asked for by a person (an unattended run never uses the extension)")
+    ib.add_argument("--no-browser", action="store_true", help="no jobsearch-browser tool exists in the session")
     ib.add_argument("--json", action="store_true")
     ib.add_argument("--today", metavar="YYYY-MM-DD", help="the day relative dates in the list are read against (for tests and replays)")
     sl = sub.add_parser("search-links", help="the ids of a judged results page within the owner's limits (what `search_page.py links` runs; 0.94.0)")
@@ -1168,7 +939,6 @@ def main(argv=None):
                        help="the explicit degree check: one person's profile, journaled as a probe")
     r.add_argument("--file", metavar="PATH", help="the hand-back (default: stdin)")
     r.add_argument("--at", help="ISO timestamp; for tests and for replaying a known time")
-    r.add_argument("--pane-state", choices=("displayed", "hidden"), help="the pane as YOUR OWN tabs_context reads it (dev 1147): recorded instead of the runner's PANE line")
     r.add_argument("--check", action="store_true",
                    help="judge the hand-back with the same code as the real call, print each fault and " "one `verdict:` line, write NOTHING, and exit with the code the real call " "would")
     args = ap.parse_args(argv)
@@ -1182,7 +952,7 @@ def main(argv=None):
             with open(args.match, encoding="utf-8") as fh:
                 return _sl.run(root, args.run, args.n, fh.read(), args.result, args.tool_error)
         if args.cmd == "inbox":
-            return _ib.run(root, args, PANE_LINE_STATES)
+            return _ib.run(root, args)
         if args.cmd == "page-warning":
             return _sw.run_page(root, args.run, args.kind, args.result, args.tool_error, url=args.url)
         if args.cmd == "worklist":
@@ -1195,7 +965,7 @@ def main(argv=None):
             # dev #812 / public #169 (N14): nothing was read, so nothing is judged or kept: exit 2, no row, no copy, no queue (the pass still counts, §4 rule 4)
             print("⛔ %s; raw NOT kept" % e, file=sys.stderr)
             return EXIT_REFUSED
-        return record(root, args.run, text, watch, one_off=bool(args.one_off), at=args.at, check=args.check, pane_state=args.pane_state)
+        return record(root, args.run, text, watch, one_off=bool(args.one_off), at=args.at, check=args.check)
     except (SweepRefused, journal.JournalError) as e:
         print("⛔ %s" % e, file=sys.stderr)
         return EXIT_REFUSED

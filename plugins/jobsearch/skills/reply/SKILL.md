@@ -8,7 +8,7 @@ disable-model-invocation: true
 Draft the reply one person is owed, in the candidate's voice, in this session. The command composes two scripts and one agent and decides nothing in prose: `dispatch_packet.py
 --drafts` decides whether anything is owed, `outreach-drafter` writes it, and sending stays the candidate's own act.
 
-`$ARGUMENTS` is `contact:<person id>`, as the `NOT DRAFTED` line printed it, or `message:<message id>` (optionally with `--ignore`), as a new-contact line of the dashboard or of the mail sweep printed it. With no
+The argument (the words after the command) is `contact:<person id>`, as the `NOT DRAFTED` line printed it, or `message:<message id>` (optionally with `--ignore`), as a new-contact line of the dashboard or of the mail sweep printed it. With no
 argument, ask which person: the messages block (`~/.claude/jobsearch/run coordinator.py`, its first lines) lists everyone who wrote and is still waiting.
 
 ## 0. A new contact (`message:<message id>`)

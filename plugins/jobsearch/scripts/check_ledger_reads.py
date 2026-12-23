@@ -170,7 +170,7 @@ def _git_tracked_py_files(scripts_dir):
     glob (check_engine_purity.py's rule: a hand-listed family silently scans less than it
     claims to)."""
     out = subprocess.run(["git", "-C", scripts_dir, "ls-files", "*.py"],
-                         capture_output=True, text=True, timeout=60)
+                         capture_output=True, text=True, timeout=60, encoding="utf-8")
     if out.returncode != 0:
         return None
     return sorted(l for l in out.stdout.splitlines() if l.strip())

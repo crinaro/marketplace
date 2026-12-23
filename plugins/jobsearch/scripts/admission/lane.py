@@ -27,7 +27,7 @@ from admission import plan as _plan, release as _rel
 ORDER = ("retry", "returned", "held", "new")             # the lane's own class order; `legacy` never applies to a released role
 SCRIPT_TEXT = "%d role decisions are open"
 OPEN_TEXT = "%d role decisions are open or being read"
-HIDDEN_TEXT = "%d matching roles could not be read from a hidden pane: run the drain attended"
+HIDDEN_TEXT = "%d matching roles could not be read by jobsearch's own browser: run the drain attended"
 
 
 def posted_date(row):

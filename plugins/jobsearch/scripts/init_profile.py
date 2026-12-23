@@ -219,11 +219,10 @@ calendar invites. It still works from what you tell it, but you become the only 
 
 ## 2. LinkedIn — needed for the outreach half of the funnel
 
-There is no API. It requires a real logged-in browser on a desktop, via the Claude in Chrome
-extension. Sign in to Chrome, install the extension, sign in to the extension.
+jobsearch reads LinkedIn and Indeed in a browser of its own (it needs Node 20 or later). Run `/jobsearch:browser-signin`
+once: a window opens for each site and you sign in there yourself. Never paste a password or a code into the chat.
 
-**⚠️ This is the one part that cannot move to a phone or the cloud** (docs/adr-006). If you have
-no desktop, everything else still works; LinkedIn simply will not be swept.
+**This part runs on the computer where you signed in, not on a phone or in the cloud.** Without it, everything else still works; LinkedIn simply will not be swept.
 
 ## 3. Nothing else
 
@@ -274,11 +273,11 @@ def default_sources(catalog, today):
                 and (e.get("terms") or {}).get("ruling") == "owner-carve-out"):
             conn = isinstance(e.get("connector"), dict)         # 0.96.0, CF-3: through its official connector; the browser sweep is only the fallback
             text = (("%s is ON for your search, through its official connector. What it does: Claude searches %s with that connector for the titles in "
-                     "your profile, and opens %s in your signed-in browser pane to read the listings only when the connector is missing or fails. "
+                     "your profile, and opens %s in jobsearch's own browser to read the listings only when the connector is missing or fails (sign in there once with /jobsearch:browser-signin). "
                      "It takes no action on your behalf either way: it never applies, messages or posts. Turn it off any time with: record.py "
                      "source off %s" % (e["label"], e["label"], e["label"], e["channel_id"])) if conn else
-                    ("The %s browser sweep is ON for your search. What it does: Claude opens %s in your signed-in browser pane and reads the job "
-                     "listings that match the titles in your profile. It takes no action on your behalf: it never applies, messages or posts. "
+                    ("The %s browser sweep is ON for your search. What it does: Claude opens %s in jobsearch's own browser and reads the job "
+                     "listings that match the titles in your profile (sign in there once with /jobsearch:browser-signin). It takes no action on your behalf: it never applies, messages or posts. "
                      "Turn it off any time with: record.py source off %s" % (e["label"], e["label"], e["channel_id"])))
             notices.append(_cc._ask_row(e["channel_id"], ("%s is on, searched through its connector" if conn else "the %s browser sweep is on") % e["label"], text,
                                         "source-notice rev=%d" % catalog["revision"], today,
@@ -336,7 +335,7 @@ def main():
     for s in STORES:
         p = os.path.join(DATA, s)
         if not os.path.exists(p):
-            open(p, "w", encoding="utf-8").close()   # valid empty JSONL
+            open(p, "w", encoding="utf-8", newline="\n").close()   # valid empty JSONL
             created.append("data/" + s)
 
     cfg = dict(CONFIG_SKELETON)
@@ -361,7 +360,7 @@ def main():
         if os.path.exists(p):
             print("  SKIP %s — already exists, refusing to overwrite" % name)
             continue
-        with open(p, "w", encoding="utf-8") as fh:
+        with open(p, "w", encoding="utf-8", newline="\n") as fh:
             json.dump(payload, fh, indent=2, ensure_ascii=False)
             fh.write("\n")
         created.append(name)
@@ -379,7 +378,7 @@ def main():
 
     p = os.path.join(ROOT, "CREDENTIALS.md")
     if not os.path.exists(p):
-        with open(p, "w", encoding="utf-8") as fh:
+        with open(p, "w", encoding="utf-8", newline="\n") as fh:
             fh.write(CREDENTIAL_CHECKLIST)
         created.append("CREDENTIALS.md")
 
@@ -399,10 +398,10 @@ def main():
         print("     Nothing can commit, so no run can persist state. Install git first.")
     else:
         r = _sp.run(["git", "-C", ROOT, "rev-parse", "--is-inside-work-tree"],
-                    capture_output=True, text=True)
+                    capture_output=True, text=True, encoding="utf-8")
         if not (r.returncode == 0 and r.stdout.strip() == "true"):
             if _sp.run(["git", "-C", ROOT, "init", "-q"], capture_output=True,
-                       text=True).returncode == 0:
+                       text=True, encoding="utf-8").returncode == 0:
                 created.append(".git/ (adr-012: the profile is always a git repository)")
         if _sp.run(["git", "-C", ROOT, "rev-parse", "-q", "--verify", "HEAD"],
                    capture_output=True).returncode != 0:
@@ -411,11 +410,11 @@ def main():
             _sp.run(["git", "-C", ROOT, "add", "--"] + paths, capture_output=True)
             ident = []
             if not (_sp.run(["git", "-C", ROOT, "config", "user.email"], capture_output=True,
-                            text=True).stdout or "").strip():
+                            text=True, encoding="utf-8").stdout or "").strip():
                 ident = ["-c", "user.name=jobsearch-init", "-c", "user.email=init@localhost"]
             c = _sp.run(["git", "-C", ROOT] + ident + ["commit", "-q", "-m",
                         "scaffold: new job-search profile (adr-012: repo from the first moment)"],
-                        capture_output=True, text=True)
+                        capture_output=True, text=True, encoding="utf-8")
             if c.returncode == 0:
                 created.append("initial commit (%d path(s), each named)" % len(paths))
             else:

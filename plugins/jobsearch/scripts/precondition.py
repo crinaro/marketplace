@@ -911,16 +911,16 @@ def cmd_prune(root, already_locked=False):
     failed = []
     for r in plan["relocations"]:
         if r["anchor_kind"] == "opp":
-            args = [sys.executable, record_py, "append", r["anchor_id"], "research_log",
+            args = [sys.executable, "-X", "utf8", record_py, "append", r["anchor_id"], "research_log",
                    json.dumps(r["row"])] + lock_flag
         elif r["anchor_kind"] == "person":
             # dev #686 — the send IS a person-anchored touch (record.py touched, no opp id).
-            args = [sys.executable, record_py, "touched", "--to", "contact:%s" % r["anchor_id"],
+            args = [sys.executable, "-X", "utf8", record_py, "touched", "--to", "contact:%s" % r["anchor_id"],
                    "--medium", r["medium"], "--on", r["date"]] + lock_flag
         else:
-            args = [sys.executable, record_py, "append", r["anchor_id"], "log",
+            args = [sys.executable, "-X", "utf8", record_py, "append", r["anchor_id"], "log",
                    json.dumps(r["row"]), "--file", "channels"] + lock_flag
-        res = subprocess.run(args, capture_output=True, text=True)
+        res = subprocess.run(args, capture_output=True, text=True, encoding="utf-8")
         if res.returncode != 0:
             failed.append((r["title"], (res.stdout + res.stderr).strip()[-400:]))
 

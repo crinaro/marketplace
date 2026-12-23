@@ -35,8 +35,8 @@ ROOT = _profile_root()
 
 def _lock(*argv):
     """`runlock.py`, the way `cadence.py` calls it (a subprocess): True when it exited 0."""
-    return subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "runlock.py")] + list(argv),
-                          capture_output=True, text=True).returncode == 0
+    return subprocess.run([sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "runlock.py")] + list(argv),
+                          capture_output=True, text=True, encoding="utf-8").returncode == 0
 
 
 def record(drafted, today, now):

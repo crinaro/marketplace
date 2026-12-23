@@ -1,7 +1,7 @@
 {
   "name": "jobsearch",
   "description": "A job-search assistant: sweeps your mailbox and LinkedIn for replies and interview invitations, screens roles against your own compensation floors and geography, tracks every application and conversation, and drafts outreach in your voice. It never sends anything: you send every message yourself, and a message you approve can be put in your drafts for you.",
-  "version": "0.102.0",
+  "version": "0.103.0",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"
@@ -10,6 +10,22 @@
   "license": "Apache-2.0",
   "types": "./hooks/types/index.d.ts",
   "privacyPolicyUrl": "https://github.com/crinaro/marketplace/blob/main/plugins/jobsearch/PRIVACY.md",
+  "mcpServers": {
+    "jobsearch-core": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/jobsearch_core.py"
+      ],
+      "env": {}
+    },
+    "jobsearch-browser": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/scripts/jobsearch_browser.py"
+      ],
+      "env": {}
+    }
+  },
   "keywords": [
     "job-search",
     "career",

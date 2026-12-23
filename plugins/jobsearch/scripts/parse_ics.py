@@ -156,7 +156,7 @@ def load(source):
     if source == "-":
         raw = sys.stdin.read()
     else:
-        with open(source, "r", errors="replace") as fh:
+        with open(source, "r", errors="replace", encoding="utf-8") as fh:
             raw = fh.read()
 
     if "BEGIN:VCALENDAR" in raw or "BEGIN:VEVENT" in raw:

@@ -57,7 +57,7 @@ unmatched start is read as a death, so forgetting the end reports a failure that
 
     ~/.claude/jobsearch/run validate_data.py
 
-`${CLAUDE_PLUGIN_ROOT}` is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
+The plugin-root variable is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
 a variable exported once does not carry. Resolving the engine per command worked but produced a
 COMPOUND command with a QUOTED path — **which a permission allowlist cannot match, so every call
 stopped for approval. An unattended run that stops for a prompt is a run that does not happen.**
@@ -65,7 +65,7 @@ The launcher makes each call a single unquoted command with a stable prefix; one
 covers all of them, and the engine can move without editing any skill.
 
 If the launcher is missing, reinstall it with
-`python3 <plugin>/scripts/install_launcher.py`.
+`python3 -X utf8 <plugin>/scripts/install_launcher.py`.
 
 
 
@@ -374,7 +374,7 @@ how. **An `UNCONFIRMED o-<n>` line** from any `outbox.py` call this review made 
 
 **`~/.claude/jobsearch/run sync.py --end-of-run` replaces the old unconditional push (ADR-012).**
 Under a declared `remote` mode it delegates to `push.sh`, which reads this session's
-`.git/push_token`, minted at run start — a bare `git push` still fails by design: the `pre-push`
+`.git/push_token`, minted at run start — a push without it still fails by design: the `pre-push`
 hook requires the per-session token, and no fixed bypass constant exists any more. Under
 `local-only` it prints the line the review summary must carry verbatim: *committed locally; not
 pushed — this profile declares `sync.mode: local-only`*. **Copy its output into the summary

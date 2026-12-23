@@ -62,7 +62,7 @@ unmatched start is read as a death, so forgetting the end reports a failure that
 
     ~/.claude/jobsearch/run validate_data.py
 
-`${CLAUDE_PLUGIN_ROOT}` is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
+The plugin-root variable is NOT set inside a Bash tool call, and each Bash call is a FRESH SHELL, so
 a variable exported once does not carry. Resolving the engine per command worked but produced a
 COMPOUND command with a QUOTED path — **which a permission allowlist cannot match, so every call
 stopped for approval. An unattended run that stops for a prompt is a run that does not happen.**
@@ -70,7 +70,7 @@ The launcher makes each call a single unquoted command with a stable prefix; one
 covers all of them, and the engine can move without editing any skill.
 
 If the launcher is missing, reinstall it with
-`python3 <plugin>/scripts/install_launcher.py`.
+`python3 -X utf8 <plugin>/scripts/install_launcher.py`.
 
 
 
@@ -189,22 +189,14 @@ finish): **`--claim <id>` → do the work → `--done <id>`.** If you claim and 
 expire in 45 minutes so a dead worker cannot strand work.
 
 **Items needing a capability this worker lacks stay unclaimed and are REPORTED in the summary**
-("2 items need chrome; this worker has none") rather than silently skipped — that visibility is
+("2 items need the browser; this worker has none") rather than silently skipped — that visibility is
 the whole point of `whoami.py` declaring capability instead of everyone attempting everything.
 
-**⭐ A `chrome` item can also be WITHHELD even on a worker that HAS chrome** (design-linkedin-
-runner-resilience.md §5.1, public #47/#96) — `--claimable` reads the pane lock, and while it
-shows a recent render-stall or not-signed-in verdict, the item is printed under a `⏸ WITHHELD`
-heading with the reason instead of being claimed. **Leave it; do not `--claim` a withheld item,
-and do not re-run the pane probe yourself to "check" — a session whose own probe finds the pane
-usable claims it normally, on a later pass.** This is the fix for the #96 loop: the old rule
-keyed the skip to THIS session's run_id in skill prose, so the next scheduled session (a fresh
-run_id) re-claimed the same still-stalled pane. The withholding is data, read fresh every run,
-never a rule this file states.
+**⭐ A stored `requires: chrome` item is a browser item (jobsearch 0.103.0).** The Chrome extension is retired: `deferred.py` reads a stored `chrome` requirement as `browser`, so an old row is claimable by a worker with jobsearch-browser. Nothing is withheld by a pane lock any more (the pane lock is retired); a row an earlier release withheld still prints its stored reason.
 
 **⭐ A `posting-check` item (dev #776) is drained here only for what an earlier run left behind**; this
 run's own are drained by §4c's Step B, which also says how to claim one (`--browser-in-session`, after
-the tool-list check) and what to do when the pane refuses a site. An item the worker cannot render stays
+the tool-list check) and what to do when the browser refuses a site. An item the worker cannot render stays
 pending and is reported, never claimed and left; one pending more than 7 days with no browser worker
 expires at `deferred.py --settle` and is queued again by the next Step A.
 
@@ -212,7 +204,7 @@ expires at `deferred.py --settle` and is queued again by the next Step A.
 queues ONE item (`linkedin_sweep.py` does it, no row while one is pending), and `--claimable`
 prints it as `⇢ LINKEDIN PASS OWED` rather than offering it: §4's pass satisfies it every run, and
 `linkedin_sweep.py record` closes it once a pass reaches a list. Claiming it would run the pass a
-second time. **A free-text `chrome` item whose work is a LinkedIn reply/inbox/search pass** (rows
+second time. **A free-text `chrome`/`browser` item whose work is a LinkedIn reply/inbox/search pass** (rows
 queued before this release, by hand-written text) **is satisfied by §4's pass the same way: claim it
 before §4, `--done` it after §4's `record` exits 0 or 3, `--release` it otherwise.**
 
@@ -425,7 +417,7 @@ closed.
 - **A reply ask carries its trigger.** An ask a run raises by hand because someone replied is created with `trigger_kind reply` and `trigger_ref <the inbound
   message's id>` (`record.py create <id> '<json>' --file asks`, the two fields in the JSON). The `record.py answered` that records the outbound then resolves it in the
   same locked write, with a note naming the sent message's source. An ask with no trigger is never matched: it stays open until someone resolves it.
-- **Open a LinkedIn thread BEFORE recording a reply from it.** The inbox shows a preview. Open the thread (the in-app Browser pane, read-only) and record the
+- **Open a LinkedIn thread BEFORE recording a reply from it.** The inbox shows a preview. Open the thread (in `linkedin-runner`'s lane, read-only) and record the
   message you read there with `record.py received ... --read-depth thread`; pass `--read-depth preview` only when you could not open it. A preview row still counts as
   an inbound reply, and the dashboard says "preview only". **A preview is completed, never silently replaced:** when `received --read-depth thread` finds stored preview
   rows with the same source, person and date it appends NOTHING and prints each candidate with two commands. Run `--upgrades <message id>` when it is the SAME
@@ -455,12 +447,11 @@ summary is the record.
 **⭐⭐ THE MESSAGE CHECK COMES FIRST, BY SCRIPT, IN THE SESSION (jobsearch 0.97.0, decision 1; design 3.10).** LinkedIn messages are read on every surface a run can reach, and the check is a verb, not an
 agent's judgement. Once `cadence.py --may linkedin-messages` exits 0 (an attended run always may; `--attended` goes with the call):
 
-1. **Pick the browser by the rungs, with `attended` from the run brief** (`route.py --next --step linkedin-surface --attended <the brief's value> --run <id>`; `browser_fallback/rungs`). An UNATTENDED run never uses the extension. With neither the pane nor an
-   allowed extension tool, pass `--no-browser` below: the row records `ext: unattended-unprobed` and the notification-email fallback speaks.
-2. Record the pane line as today (`pane_probe.pane_state`), open `https://www.linkedin.com/messaging/`, take `get_page_text` (in hidden mode too: lists are read by text), write the text to a scratch file
-   and run, with the pane line passed as given (`--pane-line displayed|hidden|unknown|not-pane`; it is recorded and decides nothing):
+1. **Pick the browser by the rungs** (`route.py --next --step linkedin-surface --run <id>`; `browser_fallback/rungs`): `NEXT browser` or `NEXT not-checked`. The browser is jobsearch-browser and only an agent holds it, so the message check below is the one a `linkedin-runner` dispatch makes, and this session runs the verb on the text that agent hands back. With no browser (`whoami.py --can browser` exits 1), pass `--no-browser` below: the row records `ext: tools-absent` and the notification-email fallback speaks.
+2. Take the messaging page's text from the dispatch (`https://www.linkedin.com/messaging/`, read by text), write it to a scratch file
+   and run:
    ```bash
-   ~/.claude/jobsearch/run linkedin_sweep.py inbox --run <id> --page-file <scratch file> --pane-line <state> [--attended]
+   ~/.claude/jobsearch/run linkedin_sweep.py inbox --run <id> --page-file <scratch file>
    ```
    If the read tool itself failed, pass `--tool-error "<its error>"` instead of `--page-file`; with no browser at all, `--no-browser`. Never edit, summarise or retype the page text.
 3. **The verb writes the one `pass linkedin scope: messages` row; you write nothing.** Exit 0: it printed one `THREAD <key> from="<name>" at=<date> new` line per thread with a new inbound line, then `MESSAGES
@@ -588,8 +579,7 @@ ends with one `verdict:` line; then record it:
 ~/.claude/jobsearch/run linkedin_sweep.py record --run <id> --file <the hand-back file's path>
 ```
 
-Pass no `--pane-state` here (review 3 item 7): nobody views a scheduled run, and `record` refuses `displayed` from a `daily` run. Only `/jobsearch:linkedin`,
-which a person runs and watches, records the pane as its own session reads it.
+`record` takes no pane flag (jobsearch 0.103.0: the pane is retired).
 
 Its printed lines are the verdict, and they are the ONLY source for what you write below:
 `ACCEPTED` / `REPLIED` (act on them), `NO CHANGE` (silence, concluded only for a person every list
@@ -608,8 +598,7 @@ concluded, a `partial-results` gap is filed, and "still pending" is never writte
 **`record` closes the owed LinkedIn pass row only when at least one list surface was REACHED.** Job
 search and notifications are not measured by it and do not gate closure; report them as before. A
 refused record is not a reached pass. **Read `PARTIAL`:** `run_summary.py` prints the result as the `linkedin sweep:` line
-(`complete`, `PARTIAL (line faults: …)`, `PARTIAL (read from a Browser pane that was not painting: …)`
-or `REFUSED`; a hidden-mode or unknown pane adds a note), and the headline names `PARTIAL: linkedin`;
+(`complete`, `PARTIAL (line faults: …)` or `REFUSED`; an older pass's pane note still prints), and the headline names `PARTIAL: linkedin`;
 quote that line rather than a count of your own. A line `record` drops is a defect in the hand-back
 to report, never to patch by hand.
 
@@ -658,17 +647,12 @@ reads a failed hand-back, and closes it once a pass reaches a list.
 **Do not skip the queue step.** That flag used to be prose in a run summary and nothing else — no
 later run recovered the work, and a skipped pass looked identical to one that found nothing.
 Degrading gracefully was never the problem; forgetting was. **Expect this to fire rarely** — if it
-fires repeatedly, read the code the runner recorded before assuming a new fault: the SWEEP block's `PANE` line carries
-`fallback=<extension|none> ext=<code>`, and the journal gap carries the same code. The code is why Claude in Chrome did
-not take over (`route.py --next` picks the rung): `not-connected` or `not-this-computer` means no Chrome with the
-extension is connected on this computer, and `unattended-unprobed` means a scheduled run, which never enters the
-extension. Since 0.90.0 no step of the run wakes, quits or relaunches Chrome, and neither do you: a lapsed sign-in is
-fixed by `/jobsearch:linkedin`, a disconnected extension by the candidate.
+fires repeatedly, read the reason the runner recorded before assuming a new fault: the journal gap carries it. `NOT READY` names it in words (not signed in, signed out of LinkedIn, Node missing, the runtime not installed): a lapsed sign-in is fixed by `/jobsearch:browser-signin`, and no step of the run signs in, wakes or relaunches anything on the person's behalf.
 
 **⭐⭐ THE LINKEDIN JOB SEARCH IS ITS OWN RUN, STARTED AFTER THE REPLY PASS HAS RETURNED (jobsearch 0.94.0; dev 1055, 1064, 1065; design-role-first.md 8.1, 19.5, 19.6).**
 On a profile with the 0.94.0 pin the reply pass above searches nothing: its worklist's `JOBSEARCH` line reads `JOBSEARCH off
 source=linkedin-jobsearch reason=own-dispatch`, and the runner says `JOB SEARCH: not in this pass (its own dispatch)`. The search is dispatched
-by you, once, **after `linkedin-runner` has handed back the reply pass and released the pane lock** (never beside it), and only in a run whose
+by you, once, **after `linkedin-runner` has handed back the reply pass** (never beside it), and only in a run whose
 §4 gate exited 0 (`cadence.py --may linkedin`, the board's own schedule): a run that gate refused opens no LinkedIn page of any kind, the search included. A profile with no
 0.94.0 pin has no LinkedIn job search at all until its migration has run (its worklist's line reads `JOBSEARCH off source=linkedin-jobsearch reason=migration-pending`, and the runner says
 `JOB SEARCH: not run (waiting on the 0.94.0 migration)`), and the call below answers `no-pin`: say so and go on. Start it as a `search` run of its own, so a reply pass cannot mask it:
@@ -678,8 +662,7 @@ by you, once, **after `linkedin-runner` has handed back the reply pass and relea
 ~/.claude/jobsearch/run linkedin_sweep.py search-plan --scheduled --browser <yes|no> --run <the id journal.py --start search printed>
 ```
 
-- `--browser` is your own declaration, as the drain's `--render-route` is: `yes` when `mcp__Claude_Browser__preview_start` is among your tools (a deferred
-  one counts: load it through ToolSearch, then declare `yes`); `no` otherwise, and always `no` for a `mcp__remote-devices__Claude_Browser__` tool.
+- `--browser` is your own declaration, as the drain's `--render-route` is: `yes` when `whoami.py --can browser` exits 0; `no` otherwise.
 - **Exit 3 is a refusal, and a complete answer.** The first line reads `SEARCH-PLAN REFUSED reason=<word>: <sentence>` and nothing was written (a `no-browser`
   leaves the note the summary reads). The reasons: `no-pin`, `off`, `linkedin-warning` (a warning stands and the scheduled search is off until the owner turns it
   on, or LinkedIn warned during this very run), `skipped`, `not-due` (it runs on the `linkedin-jobsearch` entry of `cadence.boards`: due when one of its days has passed since the newest search that REACHED LinkedIn, compared as a calendar date in the profile's timezone; the line reads
@@ -699,12 +682,7 @@ by you, once, **after `linkedin-runner` has handed back the reply pass and relea
   `NEXT held ... REASON linkedin-unread` only for a run whose own count ended. Check and accept the block
   (`deferred.py --add-roles <hand-back file> --run <the search run's id> --surface linkedin-jobsearch --check`, then the same call without
   `--check`, the same exit codes), let the drain (§4b) take the roles it carries, and end the search run with `journal.py --run <the search run's id> --end`.
-- **A failed or "removed" LinkedIn job view is retried once in the logged-in search panel before any outcome (jobsearch 0.96.0, dev 1124; ADR-045 amendment).**
-  The page check of such a posting prints `RETRY PANEL <panel address>. ...` instead of an outcome and writes a `retry` row; `jd-reader` opens that address, runs the
-  panel's own script and records what the panel says (a role LinkedIn shows as "No longer accepting applications" is `closed`; a panel that shows another role is
-  `wrong-job`, never this role's read). The panel's verdict is the role's ONE stop unit toward the three-unread stop, so a role whose two pages both fail
-  costs one, never two. The guest fetch stays closed to such a role. When a retry was offered and not opened, the report line says it
-  (`panel retries: <k> offered, <m> opened, <k-m> NOT OPENED`): quote it as printed, and hold that role for the next run rather than recording a failure for it.
+- **A failed or "removed" LinkedIn job view is recorded as the page check says (jobsearch 0.103.0).** The search-panel retry (`RETRY PANEL`, 0.96.0) is retired with the panel module: a job view that cannot be read is `PAGE UNREAD` and a removed one is `PAGE REMOVED`, and `jd-reader` records exactly the call the line prints. The guest fetch stays closed to such a role.
 - The person's own command, `/jobsearch:search linkedin attended`, is the attended form: the summary's due line names it when scheduled searching cannot read
   or has stopped, and a warning's line says how to turn scheduled searching back on. Never run either from here.
 
@@ -829,8 +807,8 @@ drive it one bounded batch at a time. Repeat:
 
 **Never dispatch a batch the script did not print, never re-dispatch an id, never stop while it exits 0.** The script
 owns each batch's size, the stop and the end: its batch cap is `cadence.board_batches_per_run` (each batch is one
-agent) and its time budget is stated in UTC, so the loop cannot run on. The loop takes no `runlock.py --resource pane`
-lock (the sweeper has never taken one); it runs sequentially in this session. `run_summary.py` prints the
+agent) and its time budget is stated in UTC, so the loop cannot run on. The loop takes no run lock
+(the sweeper has never taken one); it runs sequentially in this session. `run_summary.py` prints the
 `BOARD BATCHES ...` and `OWNED BY ...` lines: quote them, never compose them. A loop you leave open is closed by
 `journal.py --end` and reads PARTIAL, never complete. The unattended path only: `/jobsearch:search` still hands the
 sweeper the `  worklist:` line in one dispatch.
@@ -990,19 +968,15 @@ early to save time, never skip research for an admitted keep, and never admit mo
 **The order is the steps below, in this order, once the passes above have handed back.** It runs in the
 read phase, unlocked: every script takes and releases the lock it needs itself.
 
-**Declare the render route first (N13).** The plan needs to know whether THIS session can render a JD,
-and only the session sees its own tool list:
-- `--render-route yes` when `mcp__Claude_Browser__preview_start` is among your tools. **A deferred
-  `mcp__Claude_Browser__preview_start` counts as present:** load it through ToolSearch, then declare `yes`.
-- `--render-route no` otherwise, and always for a `mcp__remote-devices__Claude_Browser__` tool: that surface
-  is not supported, so a remote-devices browser declares `no`.
+**Declare the render route first (N13).** The plan needs to know whether the browsing agents can render a JD, and only the machine knows that:
+- `--render-route yes` when `~/.claude/jobsearch/run whoami.py --can browser` exits 0 (Node 20+ is on the PATH, which jobsearch-browser needs; the browsing agents hold its tools, this session does not).
+- `--render-route no` otherwise, and always for a remote-devices browser: that surface is not supported.
 - With `no` the plan admits nothing (capacity 0), every find is counted `WAITING FOR INTAKE: N — no render
   route on this surface; run on the desktop`, and the capture, read, render, re-screen and research steps have nothing to do. Still
   link, plan and close.
 
-**⭐ The main session's own tab (N5).** If this session itself uses the Browser pane, open your own tab with
-`preview_start` and pass its `tabId` on every call. In the drain the main session renders nothing itself (the
-readers and researchers do), but the posting check's Step B below does.
+**⭐ This session opens no page (jobsearch 0.103.0).** The browser belongs to the four browsing agents, each in its own lane; the main session renders nothing itself (the
+readers and researchers do), and the posting check's Step B below dispatches it.
 
 **If the scripts are older than these instructions (version skew).** When a drain verb below is refused as
 unknown (an argparse usage error naming `capture-batch`, `read-batch`, `--drain-plan` or `--drain-close`),
@@ -1146,22 +1120,18 @@ page. Put its `SIBLINGS` line in the summary as printed. Exit 1 means a question
 Step A queued a `posting-check` item for every
 role it could not settle without a render (about three tool calls per role, at most five per run). Drain
 them here, after the drain, and on any later run from §2b for what this run left behind. **They
-render on every run that has the browser family, attended or not**, as `opportunity-researcher` already
-renders employer pages unattended. Check the session's own tool list first: the Browser family counts
-as present when `mcp__Claude_Browser__navigate` (or `preview_start`) and `get_page_text` are listed by
-name, loaded or loadable through ToolSearch (deferred), or when `list_connected_browsers` returns a
-device for the extension. One tool alone is not proof of the family. Then:
+render on every run that has jobsearch-browser**, attended or not, as `opportunity-researcher` already
+renders employer pages unattended. This session holds no browser (the lane belongs to the browsing agents), so the render is a dispatch. Check the machine first:
+`whoami.py --can browser` exits 0, else leave the items pending and say so. Then:
 
 ```bash
 ~/.claude/jobsearch/run deferred.py --claimable --run <id> --browser-in-session   # only after the check above
 ~/.claude/jobsearch/run deferred.py --claim <id> --browser-in-session
 ```
 
-`--browser-in-session` grants `browser` for that call only and never `chrome` or `linkedin`. A
-`posting-check` item is never pane-withheld and is never listed under `⏸ WITHHELD`. For each claimed item:
+`--browser-in-session` grants `browser` for that call only and never `linkedin`. For each claimed item:
 
-1. Render the role's stored URL in the Browser pane (in your own tab: open it with `preview_start` and pass
-   its `tabId` on every call, then close it with `tabs_close`), or for a role not yet confirmed locate the employer
+1. Dispatch `opportunity-researcher` (isolation as for every dispatch) with the claimed roles' ids and stored URLs and the line "posting check: render each role's employer posting in your own lane, quote the visible status text exactly, write one `EMPLOYER-POSTING` line per role to the hand-back file, never record"; for a role not yet confirmed it locates the employer
    posting first (the ATS, then the careers page).
 2. Quote the visible status text exactly (the Apply control, or the closed notice).
 3. Write one `EMPLOYER-POSTING` line to the hand-back file `<profile root>/.jobsearch/handbacks/
@@ -1171,13 +1141,11 @@ device for the extension. One tool alone is not proof of the family. Then:
    `~/.claude/jobsearch/run deferred.py --done <id>`. A refused line is quoted in the summary with its remedy
    line and is never retried with an edited line; the item is still `--done`.
 
-**When it cannot finish.** No browser tool after all, or the render tool errors: `deferred.py --release
-<id>` and record nothing. **The pane refuses the site, or the site asks for an approval that does not
+**When it cannot finish.** No browser after all (a `NOT READY` answer), or the render errors: `deferred.py --release
+<id>` and record nothing. **The browser refuses the site, or the site asks for an approval that does not
 open:** write `EMPLOYER-POSTING <opp_id> looked <url> site-not-allowed`, record it, `--done` the item, and
 move on. **Never wait on an approval and never retry in the same run.** A refused site is never counted
-toward a dead verdict; the role reads `NOT CHECKED` once it is due. Whether a Browser-pane site approval
-given in an attended session carries over to a later scheduled session on the same machine is
-UNVERIFIED; do not tell the candidate that it does.
+toward a dead verdict; the role reads `NOT CHECKED` once it is due.
 
 ## 5. RESEARCH — the drain's research step, delegated to `opportunity-researcher`
 
@@ -1289,7 +1257,7 @@ No LinkedIn step is automated: a person found that way is recorded by the candid
 
 ```bash
 ~/.claude/jobsearch/run changed.py --as daily
-~/.claude/jobsearch/run runlock.py --take "daily $(date +%H:%M) write" --wait 120
+~/.claude/jobsearch/run runlock.py --take "daily <the time, HH:MM> write" --wait 120
 ```
 
 - **STATE CHANGED** → **re-read the files you are about to edit.** Your reads are as old as this
@@ -1677,7 +1645,7 @@ git commit -m "Daily run $(date +%F): <one-line summary> [run:<id>]"
 
 **`~/.claude/jobsearch/run sync.py --end-of-run` replaces the old unconditional push (ADR-012).**
 It resolves the profile's DECLARED `config.sync.mode` and acts: under `remote` it delegates to
-`push.sh` (which reads this session's `.git/push_token`, minted at run start — a bare `git push`
+`push.sh` (which reads this session's `.git/push_token`, minted at run start — a push without it
 still fails by design); under `local-only` it prints the one line the run summary must carry
 verbatim: *committed locally; not pushed — this profile declares `sync.mode: local-only`*. Two
 exits are LOUD, not optional reading: **NOT PERSISTED** means the push FAILED and the commit

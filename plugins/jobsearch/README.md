@@ -1,6 +1,7 @@
 # jobsearch
 
-A job-search assistant that runs as a set of Claude Code skills, agents, and scripts. It sources
+A job-search assistant that runs as a set of skills, agents, and scripts in Claude Code (and, from 0.103.0, in
+[OpenCode](https://opencode.ai)). It sources
 roles, screens them against *your* stated criteria, tracks every application and conversation, and
 drafts outreach in your voice — while never sending anything without you.
 
@@ -15,7 +16,7 @@ and a CI gate enforces that.
 - **Screens roles against your comp floors and geography** before they reach you, so the pipeline
   holds things you would actually take.
 - **Finishes what it starts.** Every role a run takes on has its job description read (a script fetches
-  what it can; the `jd-reader` agent reads the rest in a browser tab of its own; a posting only you can
+  what it can; the `jd-reader` agent reads the rest in jobsearch's own browser; a posting only you can
   open comes to you as *your read*), is screened, and, if it passes, is researched. Anything a run took on
   and did not finish is shown as a process failure with its cause and age, never hidden.
 - **Drafts** outreach and cover letters that cite your own resume sentences rather than paraphrasing
@@ -26,27 +27,70 @@ and a CI gate enforces that.
 
 | | |
 |---|---|
-| **Claude Code** | any subscription — see *When it runs, and what it costs* below |
-| **A desktop (macOS)** | **required for LinkedIn.** LinkedIn has no API; it needs a real signed-in browser. This is the one thing that cannot run from a phone or the cloud, and it is roughly half the outreach funnel |
-| **Your own machine** | see *Where this runs*, below |
+| **An app to run it in** | Claude Code 2.1.139 or later (2.1.295 or later is better: from there a safety check that crashes blocks the action instead of letting it through), with any subscription (see *When it runs, and what it costs* below). Or OpenCode, see *Using jobsearch in OpenCode* |
+| **A computer** | macOS, or Windows. On Windows you also need [Git for Windows](https://git-scm.com/download/win), in Claude Code and in OpenCode |
+| **Node.js 20 or later** | for jobsearch's own browser, which LinkedIn and Indeed are read with |
+| **A screen you are at, once** | to sign in to LinkedIn and Indeed in the browser's window. LinkedIn has no API and needs a signed-in browser; it is roughly half the outreach funnel. The browser needs macOS, or Windows 11 (or Windows Server 2019 or later). On Windows 10 the rest of jobsearch runs without it |
 | **An email account** | Gmail over IMAP with an app password stored in your own OS keychain (the default), or a mailbox you have connected in claude.ai: Gmail, Microsoft 365 (work or school only), Fastmail or Superhuman. See *Mail connectors* below |
-| **Python 3.9+** | standard library only, no packages to install |
+| **Python 3.9+** | as `python3`, standard library only, no packages to install. On Windows, install it with the Python install manager |
+
+Windows support was tested on GitHub's Windows machines, not on a personal Windows PC. Signing in to the real LinkedIn
+and Indeed sites on Windows has not been tried.
 
 **The engine never handles a credential.** You place them; it uses what your OS already holds.
 
 ## Where this runs
 
-jobsearch runs **on your own machine**, in the Claude Code Desktop app or in the `claude` command-line
-interface in a terminal (Linux is fine through the command line). A background run is a scheduled task in
-the Desktop app. A phone can drive a session on your machine through Remote Control, as a remote.
+jobsearch runs **on your own machine**, on macOS or Windows: in the Claude Code Desktop app, in the `claude` command-line
+interface in a terminal (Linux is fine through the command line), or in OpenCode. No WSL is needed or used on Windows.
+A background run is a scheduled task in the Claude Desktop app. A phone can drive a session on your machine through
+Remote Control, as a remote.
 
-**Not supported:** `claude -p` and the Agent SDK, and Claude Code on the web or any cloud session. Nothing
-stops you starting the plugin there, and nothing will warn you; it is simply not a place the engine is
-built or tested for, and a cloud session does not install the plugins your repository declares in the
-first place. The status pane, the review panes and the Run buttons need the Desktop app or the terminal;
-the Run buttons are drawn only in the Desktop app. **Not yet verified:** whether the `/jobsearch:status`
+**Not supported:** `claude -p` and the Agent SDK, Claude Code on the web or any cloud session, and remote or CI
+OpenCode hosts. Nothing stops you starting the plugin there, and nothing will warn you; it is simply not a place the
+engine is built or tested for, and a cloud session does not install the plugins your repository declares in the
+first place. The status pane, the review panes and the Run buttons need the Claude Desktop app or the Claude Code
+terminal; the Run buttons are drawn only in the Desktop app. **Not yet verified:** whether the `/jobsearch:status`
 command works when typed from a phone, and whether a scheduled run can message a live session (the engine
 does not depend on either).
+
+## Using jobsearch in OpenCode
+
+From 0.103.0 jobsearch also runs in OpenCode, on macOS and on Windows. **Install gmail-multi too**: jobsearch reads
+your mail through it, and in OpenCode it is a separate install that jobsearch cannot make for you. From a terminal:
+
+```
+opencode plugin add "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi"
+opencode plugin add "github:crinaro/marketplace#opencode-jobsearch::path:plugins/jobsearch"
+```
+
+These two lines have not yet been tried against the published repository. You need your own model provider set up in
+OpenCode, plus Python, Node and (on Windows) Git for Windows as above. Then work in your search folder and type the
+same `/jobsearch:` commands.
+
+What is different in OpenCode:
+
+- **Fewer safety checks run.** jobsearch's before-each-action checks do not run there. Its helper agents are not allowed
+  to send, reply or forward mail. Your own main session keeps only gmail-multi's approval question, and where nobody can
+  answer it, the send is refused. Nothing there stops a mail connector of your own that can send, keeps a mail read to
+  the search's own mailboxes, stops a fetch of a job board you open yourself in your main session, or stops an agent
+  writing into the plugin's own folder.
+- **No start-up lines.** Messages that Claude Code shows when a session starts do not appear. Ask for the status, or run
+  `/jobsearch:doctor`.
+- **No status pane, review panes or Run buttons**, and nothing runs on a schedule: you start each run. The same content
+  prints as text.
+- On Windows the plugin uses Git Bash when it is installed, and needs it.
+- Moving one search folder between Claude Code and OpenCode is fine, one at a time.
+
+## The browser
+
+jobsearch reads LinkedIn, Indeed and job pages in **a browser of its own**. It does not use your Chrome, its cookies,
+the Claude desktop app's browser pane or the Claude in Chrome extension. Once, run `/jobsearch:browser-signin`: it
+installs the browser (a minute or two, needs the network), opens a window for LinkedIn and one for Indeed, and **you
+sign in yourself**. No password or code is ever given to Claude. Only the sign-in is saved, on your computer, in
+`~/.config/jobsearch/browser/`. The browser refuses a click that would send, connect or apply.
+
+Two pages can be open at once. To change that, see [INSTALL.md](INSTALL.md#how-many-pages-the-browser-opens-at-once).
 
 ## When it runs, and what it costs
 
@@ -76,32 +120,34 @@ only previews. An on-demand search ignores the board days, researches the roles 
 
 ## What it runs, sends and fetches
 
-Everything below is the complete list. Nothing in the plugin downloads code and runs it, and nothing
-is installed at install time: the plugin is Python standard library and its own files.
+Everything below is the complete list. Nothing is installed at install time: the plugin is Python standard library and
+its own files. The one thing it downloads and runs is the browser software, a pinned and checked copy of Playwright,
+and only when you run `/jobsearch:browser-signin`.
 
-**Programs it runs.** `python3`, on the plugin's own scripts under `scripts/`. One of them,
-`ensure_connectors.py`, also runs `claude plugin install gmail-multi` from this same marketplace when
-that companion plugin is missing; it is the only connector `plugin.json` declares.
+**Programs it runs.** `python3`, on the plugin's own scripts under `scripts/`. Two of them stay running as the
+plugin's own local servers: **jobsearch-core** (does the start-up work and runs the engine's scripts) and
+**jobsearch-browser** (the browser). The browser server runs `node` with a pinned, checked copy of Playwright, which
+`/jobsearch:browser-signin` downloads once. One script, `ensure_connectors.py`, also runs
+`claude plugin install gmail-multi` from this same marketplace when that companion plugin is missing (Claude Code
+only). On Windows the skills call the scripts through Git Bash.
 
-- **Hooks** (`hooks/hooks.json`):
-  - At session start:
-    - record that the session started (`journal.py --fired`);
-    - apply pending data migrations, then do two more things in your own folder (`migrate.py --hook`):
-      - scan your profile for engine terms;
-      - bring opted-in channels up to the shipped channel catalog;
-    - self-test the guards;
-    - install the companion connector if it is missing (`ensure_connectors.py`).
-  - On each prompt: `drift_guard.py` notices when the plugin was updated mid-session.
-  - Before tool calls, six guards that either **refuse** a call or let it through unchanged; none
-    approves anything:
-    - `guard_engine_writes.py` refuses a write into the plugin's own files;
-    - `guard_outbound_click.py` refuses a browser click that would send, connect or apply;
-    - `guard_mail_send.py` refuses the mail send tools outright, those of gmail-multi and those of the
-      claude.ai mail connectors (see *Mail connectors*);
-    - `guard_mail_scope.py` refuses mail access to an account your profile does not declare;
-    - `guard_board_hosts.py` refuses opening a job-board host the plugin does not support;
-    - `guard_browser_tab.py` refuses a browser-pane call from a reading or research agent
-      (`board-sweeper`, `opportunity-researcher`, `jd-reader`, `linkedin-runner`) that does not name its own tab.
+- **At session start** (Claude Code):
+  - upgrade Claude Code's own record of the plugin if a version moved, and self-test the safety checks;
+  - print what the start-up of jobsearch-core found, or `NOT READY` if it never ran.
+- **What jobsearch-core does when it starts:** records that the session started, applies pending data migrations (and,
+  in your own folder, scans your profile for engine terms and brings turned-on channels up to the shipped catalog),
+  checks whether the rulebook copy is current, installs the companion connector if it is missing, and checks Node,
+  gmail-multi and, on Windows, Python and Git Bash.
+- **On each prompt:** `drift_guard.py` notices when the plugin was updated mid-session.
+- **Before tool calls** (Claude Code), four checks that either **refuse** a call or let it through unchanged; none
+  approves anything:
+  - `guard_engine_writes.py` refuses a write into the plugin's own files;
+  - `guard_mail_send.py` refuses the mail send tools outright, those of gmail-multi and those of the claude.ai mail
+    connectors (see *Mail connectors*);
+  - `guard_mail_scope.py` refuses mail access to an account your profile does not declare;
+  - `guard_board_hosts.py` refuses a `WebFetch` of a job-board host the plugin does not support.
+- **The browser** refuses, inside itself, a click that would send, connect or apply, and any open of a job-board host
+  the plugin does not support.
 - **The mod** (`hooks/register.ts`, the status pane) does these things, and only inside a session
   whose folder is a job-search profile:
   - Runs three scripts, each named as a literal: `panel.py` (the numbers it shows), `presence_set.py`
@@ -130,7 +176,8 @@ that companion plugin is missing; it is the only connector `plugin.json` declare
   and sitemap (`feed_poll.py`).
 - A tracked employer's own careers page, one page plus one same-site link, only in an attended run
   (`ats_finder.py`).
-- Through your own signed-in browser: LinkedIn and the job boards you list.
+- Through jobsearch's own browser, with the sign-in you saved: LinkedIn and the job boards you list. The browser
+  runtime itself is downloaded once, when you first run `/jobsearch:browser-signin`.
 
 **What it sends, and where.**
 
@@ -140,8 +187,8 @@ that companion plugin is missing; it is the only connector `plugin.json` declare
   session and the plugin's scripts contact no mail server.
 - The one credential it reads is the Gmail app password **you** store in your OS credential store,
   and it is sent only to `imap.gmail.com`. A claude.ai connector uses the sign-in you made in claude.ai.
-- It never posts, connects, applies or sends mail on your behalf; the guards above refuse those
-  calls. With `actions.modes.email-send: me` (since 0.93.0), an email you were shown and approved is
+- It never posts, connects, applies or sends mail on your behalf; the checks above refuse those
+  calls (which of them run in OpenCode is listed above). With `actions.modes.email-send: me` (since 0.93.0), an email you were shown and approved is
   put into your drafts, and you press Send. The exact scope of that claim is in *Mail connectors*
   below.
 - Your profile data stays in your own folder; nothing is sent to the plugin's authors.
@@ -160,7 +207,7 @@ value is refused, never read as the default.
 | value | reads | what it reads | where it runs |
 |---|---|---|---|
 | `gmail-multi` | Gmail, over IMAP, every address you declare | messages matching each check's search | S1 desktop, S2 scheduled task, S3a terminal |
-| `claude-gmail` | the claude.ai Gmail connector | headers of every message in the window (3 days at most), plus up to 25 bodies per account per run | S1, S2 (needs the allow rules the run prints), S3a under a claude.ai subscription login. Not under an API key, not on WSL |
+| `claude-gmail` | the claude.ai Gmail connector (Claude Code only) | headers of every message in the window (3 days at most), plus up to 25 bodies per account per run | S1, S2 (needs the allow rules the run prints), S3a under a claude.ai subscription login. Not under an API key, not on WSL |
 | `claude-m365` | the claude.ai Microsoft 365 connector | as `claude-gmail` | as `claude-gmail` |
 | `claude-fastmail` | the claude.ai Fastmail connector | as `claude-gmail` | as `claude-gmail` |
 | `claude-superhuman` | the claude.ai Superhuman connector | as `claude-gmail` | as `claude-gmail` |
@@ -191,6 +238,7 @@ value is refused, never read as the default.
   send there; install at project scope or disable jobsearch for the project to avoid that. **S6:**
   whether plugin hooks run there is UNVERIFIED; if they do, the deny applies to every S6 session on
   the account.
+- **Claude Code only.** The four `claude-*` connectors do not exist in OpenCode; there, use `gmail-multi`.
 - **gmail-multi is still installed** under a `claude-*` selection, and its tools are refused for
   that profile.
 
@@ -206,16 +254,18 @@ value is refused, never read as the default.
    /plugin install jobsearch@crinaro-marketplace
    ```
    See [INSTALL.md](INSTALL.md) for the details.
+   For OpenCode, see *Using jobsearch in OpenCode* above, then skip to step 3.
 2. **Create YOUR own private search directory**, then from inside it:
    ```bash
    ~/.claude/jobsearch/run init_profile.py --scaffold
    ```
    (If `~/.claude/jobsearch/run` does not exist yet, run
-   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/install_launcher.py"` once first.)
+   `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/install_launcher.py"` once first.)
 3. **The conversational half** — invoke the `onboarding` skill in Claude Code. It reads your
    resume, fills your config, and asks the handful of things a resume never says: comp floors,
    geography, and what you will NOT do.
 4. **Credentials** — yours to place. See the generated `CREDENTIALS.md`.
+5. **Sign in to the browser** once: `/jobsearch:browser-signin`.
 
 ## Understanding it
 

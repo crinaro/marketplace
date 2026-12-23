@@ -72,8 +72,8 @@ PY = sys.executable
 def _run(script_name, *args):
     """One shipped script, by its own CLI, in a subprocess: this module never imports another script's machinery to re-derive what its `main()` prints. Inherits the
     parent's environment (so `CLAUDESEARCH_ROOT` reaches the child unchanged)."""
-    return subprocess.run([PY, os.path.join(HERE, script_name)] + list(args),
-                          capture_output=True, text=True)
+    return subprocess.run([PY, "-X", "utf8", os.path.join(HERE, script_name)] + list(args),
+                          capture_output=True, text=True, encoding="utf-8")
 
 
 def _dotted(cfg, dotted):

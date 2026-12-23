@@ -142,7 +142,7 @@ def main():
         raw = sys.stdin.read()
     else:
         try:
-            with open(args[0], "r", errors="replace") as fh:
+            with open(args[0], "r", errors="replace", encoding="utf-8") as fh:
                 raw = fh.read()
         except IOError as exc:
             sys.stderr.write("cannot read %s: %s\n" % (args[0], exc))

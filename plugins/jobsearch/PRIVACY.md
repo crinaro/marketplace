@@ -15,15 +15,32 @@ work. This page says what it reads, where that goes, and how long it stays.
   you already track, it continues a thread you started, or it comes from the domain of a company you track with a live
   role. Any other message from a person is counted and named in the run's output and is **not** saved. The other kinds
   are counted, not saved. No model is asked whether a sender is a person; a script decides.
-- **Your LinkedIn messages list** (since 0.97.0), read-only, through your own signed-in browser, on scheduled runs as
+- **Your LinkedIn messages list** (since 0.97.0), read-only, through jobsearch's browser with your sign-in, on scheduled runs as
   well as sessions you attend. The run takes the list's text, names the threads whose newest line is from the other
   person, and opens at most ten of them. It stops on any LinkedIn warning, sign-in or identity check. Under
   `cadence.messages.linkedin: "off"` it is not read, and a profile that kept LinkedIn off scheduled runs before the
   upgrade keeps it off. When the list cannot be read, the run says so and uses LinkedIn's own notification emails
   in your mail instead. Nothing is sent, accepted or posted.
-- LinkedIn and the job boards you list, through your own signed-in browser.
+- LinkedIn and the job boards you list, through jobsearch's own browser (since 0.103.0), with the sign-in you saved for
+  LinkedIn and Indeed. It never uses your Chrome or reads Chrome's cookies.
 - Public job postings: Greenhouse, Lever, Ashby and Workday job lists, and a tracked employer's own
   careers page (see the README's "What it runs, sends and fetches").
+
+## The browser and your sign-in
+
+`/jobsearch:browser-signin` opens a window for LinkedIn and one for Indeed, and **you** type your own password and codes
+there. No agent or script types them, and Claude is never given them. What is saved is the signed-in state (cookies and
+site storage) in `~/.config/jobsearch/browser/state.json`, outside your profile folder and the plugin, readable by your
+account only; it is never put in a git folder. **Treat it as a secret:** anyone who copies it may be signed in as you.
+While pages are open, copies of it and page snapshots are kept in `~/.config/jobsearch/browser/lanes/`, and are cleared
+when each page closes. A file beside it records whether each site was signed in and when. Your profile also gets
+`.jobsearch/browser_decisions.jsonl`, a record of what the browser allowed or refused: it holds no page text, no
+address beyond the site's name, and no cookie.
+
+The first sign-in downloads a pinned, checked copy of the browser software from the npm package registry. The browser
+connects to the sites you have it open, and nothing about you goes to the plugin's authors.
+
+To sign out, delete `~/.config/jobsearch/browser/`, and end the session in the site's own security settings.
 
 ## Mail connectors
 
@@ -94,13 +111,14 @@ attaches the resume, gmail-multi reads the file from your disk and puts it in th
 claude.ai connector is never given the file, and you add it to that draft yourself.
 
 **What the mail and message checks add to what leaves your machine: nothing.** The mail check reads through the connector you
-already chose, and the LinkedIn read uses the browser you already signed in; neither adds a new service, and the stored
+already chose, and the LinkedIn read uses jobsearch's browser with the sign-in you saved; neither adds a new service, and the stored
 messages stay in your profile folder, which leaves your machine only under `sync.mode: remote`.
 
 ## What Claude sees
 
 What the plugin reads in a session (mail, your resume, postings) is part of your conversation with
-Claude, and is handled under your Claude account's terms and privacy settings. Mail fetched through
+Claude, and is handled under your Claude account's terms and privacy settings. In OpenCode, it goes to whichever model
+provider you set up there, under that provider's terms. Mail fetched through
 a claude.ai connector is also handled under that connector's own terms, with the vendor that runs it.
 
 ## What leaves your machine
@@ -116,7 +134,7 @@ server of ours. Until you send it, the message text is kept in your profile's `d
 after it, in your own `messages` record, as for any mail you send. (From 0.91.0 to 0.92.0 this setting
 let the plugin send an approved email after Claude Code's prompt; 0.93.0 removed that.)
 
-**What that claim covers, exactly.** jobsearch's own code has no mail-sending code. Two guards refuse
+**What that claim covers, exactly.** jobsearch's own code has no mail-sending code. In Claude Code, two guards refuse
 mail sends. One covers `gmail-multi`'s send, reply and forward tools, in every session, whatever your
 settings. Both guards are set to block the call if they fail to run (`onFailure: block`, Claude Code v2.1.295 or
 later). The other guard covers the claude.ai connectors' send
@@ -133,6 +151,11 @@ Also not covered:
   older than v2.1.295, which ignores `onFailure: block` and lets the call through. The session-start
   self-test warns about the first of these;
 - mail changes that are not sends, such as moving, labelling or deleting a message.
+
+**In OpenCode neither guard runs.** jobsearch's helper agents there are not allowed to use gmail-multi's send, reply or
+forward tools. Your own main session keeps only gmail-multi's approval question, which OpenCode may not show; where
+nobody can answer, gmail-multi refuses the send (not verified on a real run). A mail connector of your own that can send
+is not refused there.
 
 **The cost of the guard.** On a user-scope install it applies to every session on your machine: no
 claude.ai mail connector can send, reply or forward there, and any connector tool named exactly

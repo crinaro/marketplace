@@ -13,7 +13,7 @@ Show what is configured and what works:
 ~/.claude/jobsearch/run mailboxes.py --status
 ```
 
-Add or remove an address (`$ARGUMENTS` may name one):
+Add or remove an address (the arguments, the words after the command, may name one):
 
 ```bash
 ~/.claude/jobsearch/run mailboxes.py --add you@work.com

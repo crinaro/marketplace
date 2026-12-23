@@ -139,9 +139,9 @@ class PlanSteps(object):
 
     def _read(self):
         script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "play_drafts.py")
-        argv = [sys.executable, script, "--status", "--json"] + (["--today", self.today] if self.today else [])
+        argv = [sys.executable, "-X", "utf8", script, "--status", "--json"] + (["--today", self.today] if self.today else [])
         try:
-            r = subprocess.run(argv, capture_output=True, text=True, timeout=120, env=dict(os.environ, CLAUDESEARCH_ROOT=str(self.root)))
+            r = subprocess.run(argv, capture_output=True, text=True, timeout=120, env=dict(os.environ, CLAUDESEARCH_ROOT=str(self.root)), encoding="utf-8")
             return {d["opp_id"]: d.get("step") for d in json.loads(r.stdout)} if r.returncode == 0 else None
         except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError):      # a plan that cannot be read hides nothing: the entry keeps the state it had (`NOT CHECKED ...` is not JSON)
             return None

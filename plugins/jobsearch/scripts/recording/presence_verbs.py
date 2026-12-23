@@ -420,11 +420,11 @@ def _supersede(rows, gap, pending):
 def dispatchable_keys(attended):
     """`(set of keys, None)`, or `(None, reason)`: the dispatchable set of `resume_report.py --gaps --json` (with
     `--attended` when given), run as its own program with the profile root pinned (§R3-2)."""
-    cmd = [sys.executable, os.path.join(ENGINE_SCRIPTS, "resume_report.py"), "--gaps", "--json"]
+    cmd = [sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "resume_report.py"), "--gaps", "--json"]
     env = dict(os.environ, CLAUDESEARCH_ROOT=_paths.ROOT)
     try:
         r = subprocess.run(cmd + (["--attended"] if attended else []), capture_output=True, text=True, env=env,
-                           timeout=300)
+                           timeout=300, encoding="utf-8")
         rep = json.loads(r.stdout) if r.returncode == 0 else None
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         return None, "resume_report.py --gaps --json failed (%s)" % type(e).__name__
@@ -548,10 +548,10 @@ def cmd_decide(args):
 def variant_check():
     """`(green, detail)` of `resume_variants.py --check`, run as its own program with the profile root pinned (§7's
     subprocess contract: exit 0 green, anything else, a failure to start included, not green)."""
-    cmd = [sys.executable, os.path.join(ENGINE_SCRIPTS, "resume_variants.py"), "--check"]
+    cmd = [sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "resume_variants.py"), "--check"]
     env = dict(os.environ, CLAUDESEARCH_ROOT=_paths.ROOT)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120)
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         return False, "resume_variants.py --check did not run (%s)" % type(e).__name__
     tail = [l for l in (r.stderr or r.stdout or "").splitlines() if l.strip()][-3:]

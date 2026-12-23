@@ -6,6 +6,7 @@ One module of `migrations/` (design-component-segmentation.md §5); moved out of
 import json
 import os
 import subprocess
+import _engine_version   # the one reader of the manifest (an OpenCode install has package.json, no .claude-plugin/)
 from migrations.paths import HERE
 
 
@@ -21,12 +22,7 @@ KNOWN_PROFILE_ARTIFACTS = ("config.json", "user.json", "data", "kb", "call_preps
 
 
 def engine_version():
-    try:
-        with open(os.path.join(os.path.dirname(HERE), ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "0.0.0"
-    except Exception:
-        return "0.0.0"
+    return _engine_version.version(os.path.dirname(HERE), "0.0.0")
 
 
 def ver(s):
@@ -98,7 +94,7 @@ def write_stamp_record(profile, version, attempt):
     elif prior is not None:
         doc["last_attempt"] = prior
     try:
-        with open(os.path.join(profile, STAMP), "w", encoding="utf-8") as fh:
+        with open(os.path.join(profile, STAMP), "w", encoding="utf-8", newline="\n") as fh:
             json.dump(doc, fh, indent=1, sort_keys=True, ensure_ascii=False)
             fh.write("\n")
         return True, None
@@ -139,7 +135,7 @@ def commit_migrated_paths(profile, paths, message):
         if not existing:
             return
         add = subprocess.run(["git", "-C", profile, "add", "--"] + existing,
-                             capture_output=True, text=True, timeout=30)
+                             capture_output=True, text=True, timeout=30, encoding="utf-8")
         if add.returncode != 0:
             return
         # Nothing staged (the rewrite left the file byte-identical, e.g. a rulebook refresh
@@ -150,12 +146,12 @@ def commit_migrated_paths(profile, paths, message):
             return
         ident = []
         if not (subprocess.run(["git", "-C", profile, "config", "user.email"],
-                               capture_output=True, text=True, timeout=15).stdout or "").strip():
+                               capture_output=True, text=True, timeout=15, encoding="utf-8").stdout or "").strip():
             # No git identity on this machine — a neutral one for THIS commit only via -c,
             # same fallback m_0_17_0 uses. Never written into the user's config.
             ident = ["-c", "user.name=jobsearch-migrate", "-c", "user.email=migrate@localhost"]
         subprocess.run(["git", "-C", profile] + ident + ["commit", "-q", "-m", message],
-                       capture_output=True, text=True, timeout=30)
+                       capture_output=True, text=True, timeout=30, encoding="utf-8")
     except Exception:                                   # noqa: BLE001 — never blocks a session
         pass
 

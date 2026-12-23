@@ -69,7 +69,7 @@ subset and each address's registry state.
 ⭐⭐ #67 — `tool_input` DELIVERY WAS UNMEASURED, SO THIS GUARD MEASURES IT ITSELF. No code in
 this tree had ever captured an argument arriving on a gmail-multi-served tool before this file
 (`guard_mail_send.py` denies by `tool_name` alone and never looks at `tool_input`;
-`guard_outbound_click.py` reads `tool_input` only for Claude Code's own browser tools). Rather
+the click guard that read `tool_input` for Claude Code's own browser tools retired in 0.103.0). Rather
 than a person measuring it once by hand, this guard measures it on every build it runs on:
 `tool_input` ABSENT from the payload (the key is missing from the JSON object — a PRESENT
 `tool_input` with no `account` inside it is the ordinary "unset" deny above, never blindness)
@@ -508,7 +508,7 @@ def _record_guard_blind(payload):
     if flag:
         try:
             os.makedirs(os.path.dirname(flag), exist_ok=True)
-            open(flag, "w", encoding="utf-8").close()
+            open(flag, "w", encoding="utf-8", newline="\n").close()
         except OSError:
             pass
 
@@ -555,7 +555,7 @@ def _record_registry_pending(payload):
     if flag:
         try:
             os.makedirs(os.path.dirname(flag), exist_ok=True)
-            open(flag, "w", encoding="utf-8").close()
+            open(flag, "w", encoding="utf-8", newline="\n").close()
         except OSError:
             pass
 
@@ -718,4 +718,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    [_s.reconfigure(encoding="utf-8", errors=_s.errors, newline="\n") for _s in (sys.stdin, sys.stdout, sys.stderr) if hasattr(_s, "reconfigure")]; sys.exit(main())

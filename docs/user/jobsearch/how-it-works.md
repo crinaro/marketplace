@@ -44,7 +44,7 @@ entry points. [Commands](commands.md) lists every one in plain words.
 scanning boards) or judgement (reading a job description against your resume, drafting a message
 in your voice, researching a company). Each runs in its own context and reports back. Reading a job
 description is one of these: a script fetches the page first, and what it cannot read goes to a reader
-agent that works in a browser tab of its own, or to you (see *One lifecycle per role*, below).
+agent that works in jobsearch's own browser, or to you (see *One lifecycle per role*, below).
 
 **Skills** are procedures the assistant follows, loaded when a session starts.
 
@@ -121,7 +121,7 @@ Every role the search takes on goes through one sequence, and a run does not sto
    is often wrong or thin.
 2. **Read.** The job description is read for **every** role that has not been removed. A script tries a
    plain fetch first for a remote posting that states its pay; anything else, or anything the fetch could
-   not read, goes to a reader agent working in a browser tab of its own. A posting only you can open comes to you
+   not read, goes to a reader agent working in jobsearch's own browser. A posting only you can open comes to you
    as **your read**, and a posting that is down ends there as *gone*. Since 0.87.0 that includes a page that renders but says the role is closed, filled or no longer accepting applications: the reader records it as closed with the status words quoted, not as a read. The description's own pay and work
    setting replace the card's.
 3. **Screen.** Your floors and rules are applied to the facts from the description. A screen that rests
@@ -212,7 +212,7 @@ The LinkedIn job search is its own step, no longer part of the pass that reads y
 commute area if you set one), and by each of your local titles in your commute area only (since 0.99.0), reads the first page of results of each search (about 25 roles), and records what it finds. **It only reads.** It never clicks, scrolls, types, signs in or answers
 anything on LinkedIn.
 
-- **Who runs it.** You, with `/jobsearch:search linkedin attended` in the desktop app; or a scheduled run, when it is due. **Due means one of its own days has passed since the last
+- **Who runs it.** You, with `/jobsearch:search linkedin attended`; or a scheduled run, when it is due. **Due means one of its own days has passed since the last
   search that reached LinkedIn**: the LinkedIn job search is a board on your schedule (`/jobsearch:cadence`, the `linkedin-jobsearch` entry, Tuesday and Friday unless you changed it).
   Before 0.97.0 it was due 48 hours after the last search. At most `search.linkedin_queries_per_pass` (20) searches a time, and only the searches the plan lists. With 14 titles and
   2 places every search repeats within a week; with many more, some wait longer than LinkedIn's one-week window and can miss roles, and the summary counts them.
@@ -449,7 +449,7 @@ Every job source the search uses is listed in one place, from your own files, an
 switch. Print the list any time (it changes nothing):
 
 ```
-python3 scripts/record.py source list
+~/.claude/jobsearch/run record.py source list
 ```
 
 (`/jobsearch:sourcing` shows the same view.) For each source it gives the kind, whether it is **on**, whether
@@ -459,13 +459,13 @@ it came from the plugin's shipped catalog or is yours, and whether it is covered
 | kind | what it is | example |
 |---|---|---|
 | connector board | a board Claude searches through the board's own official connector, when you have it connected (since 0.96.0) | Indeed, Dice, ZipRecruiter |
-| browser-read board | a board Claude reads in your signed-in browser | the LinkedIn job search, and Indeed when its connector is missing or fails |
+| browser-read board | a board Claude reads in jobsearch's browser | the LinkedIn job search, and Indeed when its connector is missing or fails |
 | alert-email sender | the job-alert emails a board sends you, swept from your mail | LinkedIn, Dice and Indeed alerts |
 | company feeds | the one switch for every company's own job list (see *Company feeds* above) | all of them together |
 | curated board | a board whose terms forbid automated access; **you** open it | see *Curated boards and newsletters* |
 | portfolio board | an investment firm's job board; **you** open it | see *Portfolio boards* |
 
-**Turn one on or off.** `python3 scripts/record.py source on <id>` and `source off <id>`, where `<id>` is the
+**Turn one on or off.** `~/.claude/jobsearch/run record.py source on <id>` and `source off <id>`, where `<id>` is the
 name `source list` shows (for example `indeed`, `company-feeds`). Turning a source off keeps the row and what
 it was, so turning it on again puts it back exactly. It never deletes anything, and it changes nothing about the
 roles already found. A recruiter, a referral or one of your own company careers pages is not a source in this
@@ -480,11 +480,11 @@ nothing on and nothing off. It only recognises hand-made board rows that match a
 
 **Indeed is searched through its connector, and its browser sweep is the fallback (since 0.96.0).** Because it is on for a new install, the first session tells
 you once, in plain words: Claude searches Indeed with Indeed's own connector for the titles in your profile (your local titles in your commute area only), and opens Indeed in
-your signed-in browser pane and reads the listings only when the connector is missing or fails. It never applies, messages or posts. Turn it off at any time with
-`python3 scripts/record.py source off indeed`; `source on indeed --dry-run` shows the search it would run. **If you had turned the Indeed browser sweep on yourself,
+jobsearch's browser and reads the listings only when the connector is missing or fails. It never applies, messages or posts. Turn it off at any time with
+`~/.claude/jobsearch/run record.py source off indeed`; `source on indeed --dry-run` shows the search it would run. **If you had turned the Indeed browser sweep on yourself,
 it keeps running every board day as before**; to keep it running every board day on any other install, run `route.py --browser-always indeed on` (`off` returns it to the fallback only).
 
-**Dice and ZipRecruiter are searched through their connectors only.** Turn one on with `python3 scripts/record.py source on dice-jobs` (or `ziprecruiter-jobs`) once its connector is connected in Claude.
+**Dice and ZipRecruiter are searched through their connectors only.** Turn one on with `~/.claude/jobsearch/run record.py source on dice-jobs` (or `ziprecruiter-jobs`) once its connector is connected in Claude.
 They are swept on your board days, inside the same step as the other boards, and no browser ever opens either site. **A board that could not be searched is said so**, never reported as "0 roles":
 the run summary reads `<board>: NOT CHECKED (<why>) · <what to do>`, for example that the connector is not connected, that your settings need an allow rule for it, or that two connectors fit and you must choose one.
 
@@ -529,23 +529,23 @@ do not have to research each one. **None of these boards is on until you say so.
 curated entry in one write:
 
 ```bash
-python3 scripts/record.py channel-catalog add wellfound
-python3 scripts/record.py channel-catalog add --kind curated
+~/.claude/jobsearch/run record.py channel-catalog add wellfound
+~/.claude/jobsearch/run record.py channel-catalog add --kind curated
 ```
 
 The curated entries are `wellfound`, `welcome-to-the-jungle` and `yc-work-at-a-startup`. Add `--dry-run` to
-preview the rows first. `python3 scripts/record.py source list` shows every entry and whether it is on, and
+preview the rows first. `~/.claude/jobsearch/run record.py source list` shows every entry and whether it is on, and
 `/jobsearch:sourcing` suggests the entries that match what your profile already says (it only suggests, and
 writes nothing). A board you already hold by hand is never duplicated: the refusal prints the `--attach
 <channel_id>` form, which ties your existing row to the catalog so catalog updates reach it.
 
-**Turn one off.** `python3 scripts/record.py source off <channel_id>`. A turned-off channel is never touched by a
+**Turn one off.** `~/.claude/jobsearch/run record.py source off <channel_id>`. A turned-off channel is never touched by a
 catalog update, and `source on <channel_id>` restores it.
 
 **Updates.** A catalog update arrives with a plugin update and applies at the next session start. A board you
 have not edited is updated, and the session start prints a "channel catalog - N boards updated" block naming
 each change. A board you edited is left alone. If you and the catalog both changed it, you get an ask, and you
-settle it with `python3 scripts/record.py channel-catalog take <channel_id>` (use the catalog's values) or
+settle it with `~/.claude/jobsearch/run record.py channel-catalog take <channel_id>` (use the catalog's values) or
 `keep <channel_id>` (keep yours). Rows you wrote by hand carry no catalog stamp and are never changed.
 
 **The manual path.** You can still add any board yourself as a channel with `access: manual-candidate`. If the
@@ -567,8 +567,8 @@ Partners, `https://vistaequitypartners.getro.com/jobs`) and `francisco-partners`
 firm's company row and the board's channel row, linked by `portfolio_of`, in one step:
 
 ```bash
-python3 scripts/record.py channel-catalog add vista-equity-partners
-python3 scripts/record.py channel-catalog add --kind portfolio
+~/.claude/jobsearch/run record.py channel-catalog add vista-equity-partners
+~/.claude/jobsearch/run record.py channel-catalog add --kind portfolio
 ```
 
 `--dry-run` previews the rows. If you already track the firm under a different company id, pass `--firm
@@ -590,7 +590,7 @@ names the firm's company id and `board_hosts` lists the board's own host, which 
 **Record a role you saw there.** Use the company's own posting address, never the board's:
 
 ```bash
-python3 scripts/record.py board-sighting portfolio:<firm-id> --company "<name as the board shows it>" --title "<title>" --url <the company's own posting URL>
+~/.claude/jobsearch/run record.py board-sighting portfolio:<firm-id> --company "<name as the board shows it>" --title "<title>" --url <the company's own posting URL>
 ```
 
 The verb creates or matches the company and records the role so the daily run takes it on like any other. It
@@ -598,7 +598,7 @@ never fetches the address, and it refuses one on the board's host. If the board 
 itself, open that page and find where the employer posts the role. A role whose every address is on the board
 is never read by a run: it comes to you as **your read** (`manual-board`).
 
-**See what a board produced.** `python3 scripts/portfolio_boards.py` prints, per board, the companies and
+**See what a board produced.** `~/.claude/jobsearch/run portfolio_boards.py` prints, per board, the companies and
 roles it produced and whether the board is covered. A board is covered only while your last review is inside
 its `review_cadence`. A board you have not reviewed is reported as not covered, never as zero roles. It
 fetches nothing and writes nothing.
@@ -624,8 +624,8 @@ long after the employer took it down, so the search no longer treats a role as r
 aggregator lists it. Each role carries a record, `employer_posting`, of whether it was **confirmed on the
 employer's own posting** (their careers page or applicant-tracking site), with the address and the date.
 
-- **Research confirms it.** When the researcher finds the employer's posting, it opens it in the browser
-  pane and writes down the visible text it saw, such as the Apply button. A plain fetch can say a posting
+- **Research confirms it.** When the researcher finds the employer's posting, it opens it in jobsearch's
+  browser and writes down the visible text it saw, such as the Apply button. A plain fetch can say a posting
   is live; it can never say one is gone, because a fetched page from a script-driven site is often an
   empty shell that reads like a closed notice.
 - **A known applicant-tracking vendor's page for the employer counts as the employer's own (since 0.96.0).** A posting on the shared host of a known vendor (Greenhouse, Lever, Ashby, SmartRecruiters, Workable,
@@ -640,8 +640,8 @@ employer's own posting** (their careers page or applicant-tracking site), with t
   "confirmed".
 - **The roles you are deciding on or pursuing are re-checked on the daily run.** A script reads the
   company's job feed first, then makes at most one read-only request per role per day, honouring the
-  site's robots.txt. What it cannot settle is checked in the browser pane. The pane step runs on every
-  run that has the browser, attended or not.
+  site's robots.txt. What it cannot settle is checked in jobsearch's browser, on every
+  run that has it, attended or not.
 - **One sign that a posting is gone is not enough.** A single failed fetch or one "unavailable" page
   records a pending signal and the role shows "could not confirm". Only a second, agreeing signal marks it
   closed. Since 0.87.0 a role marked closed this way is *gone* and leaves the list of roles awaiting your decision
@@ -650,12 +650,9 @@ employer's own posting** (their careers page or applicant-tracking site), with t
   was refused, the role shows `NOT CHECKED since <date>`. It is never shown as live.
 
 **What is not verified.** Every "live" or "unavailable" the browser step records is the assistant's
-statement of what it saw; no script watches the pane, which is why the exact visible text is kept beside
-it. A site the pane has never visited can ask for approval. The search does not wait for that: it records
-the site as refused and moves on, and the role shows `NOT CHECKED`. Whether an approval you gave in a
-session you were watching carries over to a later scheduled run **has not been verified**, so do not count
-on it. Whether a pending approval can stall a scheduled run has not been verified on any machine either;
-the researcher already carries the same exposure.
+statement of what it saw; no script watches the page, which is why the exact visible text is kept beside
+it. A site that refuses the browser is recorded and the role shows `NOT CHECKED`. Whether Claude Code asks you to
+approve jobsearch's browser tools during a scheduled run **has not been verified**.
 
 **Run the daily task from your profile folder.** The scheduled task should launch in the same folder you
 open the coordinator in, your profile directory. A scheduled run sees exactly what its launch folder sees:
@@ -772,11 +769,9 @@ every day.
 - **LinkedIn: a refused record keeps the hand-back.** If the whole record is refused (a broken hand-back),
   the raw hand-back is kept on your machine (see *Your data*, under `handbacks/`). The first refusal each day
   does not use up that day's LinkedIn pass, so the pass can run again. A second refusal the same day counts.
-- **When the only way to reach a board on this machine is one the board sweeper cannot use, the board slot
-  is not spent.** The board sweeper holds the plugin's own tools and the built-in browser. It does not hold
-  the Claude in Chrome extension. If a due board can be reached only through the extension, the daily run
-  does not start a sweep it cannot finish: it says there is no route the board sweeper can use on this
-  machine, and the board slot stays open for a later run.
+- **When there is no way to reach a due board on this machine** (no jobsearch browser because Node 20 is missing, no
+  site plugin, no connector), the board slot is not spent: the run says there is no route and leaves it open for a later
+  run.
 
 **The LinkedIn job search looks back a week, not a day (since 0.94.0).** Before 0.94.0 one LinkedIn pass a week used "Past week" and the
 others "Past 24 hours". That separate wide look is gone: the job search is its own step (see *The LinkedIn job search*, below) and uses "Past week"
@@ -787,71 +782,41 @@ you already know about are not created twice.
 
 ## What needs a desktop
 
-The search runs **on your own machine**. Supported places to run it:
+The search runs **on your own machine**, on macOS or Windows (on Windows you also need Git for Windows; no WSL).
+Supported places to run it:
 
 - the **Claude Code tab of the Desktop app**, in your profile directory;
 - a **scheduled task in the Desktop app**, which is how the daily and weekly background runs happen;
 - the **`claude` command-line interface in a terminal**, which includes Linux;
-- a **phone or another browser driving one of those through Remote Control**, as a remote: the
+- **OpenCode** on macOS or Windows (since 0.103.0), where you start every run yourself and there is no status pane;
+- a **phone or another browser driving Claude Code through Remote Control**, as a remote: the
   session still runs on your machine.
 
-**Not supported:** `claude -p` (headless) and the Agent SDK, and Claude Code on the web or any cloud
-session. This is a statement of what the plugin is built and tested for, not a block: nothing stops
-you starting it there and nothing will warn you, but a cloud session also does not install the
+**Not supported:** `claude -p` (headless) and the Agent SDK, Claude Code on the web or any cloud
+session, and remote or CI OpenCode hosts. This is a statement of what the plugin is built and tested for, not a block:
+nothing stops you starting it there and nothing will warn you, but a cloud session also does not install the
 plugins your repository declares. Whether the `/jobsearch:status` command works when typed from a
 phone over Remote Control has **not been verified**, so do not rely on it.
 
-LinkedIn is the part that needs more than a machine. It has no API, so reaching it needs a real,
-signed-in browser on a desktop (macOS); it cannot run from a phone on its own or from the cloud, and
-it is roughly half of the outreach funnel. The mailbox, screening, reports and drafting need only
-one of the supported places above.
+Windows was tested on GitHub's Windows machines, not on a personal Windows PC.
 
-### LinkedIn and the browser pane (since 0.83.0, changed in 0.94.0)
+### LinkedIn and jobsearch's browser (since 0.103.0)
 
-**Since 0.94.0 the question "is the pane in view?" no longer decides what a pass does.** The app still says whether a window shows the session, and the pass writes that
-down, but it measured wrong as a test of whether a page draws: a pane nobody was looking at still drew a fresh tab, and a signed-in LinkedIn page filled with no
-drawing at all. So each page now opens in its own new tab, set to a large fixed size, read, and closed. A LinkedIn results page or posting is accepted when its content is
-complete on two reads in a row, whatever the app says about drawing. Any other page keeps the drawing test, and the pass reads by text only (no clicks) when a page still
-does not draw after a second look. The text below describes the rules up to 0.93.0, which a profile the 0.94.0 upgrade has not reached keeps. What the app does with a pane
-nobody is looking at is not documented by the vendor, and a scheduled session has been measured twice, not more: a locked screen, a sleeping display or a minimised app window
-were not tested.
+LinkedIn has no API, so reaching it needs a real, signed-in browser on your own computer; it is roughly half of the
+outreach funnel. From 0.103.0 that browser is **jobsearch's own**: not your Chrome, not the Claude app's browser pane, and
+not the Claude in Chrome extension, which are no longer used.
 
-**What this means for the "hidden pane" notice.** From 0.94.0 only a reply pass that left a list unread counts towards it, three times in a row; a pass that read every list
-does not, even when run on a schedule. A LinkedIn search counts only when three in a row ran with the pane hidden. A pass you run with the pane shown clears the notice, and it
-comes back after three more.
+- **Set it up once.** Run `/jobsearch:browser-signin` and sign in to LinkedIn and Indeed yourself in the windows it opens.
+  Claude is never given your password or a code.
+- **What you need.** Node 20 or later, and macOS or Windows 11 (or Windows Server 2019 or later). On Windows 10 everything
+  else runs, without the browser.
+- **Scheduled runs** open no visible window. If you are signed out, a run says `NOT READY: signed out of <site>`; run
+  `/jobsearch:browser-signin` again.
+- **Two pages at once** by default, one to four with a setting (see [INSTALL.md](../../../plugins/jobsearch/INSTALL.md#how-many-pages-the-browser-opens-at-once)).
+- **What the browser refuses.** A click that would send, connect or apply, pressing Enter, and opening a job board you
+  keep for yourself.
 
-Up to 0.93.0, LinkedIn needed the browser pane in view:
-
-LinkedIn is read in the desktop app's built-in browser pane. A pane you are not looking at does not draw
-anything on screen, so a click in it cannot be checked. Since 0.83.0 the search asks the app whether the pane
-is shown, once at the start of each LinkedIn pass, and works accordingly:
-
-- **Pane shown (you are watching, or the session is in view).** The full pass runs: it reads your lists and
-  does the work that needs clicks. If the pane stops drawing while it is shown, the pass says so and stops
-  clicking, as before.
-- **Pane hidden, or a scheduled run.** Nobody is looking at a scheduled run's pane, so it counts as hidden.
-  The pass reads LinkedIn by text only: it opens each list's address and reads the words on the page, and it
-  clicks nothing and types nothing. Work that needs a click is not done, and the pass does not call a hidden
-  pane a broken one. A list read this way is still read, and it still counts as that day's LinkedIn pass.
-  The pass is not run again later on its own, because on a schedule nobody would be there to show the pane.
-- **Pane state unreadable.** If the app's answer cannot be understood (for example after an app update changes
-  its wording), the pass carries on as it did before 0.83.0 and says so loudly. In that case a hidden pane can
-  still be mistaken for a broken one.
-
-The hidden and unreadable cases each leave a **gap** open. A text-only list is reported as partial rather than
-as a complete read. The gap tells you what to do:
-
-- **Hidden pane:** click-dependent LinkedIn work runs only while the Browser pane is shown. Run
-  `/jobsearch:linkedin` in the desktop app and keep it in view. The gap closes when a pass runs that way.
-  If your LinkedIn pass runs in Chrome instead of the pane, the same rule applies to the Chrome window: have
-  it open and in view.
-- **Pane state unreadable:** nothing for you to fix on your own. The gap stays open until a pass can read the
-  pane again. If it never closes, report it (see **[reporting-issues.md](../reporting-issues.md)**): the app's
-  wording has probably changed.
-
-One limit is not covered. The app says whether the session is in view, not whether the pane is actually
-drawing. A pane that reads as shown while the window is covered, on another desktop, on a sleeping display or
-behind a locked screen can still be mistaken for a broken one, as before 0.83.0.
+The mailbox, screening, reports and drafting need only one of the supported places above, not the browser.
 
 ---
 

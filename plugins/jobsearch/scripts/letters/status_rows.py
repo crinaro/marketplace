@@ -59,8 +59,8 @@ def rows(rc, out, err=""):
 
 def run(root, here):
     try:
-        p = subprocess.run([sys.executable, os.path.join(here, "letter_out.py"), "--check", "--json"], capture_output=True,
-                           text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=root), timeout=TIMEOUT_S)
+        p = subprocess.run([sys.executable, "-X", "utf8", os.path.join(here, "letter_out.py"), "--check", "--json"], capture_output=True,
+                           text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=root), timeout=TIMEOUT_S, encoding="utf-8")
     except subprocess.TimeoutExpired:
         return unchecked("timed out after %d s" % TIMEOUT_S)
     except OSError as e:

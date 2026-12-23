@@ -40,6 +40,8 @@ import os
 import tempfile
 import time
 
+import _atomic
+
 NEW_PARTS = (".config", "gmail-multi", "accounts.json")
 OLD_PARTS = (".claude", "gmail-multi", "accounts.json")
 LOCK_WAIT_SECONDS = 5.0
@@ -276,10 +278,10 @@ def _write_pointer(old, new):
     """Step 5: the old path becomes `{"schema": 3, "moved_to": <new>}`, by temp file plus rename."""
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(old), suffix=".tmp")
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"schema": 3, "moved_to": os.path.abspath(new)}, fh, indent=2, sort_keys=True)
             fh.write("\n")
-        os.replace(tmp, old)
+        _atomic.replace(tmp, old)
     finally:
         if os.path.exists(tmp):
             os.unlink(tmp)

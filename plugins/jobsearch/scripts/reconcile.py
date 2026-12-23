@@ -942,7 +942,7 @@ def _ats_scratch_dir(root):
 
 
 def _run_record(args_list):
-    r = subprocess.run([sys.executable, RECORD_PY] + args_list, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", RECORD_PY] + args_list, capture_output=True, text=True, encoding="utf-8")
     return r.returncode == 0, (r.stdout + r.stderr).strip()
 
 

@@ -4,19 +4,14 @@ WHERE AM I RUNNING, AND WHAT CAN I ACTUALLY DO?
 
 WHY THIS EXISTS
 ---------------
-The candidate, 2026-08-04: *"I want a multi-agent experience that's distributed."* An audit of the
-capability split found that **exactly ONE thing is irreducibly bound to the desktop** — LinkedIn
-authenticated browsing, because it needs a real logged-in Chrome and there is no API. Gmail is a
-credentials-placement decision, and everything else (research, drafting, every script, the
-dashboard, git) already runs anywhere.
+The candidate, 2026-08-04: *"I want a multi-agent experience that's distributed."* The architecture
+is not "make the coordinator run everywhere." It is: **the repo is the coordinator, and sessions are
+workers that attach to it with different capabilities.** A worker must therefore be able to answer
+*what can I do here?* before it claims work.
 
-So the architecture is not "make the coordinator run everywhere." It is: **the repo is the
-coordinator, and sessions are workers that attach to it with different capabilities.** A worker
-must therefore be able to answer *what can I do here?* before it claims work.
-
-    ⚠️ THE POINT IS TO STOP GUESSING. Until now, capability was implicit: a run assumed Chrome was
-    there, tried, and reported BROWSER UNAVAILABLE on failure. That is fine for one machine and
-    useless for routing — you cannot decide who should take a task by having everyone attempt it.
+    ⚠️ THE POINT IS TO STOP GUESSING. An implicit capability means a run tries and reports the
+    failure afterwards. That is fine for one machine and useless for routing — you cannot decide who
+    should take a task by having everyone attempt it.
 
 ## What it probes, and how — never by assumption
 
@@ -24,20 +19,15 @@ must therefore be able to answer *what can I do here?* before it claims work.
     python      scripts run                                 (deterministic core)
     keychain    the OS credential store has IMAP creds      (Gmail scans — any platform,
                                                              token name kept for queue compat)
-    chrome      the extension's MCP server is configured    (⭐ the desktop lock)
-    browser     an unauthenticated browser pane exists      (research)
+    browser     Node is installed AND a saved browser sign-in exists, so jobsearch-browser can run (research, board sweeps, LinkedIn)
 
-**`chrome` is deliberately conservative.** It reports the CONFIGURED capability, not a live
-handshake — a probe cannot tell whether the browser will answer, and a worker that claims
-LinkedIn work on an optimistic probe is worse than one that never claims it. The runtime check
-stays where it belongs: `linkedin-runner` calls `list_connected_browsers` and returns
-BROWSER UNAVAILABLE. This answers *"could this environment ever do LinkedIn work?"*, not
-*"will it work right now?"*
+`chrome` was a capability until 0.103.0 and is no longer probed. A stored `requires: [chrome]` row is
+still read: `deferred.py` takes it as `browser`.
 
 Usage:
     python3 scripts/whoami.py              # human-readable capability report
     python3 scripts/whoami.py --json       # machine-readable, for routing
-    python3 scripts/whoami.py --can chrome # exit 0 if capable, 1 if not
+    python3 scripts/whoami.py --can browser # exit 0 if capable, 1 if not
 
 Python 3.9+. Standard library only.
 """
@@ -54,13 +44,14 @@ import sys
 import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
+from browser_server import node as _node, state as _state
 ENGINE_SCRIPTS = os.path.dirname(os.path.realpath(__file__))
 
 ROOT = _profile_root()
 
 # Capability -> the queued-work `requires` token. Keep these stable; they are written into
 # data/pending_actions.jsonl and a rename would orphan every queued item.
-CAPABILITIES = ("repo", "python", "keychain", "chrome", "browser")
+CAPABILITIES = ("repo", "python", "keychain", "browser")
 
 
 def _has_repo():
@@ -103,72 +94,17 @@ def _has_keychain():
         return False
 
 
-def _has_chrome():
-    """⭐ THE DESKTOP LOCK. Is the Chrome-extension MCP server CONFIGURED for this environment?
-
-    Deliberately a configuration check, not a handshake — see the module docstring. A worker
-    routing on an optimistic probe would claim LinkedIn work it cannot finish, and a claimed
-    task that fails is worse than an unclaimed one because it looks handled.
-    """
-    for rel in (".mcp.json", ".claude/settings.json", ".claude/settings.local.json"):
-        p = os.path.join(ROOT, rel)
-        if os.path.exists(p):
-            try:
-                with open(p, encoding="utf-8") as fh:
-                    if "claude-in-chrome" in fh.read():
-                        return True
-            except Exception:
-                pass
-    home = os.path.expanduser("~/.claude.json")
-    if os.path.exists(home):
-        try:
-            with open(home, encoding="utf-8") as fh:
-                return "claude-in-chrome" in fh.read()
-        except Exception:
-            return False
-    return False
-
-
 def _has_browser():
-    """An UNAUTHENTICATED browser pane — research, JS-heavy ATS pages. Not identity-bound, so
-    any environment offering it qualifies."""
-    for rel in (".mcp.json", ".claude/settings.json", ".claude/settings.local.json"):
-        p = os.path.join(ROOT, rel)
-        if os.path.exists(p):
-            try:
-                with open(p, encoding="utf-8") as fh:
-                    if "Claude_Browser" in fh.read():
-                        return True
-            except Exception:
-                pass
-    return _has_chrome()          # an environment with Chrome can always render a page
-
-
-def _has_pane():
-    """dev #811 / public #170 (N2) -- is the built-in Browser PANE (the `mcp__Claude_Browser__*` tool
-    family) configured, with NO Chrome fallback? `_has_browser()` answers True for an environment that
-    only has the Claude in Chrome extension (it can render a page), which is right for research routing
-    and wrong for "does the board sweeper hold a tool for this route": that agent's `tools:` line lists
-    the pane's tools and no extension tool. ADDITIVE and used by nothing but `probe_with_pane()`; it is
-    not a CAPABILITIES token (`--can`, the report and the queue's `requires` are unchanged). Reads the
-    same configuration `_has_browser()` reads for the pane, so keep the two in step."""
-    for rel in (".mcp.json", ".claude/settings.json", ".claude/settings.local.json"):
-        p = os.path.join(ROOT, rel)
-        if os.path.exists(p):
-            try:
-                with open(p, encoding="utf-8") as fh:
-                    if "Claude_Browser" in fh.read():
-                        return True
-            except Exception:
-                pass
-    return False
+    """jobsearch-browser (0.103.0, the plugin's own browser: lanes, a saved sign-in) can run here: Node is found (`PATH`, then the folders the server itself looks in) AND a saved sign-in
+    file exists (`~/.config/jobsearch/browser/state.json`). EXISTENCE ONLY: the file is never opened here, so a probe never reads a cookie. A worker with Node and no sign-in must not
+    claim `requires: browser` work and learn only at its first `page_open` (finding 2638). Whether the sign-in is still good for a site is the runtime's answer (`NOT READY`), never this probe's."""
+    return _node.find_node()[0] is not None and os.path.isfile(_state.state_path(_node.browser_dir()))
 
 
 PROBES = {
     "repo": _has_repo,
     "python": _has_python,
     "keychain": _has_keychain,
-    "chrome": _has_chrome,
     "browser": _has_browser,
 }
 
@@ -183,41 +119,15 @@ def probe():
     return caps
 
 
-def probe_with_pane():
-    """dev #811 / public #170 (N2) -- `probe()` plus `pane`, for the ONE caller that must ask whether
-    the board sweeper holds a tool for a route (`channels_due --board-decision`). `probe()` itself, and
-    every key in it, is unchanged; `pane` is False on any probe error, never absent."""
-    caps = probe()
-    try:
-        caps["pane"] = bool(_has_pane())
-    except Exception:
-        caps["pane"] = False
-    return caps
-
-
 def worker_id(caps):
-    """A stable-ish name for this environment, used as `claimed_by` on queued work."""
-    kind = "desktop" if caps.get("chrome") else ("cloud" if caps.get("repo") else "unknown")
+    """A stable-ish name for this environment, used as `claimed_by` on queued work. The host is what tells two workers apart; a stored
+    `claimed_by` in the older `desktop:` / `cloud:` form is a plain string and still reads."""
+    kind = "worker" if caps.get("repo") else "unknown"
     try:
         host = socket.gethostname().split(".")[0][:20]
     except Exception:
         host = "host"
     return "%s:%s" % (kind, host)
-
-
-def guard_report():
-    """dev #111: the outbound-click-guard status line docs/deployment.md promises from this
-    report. ⭐ DELIBERATELY NOT A CAPABILITY — whoami declares capability for CLAIMING work; the
-    guard is a safety net, and a probe result must never gate whether the hook runs. So this is
-    printed OUTSIDE the capability block, `--can` does not accept it, and the CAPABILITIES tuple
-    (written into pending_actions `requires`) is untouched. Returns a small dict, or None when
-    the status is unavailable — an absent answer must read as absent, never as ACTIVE."""
-    try:
-        import guard_outbound_click as _guard
-        st = _guard.guard_status()
-        return {"verdict": st["verdict"], "line": st["line"]}
-    except Exception:
-        return None
 
 
 def main():
@@ -236,8 +146,7 @@ def main():
         return 0 if caps[args.can] else 1
 
     if args.json:
-        print(json.dumps({"worker": worker_id(caps), "capabilities": caps,
-                          "outbound_click_guard": guard_report()}, indent=2))
+        print(json.dumps({"worker": worker_id(caps), "capabilities": caps}, indent=2))
         return 0
 
     print("WORKER — %s" % worker_id(caps))
@@ -245,25 +154,18 @@ def main():
     for name in CAPABILITIES:
         mark = "yes" if caps[name] else "NO "
         note = ""
-        if name == "chrome":
-            note = "  ⭐ the only irreducible desktop lock (LinkedIn has no API)"
-        elif name == "keychain":
+        if name == "keychain":
             note = "  Gmail scans; a credentials-placement decision, not a hard lock"
         print("  %-10s %s%s" % (name, mark, note))
 
-    g = guard_report()
-    print("\n  OUTBOUND-CLICK GUARD (a safety net, not a capability — it never gates claiming)")
-    print("    %s" % (g["line"] if g else
-                      "status unavailable — guard_outbound_click.py could not be consulted; "
-                      "treat as UNKNOWN, never as active"))
-
     print("\n  WHAT THIS WORKER MAY CLAIM")
-    if caps["chrome"]:
-        print("    Everything, including LinkedIn-authenticated work.")
+    if caps["repo"] and caps["browser"]:
+        print("    Everything, browser work included (jobsearch-browser), LinkedIn too%s." % ("" if caps["keychain"] else "; Gmail scans excepted"))
+        print("    A stored `requires: [chrome]` item (the retired extension) reads as `requires: [browser]`: claim it like any other.")
     elif caps["repo"]:
         print("    Research, drafting, scripts, dashboard, git — everything EXCEPT")
-        print("    LinkedIn-authenticated work%s." % ("" if caps["keychain"] else " and Gmail scans"))
-        print("    Leave `requires: [chrome]` items for a desktop worker; do not attempt them.")
+        print("    browser work (no Node or no saved sign-in here)%s." % ("" if caps["keychain"] else " and Gmail scans"))
+        print("    Leave `requires: [browser]` items, and a stored `requires: [chrome]` item (it reads as browser), for a worker that has the browser; do not attempt them.")
     else:
         print("    Nothing — no repo. This is a control surface (read, decide, approve),")
         print("    not a worker.")

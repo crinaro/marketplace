@@ -25,7 +25,7 @@ The second prints every board with its schedule, its last reached poll and its n
 
 ```bash
 ~/.claude/jobsearch/run cadence.py messages --days every-weekday --hours 8,15 [--linkedin on|off] [--dry-run]
-~/.claude/jobsearch/run cadence.py schedule <board> every-weekday|weekly|tue-fri|off [--on mon..fri] [--split on|off] [--dry-run]
+~/.claude/jobsearch/run cadence.py schedule <board> <every-weekday|weekly|tue-fri|off> [--on mon..fri] [--split on|off] [--dry-run]
 ```
 
 Never a hand edit of `config.json`: the setters validate first and write atomically, and say what they wrote. `<board>` is a board's channel id,

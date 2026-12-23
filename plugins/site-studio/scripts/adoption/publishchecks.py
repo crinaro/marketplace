@@ -237,7 +237,7 @@ def preflight_argv(out_dir, tree_dir, repo, left_out=None):
     """`deploy.py --preflight` over a build in `out_dir` whose sources are in `tree_dir`, for the dev repo `repo` (its `origin` is V1's). `left_out` is the file of the
     build's `left_out_media` (`--left-out`, 0.11.0): an address the public site serves that the build lacks only because no page uses the file is then a release, not an
     address refusal."""
-    return [sys.executable, "-B", os.path.join(PLUGIN, "scripts", "deploy.py"), "--preflight", out_dir, "--repo", repo, "--tree", tree_dir] + (
+    return [sys.executable, "-X", "utf8", "-B", os.path.join(PLUGIN, "scripts", "deploy.py"), "--preflight", out_dir, "--repo", repo, "--tree", tree_dir] + (
         ["--left-out", left_out] if left_out else [])
 
 

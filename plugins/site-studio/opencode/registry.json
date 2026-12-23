@@ -33,7 +33,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "f35c05339ae3c3177b03f9d53d976b6e13096cbddd4edc45a0f16b38d7e0733b",
+      "sha256": "f61904c7a4c6599a2b80997d06e757844dd0d51c01d3b50d4d73bad5c8ebe2f0",
       "source": "agents/brand-advisor.md"
     },
     {
@@ -94,7 +94,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "f9e3885dc6984165aec6d27b1eb19bfe449603b90d543b50f30002fc29db142c",
+      "sha256": "cc4a6a0ad5ad280b3db2d7ec7b88a6dc241d2971b89557d49c3cfd3e7c1a418e",
       "source": "agents/content-editor.md"
     },
     {
@@ -145,7 +145,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "34fb0c3855a27afe91cd2fd30157fc12b1ccb286eb31833ea6f11b0c194492e9",
+      "sha256": "b1337479c9669ef32ade4edbe85d96fb0f4f57add5f5e6bb20604811a2d668ce",
       "source": "agents/portfolio-advisor.md"
     },
     {
@@ -196,7 +196,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "b61bdcc291eee9f306a007eaf5a2fa31d64d0d6a9d65fd284e54a3570087afa3",
+      "sha256": "9ad2bca13406a061afc338ac2d9323a36be448b11bc5a28198ed34f314757d02",
       "source": "agents/presence-advisor.md"
     },
     {
@@ -257,7 +257,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "5ab408e7be8342f8dede2529e87e30add748833d79675c4ca0d745c927ebfbfc",
+      "sha256": "16b4582a3193f0b5e815381a164010c3088663050d56b8930c80ab37e3dc32d0",
       "source": "agents/privacy-guard.md"
     },
     {
@@ -323,7 +323,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "71873f67e94ffc1eedee5bad269a964597a6245a588b40e4df0b9a8d807fbc70",
+      "sha256": "a0f22ecb907041d9a51b241eb18693ca40f73099a7fd3a56d0da2fe73b5bff1d",
       "source": "agents/visual-qa.md"
     }
   ],
@@ -340,7 +340,7 @@
       "body_line": 6,
       "description": "Move an existing site repo onto site-studio when it carries its own copy of site-studio's scripts: your content stays, site-studio publishes the converted site after you say yes and archives the old builder, or it stops and says what blocks it. Not for starting a new site (setup).",
       "name": "site-studio:adopt",
-      "sha256": "8f885d55ae0a629bdcf775759af384f33de8ce2d6725a0c45863f52fc4535987",
+      "sha256": "8512bfc1edfe4e76d41d506a6bd4fa76e8a036119476a025bf4370322976634b",
       "source": "skills/adopt/SKILL.md",
       "template": null
     },
@@ -396,7 +396,7 @@
       "body_line": 6,
       "description": "Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).",
       "name": "site-studio:publish",
-      "sha256": "7501fbc95f556792924b5e7ece82eff797d24ef8820c7b48c0d554504be82ec2",
+      "sha256": "1e8d54c853f0e5027149b7b4c8415ccad84024ff9dbab2876ad23c808be8044f",
       "source": "skills/publish/SKILL.md",
       "template": null
     },
@@ -420,7 +420,7 @@
       "body_line": 6,
       "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
       "name": "site-studio:setup",
-      "sha256": "032f4a9a0a7d0791bcce2cc6940262a62d7db8f7fbf9866380e970e5225c9b1d",
+      "sha256": "2cb19cce24132bf6f4ea7d5ec394844f0536344ee5e811a2a9e7f898e8fec57f",
       "source": "skills/setup/SKILL.md",
       "template": null
     }
@@ -487,14 +487,6 @@
       "what": "OpenCode does not read the project's .claude/settings.json; the guard's hand rule stands in for its ask list"
     },
     {
-      "label": "TESTED",
-      "what": "On Windows the loader refuses before anything loads, saying in plain words that the OpenCode package does not run on Windows yet and to use the plugin in Claude Code (the check TESTED with a faked platform; Windows itself NOT RUN)"
-    },
-    {
-      "label": "TESTED",
-      "what": "The loader refuses a plugin root outside [A-Za-z0-9._/@+-], so a root with a space does not load"
-    },
-    {
       "label": "UNVERIFIED",
       "what": "Remote and CI OpenCode hosts are not supported"
     }
@@ -533,10 +525,9 @@
       "templates",
       "spec"
     ],
-    "safe": "^[A-Za-z0-9._/@+-]+$",
+    "safe": "^([A-Za-z]:)?[A-Za-z0-9._/@+ -]+$",
     "token": "${CLAUDE_PLUGIN_ROOT}",
-    "up": 1,
-    "windows": "this OpenCode package does not run on Windows yet; use site-studio in Claude Code on this computer instead"
+    "up": 1
   },
   "schema": 1,
   "skills": [
@@ -546,7 +537,7 @@
       "hidden": false,
       "id": "site-studio:add-work",
       "name": "site-studio:add-work",
-      "sha256": "8faa28f450f4b7d090e72d4d2f7c5a62f0bc317febdd0e979ea0edfd4414c6d7",
+      "sha256": "7186d12e37342b9116cb296ce3e7712c6b1ddb8132656252560752dfbef313fa",
       "source": "skills/add-work/SKILL.md"
     },
     {
@@ -555,7 +546,7 @@
       "hidden": true,
       "id": "site-studio:adopt",
       "name": "site-studio:adopt",
-      "sha256": "8f885d55ae0a629bdcf775759af384f33de8ce2d6725a0c45863f52fc4535987",
+      "sha256": "8512bfc1edfe4e76d41d506a6bd4fa76e8a036119476a025bf4370322976634b",
       "source": "skills/adopt/SKILL.md"
     },
     {
@@ -564,7 +555,7 @@
       "hidden": false,
       "id": "site-studio:capture",
       "name": "site-studio:capture",
-      "sha256": "6ece24a6024dfa9aafc26c57a2c577eadc165d8d93dd1eae06e9baccb90a831e",
+      "sha256": "2ad54bf5a486bd1f0f61f75d31353932d4b363042f97fe5713ee6cd2e046bc78",
       "source": "skills/capture/SKILL.md"
     },
     {
@@ -573,7 +564,7 @@
       "hidden": false,
       "id": "site-studio:coordinator",
       "name": "site-studio:coordinator",
-      "sha256": "904c1878df3f99f7f8469f1eafc6434967cb62f5ee0b0934d0f12dd64fa0577f",
+      "sha256": "983092f8510d472ffb68e7be3ceaa043427a16c69e3a9fe6458a5e8fd9aee17b",
       "source": "skills/coordinator/SKILL.md"
     },
     {
@@ -582,7 +573,7 @@
       "hidden": false,
       "id": "site-studio:ideas",
       "name": "site-studio:ideas",
-      "sha256": "25f25117cd630019800d4feb4fc5f127499c902ee20a81def5dac26d7f2ec239",
+      "sha256": "6d52493bdaebba77108a4efc99d4184095a8941547db4c1c3d29586ec12e5dea",
       "source": "skills/ideas/SKILL.md"
     },
     {
@@ -591,7 +582,7 @@
       "hidden": false,
       "id": "site-studio:import-profile",
       "name": "site-studio:import-profile",
-      "sha256": "fcfb62b69d6a507a9f7976b18b251c13e548e99de86fc18287bc683d8e281096",
+      "sha256": "27afc8da0759f4075ca71168386d225fc1a7f342241bbab584cceb5e31ba0b66",
       "source": "skills/import-profile/SKILL.md"
     },
     {
@@ -600,7 +591,7 @@
       "hidden": false,
       "id": "site-studio:look",
       "name": "site-studio:look",
-      "sha256": "6df21f513670d887152b809143c9b9d4fbf2dc1f20f3562d97ebcf70a5e8914e",
+      "sha256": "8d5d330426d93900e701a4fe7c39527f53971e954f0d28e379ba4ce990f28c3b",
       "source": "skills/look/SKILL.md"
     },
     {
@@ -609,7 +600,7 @@
       "hidden": false,
       "id": "site-studio:preview",
       "name": "site-studio:preview",
-      "sha256": "269d7538fe224ce1cbccf3d70ed1ea6efb7548c3094aec9777001c85f638936e",
+      "sha256": "1b435851bdb9ac8ec574324459ceffd409ca72291acb5364f25a4aab7e62d5a3",
       "source": "skills/preview/SKILL.md"
     },
     {
@@ -618,7 +609,7 @@
       "hidden": true,
       "id": "site-studio:publish",
       "name": "site-studio:publish",
-      "sha256": "7501fbc95f556792924b5e7ece82eff797d24ef8820c7b48c0d554504be82ec2",
+      "sha256": "1e8d54c853f0e5027149b7b4c8415ccad84024ff9dbab2876ad23c808be8044f",
       "source": "skills/publish/SKILL.md"
     },
     {
@@ -627,7 +618,7 @@
       "hidden": false,
       "id": "site-studio:resume",
       "name": "site-studio:resume",
-      "sha256": "f609584295dd8cb81e4df1287b30b6eb981af2df47750e45e4e0b7688e703dd1",
+      "sha256": "1108fa3ee2a56dcb75c902200de1b5c7e44be2d0ca2df1c9253f773c2e6a6739",
       "source": "skills/resume/SKILL.md"
     },
     {
@@ -636,7 +627,7 @@
       "hidden": false,
       "id": "site-studio:review",
       "name": "site-studio:review",
-      "sha256": "ed6c38b89efa0a37126b2172d9e0c817ad2bc1a8943a344b23624b62c7a7107e",
+      "sha256": "c1d26c910ad1dcaffb9bd079816320038645e886e24b7eed518a57b7831c35eb",
       "source": "skills/review/SKILL.md"
     },
     {
@@ -645,12 +636,12 @@
       "hidden": true,
       "id": "site-studio:setup",
       "name": "site-studio:setup",
-      "sha256": "032f4a9a0a7d0791bcce2cc6940262a62d7db8f7fbf9866380e970e5225c9b1d",
+      "sha256": "2cb19cce24132bf6f4ea7d5ec394844f0536344ee5e811a2a9e7f898e8fec57f",
       "source": "skills/setup/SKILL.md"
     }
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "withheld": []
 }

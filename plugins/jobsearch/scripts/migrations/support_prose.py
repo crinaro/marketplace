@@ -41,7 +41,7 @@ def _mark_prose_holds(profile, filename, apply_it, label):
         return True, ("  would mark %d entry(s) in %s whose send-precondition lives only in "
                       "prose as `**Blocked until:** unresolved`" % (marked, filename))
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("".join(out))
     os.replace(tmp, path)               # atomic: never a half-written file
     return True, ("  ✅ %s — %d prose precondition(s) marked as data (`**Blocked "

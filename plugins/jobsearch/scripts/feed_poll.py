@@ -114,6 +114,7 @@ import zlib
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
+import _engine_version
 import ats_slug
 import journal as _journal
 from pipeline_index import canonical_job_url
@@ -133,12 +134,7 @@ MAX_BODY = 8 * 1024 * 1024
 
 
 def _plugin_version():
-    try:
-        with open(os.path.join(os.path.dirname(HERE), ".claude-plugin", "plugin.json"),
-                  encoding="utf-8") as fh:
-            return json.load(fh).get("version") or "0"
-    except (OSError, ValueError):
-        return "0"
+    return _engine_version.version(os.path.dirname(HERE), "0")
 
 
 USER_AGENT = "jobsearch-plugin/%s (+https://github.com/crinaro/marketplace)" % _plugin_version()
@@ -1728,17 +1724,17 @@ def write_cache(cache):
     path = cache_path()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
+    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
         json.dump(cache, fh, indent=1, sort_keys=True)
         fh.write("\n")
     os.replace(tmp, path)
 
 
 def _record_py(*args, **kw):
-    cmd = [sys.executable, os.path.join(HERE, "record.py")] + list(args)
+    cmd = [sys.executable, "-X", "utf8", os.path.join(HERE, "record.py")] + list(args)
     if kw.get("already_locked"):
         cmd.append("--already-locked")
-    return subprocess.run(cmd, capture_output=True, text=True, timeout=180)
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=180, encoding="utf-8")
 
 
 def discover_all(companies, channels, opps, already_locked, dry_run, out):

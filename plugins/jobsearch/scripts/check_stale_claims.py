@@ -179,7 +179,7 @@ def scan(path, today, threshold):
     all — the caller must treat that as UNCHECKED, never as "scanned, nothing to flag"."""
     aging, system = [], []
     try:
-        with open(_tree.resolve_rel(REPO, path), "r", errors="replace") as fh:
+        with open(_tree.resolve_rel(REPO, path), "r", errors="replace", encoding="utf-8") as fh:
             full_text = fh.read()
     except IOError:
         return aging, system, False

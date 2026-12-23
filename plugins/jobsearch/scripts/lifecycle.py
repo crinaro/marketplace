@@ -56,14 +56,16 @@ role's admissions before the instant do not count and it is never `legacy-backlo
 (`INTAKE_DEFAULT`): `drain_plan` admits every waiting role of each admitted company together.
 
 AN ENVIRONMENT FAULT IS NOT THE ROLE'S FAULT (0.85.0, dev #839 / public #182, dev #840 / public #181; design-hidden-pane-reads.md
-section 7). A browser read that cannot happen because the Browser pane is hidden, or because the reader's tab stays in the
-background, is recorded `not-attempted` with outcome `pane-hidden`: cause class `environment`, a third class beside `run`
-and `role`. It BREAKS both retry-stop chains and counts toward neither, so an aggregator-only role is never abandoned for a
-pane the engine cannot show. Such a role waits in the admission class `held` (after `retry`, `returned` and `legacy`, with
-new roles keeping their reserved share). After `HELD_ROUTE_AFTER` consecutive environment closes it is routed to YOUR READ
-(a derived stage, never stored, like `retry-stopped`) and is re-admitted only by an ATTENDED plan. A role whose only attempts
-are `not-attempted` is at `captured`, never `reading`. Held roles are counted in the run summary's `HELD:` segment, not in
-`PROCESS FAILURE`.
+section 7). A page that was never read is recorded `not-attempted` with outcome `pane-hidden` (the name is from the retired
+Browser pane; since 0.103.0 only the posting fetch writes it, when neither jobsearch's own browser nor the fetch read the page):
+cause class `environment`, a third class beside `run` and `role`. It BREAKS both retry-stop chains and counts toward neither.
+Such a role waits in the admission class `held` (after `retry`, `returned` and `legacy`, with new roles keeping their reserved
+share). After `HELD_ROUTE_AFTER` consecutive environment closes it is routed to YOUR READ (a derived stage, never stored, like
+`retry-stopped`) and is re-admitted only by an ATTENDED plan. A role whose only attempts are `not-attempted` is at `captured`,
+never `reading`. Held roles are counted in the run summary's `HELD:` segment, not in `PROCESS FAILURE`.
+
+THE RETIRED PANE HOLDS NOTHING (0.103.0, dev 1237): a page failure from a run of an older engine is dropped at read time
+(`browser_fallback.hidden_passes.since_own_browser`), so its role is `waiting` / `readmitted` and nothing is rewritten.
 
 A RE-ADMITTED ROLE (0.85.0, dev #840 / public #181; design-hidden-pane-reads.md section 9). A role retry-stopped for
 `render-failed` under 0.83.0 and 0.84.0 accounting, which did not know that a hidden pane produces that outcome, is put back
@@ -119,6 +121,7 @@ import journal as _journal, _dates   # _dates.fromiso: an ISO time ending in Z (
 import pipeline_index as _pidx
 import config_keys as _ck
 import posting_check as _pc
+from browser_fallback import hidden_passes as _hidden   # dev 1237
 from admission import lane as _lane, plan as _admit, release as _rel
 from reach import first_look as _look, keys as _rk
 
@@ -142,7 +145,7 @@ PER_ROLE_WINDOW = 5                     # the last N own closes whose median is 
 LONGEST_RUN_S = _ck.LONGEST_RUN_S
 DRAIN_FANOUT = 1                        # readers/researchers at once. Raising it needs P-RP-1a (N3), and a design for the
                                         # browser path: a second reader would compete for the one FRONT tab the first
-                                        # reader's pages need to render (0.85.0, design-hidden-pane-reads.md section 5.2)
+                                        # reader's pages need to render (0.85.0, design-hidden-pane-reads.md section 5.2). 0.103.0: that reason was the retired pane.s; a wider fan-out has had no design since
 P_RP_1A_MIN_READS = 40
 P_RP_1A_LINE_RE = re.compile(
     r"^- \*\*P-RP-1a\*\*: PASS (\d{4}-\d{2}-\d{2}), (\d+) interleaved reads, 0 cross-reads\s*$",
@@ -167,7 +170,7 @@ INTAKE_NEW_PERCENT_KEY = "search.intake_new_percent"
 # the order of the admission classes when there is NO reservation (N8). `new` is the waiting roles
 # found on or after the cutover, `returned` is a role the candidate has read since its last admitting
 # run closed (N9), `legacy` is the pre-0.82.0 backlog, `retry` an admitted role that is a failure now,
-# and `held` (0.85.0) a role whose read could not happen for an ENVIRONMENT cause (a hidden pane): it waits behind
+# and `held` (0.85.0) a role whose read could not happen for an ENVIRONMENT cause (the page was never read): it waits behind
 # the other three, and new roles keep their reserved share ahead of it (`drain_plan`).
 ADMISSION_CLASSES = ("retry", "returned", "legacy", "held", "new")
 ADMISSION_ORDER = ("retry", "returned", "legacy", "held", "new")
@@ -213,13 +216,11 @@ CAUSE_TABLE = collections.OrderedDict([
     ("render-failed", ("role", "the page did not render", "report it; retried first next run")),
     ("surface-cannot-read", ("role", "the surface could not read the page",
                              "report it; retried first next run")),
-    ("site-not-allowed", ("role", "the pane refused the site or asked for an approval that did not "
-                                 "open", "approve the site in an attended session; the attended "
-                                 "drain retries it")),
-    ("pane-hidden", ("environment", "the Browser pane was hidden, or the reader's tab stayed in the background, so "
-                                    "the page could not render",
-                     "none: it is retried after new roles; show the pane during a run to read it sooner, or see "
-                     "docs/user/jobsearch/posting-fetch.md (search.posting_fetch)")),
+    ("site-not-allowed", ("role", "jobsearch's own browser would not open the site",
+                          "an attended run tries it again; or read it yourself (`read-jd --via candidate`)")),
+    ("pane-hidden", ("environment", "the page was not read: jobsearch's own browser could not show it and the posting fetch "
+                                    "did not read it either",
+                     "none: it is retried after new roles; see docs/user/jobsearch/posting-fetch.md (search.posting_fetch)")),
     ("retry-stopped", ("status", "left unfinished by repeated runs",
                        # built from the two constants, never a number written into prose: the run class
                        # stops at RETRY_STOP_RUN_CLASS and the role class at RETRY_STOP_ROLE_CLASS (0.85.0, §7.4)
@@ -566,6 +567,7 @@ class Ctx(object):
         self.companies_by_id = {c.get("id"): c for c in (data.get("companies") or [])
                                 if isinstance(c, dict) and c.get("id")}
         self._build_groups()
+        self.drop_pane_era = True      # dev 1237 (`render_failed_stops` alone turns this off)
         self._stage_cache = {}
         self._unit_cache = None
 
@@ -890,6 +892,9 @@ class Ctx(object):
             if len(kept) != len(adm):
                 readmitted = True
             adm = kept
+        if self.drop_pane_era:      # dev 1237: the retired pane's last page failure stops counting, and the history before it (the shape of a `readmit`)
+            kept = _hidden.since_own_browser(self, adm, ids)
+            readmitted, adm = readmitted or len(kept) < len(adm), kept
         if rules_changed:
             last_finished = -1
             for n, rid in enumerate(adm):
@@ -1180,6 +1185,7 @@ def render_failed_stops(ctx):
     render_failed` re-admits exactly the roles the retry-stop abandoned. `ids` is every id a run could have admitted the
     role under: the opportunity id and its capture item for a role, the item ids for an item group. A mixed chain is not
     returned (a role whose pages also challenged is a genuinely bad page, not the hidden-pane class)."""
+    ctx.drop_pane_era, ctx._unit_cache, ctx._stage_cache = False, None, {}     # the released 0.85.0 migration keeps selecting what it always selected
     out = []
     for u in ctx.units():
         st = u.stage
@@ -1405,8 +1411,8 @@ def drain_plan(data, now, intake=None, render_route="yes", attended=False, run_i
                  legacy backlog OR the held class is non-empty (ruling 8; 0.85.0); unused slots fall through
       order      ADMISSION_ORDER (retry, returned, legacy, held, new), oldest first within a class; the
                  reservation is applied before it. `held` (0.85.0) is a role whose read could not happen for an
-                 environment cause (a hidden pane): attended or not, it is admitted in that class, and a role
-                 routed to YOUR READ by `HELD_ROUTE_AFTER` such closes is admitted again ONLY by an attended plan
+                 environment cause (the page was never read): attended or not, it is admitted in that class, and a
+                 role routed to YOUR READ by `HELD_ROUTE_AFTER` such closes is admitted again ONLY by an attended plan
       exclusion  an id another OPEN run's plan already admitted is never admitted again (N2)
     """
     ctx = Ctx(data, now)
@@ -1440,8 +1446,8 @@ def drain_plan(data, now, intake=None, render_route="yes", attended=False, run_i
                 continue                    # 0.97.0: the criteria could not be read; the person decides, so no run reads it
             cls = "returned" if st.detail == "returned" else "held" if st.detail == "readmitted" else "new"
         elif st.name == "your-read" and CAUSE_CLASS.get(st.cause) == "environment":
-            # reached YOUR READ by the held route (an outcome of the candidate's own never has this cause): an
-            # ATTENDED run is the one place the pane can be shown, so only it re-admits the role (0.85.0)
+            # reached YOUR READ by the held route (an outcome of the candidate's own never has this cause): the runs that
+            # tried did not read it, so only an ATTENDED run, with a person to see what the site shows, re-admits it
             if not attended:
                 continue
             cls = "held"
@@ -1509,13 +1515,9 @@ class CloseResult(object):
         return self.pane_hidden_by_line + self.pane_hidden_by_tab
 
     def count_lines(self):
-        """The two counts the close report gains (0.85.0, design section 7.5): a `render-failed` recorded while the
-        pane state was `unknown` (a rise means the harness line changed wording), and the `not-attempted` roles split by
-        whether the PANE LINE said hidden or only the model's word about its tab did. Always printed, zeros included:
-        an absent line would read as zero."""
-        return ["render-failed under pane unknown: %d" % self.render_failed_pane_unknown,
-                "not-attempted: pane-hidden %d (by pane line %d, by tab only %d)"
-                % (self.pane_hidden, self.pane_hidden_by_line, self.pane_hidden_by_tab)]
+        """The count the close report gains (0.85.0, design section 7.5): the roles left because their page was never read. Always printed, zero included:
+        an absent line would read as zero. 0.103.0: the two counts about the pane line are no longer printed; no run reports a pane."""
+        return ["roles left because the page was never read: %d" % self.pane_hidden]
 
     def summary_line(self, now_age_days=None):
         t = self.tally
@@ -1633,8 +1635,8 @@ def close_result(data, run_id, now, by=None):
 
 def _run_attempt(ctx, run, opp, classes=("host", "not-attempted")):
     """The latest attempt `run` made on `opp` whose outcome class is in `classes`, or None. Both classes are what
-    stops a role short of settled in a run: the machine or the pane failed (`host`), or the page was never read
-    because the pane was hidden (`not-attempted`, 0.85.0)."""
+    stops a role short of settled in a run: the machine or the browser failed (`host`), or the page was never read
+    (`not-attempted`, 0.85.0)."""
     if opp is None:
         return None
     try:
@@ -1758,7 +1760,7 @@ class Report(object):
 
     @property
     def held(self):
-        """Every role the pane kept from being read: waiting as `held`, plus those now at YOUR READ by the route."""
+        """Every role whose page was never read: waiting as `held`, plus those now at YOUR READ by the route."""
         return self.held_failures + self.held_route
 
     @property
@@ -1957,19 +1959,17 @@ def _held_kind(ctx, key):
     return "line" if (a["evidence"] or {}).get("pane") == "hidden" else "tab"
 
 
-HELD_TEXT = ("the Browser pane was hidden or the reader's tab was not in front, so these roles were not read. Show "
-             "the pane during a run, or see docs/user/jobsearch/posting-fetch.md (search.posting_fetch).")
+HELD_TEXT = ("jobsearch's own browser could not show the page and the posting fetch did not read it either, so these roles were not read. A later run "
+             "tries again; one now listed as your read is tried again only by an attended run. About the fetch: "
+             "docs/user/jobsearch/posting-fetch.md (search.posting_fetch).")
 
 
 def held_segment(rep):
-    """`HELD: <N> (oldest <D>d; <M> now your read; <P> by pane line, <T> by tab only): <what to do>`, or None when
-    nothing is held (0.85.0). "By pane line" is the stored evidence `pane == hidden`; "by tab only" is the pane NOT
-    being hidden and `tab_active == no`, which is the reader's own word."""
+    """`HELD: <N> (oldest <D>d; <M> now your read): <what it means>`, or None when nothing is held (0.85.0)."""
     if not rep.held:
         return None
     old = "oldest %dd; " % rep.held_oldest if rep.held_oldest is not None else ""
-    return "HELD: %s (%s%s now your read; %s by pane line, %s by tab only): %s" % (
-        _fmt_n(rep.held), old, _fmt_n(rep.held_route), _fmt_n(rep.held_by_line), _fmt_n(rep.held_by_tab), HELD_TEXT)
+    return "HELD: %s (%s%s now your read): %s" % (_fmt_n(rep.held), old, _fmt_n(rep.held_route), HELD_TEXT)
 
 
 def _compose(rep, ctx):
@@ -2136,19 +2136,19 @@ LOCK_SCRIPT = os.path.join(HERE, "runlock.py")
 
 
 def _lock_held():
-    r = subprocess.run([sys.executable, "-B", LOCK_SCRIPT, "--status"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-B", LOCK_SCRIPT, "--status"], capture_output=True, text=True, encoding="utf-8")
     return r.returncode != 0
 
 
 def _take_lock(who, wait=90):
-    r = subprocess.run([sys.executable, "-B", LOCK_SCRIPT, "--take", who, "--wait", str(wait)],
-                       capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-X", "utf8", "-B", LOCK_SCRIPT, "--take", who, "--wait", str(wait)],
+                       capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         raise LifecycleError((r.stdout or r.stderr).strip() or "could not take the write lock")
 
 
 def _release_lock():
-    subprocess.run([sys.executable, "-B", LOCK_SCRIPT, "--release"], capture_output=True)
+    subprocess.run([sys.executable, "-X", "utf8", "-B", LOCK_SCRIPT, "--release"], capture_output=True)
 
 
 class _Locked(object):

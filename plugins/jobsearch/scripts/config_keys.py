@@ -228,10 +228,9 @@ _METADATA = {
                                 "and profile.py's within_commute() both screen a location "
                                 "against"),
     LINKEDIN_PANE_STALE_MINUTES: (LINKEDIN_PANE_STALE_MINUTES_DEFAULT, "int", (20, 360),
-                                  "minutes a taken pane lock is trusted before the next --take "
-                                  "treats it as abandoned (runlock.py --resource pane) — "
-                                  "UNVERIFIED: no pass duration exists in this repo; measure "
-                                  "with journal.py --pass-durations before trusting the default"),
+                                  "minutes a taken pane lock was trusted before the next --take "
+                                  "treated it as abandoned; RETIRED in 0.103.0 with the pane lock, nothing reads it now "
+                                  "(a profile that carries the key keeps reading)"),
 }
 
 # Engine constants C1 hardcodes rather than reading from config — never resolved by describe(),
@@ -606,8 +605,8 @@ _METADATA[SEARCH_WARM_LOOKUP_DAYS] = (
     "and found nobody (record.py warm-lookup); after that the lookup is owed again (dev #751)")
 
 # ── the posting fetch (dev #840 / public #181; jobsearch 0.85.0; automatic for everyone from 0.90.0, dev 858) ───────────────
-# `search.posting_fetch` -- `on` | `off`, or ABSENT. ABSENT IS THE AUTOMATIC FETCH (owner ruling D-A (a), 2026-11-16): when neither the
-# Browser pane nor Claude in Chrome could read a LinkedIn role, `record.py read-batch --fallback` reads its public logged-out posting,
+# `search.posting_fetch` -- `on` | `off`, or ABSENT. ABSENT IS THE AUTOMATIC FETCH (owner ruling D-A (a), 2026-11-16): when
+# jobsearch's browser could not read a LinkedIn role, `record.py read-batch --fallback` reads its public logged-out posting,
 # only from a host the sandbox settings allow and once the notice row (`NOTICE_ID`) exists. `on` keeps its 0.85.0 meaning plus the same
 # admission check; `off` is the user's refusal and WINS (owner ruling D-B); any other value reads as unreadable and nothing is fetched.
 # Only the user's own `posting_fetch.py --set on|auto|off` writes it (`auto` removes it); no migration and no default does. The
@@ -620,7 +619,7 @@ READER_KEYS = READER_KEYS | frozenset({SEARCH_POSTING_FETCH})
 
 _METADATA[SEARCH_POSTING_FETCH] = (
     SEARCH_POSTING_FETCH_DEFAULT, "enum", SEARCH_POSTING_FETCH_VALUES,
-    "whether a LinkedIn role neither the Browser pane nor Claude in Chrome could read is read from LinkedIn's public posting page "
+    "whether a LinkedIn role jobsearch's browser could not read is read from LinkedIn's public posting page "
     "instead (automated access that LinkedIn User Agreement section 8.2 restricts). Absent means automatic, inside your sandbox "
     "settings; `off` stops it. Set it only with `posting_fetch.py --set on|auto|off`, which prints the terms first (dev #840, 858)")
 

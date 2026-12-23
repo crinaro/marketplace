@@ -10,7 +10,7 @@ The person typed this. What goes public stays public, so every step is checked b
 the last word is the person's at a prompt the plugin raises. Never reproduce these steps another
 way, and never push the public repo by hand.
 
-Every script runs as `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
+Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
 
 ## Where publishing runs
 
@@ -72,7 +72,7 @@ with its own fix:
   person's: **end the release** with `deploy.py drop --undo <output path>` (it removes that entry from
   `.site-studio/addresses.json` and changes nothing else), then commit, push that commit to `origin/main`,
   and run the dry run again. This is a stop for the person, not a fault to report.
-- **To release addresses on purpose:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy.py" drop <path>...
+- **To release addresses on purpose:** `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy.py" drop <path>...
   --reason "<why>"`. It writes the record `.site-studio/addresses.json` and `site/site.json`, commits
   exactly those two paths, and publishes nothing. The person decides each release; never drop an
   address to get a refusal out of the way.
@@ -161,21 +161,21 @@ fetching the domain (caches lag):
 ## 7. The Pages check
 
 After `deploy.py` reports, whether it published, is still waiting or is red, run
-`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/pages_check.py"`. It only reads. Read out every line it
+`python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/pages_check.py"`. It only reads. Read out every line it
 prints, each with the "Who" it names ("you", "GitHub", "you, at your DNS provider"), and its
 summary line. It is interactive and can take a few seconds to a minute. **The check never blocks or
 undoes a publish:** exit 3 is amber (something to resolve or waiting), exit 1 means it could not
 run (say why); neither changes what was published.
 
 - **A line that says `main` is not protected** (against force-push or deletion): offer, with an
-  ask, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect`.
+  ask, `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect`.
 - **A line that says the site-studio ruleset has been changed:** offer, with an ask,
-  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --fix`. If that line says there are
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --fix`. If that line says there are
   several rulesets with that name, `protect` refuses; read it out and leave it to the person.
 - **A line that says rulesets are not available on this plan** is an `[info]` line, not a
   to-resolve one. **Never offer plain `protect` for it**: a ruleset cannot be added on that plan.
   Say that publishing is unaffected. Once per session, you may offer, with an ask, the fallback
-  that works without rulesets: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --classic`
+  that works without rulesets: `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" protect --classic`
   (classic branch protection that blocks only force-push and deletion of `main`). If `protect`
   itself exits 5 after an offer, the same one `--classic` offer applies. Nothing more.
 - A "no" to the offer is respected for the rest of the session.

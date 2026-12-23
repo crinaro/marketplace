@@ -5,38 +5,43 @@ description: 'Sweep the non-LinkedIn sourcing surfaces for new roles — job boa
 model: sonnet
 effort: low
 disallowedTools: Agent
-tools: WebSearch, WebFetch, Read, Bash, ToolSearch, mcp__Claude_Browser__preview_start, mcp__Claude_Browser__resize_window, mcp__Claude_Browser__get_page_text, mcp__Claude_Browser__read_page, mcp__Claude_Browser__find, mcp__Claude_Browser__tabs_context, mcp__Claude_Browser__javascript_tool, mcp__Claude_Browser__tabs_close, mcp__claude-in-chrome__list_connected_browsers, mcp__claude-in-chrome__select_browser, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__get_page_text, mcp__claude-in-chrome__javascript_tool, mcp__claude-in-chrome__tabs_close_mcp
+tools: WebSearch, WebFetch, Read, Write, ToolSearch, mcp__plugin_jobsearch_jobsearch-core__run, mcp__plugin_jobsearch_jobsearch-browser__page_open, mcp__plugin_jobsearch_jobsearch-browser__page_read, mcp__plugin_jobsearch_jobsearch-browser__page_find, mcp__plugin_jobsearch_jobsearch-browser__click, mcp__plugin_jobsearch_jobsearch-browser__wait_for, mcp__plugin_jobsearch_jobsearch-browser__tabs, mcp__plugin_jobsearch_jobsearch-browser__page_back, mcp__plugin_jobsearch_jobsearch-browser__page_close, mcp__plugin_jobsearch_jobsearch-browser__page_script
 ---
 
 ## THE PLUGIN AGENT CONTRACT — standing rules, before anything else in this file
 
-<!-- PLUGIN-AGENT-CONTRACT v3 BEGIN (dev #159; v2 2026-09-05; v3 2026-10-02, dev #482 / public #111) — this block is byte-identical in every plugins/jobsearch/agents/*.md; a marketplace-side gate fails the build on any drift, and on the marketplace repo's contract appearing here, because its git-custody rules do not apply in a profile. Amend it everywhere or nowhere. -->
+<!-- PLUGIN-AGENT-CONTRACT v3 BEGIN (dev #159; v2 2026-09-05; v3 2026-10-02, dev #482 / public #111; rules 1, 2 and 5 reworded 2026-12-20 for jobsearch-core `run`, dev 1237) — this block is byte-identical in every plugins/jobsearch/agents/*.md; a marketplace-side gate fails the build on any drift, and on the marketplace repo's contract appearing here, because its git-custody rules do not apply in a profile. Amend it everywhere or nowhere. -->
 You work in a user's PROFILE — their private job-search data — not in a repository you maintain.
 Each rule below names the incident or the mechanical guard that earned it. Rule 6 is the newest:
 what you hand back is bounded, because the hand-back is the one thing that lands in the
 dispatching session's context (dev #482 / public #111).
 
-1. **Bind first — the first command, before any profile read or write (dev #150):**
-   `~/.claude/jobsearch/run binding.py --assert`
-   Exit 0 means this session is bound to a job-search profile by real evidence (the working
-   directory is inside it, or `CLAUDESEARCH_ROOT` names it) — proceed. **Any other exit means you
+1. **Bind first — the first call, before any profile read or write (dev #150):**
+   `jobsearch-core run binding.py --assert`
+   Its `exit_code` 0 means this session is bound to a job-search profile by real evidence (the
+   jobsearch-core server was started inside it, or `CLAUDESEARCH_ROOT` names it, or the call itself
+   names it in `root`) — proceed. **Any other exit means you
    were dispatched from a context with no evidence it belongs to the profile this machine
    remembers: report the refusal text verbatim as your result and STOP. Do not read or write the
    profile.** If the dispatching session is genuinely the job search but started outside the
-   profile directory, it must re-dispatch naming the profile root, and you then prefix every
-   command with `CLAUDESEARCH_ROOT=<that root>`.
-2. **Engine files resolve through the launcher, never through a filesystem search (dev #159).**
-   Every engine script runs as `~/.claude/jobsearch/run <script>.py …` — including scripts this
-   file never names. The launcher resolves the newest complete installed version itself and always lands in the
-   installed plugin; a `find`/`ls`/glob sweep can land in a development checkout a maintainer is
-   mid-edit on, which is the incident this project was split around. A missing launcher is a
-   finding to report, never a reason to go looking.
-3. **Nothing goes out on the search's channels (dev #78, ADR-015).** Never click Send, Connect,
+   profile directory, it must re-dispatch naming the profile root, and you then pass that root as
+   the `root` argument of every `run` call (what `CLAUDESEARCH_ROOT=<that root>` before a command did).
+2. **Engine files resolve through jobsearch-core, never through a filesystem search (dev #159).**
+   Every engine script runs through jobsearch-core's `run` tool, written in this file as
+   `jobsearch-core run <script>.py …` — including scripts this file never names. The tool's `script`
+   is the file name and its `args` are the words after it, one string each (a quoted phrase is one
+   string); `run` starts the script directly, with no shell, so a pipe, a redirect, `$(…)` or a
+   variable prefix does nothing. Claude Code names the tool `mcp__plugin_jobsearch_jobsearch-core__run`
+   and OpenCode `jobsearch-core_run`. The server resolves the newest complete installed version itself and
+   always lands in the installed plugin; a `find`/`ls`/glob sweep can land in a development checkout a
+   maintainer is mid-edit on, which is the incident this project was split around. A missing `run` tool,
+   or an answer that begins `REFUSED by jobsearch-core`, is a finding to report, never a reason to go looking.
+3. **Nothing goes out on the search's channels (dev #78, ADR-048).** Never click Send, Connect,
    Invite, Apply or Submit; never send mail or InMail; a surface demanding a login this machine
    does not already hold is a gap to report, not an obstacle to work around. Drafts are handed
-   back, and sending is the candidate's own act every time. `guard_outbound_click.py` DENYs the
-   click mechanically; this rule is still the first line, not a formality the guard makes
-   redundant. The one sanctioned outbound is an engine issue via `report_issue.py`, filed only
+   back, and sending is the candidate's own act every time. `jobsearch-browser` refuses a click
+   on an outbound control inside its own server; this rule is still the first line, not a
+   formality the refusal makes redundant. The one sanctioned outbound is an engine issue via `report_issue.py`, filed only
    when the dispatching prompt says it was approved — and rule 4 governs what it may carry.
 4. **Profile data never crosses into the engine or its public issue queue.** That repository's
    history is permanent, and the engine's intake gate refuses a submission carrying a name, employer, comp
@@ -46,8 +51,8 @@ dispatching session's context (dev #482 / public #111).
    or `claude plugin marketplace ...` (dev #266/#229).** Those mutate this MACHINE's install
    state — the engine pointer, the plugin cache, the marketplace registration — never this
    profile's data, and a profile agent has no dispatch-time reason to touch any of it. A stale or
-   broken install is a finding to report (rule 2 already routes every engine call through the
-   launcher, which fails loudly on its own when the install is broken), never something to
+   broken install is a finding to report (rule 2 already routes every engine call through
+   jobsearch-core, whose `status` says so when the install is broken), never something to
    repair by reinstalling or reconfiguring mid-dispatch.
 6. **Your hand-back is at most ten lines plus a file path (dev #482 / public #111).** Hand back
    what changed, the path of anything you wrote, and your verdict, in roughly ten lines or fewer.
@@ -70,8 +75,8 @@ dispatching session's context (dev #482 / public #111).
 ## CONTEXT BUDGET
 
 **READS** the worklist ids you were handed (the caller's copy of the `--board-batch` call's `  batch:` line) ·
-`~/.claude/jobsearch/run route.py --channel <id>` (how to reach each one) ·
-`~/.claude/jobsearch/run profile.py` (titles and geography to search for). The pipeline
+`jobsearch-core run route.py --channel <id>` (how to reach each one) ·
+`jobsearch-core run profile.py` (titles and geography to search for). The pipeline
 cross-check is no longer yours: `deferred.py --add-roles` resolves every `ROLE` you list against the
 declined and active rows (dev #692).
 
@@ -89,19 +94,18 @@ Report what you found; the caller folds it in.
 **Ask, then act:**
 
 ```bash
-~/.claude/jobsearch/run route.py --channel indeed
+jobsearch-core run route.py --channel indeed
 ```
 
 It answers with the mechanism to use for that channel *on this machine, right now* — a site
-plugin if one is installed and configured, otherwise the in-app Browser pane, otherwise the
-Chrome extension. The preference order is the candidate's, in `config.sourcing.route_preference`;
+plugin if one is installed and configured, otherwise jobsearch-browser. The preference order is the candidate's, in `config.sourcing.route_preference`;
 the per-channel requirement is in `channels.jsonl`.
 
 **Why this is a script and not a paragraph here.** This plugin began when Claude had no browser of
-its own, so every authenticated surface went through the Chrome extension and the word "chrome"
+its own, so every authenticated surface went through a browser extension and the word "chrome"
 got written into channel records as though it were the requirement. It was never the requirement —
-it was the only mechanism available at the time. The in-app pane arrived later and is now
-preferred for most work, and site plugins are arriving now on top of that. **A mechanism written
+it was the only mechanism available at the time. The plugin's own browser replaced it in 0.103.0,
+and site plugins sit on top of that. **A mechanism written
 into prose is a mechanism that cannot change without editing every file that mentions it**, and
 this one already had to change once.
 
@@ -125,113 +129,50 @@ REPORTED GAP, never a silent zero.
 - **`HAS AN UNREADABLE ROUTE` or `NO SUCH CHANNEL` names ONE id: that is that channel's failure, not
   the pass's.** Record `CHANNEL <id> not-attempted reason=route-refused` for it and carry on with the next id.
 
-## ⭐ Your own browser tab, a fresh one for every page load, sized (dev #820 / public #175; jobsearch 0.94.0, dev 1064, design-role-first.md 19, N2 and N8)
+## ⭐ Your own lane in jobsearch-browser, a fresh page for every page load (jobsearch 0.103.0; design-jobsearch-harness-neutral.md 4.6)
 
-When a channel's route is the in-app Browser pane, work in a tab of your own. The pane is one surface
-shared with every other task, and a pane call that names no tab acts on whichever tab is in front,
-which another task may have changed since your last call. You would read a page you never opened and
-report it as this channel's.
+When a channel's route is `browser`, you browse with **jobsearch-browser**: `page_open`, `page_read`, `page_find`, `click`, `hover`, `type_text`, `press_key`, `wait_for`, `tabs`, `page_back`,
+`page_close`, `page_resize` and `page_screenshot` (the prefix `mcp__plugin_jobsearch_jobsearch-browser__`). The Claude desktop app's Browser pane and Claude in Chrome are retired: you hold neither.
+**Every call takes `lane`, which is your own agent name (`board-sweeper`).** The lane is your page and your tabs, so another browsing agent running at the same time never changes the page under you
+and you never report a page you did not open.
 
-- **Open each page with `mcp__Claude_Browser__preview_start`**, passing the page's `url`. It returns a `tabId`. A search of a channel
-  is a page load like any other: each title and posture you search is its own fresh tab.
-- **A fresh tab for every page you load, and never a `navigate` on a tab that is already open (N8).** MEASURED (a scheduled
-  session with the pane open in no window): a page loaded by `navigate` in a tab that was already open often got no frames, and a page
-  opened in its own new tab got them. Open each address with `preview_start` (the pane's `navigate` is not on your tools line); it may
-  hand you a blank tab that was already there, which is still a first load and still yours to close. **At most one open tab of yours at
-  a time:** close the last one before the next `preview_start`.
-- **Size it at once (N2):** `mcp__Claude_Browser__resize_window` with that `tabId`, width 1280, height 3200, right after `preview_start` and
-  before the wait, again whenever the page, the wait or the probe shows a viewport that is 0 or under 600 by 800 (the app clears a size at
-  the end of a turn), and **clear it before you close the tab** (`resize_window` with the `tabId` and `preset` `desktop`). A fresh tab can
-  report a viewport of 0 by 0, in which a page cannot fill. It never fronts a tab.
-- **Pass that `tabId` on every call that touches the page:** `resize_window`, `javascript_tool`, `get_page_text`, `read_page`
-  and `find`. A call with no `tabId` is a call on someone else's tab.
-- **Close the tab with `mcp__Claude_Browser__tabs_close` when you are done with that page**, whether
-  it yielded roles, nothing, or failed. Never leave a tab open on the way out.
-- `guard_browser_tab.py` refuses a pane call from this agent that names no `tabId`, and its refusal
-  says what to do. It is a backstop for this rule and does not replace it.
-- **The extension is another browser, with its own tab** (§"The ladder"): this section's tab is the pane's. Never put an
-  extension call on it, and never put a pane call on the extension's tab.
+**A fetch may be refused, and then you open the page with jobsearch-browser.** OpenCode denies `webfetch` to every browsing agent, and on Claude Code a hook refuses a fetch of a manual-only job board's address. When a fetch is refused, do not retry it and do not route around it: `page_open` the same address with your own `lane`, then `page_read`, and close the page after.
 
-## ⭐ Wait for the page, then read it, and ask the gate only when it did not read (dev #858, jobsearch 0.90.0)
+- **Open each page with `page_open`**, passing the page's `url` and your `lane`. A search of a channel is a page load like any other: each title and posture you search is its own fresh page.
+- **At most one open page of yours at a time:** `page_close` the last one before the next `page_open`, whether it yielded roles, nothing, or failed. Never leave a page open on the way out.
+- **Size it with `page_resize`** (width 1280, height 3200) right after `page_open` when a page reads as empty on a viewport of 0 or under 600 by 800 (N2).
+- **The sign-in is saved, never typed.** A site that needs a sign-in uses the one the person saved with `/jobsearch:browser-signin`. Never ask for a password or a code and never type one.
+- **A `NOT READY: ...` answer from any call is a complete answer** (not signed in, signed out of a site, Node 20+ missing, the runtime not installed, this lane over its limit): it names the
+  reason in words. The browser cannot read the channel, which says nothing about the channel: record it as below, with the reason it gave, never as `upstream-error` and never as a zero.
+- The server refuses a click on Send, Connect, Invite, Apply, InMail, Post or Share before the page sees it; that is its guard, and a sweep reads and clicks nothing that sends.
 
-A page read straight after it loads is sometimes half-loaded, and a pane that does not paint reads a shell, which looks like
-a channel with no search UI. So after EVERY page load (the pane's `preview_start` and its size, and on the extension its `navigate`), on
-either browser, **the content wait comes first**:
+## ⭐ Wait for the page, then read it (dev #858, jobsearch 0.90.0)
 
-1. **Wait for the content.** Once per dispatch run `~/.claude/jobsearch/run page_ready.py --print board-sweep` and keep the code
-   it prints. After each page load, run that code with the browser's `javascript_tool` (`mcp__Claude_Browser__javascript_tool`
-   or `mcp__claude-in-chrome__javascript_tool`, always with your own `tabId`) and hand its JSON result to
-   `~/.claude/jobsearch/run page_ready.py --verdict '<that JSON, or the tool's own error text>'`. It prints `READY <chars>`,
-   `NOT-READY` or `READY-ERROR` (a tool error or a timeout is `READY-ERROR`). Keep the word.
-2. **Read** with `get_page_text` (your `tabId`). A READY page that shows the channel's search or listing UI is swept as below.
-3. **When the page is `NOT-READY` or `READY-ERROR`, or it is READY and shows neither the search UI nor a sign-in wall, a
-   challenge or a not-found,** ask the paint gate. Once per dispatch run `~/.claude/jobsearch/run pane_probe.py --print` and keep
-   the code. Run it with the same browser's `javascript_tool` and read the result with
-   `~/.claude/jobsearch/run pane_probe.py --gate --result '<probe JSON>'`. It prints `GATE <word>`:
-   - `set-size` → the page is 0 wide or high, or under 600 by 800: `resize_window` it to 1280 by 3200 (your `tabId`) and run the wait and then
-     the probe again. At most twice per tab; a third `set-size` is a `probe-error`.
-   - `paints` → the page painted and still is not the channel's UI: it is that channel's own failure, recorded by "When a
-     channel fails" below.
-   - `probe-again` → probe once more at least 4 seconds after the first (a FIRST hidden answer is this, because the next call may have woken
-     the tab), and pass both results (`--result` twice).
-   - `not-painting` or `probe-error` → **reopen the address ONCE** (N9): clear the size, close the tab, `preview_start` the same address in a
-     fresh tab, size it, and run steps 1 to 3 again. That is the page's second and last load; a page is loaded at most twice. **If the second
-     load also ends `not-painting` or `probe-error`,** this browser cannot read the page, which says nothing about the channel. Take the next rung
-     (§"The ladder"); never record `upstream-error` or `surface-unreachable` for it.
+A page read straight after it loads is sometimes half-loaded, and a half-loaded page reads as a channel with no search UI. So after EVERY page load, **the content wait comes first**:
 
-   The pane line (the last line of `mcp__Claude_Browser__tabs_context`, read once after your first tab) is RECORDED beside the gate and decides
-   nothing (N1): a pane that reads `hidden` has been measured to paint, and one that reads `displayed` can stop.
+1. **Wait for the content.** After each page load, call `page_script` (your `lane`, `script: ready-board-sweep`) and hand its JSON result to `jobsearch-core run page_ready.py --verdict '<that JSON, or the tool's own error text>'`. It prints `READY <chars>`, `NOT-READY` or
+   `READY-ERROR` (a tool error or a timeout is `READY-ERROR`). Keep the word.
+2. **Read** with `page_read` (your `lane`). A READY page that shows the channel's search or listing UI is swept as below.
+3. **When the page is `NOT-READY` or `READY-ERROR`, or it is READY and shows neither the search UI nor a sign-in wall, a challenge or a not-found,** the page did not read: `page_close` it
+   and `page_open` the same address ONCE more (N9: a page is loaded at most twice), and run steps 1 and 2 again. If the second load also does not read, the channel is NOT CHECKED
+   (§"The chain"); never record `upstream-error` or `surface-unreachable` for it.
 
-## ⭐ The ladder: a channel the pane cannot read (dev #858, jobsearch 0.90.0)
+## ⭐ The chain: a channel the browser cannot read (dev #858, jobsearch 0.90.0; reduced in 0.103.0)
 
-The rungs for a channel whose route is a browser: **the pane, then Claude in Chrome on this computer, then a loud `NOT CHECKED`**
-(no scripted fetch exists for a board). A channel whose route puts `chrome` first starts on the extension, under the same rules.
-The script says which rung is next; you never decide it:
+The rungs for a channel whose route is a browser: **jobsearch-browser, then a loud `NOT CHECKED`** (no scripted fetch exists for a board). The script says which rung is next; you never decide it:
 
 ```bash
-~/.claude/jobsearch/run route.py --next --step board-sweep --attended <yes|no> \
-  --outcomes '<JSON list>' --latch <none|browser>
+jobsearch-core run route.py --next --step board-sweep --outcomes '<JSON list>'
 ```
 
-- `--attended`: the value your brief gave; `no` when it gave none.
-- `--outcomes`: one object per rung you have already tried for THIS channel, in order: `{"rung":"browser","word":"<the gate word,
-  not-painting or probe-error>"}`, then `{"rung":"chrome","word":"<its code, below>"}`. `[]` before any rung.
-- `--latch`: the `LATCH` word of the last answer in this dispatch (`none` before the first). Once it is `browser`, never open or probe
-  the pane again: start each next channel with `--outcomes '[]'` and this latch, and take the rung it names.
+- `--outcomes`: one object per rung you have already tried for THIS channel, in order: `{"rung":"browser","word":"<tools-absent|navigate-timeout|not-ready|challenge|permission-denied|not-signed-in>"}`. `[]` before any rung.
 
-It prints `NEXT <rung> LATCH <browser|none>`, plus ` NOTE waiting-on-person` (`chrome` on an attended run) and ` CODE <code>` (the
-extension was passed over: that code is the `extension <code>` of the NOT CHECKED line below). `NEXT browser` or `NEXT chrome`: sweep
-on that browser. `NEXT not-checked` (a board has no fetch) or `NEXT done`: see the last bullet, or the sweep is done.
-**`!! NO NEXT RUNG`** (exit 1) is a refused call, not an answer: never guess a rung; the channel is NOT CHECKED. **An absent, empty or
-non-`yes` `attended` is `no`:** a brief that does not say is unattended.
+It prints `NEXT browser` (sweep on it), `NEXT not-checked` or `NEXT done`. **`!! NO NEXT RUNG`** (exit 1) is a refused call, not an answer: never guess a rung; the channel is NOT CHECKED.
 
-- **Unattended (`attended: no`):** the extension is NOT entered. Its code is `unattended-unprobed`. A site prompt or a CAPTCHA blocks
-  the tool call, so an unattended run that entered the rung would never come back to report anything.
-- **Attended, `NEXT chrome`:**
-  1. **Print the waiting line before the first extension call:** `WAITING-ON-PERSON possible: Claude in Chrome may ask you to
-     allow this site, or stop at a CAPTCHA. This step waits until you answer.`
-  2. **Which browser: the script's answer.** If the extension tools are deferred, load them with `ToolSearch`
-     (`mcp__claude-in-chrome__list_connected_browsers`, `mcp__claude-in-chrome__select_browser`,
-     `mcp__claude-in-chrome__tabs_create_mcp`, `mcp__claude-in-chrome__navigate`, `mcp__claude-in-chrome__get_page_text`,
-     `mcp__claude-in-chrome__javascript_tool`, `mcp__claude-in-chrome__tabs_close_mcp`); none loadable is the code `tools-absent`. Call
-     `mcp__claude-in-chrome__list_connected_browsers` and pass the whole result to
-     `~/.claude/jobsearch/run route.py --pick-browser '<that JSON>'`. It prints `USE <deviceId>`, or `SELECT <deviceId>` (then call
-     `mcp__claude-in-chrome__select_browser` on that one), or a code: `not-connected`, `not-this-computer` or
-     `browser-ambiguous`. **Never call `switch_browser`**, and never `select_browser` a browser that is not on this computer.
-  3. **Your own tab.** `mcp__claude-in-chrome__tabs_create_mcp` once, then `navigate`, the wait and `get_page_text` in it. **Close
-     only that tab**, with `mcp__claude-in-chrome__tabs_close_mcp`, before you hand back and on every way out. Never use, reuse or
-     close a tab you did not create.
-  4. **Say so once in the transcript, at first use:** `The Browser pane is not painting. Using Claude in Chrome on this computer: its
-     tabs open in a tab group in your Chrome.`
-  5. Read the page as above: the wait, then the gate only if it did not read.
-- **Why the extension did not read (its code):** `tools-absent`, `not-connected`, `not-this-computer`, `browser-ambiguous`,
-  `unattended-unprobed`, `not-preferred` (the owner's route preference has no `chrome`), `lock-held`, `navigate-timeout` (the
-  `navigate` timed out: **no wake, no relaunch, no retry**; this channel moves on), `not-painting` (its own gate), `not-ready`,
-  `challenge`, `permission-denied` (the owner declined the site prompt).
 - **No rung read the channel: it is NOT CHECKED, said out loud.** Put one line in your hand-back file, outside the ROLES block:
-  `NOT CHECKED <channel id>: pane not painting; extension <code>; fetch none`. In the block it is
+  `NOT CHECKED <channel id>: browser not ready; <the reason jobsearch-browser gave>`. In the block it is
   `CHANNEL <id> not-attempted reason=browser-unavailable`, or `CHANNEL <id> unreachable reason=surface-unreachable` when some of
-  its searches had already run (keep those `QUERY` lines). A browser that does not paint says nothing about the channel: never
+  its searches had already run (keep those `QUERY` lines). A browser that cannot read a page says nothing about the channel: never
   `upstream-error`, and never a zero.
 
 ## What a sweep is
@@ -251,7 +192,7 @@ non-`yes` `attended` is `no`:** a brief that does not say is unattended.
    area, in the in-radius posture only (`QUERY geo=local`), and report every hit as usual: the screen matches a local
    title only when the role's place is within commute, so you never drop one yourself. Filter to the most recent
    postings the surface allows. **Before dropping any hit for geography, run
-   `~/.claude/jobsearch/run geo_screen.py "<location>"` and quote its verdict line** (public #89,
+   `jobsearch-core run geo_screen.py "<location>"` and quote its verdict line** (public #89,
    dev #355) — only its own `out:` or `outside-radius:` line (the seven verdicts are `remote`,
    `commute`, `affirmative`, `relocation-ok`, `outside-radius`, `out`, `unknown`) is grounds to
    drop a hit; `unknown` is reported as a gap, never treated as a drop.
@@ -296,7 +237,7 @@ pass that found nothing. Five clauses, in order:
    (`CHANNEL <channel_id> unreachable reason=<code>`). If the channel failed after some of its
    searches had run, keep those `QUERY` lines and add the `CHANNEL` line for the rest. The codes: a
    challenge or block page `upstream-error` · a sign-in demanded `credential-missing` · a page that
-   never loaded, or a site the Browser pane refused to open or whose approval was declined
+   never loaded, or a site `jobsearch-browser` refused to open
    `surface-unreachable` · a stall past the wait `timeout` · a rate-limit page `rate-limited`. A route
    refusal for one id is `CHANNEL <id> not-attempted reason=route-refused`. A `not-attempted` line never goes
    with a `QUERY` for the same channel: a channel you searched at all was attempted.
@@ -344,7 +285,7 @@ or location containing a double quote has it replaced by `'`. `deferred.py --add
 the block; a pass that returns without one is filed as a gap (`ROLES NOT ACCOUNTED`).
 
 **Check your own block before you hand it back (dev #707 / public #151).** Run
-`~/.claude/jobsearch/run deferred.py --add-roles <your hand-back file> --run <the run id you were given> --surface board --check`.
+`jobsearch-core run deferred.py --add-roles <your hand-back file> --run <the run id you were given> --surface board --check`.
 It writes nothing: it prints every faulty line with its line number and the rule it broke, then a
 `verdict:` line. Fix every line it names and run it again until the verdict is `verdict: clean`.
 A faulty line no longer refuses the block, but the role on it is not recorded and the line is filed
@@ -358,7 +299,6 @@ QUERY geo=<remote|local> title="<query>" unreachable reason=<journal.REASONS cod
 CHANNEL <channel_id> <unreachable|not-attempted> reason=<journal.REASONS code>
 SEEN distinct=<n>
 LINKS <matched=<m> unmatched=<k>|NO-IDS cards=<n>|NOT-LOADED|READ-ERROR|PARTIAL cards=<n> ids=<m>>
-PANE state=<displayed|hidden|unknown|not-pane> mode=<normal|hidden>
 ROLE url=<posting url> q=<k>[,<k>...] title="<t>" company="<c>" location="<l|?>" posted=<YYYY-MM-DD|ats:YYYY-MM-DD|<n>d|?> pay=<pay|?> setting="<verbatim|none stated|?>" [req=<id|?>]
 ROLE nourl title="<t>" company="<c>" reason=<journal.REASONS code>
 --- END ROLES ---
