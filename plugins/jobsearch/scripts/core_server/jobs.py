@@ -122,8 +122,13 @@ def job_drift_guard(ctx, st):
     return _from_script(result, "drift_guard.py")
 
 
+def project_dir(env):
+    """The folder this session has open: Claude Code's `CLAUDE_PROJECT_DIR`, else the folder it started this server in. The profile can be elsewhere."""
+    return env.get("CLAUDE_PROJECT_DIR") or os.getcwd()
+
+
 def job_connectors(ctx, st):
-    result = ctx.run(ctx.scripts_dir, "ensure_connectors.py", [], cwd=ctx.profile, timeout=TIMEOUTS["ensure_connectors.py"], stdin_text="")
+    result = ctx.run(ctx.scripts_dir, "ensure_connectors.py", ["--project=%s" % project_dir(ctx.env)], cwd=ctx.profile, timeout=TIMEOUTS["ensure_connectors.py"], stdin_text="")
     return _from_script(result, "ensure_connectors.py")
 
 
@@ -132,7 +137,7 @@ def job_node(ctx, st):
 
 
 def job_gmail(ctx, st):
-    return machine.gmail_check(ctx.harness, ctx.config_dir, home=ctx.home, env=ctx.env)
+    return machine.gmail_check(ctx.harness, ctx.config_dir, home=ctx.home, env=ctx.env, dirs=(project_dir(ctx.env), ctx.profile))
 
 
 def job_windows(ctx, st):

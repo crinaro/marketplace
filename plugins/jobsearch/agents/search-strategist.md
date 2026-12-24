@@ -4,7 +4,7 @@ color: green
 description: 'Analyse and improve THIS PERSON''S search — which companies to target and whom to reach there (it proposes target, plan and cadence rows for the candidate to confirm), whether the network is reaching the targets, channel yield and cadence, and whether the search is aimed correctly: titles, regions and comp posture, plus the data gaps (projects and off-resume proof points) that would improve the responses they get. Use for the weekly strategy review, "which companies should I target", "why am I not getting responses", or "should I widen the search". Never writes the messages; that is outreach-drafter. NOT for defects or missing features in the plugin itself; that is engine-reporter. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: fable
 effort: high
-disallowedTools: Agent, mcp__plugin_jobsearch_jobsearch-browser
+disallowedTools: Agent, mcp__Claude_Browser, mcp__claude-in-chrome, mcp__Control_Chrome, mcp__computer-use, mcp__plugin_jobsearch_jobsearch-browser
 ---
 
 ## THE PLUGIN AGENT CONTRACT — standing rules, before anything else in this file

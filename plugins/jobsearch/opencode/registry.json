@@ -195,7 +195,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "dc86bd6d22562790b41d8742cc210ece8a88719a94a227610797fbe854cd7476",
+      "sha256": "b3b44cf011517d38e988108a7bb655214fbaf1efae995d2efef4012d200c470b",
       "source": "agents/cover-letter-writer.md"
     },
     {
@@ -231,7 +231,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "8b4eaa6ef768e403501e33f6ed23493398ecb033d71f47eb6c108ed783520b60",
+      "sha256": "8a62f199eea666082393f518cd70519f676f7ee688335087d1a41aadceb4f798",
       "source": "agents/engine-reporter.md"
     },
     {
@@ -267,7 +267,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "999ee2317f64aa85d1ff728e2f61767620d3af6de4f47c6d0728cd09fbe24a1c",
+      "sha256": "4606cba49cc0735c5a7e0ca44ed050532d0b11f42dead83a30f6675b49d62a8c",
       "source": "agents/inbox-scan.md"
     },
     {
@@ -611,7 +611,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "b83d04c311352ecaac71d202c887a1bd57e77fd1a1a6c3dcf2ff351f0a5604a7",
+      "sha256": "c1b426fc69cea8ed7c2c9f860c1a5afa0dda72647858944a59fb5cef64e844ac",
       "source": "agents/outreach-drafter.md"
     },
     {
@@ -703,7 +703,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "a2c157d17810143a2f48695a6b85272f1bef40325438e37a3249cbf4fe09d459",
+      "sha256": "0c4f9a5b8efe82c0c4757e581587f8482d6116c3882763af33ea2e3a0ed84b13",
       "source": "agents/search-strategist.md"
     }
   ],
@@ -1525,6 +1525,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.103.0",
+  "version": "0.103.1",
   "withheld": []
 }

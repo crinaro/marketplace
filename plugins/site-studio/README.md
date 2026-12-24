@@ -53,21 +53,38 @@ history, so treat it as published.
 
 ## Install
 
-In Claude Code, add this marketplace from its **URL** (a local folder works on one computer only)
-and install the plugin, then type `/site-studio:setup`:
+In a terminal, in the folder of your site's private repository (or the empty folder it will start in), add this
+marketplace from its **URL** (a local folder works on one computer only) and install the plugin:
 
+```bash
+claude plugin marketplace add crinaro/marketplace
+claude plugin install site-studio@crinaro-marketplace --scope project
 ```
-/plugin marketplace add crinaro/marketplace
-/plugin install site-studio@crinaro-marketplace
-```
+
+Then open a session there and type `/site-studio:setup`. Kept to one project, site-studio costs nothing in your others.
+To have it in every project, leave out `--scope project`.
 
 ## Using site-studio in OpenCode
 
 From 0.13.0 you can also use site-studio in [OpenCode](https://opencode.ai) (the command line, the terminal
 screen or the desktop app), on your own computer. In OpenCode, site-studio is a plugin that OpenCode installs from
-this marketplace's public repository and keeps up to date by itself. Add it once, from a terminal:
+this marketplace's public repository and keeps up to date by itself.
 
+**For one project (recommended):** put this in a file named `opencode.json` in the project's folder, or add the `plugins`
+part to the one you have, then restart OpenCode:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "github:crinaro/marketplace#opencode-site-studio::path:plugins/site-studio"
+  ]
+}
 ```
+
+**For every project,** from a terminal:
+
+```bash
 opencode plugin add "github:crinaro/marketplace#opencode-site-studio::path:plugins/site-studio"
 ```
 
@@ -112,9 +129,8 @@ on the same project at once is not supported, and has not been tried. If the cop
 older than the settings your site was last saved with, it says "newer than this plugin understands… update
 site-studio" and changes nothing; update that side and go on.
 
-**Not yet verified:** the `::path:` form of the install line has been tried against a local copy of the repository and
-not yet on the published one (it can only be tried after the 0.13.0 release is published), and the helper agents'
-restricted permissions are described by OpenCode's documentation and not yet watched working on a real run.
+**Not yet verified:** the helper agents' restricted permissions are described by OpenCode's documentation and not yet
+watched working on a real run. The install lines above were tried against the published repository on a Mac.
 
 ### Running the helper agents on another model
 

@@ -4,11 +4,11 @@ Each function answers `(state, detail, lines)` like a start-up job, and none of 
 so every case in the tests is a fake machine, and a thing that cannot be looked at is `not_checked` with its reason, never a quiet ok (trap 1).
 
   node_check      Node and npx from PATH, then the usual install folders; Node 20 or later, or the pinned Playwright package's own `engines.node` when it is installed
-  gmail_check     is gmail-multi installed (Claude Code: `installed_plugins.json`; OpenCode: its package beside jobsearch's in the package cache); G-missing
+  gmail_check     is gmail-multi installed for this project (Claude Code: `installed_plugins.json`, read by `install_scope`; OpenCode: its package beside jobsearch's in the package cache); G-missing
   windows_check   Python, Git Bash and the two homes, from `hostcheck.host.windows_rows`; the ONE copy of those three questions (W-gitbash, W-home)
   browser_status  what `jobsearch-browser` last wrote to `~/.config/jobsearch/browser/status.json`
 
-Capability module: standard library, `hostcheck.host`, `core_server.floor`. Python 3.9+."""
+Capability module: standard library, `hostcheck.host`, `core_server.floor`, `core_server.install_scope`. Python 3.9+."""
 
 import json
 import ntpath
@@ -18,7 +18,7 @@ import re
 import shutil
 import sys
 
-from core_server import floor
+from core_server import floor, install_scope
 from hostcheck import host
 
 BROWSER_STATUS_REL = (".config", "jobsearch", "browser", "status.json")
@@ -89,18 +89,6 @@ def node_check(env=None, run=None, which=None, isfile=None, windows=None, home=N
     return "done", "node %s at %s%s" % (".".join(map(str, v)), node, "" if npx else " (npx not found; the browser server starts node itself)"), []
 
 
-def installed_names(registry_path):
-    """Plugin names (the part before '@') with at least one install record in `installed_plugins.json`, or None when it cannot be read. None is not an empty set: unknown is not empty."""
-    try:
-        with open(registry_path, "r", encoding="utf-8") as fh:
-            plugins = json.load(fh).get("plugins")
-    except (OSError, ValueError, AttributeError):
-        return None
-    if not isinstance(plugins, dict):
-        return None
-    return {key.split("@", 1)[0] for key, records in plugins.items() if records}
-
-
 OPENCODE_PACKAGES = ("jobsearch-opencode", "gmail-multi-opencode")   # the two plugin-root package.json names (B9)
 
 
@@ -128,8 +116,8 @@ def opencode_installed(home=None, env=None):
     return found or None
 
 
-def gmail_check(harness, config_dir=None, home=None, env=None):
-    """G-missing. On Claude Code: an install record for `gmail-multi@<marketplace>` in `<config>/plugins/installed_plugins.json` (read as `ensure_connectors.installed_plugin_names` reads it: an entry point, which a package module may not import, so it is held equal by `tests/test_jobsearch_core.py`)."""
+def gmail_check(harness, config_dir=None, home=None, env=None, dirs=()):
+    """G-missing. On Claude Code: a record of `gmail-multi@<marketplace>` that reaches this session's project (`dirs`), by the one rule `install_scope` holds for this check and for `ensure_connectors.py`."""
     if harness == "opencode":
         found = opencode_installed(home, env)
         if found is None or "jobsearch-opencode" not in found:
@@ -139,13 +127,20 @@ def gmail_check(harness, config_dir=None, home=None, env=None):
         return "done", "gmail-multi is installed", []
     if harness != "claude-code":
         return "not_checked", "the gmail-multi check for %s arrives with that harness's adapter" % harness, []
-    registry = os.path.join(config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"), "plugins", "installed_plugins.json")
-    names = installed_names(registry)
-    if names is None:
+    config_dir = config_dir or os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
+    registry = os.path.join(config_dir, "plugins", "installed_plugins.json")
+    plugins = install_scope.read_plugins(registry)
+    if plugins is None:
         return "not_checked", "%s could not be read, so whether gmail-multi is installed is not known" % registry, []
-    if "gmail-multi" not in names:
+    keys = [k for k, records in plugins.items() if k.split("@", 1)[0] == "gmail-multi" and records]
+    if not keys:
         return "not_ready", "gmail-multi has no install record in %s" % registry, ["NOT READY: gmail-multi is not installed. Install it from the marketplace, then restart."]
-    return "done", "gmail-multi is installed", []
+    for key in keys:
+        scope, _folder = install_scope.own_scope(plugins, "jobsearch@" + key.split("@", 1)[1], dirs, config_dir)
+        if install_scope.present(plugins, key, dirs, config_dir, scope):
+            return "done", "gmail-multi is installed", []
+    return "not_ready", "gmail-multi's records in %s are for other projects, or turned off" % registry, [
+        "NOT READY: gmail-multi is installed, but not for this project. In this folder run `claude plugin install %s --scope project`, then restart." % keys[0]]
 
 
 def windows_check(env=None, run=None, isfile=None, which=None, python=None, home=None, harness=None):

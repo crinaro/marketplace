@@ -28,9 +28,13 @@ path below. A failed install exits 1 and names its own remedy.
 
 THE CONTRACT — every clause is load-bearing
 -------------------------------------------
-* **Fast path first, no CLI spawn.** Steady state is one JSON read (~1ms): any key in
-  `installed_plugins.json` starting `<connector>@` means done, silently. `claude` is spawned
+* **Fast path first, no CLI spawn.** Steady state is one JSON read (~1ms): a record in
+  `installed_plugins.json` that REACHES THIS PROJECT means done, silently. `claude` is spawned
   only on a miss, stdin from `/dev/null`, under a hard timeout.
+* **The connector goes where jobsearch is (dev 1253).** jobsearch installed for one project installs
+  the connector for that project (`--scope`, run in that folder); jobsearch installed for every
+  project installs it for every project. Until 0.103.1 it always went everywhere, and a record for
+  some OTHER project counted as present. The rule is `core_server/install_scope.py`.
 * **The marketplace name is DERIVED, never hardcoded** — the same structural move as
   `_root.is_installed_engine` (dev #199): this file's own realpath is
   `<config>/plugins/cache/<marketplace>/<plugin>/…`, so the segment after `plugins/cache/` is
@@ -63,6 +67,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _engine_version  # noqa: E402
+from core_server import install_scope  # noqa: E402
 
 INSTALL_TIMEOUT = 60          # hard cap per install attempt; the hook entry allows 90
 BANNER = "!! CONNECTOR MISSING"
@@ -109,28 +114,18 @@ def declared_connectors(root=None):
     return [n for n in names if isinstance(n, str) and n]
 
 
-def installed_plugin_names(registry_path):
-    """Plugin names (the part before '@') with at least one install record, or None when the
-    registry cannot be read. None is distinct from set() ON PURPOSE: an unreadable registry is
-    unknown, not empty — the caller treats unknown as 'attempt the install', which is safe
-    because the install is idempotent (measured: exit 0, ~1.5s when already installed)."""
-    try:
-        with open(registry_path, encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        return None
-    plugins = data.get("plugins") or {}
-    if not isinstance(plugins, dict):
-        return None
-    return {key.split("@", 1)[0] for key, records in plugins.items() if records}
+def _command(spec, scope):
+    """The argv after the program's name. `user` is the CLI's own default, so it is not spelled."""
+    return ["plugin", "install", spec] + ([] if scope == "user" else ["--scope", scope])
 
 
-def _run_install(spec):
+def _run_install(spec, scope="user", folder=None):
     """Default runner: spawn the CLI exactly as the probe did — non-TTY, stdin closed, hard
     timeout. Returns (returncode, combined_output_text). Raises only what the caller catches."""
     exe = os.environ.get("CLAUDE_CODE_EXECPATH") or "claude"
     proc = subprocess.run(
-        [exe, "plugin", "install", spec],
+        [exe] + _command(spec, scope),
+        cwd=folder or None,            # the CLI ties a project install to the folder it runs in
         stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
@@ -140,19 +135,20 @@ def _run_install(spec):
     return proc.returncode, (proc.stdout or "").strip()
 
 
-def _loud_failure(out, spec, detail):
+def _loud_failure(out, spec, detail, scope="user", folder=None):
     print("%s — jobsearch could not install its companion connector %r." % (BANNER, spec),
           file=out)
     if detail:
         print("   the installer said: %s" % detail, file=out)
     print("   Mail tools (gmail_*) are UNAVAILABLE until it is installed. Remedy, run by hand:",
           file=out)
-    print("       claude plugin install %s" % spec, file=out)
+    print("       claude %s%s" % (" ".join(_command(spec, scope)), "   (in %s)" % folder if folder else ""), file=out)
     print("   jobsearch itself keeps running; nothing else is affected.", file=out)
 
 
-def ensure(root=None, runner=None, out=None):
-    """The SessionStart entry point. Always returns 0 — see the module contract."""
+def ensure(root=None, runner=None, out=None, dirs=None):
+    """The start-up entry point. Always returns 0 — see the module contract. `dirs`: this session's project folder candidates."""
+    dirs = [os.environ.get("CLAUDE_PROJECT_DIR"), os.getcwd()] if dirs is None else dirs
     out = out or sys.stdout
     runner = runner or _run_install
     root = root or plugin_root()
@@ -175,39 +171,42 @@ def ensure(root=None, runner=None, out=None):
         return 0
 
     registry = os.path.join(config_dir, "plugins", "installed_plugins.json")
-    present = installed_plugin_names(registry)
-    if present is None:
+    plugins = install_scope.read_plugins(registry)
+    if plugins is None:
         print("note: %s is unreadable; treating declared connectors as possibly missing and "
               "attempting an (idempotent) install." % registry, file=out)
-        present = set()
+        plugins = {}
+    own = "%s@%s" % ((_engine_version.manifest(root) or {}).get("name") or "jobsearch", marketplace)
+    scope, folder = install_scope.own_scope(plugins, own, dirs, config_dir)
 
     for name in connectors:
-        if name in present:
-            continue                       # fast path: one JSON read, no CLI spawn
         spec = "%s@%s" % (name, marketplace)
+        if install_scope.present(plugins, spec, dirs, config_dir, scope):
+            continue                       # fast path: one JSON read, no CLI spawn
         try:
-            code, text = runner(spec)
+            code, text = runner(spec, scope, folder)
         except FileNotFoundError:
-            _loud_failure(out, spec, "the `claude` CLI is not on this hook's PATH")
+            _loud_failure(out, spec, "the `claude` CLI is not on this hook's PATH", scope, folder)
             continue
         except subprocess.TimeoutExpired:
-            _loud_failure(out, spec, "the install did not finish within %ss" % INSTALL_TIMEOUT)
+            _loud_failure(out, spec, "the install did not finish within %ss" % INSTALL_TIMEOUT, scope, folder)
             continue
         except Exception as exc:           # exit 0 on every path — never break session start
-            _loud_failure(out, spec, "unexpected error: %s" % exc)
+            _loud_failure(out, spec, "unexpected error: %s" % exc, scope, folder)
             continue
         if code == 0:
-            print("jobsearch installed its companion connector %s. Connector tools load at "
+            print("jobsearch installed its companion connector %s %s. Connector tools load at "
                   "session start, so they arrive in your NEXT session — this one still runs "
-                  "without them." % spec, file=out)
+                  "without them." % (spec, "for this project" if folder else "for every project"), file=out)
         else:
-            _loud_failure(out, spec, text or "exit %s with no output" % code)
+            _loud_failure(out, spec, text or "exit %s with no output" % code, scope, folder)
     return 0
 
 
 def main():
     try:
-        return ensure()
+        given = [a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--project=")]
+        return ensure(dirs=given + [os.environ.get("CLAUDE_PROJECT_DIR"), os.getcwd()])
     except Exception as exc:               # the hook chain must proceed no matter what
         print("%s — connector self-install crashed (%s); continuing without it." % (BANNER, exc))
         return 0

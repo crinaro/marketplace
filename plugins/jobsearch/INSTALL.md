@@ -19,11 +19,17 @@ That is what emptied a real dashboard on 2026-08-05.
 
 ## Install
 
-Add this repository as a marketplace in Claude Code, then install the plugin from it. Use the
-`/plugin` command in an interactive session — plugin installation is an app-level action, not a
-repo change, and nothing should edit `~/.claude/plugins/known_marketplaces.json` by hand.
+Install it in your search folder only, so it costs nothing in your other projects. In a terminal, in that folder:
 
-⭐ **That gets you a `directory` source, which is valid on exactly one machine.** It is the right
+```bash
+claude plugin marketplace add crinaro/marketplace
+claude plugin install jobsearch@crinaro-marketplace --scope project
+```
+
+Without `--scope project` it is installed for every project. The `/plugin` command in a session can install it too.
+Nothing should edit `~/.claude/plugins/known_marketplaces.json` by hand.
+
+⭐ **Adding the marketplace from a local folder gets you a `directory` source, which is valid on exactly one machine.** It is the right
 thing for developing the plugin and the wrong thing for using it from another clone on another
 *local* machine, where the symptom is `Unknown command` for a correctly-spelled skill, with no error.
 For another local machine, declare the marketplace as a **`github` source in your own repo's
@@ -88,15 +94,21 @@ number you set has no effect, please report it.
 
 ## Install in OpenCode
 
-jobsearch needs **gmail-multi** installed beside it. It is a separate install in OpenCode:
+jobsearch needs **gmail-multi** installed beside it. It is a separate install in OpenCode. For your search folder only
+(recommended), put this in `opencode.json` in that folder and restart OpenCode:
 
-```
-opencode plugin add "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi"
-opencode plugin add "github:crinaro/marketplace#opencode-jobsearch::path:plugins/jobsearch"
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi",
+    "github:crinaro/marketplace#opencode-jobsearch::path:plugins/jobsearch"
+  ]
+}
 ```
 
-These lines have not yet been tried against the published repository. The README, *Using jobsearch in OpenCode*, says what
-is different there.
+For every project, use `opencode plugin add` instead. The README, *Using jobsearch in OpenCode*, has those lines and says
+what is different there.
 
 ## What you can type
 
@@ -133,7 +145,7 @@ another person's cover letter. That needs a gate before the agency case is suppo
 
 `jobsearch` does not declare its own Gmail MCP server. `plugin.json` names `gmail-multi` under
 `metadata.connectors`, and jobsearch installs it from the same marketplace it came from the first
-time it is missing (Claude Code only; in OpenCode you add it yourself, above) — do not hand-write a `.mcp.json`.
+time it is missing, for this project or for every project, whichever jobsearch itself is (Claude Code only; in OpenCode you add it yourself, above) — do not hand-write a `.mcp.json`.
 That connector is what searches, reads, and drafts across your mailboxes, and it **can also send,
 reply, and forward** — capability the connector deliberately carries so it works like any
 general-purpose mail tool for anyone who installs it on its own.

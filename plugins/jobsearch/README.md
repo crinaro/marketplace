@@ -57,14 +57,31 @@ does not depend on either).
 ## Using jobsearch in OpenCode
 
 From 0.103.0 jobsearch also runs in OpenCode, on macOS and on Windows. **Install gmail-multi too**: jobsearch reads
-your mail through it, and in OpenCode it is a separate install that jobsearch cannot make for you. From a terminal:
+your mail through it, and in OpenCode it is a separate install that jobsearch cannot make for you.
 
+**For your search folder only (recommended, so it costs nothing in your other projects):** put this in a file named
+`opencode.json` in that folder, or add the `plugins` part to the one you have, then restart OpenCode:
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi",
+    "github:crinaro/marketplace#opencode-jobsearch::path:plugins/jobsearch"
+  ]
+}
 ```
+
+The first start downloads both; if one is missing, restart once more.
+
+**For every project:** `opencode plugin add` always installs everywhere.
+
+```bash
 opencode plugin add "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi"
 opencode plugin add "github:crinaro/marketplace#opencode-jobsearch::path:plugins/jobsearch"
 ```
 
-These two lines have not yet been tried against the published repository. You need your own model provider set up in
+Both ways were tried against the published repository on a Mac. You need your own model provider set up in
 OpenCode, plus Python, Node and (on Windows) Git for Windows as above. Then work in your search folder and type the
 same `/jobsearch:` commands.
 
@@ -129,7 +146,7 @@ plugin's own local servers: **jobsearch-core** (does the start-up work and runs 
 **jobsearch-browser** (the browser). The browser server runs `node` with a pinned, checked copy of Playwright, which
 `/jobsearch:browser-signin` downloads once. One script, `ensure_connectors.py`, also runs
 `claude plugin install gmail-multi` from this same marketplace when that companion plugin is missing (Claude Code
-only). On Windows the skills call the scripts through Git Bash.
+only): for this project when jobsearch is installed for this project, for every project when jobsearch is. On Windows the skills call the scripts through Git Bash.
 
 - **At session start** (Claude Code):
   - upgrade Claude Code's own record of the plugin if a version moved, and self-test the safety checks;
@@ -248,14 +265,17 @@ value is refused, never read as the default.
 
 ## Getting started
 
-1. **Install the plugin.**
+1. **Make a folder for your search and install the plugin in it.** In a terminal, in that folder:
+   ```bash
+   claude plugin marketplace add crinaro/marketplace
+   claude plugin install jobsearch@crinaro-marketplace --scope project
    ```
-   /plugin marketplace add crinaro/marketplace
-   /plugin install jobsearch@crinaro-marketplace
-   ```
+   Kept to this folder, jobsearch costs nothing in your other projects. It installs gmail-multi in the same folder at
+   the first session. To have it in every project instead, leave out `--scope project`; to move from every project to
+   one, see [Install](https://github.com/crinaro/marketplace#install) on the marketplace page.
    See [INSTALL.md](INSTALL.md) for the details.
    For OpenCode, see *Using jobsearch in OpenCode* above, then skip to step 3.
-2. **Create YOUR own private search directory**, then from inside it:
+2. **Set the folder up as YOUR own private search directory.** From inside it:
    ```bash
    ~/.claude/jobsearch/run init_profile.py --scaffold
    ```

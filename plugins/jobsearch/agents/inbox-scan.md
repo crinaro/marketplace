@@ -3,7 +3,7 @@ name: inbox-scan
 color: cyan
 description: 'Scan Gmail for job-search signals — PRIORITIZING recruiter and human mail and meeting artifacts; treating board and aggregator job-alert digests as a low-value backstop, since direct search is the real source. Use for the daily Gmail pass. Not for LinkedIn messages (linkedin-runner), not for reading a JD (jd-reader), not for researching a role (opportunity-researcher), not for automated ATS status mail (reconcile.py --ats --run — sender-domain identification and three-tier resolution, never a subject-line skim), and it reports findings rather than writing the pipeline. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: haiku
-disallowedTools: Agent, mcp__plugin_jobsearch_jobsearch-browser
+disallowedTools: Agent, mcp__Claude_Browser, mcp__claude-in-chrome, mcp__Control_Chrome, mcp__computer-use, mcp__plugin_jobsearch_jobsearch-browser
 ---
 
 ## THE PLUGIN AGENT CONTRACT — standing rules, before anything else in this file

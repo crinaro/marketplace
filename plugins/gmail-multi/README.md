@@ -62,11 +62,14 @@ where you create an app password. Nothing is sent to the plugin's authors.
 
 ## Setup
 
-1. Install the plugin:
+1. Install the plugin. In a terminal, in the folder of the project that needs it:
+   ```bash
+   claude plugin marketplace add crinaro/marketplace
+   claude plugin install gmail-multi@crinaro-marketplace --scope project
    ```
-   /plugin marketplace add crinaro/marketplace
-   /plugin install gmail-multi@crinaro-marketplace
-   ```
+   Kept to one project, it costs nothing in your others. To have it in every project, leave out `--scope project`.
+   Your account list is one per computer either way, so a second project needs no second setup.
+
    Then, in a session: `/gmail-multi:accounts`, or directly:
 
    ```bash
@@ -146,13 +149,26 @@ do. All are optional; with none, the server behaves exactly as before.
 
 ## Using gmail-multi in OpenCode
 
-From 0.8.0, from a terminal:
+From 0.8.0. **For one project (recommended):** put this in a file named `opencode.json` in the project's folder, or add
+the `plugins` part to the one you have, then restart OpenCode. The first start downloads it; if it is missing, restart
+once more.
 
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi"
+  ]
+}
 ```
+
+**For every project,** from a terminal:
+
+```bash
 opencode plugin add "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi"
 ```
 
-This line has not yet been tried against the published repository. It uses the same account list as Claude Code, and
+Both ways were tried against the published repository on a Mac. It uses the same account list as Claude Code, and
 you add accounts with `/gmail-multi:accounts`. On Windows it uses Git Bash when Git for Windows is installed.
 
 - **Sending:** OpenCode may not show the approval question. Where nobody can answer it, the send is refused (not yet

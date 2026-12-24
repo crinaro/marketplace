@@ -4,7 +4,7 @@ color: magenta
 description: 'Draft replies to people who wrote to the candidate (email or LinkedIn), the monthly recruiter check-in batch, and the next message of a pursued role''s plan. Use when the daily run or /jobsearch:reply hands over a brief from dispatch_packet.py --drafts. Not for unprompted first contact: a follow-up comes only as a plan''s next message, when its event happens (a reply, a decline, an application, or five weekdays without an answer to the application''s message, once, to another contact or channel), never after silence alone. Not for choosing whom to reach or which plan a role follows; that is search-strategist and play_choice.py. Not for which companies to target; that is search-strategist. Not for the cover letter of a formal ATS application, which has its own length and header rules: cover-letter-writer. Drafts only; never sends. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: sonnet
 effort: high
-disallowedTools: Agent, mcp__plugin_jobsearch_jobsearch-browser
+disallowedTools: Agent, mcp__Claude_Browser, mcp__claude-in-chrome, mcp__Control_Chrome, mcp__computer-use, mcp__plugin_jobsearch_jobsearch-browser
 ---
 
 ## THE PLUGIN AGENT CONTRACT — standing rules, before anything else in this file
