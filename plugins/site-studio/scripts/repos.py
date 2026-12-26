@@ -76,6 +76,7 @@ import rulesets  # noqa: E402
 from configschema import canonical, configkeys, diagnostics, model  # noqa: E402
 import platform_check  # noqa: E402
 import _windows  # noqa: E402
+from guarding import permit  # noqa: E402
 
 PLUGIN = os.path.dirname(HERE)
 STARTER = os.path.join(PLUGIN, "templates", "starter")
@@ -179,7 +180,6 @@ def scaffold(dest, owner, name, person_name=None, site_title=None, kind="portfol
 
 WHAT_CREATE_PUBLIC = "creating the public repo (repos.py create-public)"
 WHAT_FIRST_PUBLISH = "the first publish (repos.py first-publish)"
-WHAT_PROTECT = "changing the public repo's protection (repos.py protect --fix)"
 
 
 def _gh_create(repo, visibility, gh_cmd, out, first=None):
@@ -199,8 +199,8 @@ def _create_private(owner, name, gh_cmd="gh", out=None):
 
 
 def create_public(owner, name, gh_cmd="gh", out=None, dev_repo=None):
-    """`gh repo create <owner>/<name> --public`, also the verb `create-public`. Its FIRST statement is the Windows publish refusal (dev #843)."""
-    rc = _windows.publish_refusal_rc(WHAT_CREATE_PUBLIC)
+    """`gh repo create <owner>/<name> --public`, also the verb `create-public`. Its FIRST statement is the Windows checkpoint (dev #1112)."""
+    rc = permit.refusal_rc(WHAT_CREATE_PUBLIC, "create-public", "%s/%s" % (owner, name))
     if rc is not None:
         return rc
     check_names(owner, name)
@@ -219,7 +219,7 @@ def _scaffold_push(dest, written, dev_repo, remote_base=DEFAULT_BASE):
 
 def create(owner, name, dest=None, person_name=None, site_title=None, remote_base=DEFAULT_BASE,
            gh_cmd="gh", out=None, kind="portfolio"):
-    """The private repo, the public repo, the scaffold and its push, in that order; on Windows the public repo is skipped with the one line."""
+    """The private repo, the public repo, the scaffold and its push, in that order; on Windows the public repo is its own next command, which asks."""
     out = out or sys.stdout
     check_names(owner, name)
     if kind not in configkeys.SITE_KINDS:
@@ -229,14 +229,14 @@ def create(owner, name, dest=None, person_name=None, site_title=None, remote_bas
         raise RepoError("%s already exists and is not empty; choose a folder that does not exist yet, or empty it" % dest)
     public_repo, preview = site_urls(owner, name)
     dev_repo = _create_private(owner, name, gh_cmd, out)
-    skipped = _windows.publish_refusal_rc(WHAT_CREATE_PUBLIC)         # the one line on Windows, None elsewhere
-    if skipped is None:
+    windows = _windows.is_windows()
+    if not windows:
         create_public(owner, name, gh_cmd, out, dev_repo=dev_repo)
     written = scaffold(dest, owner, name, person_name, site_title, kind)
     _scaffold_push(dest, written, dev_repo, remote_base)
     print("scaffolded the starter into %s (%d files), committed and pushed" % (dest, len(written)), file=out)
-    print(("the public repo %s was not created here: create it later, from macOS or Linux, with `repos.py create-public --owner %s --name %s`"
-           % (public_repo, owner, name)) if skipped is not None else "the public site will be at %s" % preview, file=out)
+    print(("next, create the public repo %s (site-studio asks you first): `repos.py create-public --owner %s --name %s`"
+           % (public_repo, owner, name)) if windows else "the public site will be at %s" % preview, file=out)
     return dest
 
 
@@ -434,7 +434,6 @@ def protect(repo, fix=False, classic=False, gh_cmd="gh", out=None):
               % (len(named), public_repo, rulesets.RULESET_NAME, ", ".join(str(x.get("id")) for x in named)), file=out)
         return PROTECT_RED
     if not named:
-        if _windows.publish_refusal_rc(WHAT_PROTECT): return PROTECT_RED       # a write: refused on Windows, as `--fix` is
         w = api("POST", base + "/rulesets", rulesets.canonical_payload())
         if w.status not in (200, 201):
             return _refusal(w, "add the ruleset", public_repo, ADMIN_RULESET, out, True)
@@ -456,7 +455,6 @@ def protect(repo, fix=False, classic=False, gh_cmd="gh", out=None):
     if not fix:
         print("run repos.py protect --fix to restore it", file=out)
         return PROTECT_DIFFERS
-    if _windows.publish_refusal_rc(WHAT_PROTECT): return PROTECT_RED
     w = api("PUT", "%s/rulesets/%d" % (base, rid), rulesets.canonical_payload())
     if w.status not in (200, 201):
         return _refusal(w, "restore the ruleset", public_repo, ADMIN_RULESET, out, True)
@@ -491,7 +489,6 @@ def _protect_classic(public_repo, base, api, out):
         return PROTECT_RED
     if not (r.status == 404 and _NOT_PROTECTED.search(r.message or "")):
         return _refusal(r, "read the protection of main", public_repo, ADMIN_CLASSIC, out, False)
-    if _windows.publish_refusal_rc(WHAT_PROTECT): return PROTECT_RED
     w = api("PUT", path, copy.deepcopy(CLASSIC_MAIN))
     if w.status not in (200, 201):
         return _refusal(w, "protect main", public_repo, ADMIN_CLASSIC, out, False)
@@ -534,10 +531,7 @@ def main(argv=None, **kw):
     if rc is not None:
         return rc
     args = build_parser().parse_args(argv)
-    what = {"create-public": WHAT_CREATE_PUBLIC, "first-publish": WHAT_FIRST_PUBLISH}.get(args.cmd)       # a public write: refused on Windows, one line
-    if args.cmd == "protect" and (args.fix or args.classic):
-        what = WHAT_PROTECT
-    rc = _windows.publish_refusal_rc(what) if what else None
+    rc = permit.refusal_rc(WHAT_FIRST_PUBLISH, "first-publish") if args.cmd == "first-publish" else None      # create_public checks itself
     if rc is not None:
         return rc
     try:

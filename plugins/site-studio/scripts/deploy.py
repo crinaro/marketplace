@@ -120,8 +120,8 @@ THE ADDRESS GUARD (template-fidelity step 1.6, design section 8 A1; `addresses.p
   0.12.0 (dev 1107): a release stands for ONE withdrawal. `guard_addresses` first asks `addresses.reserved(build, record)`: a recorded release the build SERVES
   AGAIN (a page names the file, or `publishMedia` lists it) stops the publish with a `ReserveAsk` (a person's cause, `publish/reserve`, rc 1, nothing staged)
   naming each address and `deploy.py drop --undo <path>...`, which removes the entries and commits the record (no `site.json` rewrite, no `--reason`). Without it a
-  later withdrawal of that file would publish with no ask. `--preflight` raises the same row as `publish/reserve`. `--confirm` is refused on Windows with the
-  one line of `_windows.publish_refusal_rc` (UNVERIFIED there until probe `windows_probe.py` runs on a real machine).
+  later withdrawal of that file would publish with no ask. `--preflight` raises the same row as `publish/reserve`. On Windows `--confirm`
+  needs proof that the person was asked (0.16.0, dev 1112; `guarding/permit.py`), else it is refused with one line.
   THE MARKUP-ONLY RE-CHECK (R2-12). `check_adopt_record` hands back a MARKUP-ONLY record, and `prepare` re-runs
   `parity_classes.recheck` for its tokens against the build it has just made (so it needs `out_dir`): any token a
   stylesheet or script now names, any attribute selector or `attr(` now present, any off-origin stylesheet or script
@@ -149,7 +149,7 @@ publish runs the same checks for real.
 THE LIBRARY is the `deploying/` package (git, the head and gate checks, the public clone, the address guard, guard (b), the push, the
 two modes, `drop` and `--preflight`; one module each). This file is the entry point only: the argument grammar, one dispatch, the
 printing of a refusal and the exit code. `check_site.py` is run as a subprocess by `deploying.gates`, never imported, and
-`platform_check.py` is the Windows refusal; both are named here so the package's reachable-script closure ships them.
+`platform_check.py` is the Windows note; both are named here so the package's reachable-script closure ships them.
 """
 import argparse
 import os
@@ -160,7 +160,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import _windows  # noqa: E402
+from guarding import permit  # noqa: E402
 import platform_check  # noqa: E402
 from deploying.confirm import run_confirm  # noqa: E402
 from deploying.constants import EXIT_RED  # noqa: E402
@@ -231,8 +231,8 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
         ap.error("--confirm needs the commit message as the last argument")
     if args.dry_run and args.message:
         ap.error("--dry-run takes no message")
-    if args.confirm is not None:                 # a public write: refused on Windows with the one line (dev 843, ruling W2 a.1), before anything is read
-        rc = _windows.publish_refusal_rc("publishing (deploy.py --confirm)")
+    if args.confirm is not None:                 # a public write: on Windows only with proof that the person was asked (dev 1112), before anything is read
+        rc = permit.refusal_rc("publishing (deploy.py --confirm)", "confirm", args.confirm)
         if rc is not None:
             return rc
     try:

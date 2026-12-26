@@ -69,6 +69,11 @@ folder, keeping only the plugins you want; if the file exists, add the `plugins`
 jobsearch needs gmail-multi in the list too: in OpenCode it cannot add it for you. Restart OpenCode after saving. The
 first start downloads the plugins; if one is missing, restart once more.
 
+**On Windows,** install what the plugin's page asks for first (Git for Windows, Python, and what else it names), then
+close and reopen the terminal and OpenCode before the next step. A window that was already open cannot see a new
+program and says it is "not recognized". Only site-studio needs the GitHub command line, `gh`, and a sign-in to it
+(`gh auth login`); jobsearch and gmail-multi do not.
+
 ### OpenCode: every project
 
 `opencode plugin add` always installs for every project:

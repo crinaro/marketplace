@@ -13,7 +13,7 @@ pre-filters (so a payload that names no publish verb starts no Python at all, S1
 among `python3`, `python` and `py`, then run this one file, which starts the three as programs with that same interpreter (`sys.executable`). They are
 entry points, and nothing imports an entry point (segmentation G5.L2), so this file imports none of them and relays what each prints.
 
-THE FILTER IS REPEATED HERE as a defence (case-insensitive, the same three shapes as hooks.json's `case` patterns), so a change to the
+THE FILTER IS REPEATED HERE as a defence (case-insensitive, the same four shapes as hooks.json's `case` patterns), so a change to the
 shell pattern can never let a payload skip the guard it would have reached. FAIL CLOSED, as the guard is: any exception in
 `pre-tool-use` prints one line to stderr and exits 2.
 
@@ -31,8 +31,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-# The three payload shapes that start the guard (hooks.json's `case` patterns, case-insensitive; `.` of a glob is a literal dot).
-FILTER = re.compile(r"deploy\.py|adopt\.py.*report|adopt\.py.*apply", re.IGNORECASE | re.DOTALL)
+# The four payload shapes that start the guard (hooks.json's `case` patterns, case-insensitive; `.` of a glob is a literal dot).
+FILTER = re.compile(r"deploy\.py|adopt\.py.*report|adopt\.py.*apply|repos\.py.*(create-public|first-publish)", re.IGNORECASE | re.DOTALL)
 
 
 def names_a_publish_verb(text):

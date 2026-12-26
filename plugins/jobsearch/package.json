@@ -1,6 +1,6 @@
 {
   "name": "jobsearch-opencode",
-  "version": "0.103.1",
+  "version": "0.103.2",
   "description": "jobsearch for OpenCode: a fixed loader (opencode/index.ts) over the generated opencode/registry.json. It reads each skill and agent body from this plugin's own files, copies none of them, and registers the jobsearch-core and jobsearch-browser servers. gmail-multi's own OpenCode package is installed separately; this one carries no copy of it.",
   "author": {
     "name": "Crinaro",

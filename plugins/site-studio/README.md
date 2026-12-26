@@ -121,8 +121,8 @@ What is different, and why:
   a session does not appear. Ask "what can I do" or "what next" and Claude reads where your site stands.
 - **The helper agents have no run cap, no pinned model and no colour,** and an agent that could write files can also
   edit them. They use the model your session uses, unless you choose one (below).
-- **Windows:** building, previewing, checking and the browser steps run; publishing is refused, as in Claude Code. It
-  needs Git for Windows (Git Bash). This was tested on GitHub's Windows machines, not on a personal Windows PC.
+- **Windows:** everything runs, publishing included (from 0.16.0), and a publish asks you first, as on a Mac. It needs Git
+  for Windows (Git Bash). This was tested on GitHub's Windows machines, not on a personal Windows PC.
 
 **Moving one project between the two:** use a project in Claude Code or in OpenCode, one at a time. Running both
 on the same project at once is not supported, and has not been tried. If the copy of site-studio on one side is
@@ -181,6 +181,7 @@ model, a small local one especially, does the agents' work; try it on your own s
 |---|---|
 | **Python 3.9 or newer** and **git** (on a Mac the Command Line Tools bring both) | everything; no npm or pip install |
 | **gh**, the GitHub command line, signed in | setup, publish and adopt |
+| **Git for Windows**, on Windows only | Claude's hooks, which ask you before a publish |
 | **Google Chrome** (Chromium on Linux) | importing photos, visual checks, capturing a page, making the resume PDF, and (from 0.6.0) the pictures adopt makes of each page that differs. Building and publishing do not need it; without it adopt shows the differences as text |
 | **Git for Windows** (it brings Git Bash), **on Windows only** | the plugin's hooks and, in OpenCode, its commands. Without it every Claude Code session shows a hook error and Monitor and terminal tools are blocked in every project where site-studio is enabled (see Where it runs) |
 | **node**, only for an adopted site with its own builder | comparing your builder with site-studio's, and choosing the settings that make the two match |
@@ -546,10 +547,10 @@ run `completed` or is `blocked at step N`, the cause, and the one next step.
   not run.
 - **Windows (needs Git for Windows):** site-studio builds, previews and checks a site, imports work from files, and, from
   0.15.0, runs the steps that start Chrome (capturing a page, the resume PDF, visual checks, the pictures adopt makes).
-  **Publishing is refused on Windows for now (publish from a Mac or Linux):** it prints one line saying so, with a probe
-  command (`windows_probe.py`) that helps lift it. Setup creates your private repo there and says the public one is made
-  later, from a Mac or Linux, with `repos.py create-public`. Windows was tested on GitHub's Windows machines, not on a
-  personal Windows PC.
+  From 0.16.0 it also publishes. Claude asks you first, and the command you see starts with a one-time code,
+  `SITE_STUDIO_ASK`: that is how the publish knows you were asked. If you say no, or no question appears, nothing is
+  published, and Claude reads you one line saying what to do. You can also run a publish yourself in a PowerShell window
+  and type `yes`. Windows was tested on GitHub's Windows machines, not on a personal Windows PC.
 
 ## Your published site does not change under you
 

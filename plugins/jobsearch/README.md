@@ -34,6 +34,9 @@ and a CI gate enforces that.
 | **An email account** | Gmail over IMAP with an app password stored in your own OS keychain (the default), or a mailbox you have connected in claude.ai: Gmail, Microsoft 365 (work or school only), Fastmail or Superhuman. See *Mail connectors* below |
 | **Python 3.9+** | as `python3`, standard library only, no packages to install. On Windows, install it with the Python install manager |
 
+After installing any of these, close and reopen the terminal, OpenCode or the Claude app before you go on: a program that
+was already open cannot see a new one, and says it is "not recognized". jobsearch needs no GitHub sign-in.
+
 Windows support was tested on GitHub's Windows machines, not on a personal Windows PC. Signing in to the real LinkedIn
 and Indeed sites on Windows has not been tried.
 
@@ -82,7 +85,7 @@ opencode plugin add "github:crinaro/marketplace#opencode-jobsearch::path:plugins
 ```
 
 Both ways were tried against the published repository on a Mac. You need your own model provider set up in
-OpenCode, plus Python, Node and (on Windows) Git for Windows as above. Then work in your search folder and type the
+OpenCode, plus Python, Node and (on Windows) Git for Windows as above; reopen OpenCode after installing them. Then work in your search folder and type the
 same `/jobsearch:` commands.
 
 What is different in OpenCode:

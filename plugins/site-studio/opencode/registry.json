@@ -340,7 +340,7 @@
       "body_line": 6,
       "description": "Move an existing site repo onto site-studio when it carries its own copy of site-studio's scripts: your content stays, site-studio publishes the converted site after you say yes and archives the old builder, or it stops and says what blocks it. Not for starting a new site (setup).",
       "name": "site-studio:adopt",
-      "sha256": "8512bfc1edfe4e76d41d506a6bd4fa76e8a036119476a025bf4370322976634b",
+      "sha256": "9a263a8bb1ed907a250812fa1175fc53576a0f25ed87f7705c93a068a7ae09bd",
       "source": "skills/adopt/SKILL.md",
       "template": null
     },
@@ -420,7 +420,7 @@
       "body_line": 6,
       "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
       "name": "site-studio:setup",
-      "sha256": "2cb19cce24132bf6f4ea7d5ec394844f0536344ee5e811a2a9e7f898e8fec57f",
+      "sha256": "6fa0c4f6229875a4e32d4b26e636a876d4bd00143d0135aed85460e140aeba6a",
       "source": "skills/setup/SKILL.md",
       "template": null
     }
@@ -546,7 +546,7 @@
       "hidden": true,
       "id": "site-studio:adopt",
       "name": "site-studio:adopt",
-      "sha256": "8512bfc1edfe4e76d41d506a6bd4fa76e8a036119476a025bf4370322976634b",
+      "sha256": "9a263a8bb1ed907a250812fa1175fc53576a0f25ed87f7705c93a068a7ae09bd",
       "source": "skills/adopt/SKILL.md"
     },
     {
@@ -564,7 +564,7 @@
       "hidden": false,
       "id": "site-studio:coordinator",
       "name": "site-studio:coordinator",
-      "sha256": "983092f8510d472ffb68e7be3ceaa043427a16c69e3a9fe6458a5e8fd9aee17b",
+      "sha256": "354c652664efb6efe61cfd7fcddb2c4ce5de93c9beacd6af62868e64a0bda7c7",
       "source": "skills/coordinator/SKILL.md"
     },
     {
@@ -591,7 +591,7 @@
       "hidden": false,
       "id": "site-studio:look",
       "name": "site-studio:look",
-      "sha256": "8d5d330426d93900e701a4fe7c39527f53971e954f0d28e379ba4ce990f28c3b",
+      "sha256": "110398281ed609476e11301a530cb636e733cefda263fee3cdc0cb7cae002389",
       "source": "skills/look/SKILL.md"
     },
     {
@@ -636,12 +636,12 @@
       "hidden": true,
       "id": "site-studio:setup",
       "name": "site-studio:setup",
-      "sha256": "2cb19cce24132bf6f4ea7d5ec394844f0536344ee5e811a2a9e7f898e8fec57f",
+      "sha256": "6fa0c4f6229875a4e32d4b26e636a876d4bd00143d0135aed85460e140aeba6a",
       "source": "skills/setup/SKILL.md"
     }
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.15.1",
+  "version": "0.16.0",
   "withheld": []
 }

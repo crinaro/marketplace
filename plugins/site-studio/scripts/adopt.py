@@ -42,7 +42,7 @@ writes, publishes and pushes nothing.
 THE LADDER (G1, dev 1013) AND A HAND-MADE SITE (H1, dev 913). Publishing is the last rung: `preview` (the converted site on 127.0.0.1, from a scratch folder; the repo is not
 written), then `setting` and `parity`, then `check`, then `apply`. `hand-made OWNER/NAME` is the way in for a GitHub Pages repo with no builder: it copies what a visitor is served
 into this new repo's `site/src/` (`adoption/handmade.py`), pushes nothing, and `parity` then compares the plugin's build with the LIVE site, address by address. On Windows
-`apply` and `report --file` print one refusal line and exit 1 (`_windows.py`; UNVERIFIED); `parity` runs there, `--accept` included (SS2).
+`apply` and `report --file` need proof that the person was asked (0.16.0; `guarding/permit.py`), else one refusal line and exit 1; the rest runs there.
 
 THE PUBLIC REPO IS TOUCHED ONLY BY STEP 3, AND ONLY THROUGH `deploy.py`. `adopt.py` never imports it (an entry point): `apply` runs
 it as a subprocess (`adoption/publish.py`). Steps 1 and 2 read the public repo (one clone, `gh` GETs) and write nothing to it.
@@ -82,7 +82,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-import _windows  # noqa: E402
+from guarding import permit  # noqa: E402
 import platform_check  # noqa: E402
 from configschema import configkeys  # noqa: E402
 from adoption.base import FACT_KINDS, FOLDER_CHOICES, UNIT_DISPOSITIONS, NeedsAnswer, PlanError, Refused  # noqa: E402
@@ -189,18 +189,16 @@ def _unit_args(ap, args):
         ap.error("unit takes PATH UNIT_ID DISPOSITION (%s), or PATH --rest covered" % ", ".join(UNIT_DISPOSITIONS))
 
 
-# What Windows refuses (design-site-studio-details-import-windows 8.2): (verb, flag, wanted value, the line's `what`, family). A refusal prints its one line to stderr and exits 1.
-WINDOWS_REFUSED = (("apply", "dry_run", False, "adopting the site (adopt.py apply)", "publish"),
-                   ("report", "file", True, "filing a report (adopt.py report --file)", "publish"))
+# The public writes (dev 1112): (verb, flag, wanted value, the refusal line's `what`). On Windows each needs proof that the person was asked (guarding/permit.py).
+WINDOWS_ASKED = (("apply", "dry_run", False, "adopting the site (adopt.py apply)"),
+                 ("report", "file", True, "filing a report (adopt.py report --file)"))
 
 
 def _windows_rc(args):
-    """1 after printing the one refusal line when this verb is refused on Windows, else None."""
-    for verb, flag, wanted, what, family in WINDOWS_REFUSED:
-        if _windows.is_windows() and args.cmd == verb and bool(getattr(args, flag)) == wanted:
-            _windows.mark_refused()
-            print(_windows.refusal_line(what, family), file=sys.stderr)
-            return 1
+    """1 after printing the one refusal line when this verb is a public write nobody was asked about on Windows, else None."""
+    for verb, flag, wanted, what in WINDOWS_ASKED:
+        if args.cmd == verb and bool(getattr(args, flag)) == wanted:
+            return permit.refusal_rc(what, verb)
     return None
 
 

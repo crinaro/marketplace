@@ -36,6 +36,12 @@ APPLY_ASK = ("Adopt this site: publish it to %s (public forever), wait for GitHu
              "the push stops. If no review covers the build, parity EQUAL and the automated privacy scans stand in for one, and "
              "the run says so. `adopt.py apply --dry-run` shows what it would do.")
 APPLY_ASK_NO_REPO = "the public repo named in site/site.json (it could not be read here)"
+REPOS_REMOTE_POLICY = ("site-studio sets up a public site only from a session on your own computer. Open this repo there and run "
+                       "/site-studio:setup.")
+REPOS_DENY_NO_ASK = ("Setting up a public site asks you every time, and this session is set not to ask. Switch the permission mode and "
+                     "run /site-studio:setup.")
+REPOS_ASK = {"create-public": "Create the public repo %s on GitHub? Anyone can see it, and everything published to it later.",
+             "first-publish": "Publish the untouched starter site to %s and turn on GitHub Pages, public forever?"}
 KINDS = {                     # what each match is called in the texts that name the command
     "confirm": {"name": "deploy.py", "does": "publishes", "not": "a publish", "run": "run /site-studio:publish",
                 "unknown": "Run /site-studio:publish from a session in default or acceptEdits mode.",
@@ -52,6 +58,12 @@ KINDS = {                     # what each match is called in the texts that name
               "not": "an adoption", "run": "run adopt.py apply again",
               "unknown": "Run adopt.py apply from a session in default or acceptEdits mode.",
               "who": "Adopting", "cmd": "adopt.py apply"},
+    "create-public": {"name": "repos.py create-public", "does": "creates a public repo", "not": "one that creates a public repo",
+                      "run": "run repos.py create-public again", "who": "Creating the public repo", "cmd": "repos.py create-public",
+                      "unknown": "Run /site-studio:setup from a session in default or acceptEdits mode."},
+    "first-publish": {"name": "repos.py first-publish", "does": "publishes the starter site", "not": "a publish",
+                      "run": "run repos.py first-publish again", "who": "The first publish", "cmd": "repos.py first-publish",
+                      "unknown": "Run /site-studio:setup from a session in default or acceptEdits mode."},
 }
-RANK = {"report": 0, "suggestion": 0, "apply": 1, "confirm": 2}      # when one command holds several, the larger publish decides
+RANK = {"report": 0, "suggestion": 0, "create-public": 0, "first-publish": 1, "apply": 1, "confirm": 2}      # when one command holds several, the larger publish decides
 RELEASED_SHOWN = 3            # released addresses the ask names before "+N more"

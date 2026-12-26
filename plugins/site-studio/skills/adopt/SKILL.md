@@ -143,8 +143,8 @@ read the parity result, not take it on trust.
    nothing**, and prints `adopt completed (hand-made)`. Tell the person plainly: **their own pushes to
    the public repo still publish it until they run `/site-studio:publish`**, which asks first.
 
-On Windows `apply` (without `--dry-run`) and `report --file` print one refusal line and
-exit 1 (publishing is UNVERIFIED there); `preview`, `check`, `hand-made` and `parity` (`--accept` and the pictures included) run.
+On Windows everything runs (publishing from 0.16.0; tested on GitHub's Windows machines, not on a personal PC). Run `apply` and
+`report --file` with the PowerShell or Bash tool: the person is asked first, as anywhere. If one prints a refusal line, read it out and do what it says.
 
 ## 1. Inventory: match by what each file does
 

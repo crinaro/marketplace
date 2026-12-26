@@ -5,6 +5,9 @@ import json
 import os
 import re
 
+import _windows
+from guarding import winpaths
+
 
 def _arg_value(tokens, name):
     for i, t in enumerate(tokens):
@@ -38,7 +41,9 @@ def resolve_target(cwd, tokens):
         if "$" in repo_arg or "`" in repo_arg:
             return None, "unresolved"
         base = repo_arg if os.path.isabs(repo_arg) else (os.path.join(cwd, repo_arg) if cwd else None)
-    if base is None:
+        if _windows.is_windows():
+            base = winpaths.joined(cwd, repo_arg)
+    if base is None or (_windows.is_windows() and not os.path.isdir(base)):     # Windows has no such folder: it was misread, so ask
         return None, "unresolved"
     hit = find_site_json(base)
     if hit is None:

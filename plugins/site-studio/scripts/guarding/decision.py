@@ -11,12 +11,14 @@ import sys
 from collections import namedtuple
 from guarding.lexing import strip_heredocs
 from guarding.matching import (
+    REPOS_VERBS,
     _is_confirm_token,
     _mentions_apply,
     _mentions_deploy,
     _mentions_report,
     command_text,
-    scan,
+    mentions_repos_verb,
+    read,
 )
 from guarding.targeting import _apply_target, _public_repo_of, resolve_target
 from guarding.texts import (
@@ -31,6 +33,9 @@ from guarding.texts import (
     RANK,
     RELEASED_SHOWN,
     REMOTE_POLICY,
+    REPOS_ASK,
+    REPOS_DENY_NO_ASK,
+    REPOS_REMOTE_POLICY,
     REPORT_ASK,
     REPORT_DENY_NO_ASK,
     REPORT_REMOTE_POLICY,
@@ -108,6 +113,17 @@ def _digest_and_message(tokens):
     return val, msg
 
 
+def grant(kind, tokens):
+    """`(kind, subject)`: exactly which publish a permit is for (`guarding.permit`), as the verb itself names it."""
+    if kind == "confirm":
+        return kind, _digest_and_message(tokens)[0] or ""
+    if kind == "suggestion":
+        return "report", ""                   # one verb, `adopt.py report --file`; adopt.py checks the suggestion's own digest
+    if kind == "create-public":
+        return kind, "%s/%s" % (_option(tokens, "--owner"), _option(tokens, "--name"))
+    return kind, ""
+
+
 def _is_hex64(s):
     return isinstance(s, str) and len(s) == 64 and all(c in "0123456789abcdef" for c in s)
 
@@ -115,7 +131,7 @@ def _is_hex64(s):
 def _names(seen):
     """The commands the early gate found in `seen` (heredoc bodies already removed): kinds in KINDS."""
     return [k for k, hit in (("confirm", _mentions_deploy(seen)), ("report", _mentions_report(seen)),
-                             ("apply", _mentions_apply(seen))) if hit]
+                             ("apply", _mentions_apply(seen))) if hit] + [v for v in REPOS_VERBS if mentions_repos_verb(seen, v)]
 
 
 def _said(kinds, field):
@@ -126,11 +142,11 @@ def _refusal_by_mode(payload, env, kind):
     """(decision, reason) when the environment or the permission mode forbids asking, else None."""
     if env.get("CLAUDE_CODE_REMOTE") == "true":
         return "deny", {"confirm": REMOTE_POLICY, "report": REPORT_REMOTE_POLICY, "apply": APPLY_REMOTE_POLICY,
-                        "suggestion": SUGGESTION_REMOTE_POLICY}[kind]
+                        "suggestion": SUGGESTION_REMOTE_POLICY}.get(kind, REPOS_REMOTE_POLICY)
     mode = payload.get("permission_mode")
     if mode in NOT_ASKED_MODES:
         return "deny", {"confirm": DENY_NO_ASK, "report": REPORT_DENY_NO_ASK, "apply": APPLY_DENY_NO_ASK,
-                        "suggestion": SUGGESTION_DENY_NO_ASK}[kind]
+                        "suggestion": SUGGESTION_DENY_NO_ASK}.get(kind, REPOS_DENY_NO_ASK)
     if mode not in ASK_MODES:
         shown = "no permission_mode in the hook payload" if mode is None else \
             "permission mode %r is not one the publish prompt has been verified in" % (mode,)
@@ -154,16 +170,19 @@ def decide(payload, env, ctx=None):
     if ctx is not None:
         ctx["names"] = kinds
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) and payload.get("cwd") else None
-    matches = scan(text, cwd)
+    matches = read(text, cwd, payload.get("tool_name"))
     if not matches:
         return None, "", "none"
     if ctx is not None:
         ctx["publish"], ctx["fix"] = True, KINDS[matches[0][0]]["run"]
+        ctx["grants"] = [grant(k, tokens) for k, _cwd, tokens in matches]
     repo, unresolved, chosen, kind = None, False, None, None
     for mkind, mcwd, tokens in matches:
         r, status = resolve_target(mcwd, tokens)
         if mkind == "apply" and status == "other":
             r, status = _apply_target(mcwd, tokens), "repo"     # adopt makes a folder a site-studio repo: it still asks
+        if mkind == "create-public":
+            r, status = mcwd or ".", "repo"                     # it makes a repo on GitHub: no folder of the person's is its target
         if status == "repo" and (repo is None or RANK[mkind] > RANK[kind]):
             repo, chosen, kind = r, tokens, mkind      # a deploy confirm outranks an apply, an apply a report
         elif status == "unresolved" and not unresolved:
@@ -183,6 +202,9 @@ def decide(payload, env, ctx=None):
         return "ask", ("Run %s? site-studio could not tell which folder it acts on (the command changes "
                        "directory in a way it cannot follow). Check the target before you allow this."
                        % KINDS[kind]["cmd"]), matched
+    if kind in REPOS_VERBS:
+        named = grant(kind, chosen)[1] or _public_repo_of(repo) or "the public repo named in site/site.json"
+        return "ask", REPOS_ASK[kind] % named, matched
     if kind == "report":
         return "ask", REPORT_ASK, matched
     if kind == "suggestion":

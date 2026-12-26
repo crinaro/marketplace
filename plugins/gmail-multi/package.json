@@ -1,6 +1,6 @@
 {
   "name": "gmail-multi-opencode",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "gmail-multi for OpenCode: a fixed loader (opencode/index.ts) over the generated opencode/registry.json. It reads each skill, command and agent body from this plugin's own files, copies none of them, and registers the gmail-multi server.",
   "type": "module",
   "exports": {

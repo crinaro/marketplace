@@ -7,24 +7,20 @@ what these functions say and return; `windows_probe.py`, run on GitHub's Windows
 (design section 8.3).
 
 WHAT IT HOLDS
-    refusal_line(what, family)   the ONE line a refused verb prints (ruling W2 a.1):
-                                 `site-studio: <what> is refused on Windows: <why>; to help lift it, run "<python>" "<probe>"`.
-                                 `family` is "publish" (the only one since SS2), and `<why>` comes from that closed table. The line is one
-                                 physical line, holds no URL and no issue number (the maintainers' tracker is private).
-    publish_refusal_rc(what)     on Windows: mark the process refused, print the publish line to stderr, return 1; elsewhere None.
+    refusal_line(what, family)   the ONE line a refused verb prints: `site-studio: <what> is refused on Windows: <why>`. `family` is a key
+                                 of WHY. One physical line, with no URL and no issue number (the maintainers' tracker is private).
     mark_refused()               a refusal calls this BEFORE it prints, so the note below never follows it.
-    NOTE, flush_note()           what a verb that RUNS says, once, to stderr, after its own output: Windows is new and UNVERIFIED,
-                                 building, previewing, checking and browser steps run, publishing is refused. Printed
-                                 nothing after a refusal (a refused verb's stderr holds exactly its one line) and never to stdout
-                                 (the publish guard's stdout is exactly one JSON object).
-    git_bash_path(env, isfile)   where Git Bash is, in the order Claude Code itself looks: CLAUDE_CODE_GIT_BASH_PATH, then a
-                                 `bash.exe` under a `Git` folder on PATH, then `%ProgramFiles%\\Git\\bin\\bash.exe`; None when
-                                 none is a file. A bare `System32\\bash.exe` is the WSL launcher and is not Git Bash.
+    NOTE, flush_note()           what a verb that RUNS says, once, to stderr, after its own output. Nothing after a refusal (a refused
+                                 verb's stderr holds exactly its one line) and never to stdout (the publish guard's stdout is exactly one
+                                 JSON object).
+    git_bash_path(env, isfile)   where Git Bash is: CLAUDE_CODE_GIT_BASH_PATH; then `bash.exe` in a folder on PATH under `Git`, or in the
+                                 `Git\\bin` beside it (an installer puts only `Git\\cmd` on PATH); then `%ProgramFiles%\\Git` and
+                                 `%LOCALAPPDATA%\\Programs\\Git` (an install for one person). None when none is a file. A bare
+                                 `System32\\bash.exe` is the WSL launcher and is not Git Bash.
 
-Dated note, 2026-12-20 (SS2): the "browser" family and its `<why>` ("the browser connection cannot yet be proven on Windows") are gone:
-`windows_probe.py` row w-1 passed on the runner after SS1's reader thread (run 50750454712, once), and every browser step now runs
-on Windows. Publishing stays refused with its line unchanged (row p-7w-direct still FAILs: the guard's parser does not read
-Windows-spelled paths).
+Dated note, 2026-12-24 (0.16.0, dev #1112): publishing runs on Windows, and WHICH publish may run is `guarding/permit.py`: this file only
+words the refusal of one nobody was asked about. The blanket publish refusal of 0.12.0 to 0.15.1 (`publish_refusal_rc`) is gone, as the
+"browser" family went in SS2 (2026-12-20).
 """
 import ntpath
 import os
@@ -32,11 +28,14 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PLUGIN_ROOT = os.path.dirname(HERE)
-PROBE = os.path.join(PLUGIN_ROOT, "scripts", "windows_probe.py")
 
-# The closed table of reasons (ruling W2 a.1; one entry since SS2, see the dated note in the docstring).
+# The closed table of reasons a publish is refused on Windows (guarding/permit.py picks one).
 WHY = {
-    "publish": "the publish guard cannot yet be proven on Windows",
+    "unasked": ("site-studio has no sign that you were asked about it; run it through Claude's PowerShell or Bash tool and allow it "
+                "there, or run it yourself in a PowerShell window and type yes"),
+    "git-bash": ("Git for Windows (Git Bash) was not found, and site-studio needs it to ask you first; install it, start the app again, "
+                 "then try again"),
+    "declined": "you did not type yes; nothing was changed",
 }
 
 NOTE_NO_GIT_BASH = ("Git for Windows (Git Bash) was not found: without it site-studio's hooks fail and block Monitor and "
@@ -51,10 +50,6 @@ def is_windows():
     return os.name == "nt"
 
 
-def _probe_command():
-    return '"%s" -X utf8 "%s"' % (sys.executable or "python", PROBE)
-
-
 def refusal_line(what, family):
     """The one line a refused verb prints. `what` is a fixed phrase from the caller's table (no newline), `family` one of WHY."""
     if family not in WHY:
@@ -63,7 +58,7 @@ def refusal_line(what, family):
     if not isinstance(what, str) or not what or "\n" in what or "\r" in what:
         raise ValueError("a refusal names what is refused in one line; this is a fault in site-studio: update the plugin, and "
                          "report it on the plugin's GitHub issues page if it persists")
-    return "site-studio: %s is refused on Windows: %s; to help lift it, run %s" % (what, WHY[family], _probe_command())
+    return "site-studio: %s is refused on Windows: %s" % (what, WHY[family])
 
 
 def mark_refused():
@@ -71,18 +66,8 @@ def mark_refused():
     _STATE["refused"] = True
 
 
-def publish_refusal_rc(what):
-    """On Windows: mark the process refused, print the publish line to stderr and return 1. Elsewhere: None, nothing printed."""
-    if not is_windows():
-        return None
-    line = refusal_line(what, "publish")
-    mark_refused()
-    print(line, file=sys.stderr)
-    return 1
-
-
-NOTE = ("site-studio on Windows is new in 0.12.0 and UNVERIFIED: building, previewing, checking and browser steps run; "
-        "publishing is refused on Windows for now; to help, run " + _probe_command())
+NOTE = ("site-studio on Windows is new: it was tested on GitHub's Windows machines, and publishing from Windows (0.16.0) has not been "
+        "tried on a personal PC. Publishing asks you first; if no question appears, nothing is published")
 
 
 def _env_get(env, name):
@@ -103,14 +88,14 @@ def git_bash_path(env=None, isfile=None):
     for entry in (_env_get(env, "PATH") or "").split(";"):         # a Windows PATH is always `;`-separated
         entry = entry.strip().strip('"')
         parts = entry.replace("/", "\\").lower().split("\\")
-        if entry and "git" in parts:
-            candidate = ntpath.join(entry, "bash.exe")
-            if isfile(candidate):
-                return candidate
-    base = _env_get(env, "ProgramFiles")
-    if base:
-        candidate = ntpath.join(base, "Git", "bin", "bash.exe")
-        if isfile(candidate):
+        if entry and "git" in parts:                                # an installer puts only `Git\\cmd` on PATH; bash.exe is in `Git\\bin`
+            for candidate in (ntpath.join(entry, "bash.exe"), ntpath.normpath(ntpath.join(entry, "..", "bin", "bash.exe"))):
+                if isfile(candidate):
+                    return candidate
+    for name, below in (("ProgramFiles", ()), ("LOCALAPPDATA", ("Programs",))):      # for every user, then for this one
+        base = _env_get(env, name)
+        candidate = ntpath.join(base, *(below + ("Git", "bin", "bash.exe"))) if base else ""
+        if candidate and isfile(candidate):
             return candidate
     return None
 

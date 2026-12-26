@@ -146,6 +146,8 @@ do. All are optional; with none, the server behaves exactly as before.
 - **Claude Code 2.1.139 or later.** On an older one the server's first answer says `NOT READY`, naming the version you have.
 - **Python 3.9 or newer**, as `python3`. On Windows, use the Python install manager. No WSL is needed or used.
 - macOS, Windows or Linux. Windows support was tested on GitHub's Windows machines, not on a personal Windows PC.
+- After installing Python or Git for Windows, close and reopen the terminal, OpenCode or the Claude app before you go on: a
+  program that was already open cannot see a new one. gmail-multi needs no GitHub sign-in.
 
 ## Using gmail-multi in OpenCode
 

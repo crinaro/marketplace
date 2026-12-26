@@ -53,6 +53,10 @@ scanned recursively. `--dry-run` and everything else: no decision. RESIDUAL, sta
 `$VAR` holding the name, or a hand `git push` are not matched; no mechanism here contains a model
 set on routing around a hook, and none is claimed.
 
+ON WINDOWS (0.16.0, dev #1112; guarding/permit.py, docs/design-site-studio-windows-publish.md) an `ask` also carries `updatedInput`: a one-time code set in front of
+the command, which the publish verb requires. A tool whose command a hook cannot change is denied. Backslash paths, PowerShell's `cd` names, `/c/...` folders and
+`repos.py create-public` and `first-publish` are read there. The time limit is a thread (`Budget`), as Windows has no SIGALRM.
+
 THE POWERSHELL TOOL (0.12.0, dev #843, dev #1113). A second PreToolUse entry sends the PowerShell tool's command here (`tool_input.command`, DOCUMENTED;
 that the harness delivers a PowerShell call is UNVERIFIED until a session with the tool on runs `deploy.py --confirm` through it). When the payload's
 `tool_name` is `PowerShell`, `guarding.matching.powershell_text` takes PowerShell's backtick escapes out BEFORE the text is read (`--con`firm` is `--confirm`; a
@@ -146,13 +150,15 @@ import json
 import os
 import signal
 import sys
+import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
-from guarding import decision as decider  # noqa: E402
+import _windows  # noqa: E402
+from guarding import decision as decider, permit  # noqa: E402
 from guarding.decision import _said  # noqa: E402
 from guarding.lexing import CommandParseError  # noqa: E402
 from guarding.texts import KINDS  # noqa: E402
@@ -170,11 +176,41 @@ def decide(payload, env, ctx=None):
     return got
 
 
-def _emit(decision, reason):
-    sys.stdout.write(json.dumps({"hookSpecificOutput": {
-        "hookEventName": "PreToolUse", "permissionDecision": decision,
-        "permissionDecisionReason": reason}}) + "\n")
+def _emit(decision, reason, updated=None):
+    said = {"hookEventName": "PreToolUse", "permissionDecision": decision, "permissionDecisionReason": reason}
+    if updated is not None:
+        said["updatedInput"] = updated
+    sys.stdout.write(json.dumps({"hookSpecificOutput": said}) + "\n")
     sys.stdout.flush()
+
+
+class Budget:
+    """The time limit where there is no SIGALRM (Windows): a thread that denies and ends the process, unless `settle` came first. Exactly
+    one of the two answers. It cannot interrupt a single C call; the permit covers that (no answer, no code, no publish)."""
+
+    def __init__(self, seconds, leave=os._exit):
+        self.lock, self.settled, self.leave = threading.Lock(), False, leave
+        self.timer = threading.Timer(seconds, self.expire)
+        self.timer.daemon = True
+        self.timer.start()
+
+    def settle(self):
+        """True when the caller may answer; False when the limit already did."""
+        with self.lock:
+            first, self.settled = not self.settled, True
+        self.timer.cancel()
+        return first
+
+    def expire(self):
+        with self.lock:
+            if self.settled:
+                return
+            self.settled = True
+            reason = "The publish guard ran out of time, so this command is blocked. Run it again."
+            _emit("deny", reason)
+            sys.stderr.write(reason + "\n")
+            sys.stderr.flush()
+            self.leave(2)
 
 
 def _log(env, mode, decision, matched):
@@ -211,17 +247,21 @@ def _on_alarm(signum, frame):
 
 def main(stdin=None, env=None):
     env = os.environ if env is None else env
-    mode = None
+    mode, updated, budget = None, None, None
     ctx = {}
     try:
         if hasattr(signal, "SIGALRM"):
             signal.signal(signal.SIGALRM, _on_alarm)
             signal.alarm(_timeout_seconds(env))
+        else:
+            budget = Budget(_timeout_seconds(env))
         raw = (stdin or sys.stdin).read()
         payload = json.loads(raw)
         if isinstance(payload, dict):
             mode = payload.get("permission_mode")
         decision, reason, matched = decide(payload, env, ctx)
+        if decision == "ask" and _windows.is_windows():
+            decision, reason, updated = permit.asked(payload, env, ctx["grants"], reason)
         if hasattr(signal, "SIGALRM"):
             signal.alarm(0)
     except BaseException as exc:                      # fail CLOSED: see the docstring
@@ -242,13 +282,16 @@ def main(stdin=None, env=None):
             tail = "Fix that and run the command again."
         reason = ("The publish guard could not finish checking this command (%s: %s), so it is "
                   "blocked. %s" % (type(exc).__name__, exc, tail))
-        _emit("deny", reason)
-        sys.stderr.write(reason + "\n")
+        if budget is None or budget.settle():
+            _emit("deny", reason)
+            sys.stderr.write(reason + "\n")
         _log(env, mode, "deny-error", "error")
+        return 2
+    if budget is not None and not budget.settle():
         return 2
     _log(env, mode, decision, matched)
     if decision:
-        _emit(decision, reason)
+        _emit(decision, reason, updated)
     return 0
 
 

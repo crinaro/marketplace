@@ -49,12 +49,16 @@ Run `doctor.py` and read its report. Fix only what it reports, by platform:
   point at the vendor pages: `git` and `python3` 3.9 or newer from the distribution; `gh` from
   GitHub CLI's Linux install page; Chrome or Chromium on `PATH`, or `CHROME_PATH` set. The person
   runs the install. Then `gh auth login` and `gh auth setup-git`.
-- **Windows (new in 0.12.0, UNVERIFIED: nothing has run on a real Windows computer):** do not run an install. Name what is missing and point at the
+- **Windows (tested on GitHub's Windows machines, not on a personal PC):** do not run an install. Name what is missing and point at the
   vendor pages: **Git for Windows** (it brings Git Bash, which the plugin's hooks need: without it every session shows a hook error and Monitor
-  and terminal tools are blocked), `gh` from GitHub CLI's Windows install page, Python 3.9 or newer, and Chrome. Then `gh auth login` and
-  `gh auth setup-git`. Say plainly what works and what does not: **building, previewing and checking a site, importing work from files, and the
-  steps that start Chrome (capturing a page, the resume PDF, visual checks, parity pictures) run; publishing does not yet.** `repos.py create` makes the private repo and says the public one is created later, from macOS or Linux, with
-  `repos.py create-public --owner O --name N`. A refused step prints one line with the probe command, `windows_probe.py`, that helps lift it.
+  and terminal tools are blocked), `gh` from GitHub CLI's Windows install page, Python 3.9 or newer, and Chrome. **Then have
+  the person close and reopen the terminal, OpenCode or the Claude app, before the next command**: a program that was already open cannot see a new
+  one, so `gh` right after its install answers "not recognized". Reopen first when that happens; nothing is wrong with the install. Then
+  `gh auth login` and `gh auth setup-git`. Everything runs on Windows, publishing included (0.16.0). Each public step asks the person first, and
+  the command they see starts with a one-time code (`SITE_STUDIO_ASK`). Run those steps with the PowerShell or Bash tool only. If one is
+  refused with one line, read the line out and do what it says; never set the code yourself and never repeat a command to get past a "no".
+  When something else does not work on Windows, `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/windows_probe.py"` checks each part, prints one line per
+  part and publishes nothing; it ends with the command that reports the result, which the person may run or leave.
 
 Run `doctor.py` again. Go on only when its report is clean, or the person chooses to go on without
 Chrome (then adding photos and capturing pages will refuse until Chrome is there; say so).
@@ -95,7 +99,8 @@ Chrome (then adding photos and capturing pages will refuse until Chrome is there
 
 `repos.py create --owner <owner> --name <name> --kind <kind>`. It makes the private dev repo
 (`<name>-dev`) and the public repo (`<name>`), fills the dev repo from the plugin's starter site for
-that kind, commits and pushes it. A `hub` or `custom` starter has no `content/` folder: its home
+that kind, commits and pushes it. **On Windows it makes only the private repo and names the next command,
+`repos.py create-public --owner <owner> --name <name>`: run that next, and the person is asked first.** A `hub` or `custom` starter has no `content/` folder: its home
 page is `site/src/index.html`, and `site/site.json` carries `siteKind`.
 
 Then confirm, by reading the files, that the dev repo has:

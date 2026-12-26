@@ -295,7 +295,7 @@ the moment to offer this section; nothing else prompts it.
 
 ## Where it runs
 
-On the person's own computer: the desktop app or a terminal, macOS or Linux. On Windows (UNVERIFIED) a look is built,
-previewed and checked, and a step that starts Chrome runs as elsewhere; publishing is refused with one line. In a cloud session the plugin is usually absent; where it is present, `derive` may not
+On the person's own computer: the desktop app or a terminal, macOS, Linux or Windows (tested on
+GitHub's Windows machines, not on a personal PC). In a cloud session the plugin is usually absent; where it is present, `derive` may not
 reach GitHub or the site, and its refusals say so. `adopt.py suggest` lists there too, and printing or recording a
 suggestion is refused. A look that holds no literal words and no live player changes nothing a visitor reads or loads.

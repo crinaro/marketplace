@@ -44,6 +44,7 @@ from reportcause import grammar
 
 from adoption import review_cover
 from adoption.base import PLUGIN, git, gitt
+from guarding import permit
 
 DEPLOY = os.path.join(PLUGIN, "scripts", "deploy.py")
 DEPLOY_TIMEOUT = 1800
@@ -80,8 +81,9 @@ class Stop(Exception):
 
 def run_deploy(argv, cwd):
     try:
+        env = permit.child_env("confirm", argv[1]) if argv[0] == "--confirm" else None       # the person allowed this apply; its publish is the same yes
         p = subprocess.run([sys.executable, "-X", "utf8", "-B", DEPLOY] + list(argv), cwd=cwd, stdout=subprocess.PIPE,
-                           stderr=subprocess.STDOUT, timeout=DEPLOY_TIMEOUT)
+                           stderr=subprocess.STDOUT, timeout=DEPLOY_TIMEOUT, env=env)
     except subprocess.TimeoutExpired:
         return 124, "deploy refused: deploy.py did not finish in %d minutes" % (DEPLOY_TIMEOUT // 60)
     except OSError as e:

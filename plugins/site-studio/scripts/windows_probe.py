@@ -6,16 +6,15 @@
 
 Each row prints `<row>: PASS | FAIL | NOT CHECKED <reason>`, `<reason>` being a code from `reportcause.grammar.PROBE_REASONS_BY_ROW` (the
 SAME names `report_probe.py` accepts, so what is printed can be reported as it stands). Rows: w-1 (Chrome over the io-pipes), w-2 (a Python 3.9
-or newer is found), git-bash, w-4 (a HEIC/TIFF converter), line-endings, hooks (hook.py run directly), refusal (`deploy.py --confirm` is
-refused), p-7w-direct (does the guard's parser read Windows-spelled paths; EXPECTED TO FAIL in 0.12.0: POSIX `shlex` reads `.\\scripts\\deploy.py`
-as `.scriptsdeploy.py`, which is the measurement dev #1112 needs) and the two `p-7w-session-*` rows, which this script cannot measure: it
+or newer is found), git-bash, w-4 (a HEIC/TIFF converter), line-endings, hooks (hook.py run directly), refusal (`deploy.py --confirm`
+that nobody was asked about is refused), p-7w-direct (does the guard read Windows-spelled paths; it failed until 0.16.0, dev #1112) and the two `p-7w-session-*` rows, which this script cannot measure: it
 prints the steps, and the person adds their answers to the command.
 
 NOTHING PERSONAL CROSSES. A row's screen detail is redacted (every spelling of the home folder, case-insensitively, and the bare user name,
 `redact`), and the report is built only from the closed tokens (`report_probe.py`): no path, user name or free text can be in it.
 
 Windows is the machine this measures. Run elsewhere it still runs, and says so: `w-1` and `refusal` are NOT CHECKED (`other`) there, since
-the Windows refusal and the Windows launch cannot happen on another OS. Every claim about Windows stays UNVERIFIED until this has run on a
+the refusal and the Windows launch cannot happen on another OS. Every claim about Windows stays UNVERIFIED until this has run on a
 real Windows machine and been reported.
 """
 import argparse
@@ -224,7 +223,7 @@ def row_p7w_direct():
     """Does the guard's own parser see a publish in the commands a Windows person types? Run in this process (it is pure parsing)."""
     try:
         from guarding import matching
-        missed = [c for c in WINDOWS_SPELLED if not any(k == "confirm" for k, _cwd, _t in matching.scan(c, None))]
+        missed = [c for c in WINDOWS_SPELLED if not any(k == "confirm" for k, _cwd, _t in matching.read(c, None, "PowerShell"))]
     except Exception:
         return "not-checked", "other", "the guard's parser could not run"
     return ("pass", "ok", "both spellings are seen") if not missed else ("fail", "allowed", "%d of %d spellings were not seen as a publish"

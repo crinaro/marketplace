@@ -72,8 +72,8 @@ WINDOWS (SS2, 2026-12-20; design-jobsearch-harness-neutral W.7 and W.9): Chrome 
 event pipe's reader thread) is the same on every OS. Chrome is found, in order, at `CHROME_PATH`, then `Google\\Chrome\\Application\\chrome.exe`
 under `%ProgramFiles%`, `%ProgramFiles(x86)%` and `%LOCALAPPDATA%` (`_windows_chrome_candidates`). The refusal this file used to carry
 (`WindowsRefused`, `refuse_windows`) lifted when `windows_probe.py` row w-1 passed on the runner after SS1's reader thread (run 50750454712,
-once); w-1 still runs this same launch through `python3 browser.py --probe-windows`. PUBLISHING stays refused on Windows (`deploy.py`,
-`repos.py`; `_windows.publish_refusal_rc`): that is a different claim and is not touched here.
+once); w-1 still runs this same launch through `python3 browser.py --probe-windows`. Publishing on Windows is a different claim
+(`guarding/permit.py`).
 
 Never `file://` for a canvas: a canvas that draws a file:// image is tainted (P-1 item h). Callers
 serve what they draw through `LocalServer`.
