@@ -477,7 +477,7 @@ def _load_staged(s):
     _covers_active_keys = [k for _c, k in _cpairs]
     s.states, s.pre_rows, s.drafts_rel = _states, _pre_rows, _DRAFTS_REL
     s.pd.queued_by_contact, s.pd.handoff = _queued_by_contact(_states), drafts_ui.handoff_data(load_jsonl("people.jsonl"), load_jsonl("outbox.jsonl"))   # 0.91.0 B7a
-    s.covers_active_keys, s.covers_rel = _covers_active_keys, _COVERS_REL
+    s.covers_active_keys, s.covers_rel, s.pd.wording = _covers_active_keys, _COVERS_REL, drafts_ui.wording_fails(str(ROOT), read(_DRAFTS_REL), s.lc_snapshot.get("config"), s.lc_report.skew if s.lc_report is not None else False, _draft_keys)   # dev 1260
 
 
 def _load_outreach(s):

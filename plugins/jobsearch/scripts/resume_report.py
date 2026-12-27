@@ -31,6 +31,7 @@ from _root import profile_root
 from presence import bullets, changes, gaps, linkedin, outcomes, report_text, requirements, titles
 from presence.union_text import bullets_with_sections, read_union
 from presence import store_rules as presence_rules
+from voice import resume as _voice_resume, wordlists as _voice_rules
 
 SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 SURFACES = ("print", "public-profile", "all")
@@ -142,7 +143,8 @@ def gather(root):
     return {"root": root, "cfg_err": cfg_err, "titles": [] if "titles" in unchecked else tl, "variants": variants,
             "union": None if text is None else [b for b, _s in bullets_with_sections(text)], "opps": opps,
             "opps_err": opps_err, "rows": rows, "apps": apps, "apps_err": apps_err, "presence": prows,
-            "presence_err": prows_err, "silence": silence, "mode": mode}, unchecked
+            "presence_err": prows_err, "silence": silence, "mode": mode,
+            "voice": _voice_rules.voice_rules(cfg or {})}, unchecked
 
 
 def shown(inp, surface):
@@ -214,7 +216,7 @@ def build(root, surface, attended):
     li_lines, li_gaps, li_question = section_linkedin(inp, unchecked)
     sections = {"title": title_lines, "requirements": req_lines,
                 "quantified": [report_text.header("quantified")] + [bullets.variant_line(v) for v in shown(inp, surface)]
-                + _variants_note(unchecked) + ["  " + bullets.LIMITS],
+                + _variants_note(unchecked) + ["  " + bullets.LIMITS] + _voice_resume.lines(shown(inp, surface), inp["voice"]),
                 "outcomes": section_outcomes(inp),
                 "readability": [report_text.header("readability"),
                                 report_text.not_checked(inp["cfg_err"]) if inp["mode"] is None

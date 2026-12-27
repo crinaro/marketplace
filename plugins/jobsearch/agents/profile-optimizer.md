@@ -81,7 +81,8 @@ only); messages, invitations and job search are `linkedin-runner` too; outreach 
 
 **READS:** the packet (`jobsearch-core run resume_report.py --packet`, or the packet your brief hands you) ·
 `presence/claims.md` · `jobsearch-core run section.py configure/strategy.md "Target roles"` ·
-`jobsearch-core run section.py configure/strategy.md "Positioning"` · the one variant file the packet names.
+`jobsearch-core run section.py configure/strategy.md "Positioning"` · `jobsearch-core run profile.py --writing` · the one
+variant file the packet names.
 
 **DOES NOT READ:** the live LinkedIn profile (you have no browser) · the pipeline JSONL · `log.md` ·
 `outreach/drafts.md` · `applying/cover_letters.md`.
@@ -121,6 +122,9 @@ a draft on an absence the packet does not state.
 5. **Never fabricate.** Apply outreach-drafter's rules: nothing beyond what `presence/claims.md` confirms. When the
    pool cannot support a strong draft, write nothing for that key and say so: the session then records a `refused`
    row for it, and an unattended review never redrafts it.
+6. **Write plainly.** `jobsearch-core run profile.py --writing` prints the words, phrases and punctuation to leave out; a bullet
+   starts on its verb, with no "I", and carries its number. The coverage report notes what slipped through. A claim is quoted
+   verbatim all the same: never reword one to satisfy the list.
 
 The hand-back path departs on purpose from the contract's `<agent>-<date>.md`: the file is parsed strictly as JSON
 lines, and two dispatches in one day must not share one.

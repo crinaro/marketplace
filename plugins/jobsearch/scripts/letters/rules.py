@@ -24,6 +24,8 @@ here and `profile.py` is never imported, so a test holds `render_template` equal
                                checked". An absent block, template or key is in `problems` only: an unset rule is not a wrong
                                one, and a profile that never set `us_english` is checked without it. A half-readable value still
                                gives what is readable (`["—", 5]` bans `—`) beside its problem.
+    `voice`                    `voice.rules.voice_rules(config)`: the writing voice's lists and limits (0.104.0, dev 1260); its problems are in
+                               `problems` and `unreadable` too, so a misspelt rule name is loud wherever a bad value is
 * `us_terms(rules)` is the list of `(word, replacement_or_None)` the US-English check flags, in force order.
 * `render_block(rules, verdict)` is § 6.1's block as a list of lines; `verdict` is a `letters.guide.Verdict` (anything with a
   `.text`).
@@ -35,11 +37,13 @@ pairs (`BUILTIN_PAIRS`, 25 common British to American spellings, matched whole w
 placeholder such as `FIXTURE-...`) is counted as not usable, never flagged. `watch_words` are counted and printed for the
 writer, never flagged. A spelling hit is a note, never a failure (the check decides that).
 
-Standard library only; imports nothing of the plugin. Python 3.9+.
+Imports `voice.rules`; standard library otherwise. Python 3.9+.
 """
 
+from voice import wordlists as _voice
+
 LABEL_WIDTH = 19
-OVER_FACTOR = 1.25
+OVER_FACTOR = _voice.OVER_FACTOR
 
 BUILTIN_PAIRS = (
     ("organise", "organize"), ("organised", "organized"), ("organising", "organizing"),
@@ -151,7 +155,7 @@ def writing_rules(config, user):
     if not isinstance(writing, dict):
         return {"header": None, "signature": None, "target_words": None, "max_pages": None, "banned": [],
                 "banned_note": None, "us_english": _us_english(None), "problems": ["config.json has no writing block"],
-                "unreadable": []}
+                "unreadable": [], "voice": _voice.voice_rules(config)}
     target = _whole_number(writing.get("cover_letter_target_body_words"), "cover_letter_target_body_words", bad)
     pages = _whole_number(writing.get("cover_letter_max_pages"), "cover_letter_max_pages", bad)
     banned = writing.get("banned_characters")
@@ -170,7 +174,10 @@ def writing_rules(config, user):
         "us_english": _us_english(writing.get("us_english"), bad),
         "problems": problems,
         "unreadable": unreadable,
+        "voice": _voice.voice_rules(config),
     }
+    for text in rules["voice"]["problems"]:
+        bad(text)
     return rules
 
 
@@ -180,7 +187,7 @@ def us_terms(rules):
 
 
 def over_limit(rules):
-    """The body word count above which a letter is noted (1.25 x the target), or None when no target is set."""
+    """The body word count above which a letter is refused (1.25 x the target), or None when no target is set."""
     t = rules["target_words"]
     return None if t is None else t * OVER_FACTOR
 
@@ -209,7 +216,7 @@ def _row(label, value_lines):
 def render_block(rules, verdict):
     """§ 6.1's block as lines (no trailing newline). `rules` is `writing_rules(...)`; `verdict` a guide verdict."""
     target = rules["target_words"]
-    words = "not set" if target is None else "%d target (a body over %g is a note)" % (target, target * OVER_FACTOR)
+    words = "not set" if target is None else "%d target (a body over %g is refused; greeting and closing are not counted)" % (target, target * OVER_FACTOR)
     lines = ["WRITING RULES (config.json `writing` x user.json; read these, never retype them)"]
     for label, key in (("letter header", "header"), ("email signature", "signature")):
         lines += _row(label, ["unreadable (see below)"] if rules[key] is None else rules[key])
@@ -218,6 +225,8 @@ def render_block(rules, verdict):
     lines += _row("banned characters", [_banned_text(rules["banned"])])
     lines += _row("banned phrasing", [rules["banned_note"] or "none"])
     lines += _row("US English", [_us_text(rules["us_english"])])
+    for label, value in _voice.block_rows(rules["voice"]):
+        lines += _row(label, value)
     lines += _row("letter guide", [verdict.text])
     for p in rules["problems"]:
         lines.append("  UNREADABLE  %s" % p)

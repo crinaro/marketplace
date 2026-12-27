@@ -1517,6 +1517,35 @@ compensation, one page, nothing sent for you). Set it with `letter_out.py --set-
 file's `##` headings; remove it with `--set-guide none`. If the file goes missing, empty, or loses one of those headings,
 no letter is written until you choose: keep the new headings, or stop using a guide.
 
+### How your messages and letters are checked (since 0.104.0)
+
+Every message, cover letter and resume bullet is read against one set of wording rules, so that it sounds like a professional
+writing to a peer and not like a generated text. `profile.py --writing` prints the whole set. There are two levels:
+
+- **A problem** stops an email from going into your mailbox's drafts and a letter from being made into a file. It is one of: a dash used
+  as punctuation or a semicolon; a stock opening or closing ("I hope this finds you well", "I look forward to hearing from you"); a word
+  such as "spearheaded", "utilize" or "results-driven"; an exclamation mark or bold text; or a text that is too long.
+  The plugin never sends a LinkedIn message itself, so there the problem is only shown next to the draft.
+- **A note** never stops anything: a word to weigh ("leverage", "robust"), lists of three, no contractions. On your resume bullets
+  there are only notes, in the coverage report.
+
+**The lengths.** A first LinkedIn message to someone you have not written to: `network.reachout_max_words` (75). Other messages: the limits in
+`communications.constraints_by_medium`. A cover letter: the target is `writing.cover_letter_target_body_words`, now 250 (it was 320), and it is
+refused above one and a quarter times that, or above three paragraphs. The greeting and the closing are not counted. If you declared a
+letter guide, a letter's length and paragraphs are notes only.
+
+**What wins.** Your choice always does, in this order:
+
+1. **"Use it as written."** Tell Claude in a session to use one text as it is. That exact text then goes through; if you or the plugin edit it, it is
+   checked again. Your yes is kept as a closed row in `data/asks.jsonl`.
+2. **Your settings**, under `writing` in `config.json`: `allowed_words` (words you want to be able to use), `banned_characters` (an empty list
+   lets dashes through), and `voice`, for example `"voice": {"off": ["exclamation", "tricolon"]}`, which turns rules off by name. A name the
+   plugin does not know is reported, never ignored.
+3. Your letter guide, then the "Message style" section of `configure/strategy.md`, then the built-in rules.
+
+**Other languages.** The rules are English. A draft that carries a `**Language:** <name>` line, or is mostly in another script, is marked NOT
+CHECKED: only your own banned characters and the character limits apply to it.
+
 ### Presence changes — what your LinkedIn says, and what was proposed, `presence_changes.jsonl` (since 0.93.0)
 
 A dated record of your presence copy: what your LinkedIn profile says, what the plugin proposed for
@@ -2459,6 +2488,18 @@ everything else in [the documents table above](#the-documents): `focus.md` →
 automatic, no-action-needed move as the rest of the tree.
 
 ---
+
+### What the 0.104.0 upgrade writes
+
+One automatic step, `m_0_104_0_writing_voice`. No draft and no letter is changed.
+
+1. **It records what you already have.** The heading and a fingerprint of the text of each entry in `outreach/drafts.md` and
+   `applying/cover_letters.md` go into `archive/migrations/0.104.0/waiting.json`. The new wording rules are only advice for those texts, so
+   everything that was waiting can still go out. Once a text is edited, it is checked like a new one.
+2. **It shortens the letter target, only if you never changed it.** `writing.cover_letter_target_body_words` goes from 320, the old default, to 250,
+   after `config.json` is copied to `archive/migrations/0.104.0/config.json`. Any other number is yours and stays.
+
+If a file cannot be read, the upgrade says so, changes nothing in it and tries again next session. Until it has finished, the new rules are advice for everything.
 
 ### What the 0.103.0 upgrade writes
 

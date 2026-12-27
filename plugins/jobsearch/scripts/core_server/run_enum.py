@@ -33,5 +33,6 @@ SCRIPTS = (
     "search_page.py",
     "section.py",
     "validate_data.py",
+    "voice_check.py",
     "whoami.py",
 )

@@ -677,7 +677,7 @@ _METADATA[NETWORK_WORKDAYS] = (
     "which weekdays count as business days for the follow-up timing; holidays are not modelled (dev #834)")
 _METADATA[NETWORK_REACHOUT_MAX_WORDS] = (
     NETWORK_REACHOUT_MAX_WORDS_DEFAULT, "int", (25, 200),
-    "word cap for a network reach-out draft (whitespace-separated words) (dev #834)")
+    "word cap for a first LinkedIn message or InMail to anyone, a network reach-out included (dev #834, #1260)")
 _METADATA[NETWORK_DRAFT_UNOBSERVED_DAYS] = (
     NETWORK_DRAFT_UNOBSERVED_DAYS_DEFAULT, "int", (7, 60),
     "an open reach-out draft older than this many days is listed as 'send unobserved' (send it or delete it) and no "

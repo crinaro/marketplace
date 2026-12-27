@@ -58,8 +58,10 @@ out until the letter is fixed) and will not write an empty document:
 - **The body must be `> `-blockquoted.** A letter written as plain text publishes EMPTY, and the
   source file reads perfectly while it happens — every constraint check passes against the file
   rather than the deliverable. An empty body is indistinguishable from "not drafted yet."
-- **No banned characters** (the em-dash especially) and **US English**, both read from
-  `config.writing`.
+- **The wording rules** (`profile.py --writing` prints them: refused words, stock phrases, dashes, the length) and **US English**.
+  If the user reads a finding and says to keep their wording, run
+  `~/.claude/jobsearch/run voice_check.py --use-as-written "<part of the heading>" --attended`, only on their word: it records
+  their yes for that exact text, and an edit ends it. It never excuses a missing `**Purpose:**` line or an unquoted body.
 - **One page.** The script warns on length, but it cannot measure pages: **`--check` does not count pages**, and neither
   does `--render`. To see the page count, open the rendered file and look before sending — a second page carrying only a
   signature is a real defect. If it spills, cut margins before cutting substance.
@@ -73,9 +75,10 @@ out until the letter is fixed) and will not write an empty document:
 
 Checks every **pending** letter in `applying/cover_letters.md` (a sent or moot one is not checked) and prints one
 `STAGED LETTERS` block: the letter guide's verdict first, then each letter with a FAIL or a note. A FAIL is a missing
-`> `-quoted body, a banned character, a missing or unreadable `**Purpose:**` or `**Needs:**` line, a need that points at a
-paragraph the body does not have, or a broken guide. A note is advice: length, US spelling, a purpose or need count outside
-the defaults. Exit 1 on any FAIL. **`--advisory` prints the same block and always exits 0**, which is how an unattended run
+`> `-quoted body, a banned character, a refused word, phrase or mark, more than three paragraphs or 1.25 times the target length
+(the greeting and closing not counted; notes when a guide is declared), a missing or unreadable `**Purpose:**` or `**Needs:**`
+line, a need that points at a paragraph the body does not have, or a broken guide. A note is advice: a word to weigh, US
+spelling, a purpose or need count outside the defaults, and every wording finding on a letter written before 0.104.0. Exit 1 on any FAIL. **`--advisory` prints the same block and always exits 0**, which is how an unattended run
 uses it. The writer runs `--check` after staging a letter and fixes its own entry until it has no FAIL; `--render` applies the
 same per-letter check, so the two never disagree.
 

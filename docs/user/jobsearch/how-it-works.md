@@ -262,7 +262,8 @@ makes one:
 A run also **prepares you for chats** that are coming up (`call-prep`). There is no weekly budget of new reach-outs and no timetable of second and third contacts: those were
 removed in 0.97.0, because they drafted for a calendar and not for what had happened. Who is *awaiting a reply* is shown in `/jobsearch:status`, with how long, and nothing is
 drafted from it. A reach-out or check-in is a short message, at most `network.reachout_max_words` words (75 unless you changed it), that says how you found the person, asks for
-their view and never for a job, and ends in one question with a small next step, such as a short call.
+their view and never for a job, and ends in one question with a small next step, such as a short call. Every draft and letter is checked for stock phrases, buzzwords, dashes
+and length before it goes anywhere ([the rules, and how to overrule them](your-data.md#how-your-messages-and-letters-are-checked-since-01040)).
 
 ### The plan for a role you pursue
 

@@ -3,7 +3,7 @@
 Pure functions over values. The entry point (`letter_out.py`) reads the files, the profile stamp and `lifecycle`'s skew
 report, and passes what it found in; nothing here reads a profile.
 
-**`check_entry(entry, rules, stamp_ok, skew, marked)`** returns `[(level, text)]`, level `FAIL` or `note`, one row per
+**`check_entry(entry, rules, stamp_ok, skew, marked, voice=None, guide=False)`** returns `[(level, text)]`, level `FAIL` or `note`, one row per
 § 8.2 finding, for one `letters.entries.Entry`:
 
 * `rules`     `letters.rules.writing_rules(config, user)`.
@@ -11,10 +11,14 @@ report, and passes what it found in; nothing here reads a profile.
               pending`, a note.
 * `skew`      True when `lifecycle.process_report` reports ENGINE SKEW (two engines on one profile). With the stamp at or
               above 0.95.0, a missing line is then a note (`an older engine may have drafted this`), not a FAIL.
+* `voice`     a `voice.enforce.State` (0.104.0, dev 1260): what excuses this letter from the writing voice's new FAILs, and the roles it may name.
+              None checks it in full. The wording, punctuation and length findings are `voice.check`'s, over the counted body: the greeting and
+              the closing block are read for wording but never counted. An excused entry keeps the paragraph numbering it was written in.
+* `guide`     True when the profile declares a letter guide: its length and paragraph findings are notes.
 * `marked`    the headings in `archive/migrations/0.95.0/marked.json` (`read_marked`), or None when the file is absent or
               unusable. The marker on an entry not in that set is a FAIL (the file gone and a retitled entry included).
 
-**`check_file(text, rules, verdict, stamp_ok, skew, marked, full_name, closed=is_closed)`** parses the cover-letters `text`
+**`check_file(text, rules, verdict, stamp_ok, skew, marked, full_name, closed=is_closed, voice=None)`** parses the cover-letters `text`
 (None when the file is absent), skips the entries `closed(entry.raw)` calls over (`_entry_status.is_closed`: sent or moot),
 checks the rest, and returns a `Report`: `.fails`, `.notes`, `.pending`, `.closed`, `.lines`, `.text()` (§ 8.2's output block:
 the guide verdict first, a `FAIL` entry as two lines, a `note` entry as one) and `.exit_code(advisory=False)`: 1 on any FAIL
@@ -41,7 +45,7 @@ PREFLIGHT <opp_id> ok: written without a pitch, at your answer of <date>`. The g
 other fit state, behaves as with no answer. The entry then carries `**Written without:** a pitch (your answer, <date>)`, which
 `check_entry` reads as a note.
 
-Imports `letters.entries` and the core `_entry_status`; standard library otherwise. Python 3.9+.
+Imports `letters.entries`, `voice` and the core `_entry_status`; standard library otherwise. Python 3.9+.
 """
 
 import json
@@ -50,6 +54,7 @@ import re
 
 from _entry_status import is_closed
 from letters import entries as _entries
+from voice import wording as _voice, enforce as _enforce, wordlists as _vrules
 
 FAIL = "FAIL"
 NOTE = "note"
@@ -60,7 +65,7 @@ UNRECORDED_HINT = "not in the 0.95.0 record; have the writer add both lines"
 RECORDED_NOTE = "drafted before 0.95.0; the writer adds both lines when it next revises this letter"
 MIGRATION_PENDING = "migration pending"
 SKEW_NOTE = "an older engine may have drafted this"
-_OPENER_RE = re.compile(r"^\s*I(?:\s+am|['’ʼ]m)\s+(?:applying|writing\s+to\s+apply)\b", re.I)
+_OPENER_RE = re.compile(r"^\s*I(?:\s+am|['’ʼ]m)\s+applying\b", re.I)          # "I am writing to apply" is the voice check's
 _WITHOUT_RE = re.compile(r"^a pitch \(your answer, (\d{4}-\d{2}-\d{2})\)$")
 ANSWERED_OK = "ok-answered"
 _PREFLIGHT_STATES = ("ok", "no-fit", "no-pitch")
@@ -149,8 +154,8 @@ def read_marked(root):
     return set(heads)
 
 
-def _line_findings(entry, label, read):
-    """Findings from one named line's reading (the marker and the missing case are handled by the caller)."""
+def _line_findings(entry, label, read, paragraphs):
+    """Findings from one named line's reading (the marker and the missing case are handled by the caller). `paragraphs` is how many `P<n>` may cite."""
     out = []
     if read.state == "error":
         out.append((FAIL, read.error.message))
@@ -163,20 +168,20 @@ def _line_findings(entry, label, read):
         if n:
             out.append((NOTE, n))
         if entry.has_body:
-            for text, p in _entries.missing_paragraphs(read.items, len(entry.paragraphs)):
+            for text, p in _entries.missing_paragraphs(read.items, paragraphs):
                 out.append((FAIL, "**Needs:** \"%s\" cites P%d; the letter has %d paragraph%s"
-                            % (text, p, len(entry.paragraphs), "" if len(entry.paragraphs) == 1 else "s")))
+                            % (text, p, paragraphs, "" if paragraphs == 1 else "s")))
     return out
 
 
-def _structure(entry, stamp_ok, skew, marked):
+def _structure(entry, stamp_ok, skew, marked, paragraphs):
     reads = (("Purpose", _entries.read_purpose(entry)), ("Needs", _entries.read_needs(entry)))
     out, missing = [], []
     for label, read in reads:
         if read.state == "missing":
             missing.append("**%s:** missing" % label)
         else:
-            out += _line_findings(entry, label, read)
+            out += _line_findings(entry, label, read, paragraphs)
     if missing:
         if not stamp_ok:
             out.append((NOTE, "%s (%s)" % (MIGRATION_PENDING, ", ".join(missing))))
@@ -243,27 +248,31 @@ def _written_without(entry):
     return out
 
 
-def check_entry(entry, rules, stamp_ok, skew, marked):
+def _voice_findings(entry, rules, state, reason, guide):
+    """`voice.check` over the letter: the header read for banned characters only, everything else for wording, the counted body for length."""
+    text = "\n\n".join(entry.quote_paragraphs[1:] if entry.header is not None else entry.quote_paragraphs)
+    context = [entry.heading] + [x.strip() for x in entry.heading.split(":")] + (_enforce.context_of(state, entry.raw) if state else [])
+    language = (entry.values("Language") or [("", False)])[0][0]
+    found = _voice.findings(text, _voice.LETTER, None, rules["voice"], context, entry.header or "", entry.counted_words, len(entry.paragraphs),
+                            guide, language)
+    return [(NOTE if f[0] == _voice.NOT_CHECKED else f[0], _vrules.say(f)) for f in _enforce.settle(found, reason, _enforce.LETTER)]
+
+
+def check_entry(entry, rules, stamp_ok, skew, marked, voice=None, guide=False):
     """[(level, text)] findings for one entry; the one check `--check` and `--render` share."""
+    reason = _enforce.excuse(voice, _enforce.LETTER, entry.heading, _enforce.text_sha(entry.raw)) if voice else None
+    paragraphs = len(entry.old_paragraphs if reason and reason != _enforce.AS_WRITTEN else entry.paragraphs)
     if not entry.has_body:
-        return [(FAIL, "no `> `-quoted body")] + _structure(entry, stamp_ok, skew, marked) + _written_without(entry)
-    body = entry.body_text
-    out = []
-    for ch in rules["banned"]:
-        if ch in body:
-            out.append((FAIL, "banned character \"%s\" x%d" % (ch, body.count(ch))))
-    out += _structure(entry, stamp_ok, skew, marked)
-    limit = rules["target_words"] and rules["target_words"] * 1.25
-    words = len(re.findall(r"\S+", body))
-    if limit and words > limit:
-        out.append((NOTE, "%d words against a target of %d" % (words, rules["target_words"])))
-    out += _us_hits(body, rules)
+        return [(FAIL, "no `> `-quoted body")] + _structure(entry, stamp_ok, skew, marked, paragraphs) + _written_without(entry)
+    out = _voice_findings(entry, rules, voice, reason, guide)
+    out = [f for f in out if f[1].startswith("banned character")] + _structure(entry, stamp_ok, skew, marked, paragraphs) + [
+        f for f in out if not f[1].startswith("banned character")] + _us_hits(entry.body_text, rules)
     if entry.paragraphs and _OPENER_RE.match(entry.paragraphs[0]):
         out.append((NOTE, "the first paragraph opens \"I am applying\"; the default is to open on the work"))
     return out + _written_without(entry)
 
 
-def check_file(text, rules, verdict, stamp_ok, skew, marked, full_name, closed=is_closed):
+def check_file(text, rules, verdict, stamp_ok, skew, marked, full_name, closed=is_closed, voice=None):
     """The `STAGED LETTERS` report over every pending entry of `text`; see the module docstring."""
     entries = _entries.parse_entries(text, full_name)
     live = [e for e in entries if not closed(e.raw)]
@@ -272,7 +281,7 @@ def check_file(text, rules, verdict, stamp_ok, skew, marked, full_name, closed=i
         seen[e.heading.casefold()] = seen.get(e.heading.casefold(), 0) + 1
     rows = []
     for e in live:
-        found = check_entry(e, rules, stamp_ok, skew, marked)
+        found = check_entry(e, rules, stamp_ok, skew, marked, voice, verdict.state != "none")
         fails = [t for lv, t in found if lv == FAIL]
         notes = [t for lv, t in found if lv == NOTE]
         if seen[e.heading.casefold()] > 1:

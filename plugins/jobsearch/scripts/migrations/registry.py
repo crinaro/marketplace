@@ -81,6 +81,7 @@ from migrations import (
     m_0_97_0_messaging_first,
     m_0_103_0_retired_routes,
     m_0_103_0_utf8_text,
+    m_0_104_0_writing_voice,
 )
 from journaling.pins import MESSAGING_PIN
 from migrations.stamp import engine_version, read_stamp, ver
@@ -347,7 +348,10 @@ MIGRATIONS = (("0.4.0", m_0_4_0.m_0_4_0), ("0.13.0", m_0_13_0.m_0_13_0), ("0.14.
               ("0.103.0", m_0_103_0_utf8_text.m_0_103_0_utf8_text),
               # KEYED "0.103.0", every platform (docs/design-jobsearch-harness-neutral.md 4.6, brief P3): the same key as the UTF-8 migration above, and it runs after it (the two files it reads must be UTF-8 by then).
               # It closes the open gaps of the three retired pane reasons and re-routes the pending free-text actions that name a retired script, each original kept, and returns PENDING (never done) on a file or row it could not read.
-              ("0.103.0", m_0_103_0_retired_routes.m_0_103_0_retired_routes))
+              ("0.103.0", m_0_103_0_retired_routes.m_0_103_0_retired_routes),
+              # KEYED "0.104.0" (docs/design-jobsearch-writing-voice.md 5; dev 1260): 0.103.2 is the newest PUBLISHED release at the branch base (`jobsearch--v0.103.2` is tagged) and 0.103.3 lands before this
+              # one, so any profile stamped below "0.104.0" fires it through pending_for()'s strict `<`. It runs LAST. It records the texts already written and shortens the old default letter target; no draft or letter changes.
+              ("0.104.0", m_0_104_0_writing_voice.m_0_104_0_writing_voice))
 
 
 # Every value above must be a version key the MIGRATIONS registry actually knows, so a typo here

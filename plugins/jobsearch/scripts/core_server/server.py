@@ -6,7 +6,8 @@
   run             `{script, args}`: one engine script from the generated enum, as a child process with argv and no shell, the profile as working directory, 120 s
 
 EVERY tool result carries the floor line first when the client is a Claude Code below the floor (W-floor): `status` and `run` alike, as separate leading text.
-`run` refuses a script outside the enum as an `isError` result naming the rule (R-enum); the client-side `enum` in `inputSchema` is a hint, this check is the control.
+`run` refuses a script outside the enum as an `isError` result naming the rule (R-enum); the client-side `enum` in `inputSchema` is a hint, this check is the control. It also
+refuses `voice_check.py --use-as-written`: that is the candidate's own yes, recorded only by the session they are in, through the launcher (dev 1260).
 
 Capability module: sibling modules, `_root`. Python 3.9+."""
 
@@ -116,6 +117,8 @@ class Core(object):
             return _text("REFUSED by jobsearch-core: %r is not a script the agents call. `run` starts only these %d: %s" % (script, len(RUN_SCRIPTS), ", ".join(RUN_SCRIPTS)), True)
         if not isinstance(argv, list) or not all(isinstance(a, str) for a in argv):
             return _text("REFUSED by jobsearch-core: `args` must be a list of strings, one per argument", True)
+        if script == "voice_check.py" and any(a.startswith("--u") for a in argv):      # `--use-as-written` and every abbreviation argparse takes
+            return _text("REFUSED by jobsearch-core: `voice_check.py --use-as-written` records the candidate's own yes, so no agent can run it. Hand the finding back instead.", True)
         cwd, env = self.ctx.profile if self.ctx.bound else None, None
         root = args.get("root")
         if root is not None:

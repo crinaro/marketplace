@@ -18,9 +18,10 @@ class PageData(object):
     title, run_id       the page's heading and the generating run, for the page frame
     handoff             {"pages": {person id: recorded LinkedIn address}, "outbox": {draft_ref: outbox row}}: what a staged
                         message's row hands off (`drafts.handoff_data`); None renders no hand-off
+    wording             {entry key: [finding]} for each pending draft whose wording has a FAIL (`drafts.wording_fails`)
     """
     FIELDS = ("now", "currency", "terminal_statuses", "handoff", "needs_human", "queued_by_contact", "title", "run_id",
-              "pick_rows", "pick_heads")
+              "pick_rows", "pick_heads", "wording")
 
     def __init__(self, **values):
         unknown = sorted(set(values) - set(self.FIELDS))

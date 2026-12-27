@@ -195,7 +195,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "b3b44cf011517d38e988108a7bb655214fbaf1efae995d2efef4012d200c470b",
+      "sha256": "757e8d459d970928c73ddae45fddacc619aef2ffd0cbdff138c1dfdf9c8bb001",
       "source": "agents/cover-letter-writer.md"
     },
     {
@@ -611,7 +611,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "c1b426fc69cea8ed7c2c9f860c1a5afa0dda72647858944a59fb5cef64e844ac",
+      "sha256": "25921e0a888ae111b2b3216df19389705b5d5f03ea4f395240814169afc2572d",
       "source": "agents/outreach-drafter.md"
     },
     {
@@ -667,7 +667,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "30239b558ccac7e0346ce0c6512d08de31a633e511f67ace6115e8b6a1601b1e",
+      "sha256": "e823cd85a6016d29ce5599178d804d0ebd7a29eac0be96a6aa65cc184b8301be",
       "source": "agents/profile-optimizer.md"
     },
     {
@@ -776,7 +776,7 @@
       "body_line": 7,
       "description": "Configure where finished cover letters go — a Google Doc in your Drive folder, or a local .docx — and render one.",
       "name": "jobsearch:letters",
-      "sha256": "f7de28b16c984195da7c437a816710765db9e22bb4ab5d308e7770faa65c9212",
+      "sha256": "c19f8bfafb0e43012b01eaa460ab969cfa43ce62cc3e8ff94e8beae696d03ec1",
       "source": "skills/letters/SKILL.md",
       "template": null
     },
@@ -832,7 +832,7 @@
       "body_line": 6,
       "description": "Review the resume layer: the claim union, every print-surface variant as it will look, its open items and the presence rules. Use when the user wants to see or check their resume. Not for rendering a file to Drive or .docx; that is /jobsearch:resume.",
       "name": "jobsearch:review-resume",
-      "sha256": "2f482217143ba0680eb47cae4bf96639c9bd1c29a9aa20a72beff0bd3991ed54",
+      "sha256": "7eb1f3a13283fe26b94199506c5540e3afa0d138bc157c61726507c9185f6d2b",
       "source": "skills/review-resume/SKILL.md",
       "template": null
     },
@@ -1053,7 +1053,7 @@
       "hidden": false,
       "id": "jobsearch:daily-run",
       "name": "jobsearch:daily-run",
-      "sha256": "c1b108d7d96d615bdc0cdc9f938c9a6e75d4aa3a4ffe43394fe86e650bffa1bf",
+      "sha256": "7da4e6d39d365883e6c6f9903a026f6dda13f458eb4052071bc9932e648fac86",
       "source": "skills/daily-run/SKILL.md"
     },
     {
@@ -1071,7 +1071,7 @@
       "hidden": true,
       "id": "jobsearch:letters",
       "name": "jobsearch:letters",
-      "sha256": "f7de28b16c984195da7c437a816710765db9e22bb4ab5d308e7770faa65c9212",
+      "sha256": "c19f8bfafb0e43012b01eaa460ab969cfa43ce62cc3e8ff94e8beae696d03ec1",
       "source": "skills/letters/SKILL.md"
     },
     {
@@ -1134,7 +1134,7 @@
       "hidden": true,
       "id": "jobsearch:review-resume",
       "name": "jobsearch:review-resume",
-      "sha256": "2f482217143ba0680eb47cae4bf96639c9bd1c29a9aa20a72beff0bd3991ed54",
+      "sha256": "7eb1f3a13283fe26b94199506c5540e3afa0d138bc157c61726507c9185f6d2b",
       "source": "skills/review-resume/SKILL.md"
     },
     {
@@ -1373,6 +1373,10 @@
       "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/variant_out.py\""
     ],
     [
+      "~/.claude/jobsearch/run voice_check.py",
+      "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/voice_check.py\""
+    ],
+    [
       "~/.claude/jobsearch/run ats_finder.py",
       "python3 -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/ats_finder.py\""
     ],
@@ -1525,6 +1529,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.103.3",
+  "version": "0.104.0",
   "withheld": []
 }

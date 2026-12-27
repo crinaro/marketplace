@@ -136,10 +136,9 @@ empty body on 2026-07-27.**
    the struck-through and inserted text in the flow, which inflates the count and once nearly caused
    a real resume bullet to be deleted to fix a problem that did not exist.
 4. **Use the canonical header verbatim** from `profile.py --writing` (it renders from `user.json`).
-5. **NO em-dashes, and no AI tells.** Grep the body for `—` and confirm zero before pushing.
-   Avoid "not just X but Y", "not only… but also", reflexive tricolons, and
-   delve/tapestry/testament/underscore/showcase/boasts/landscape/realm/elevate. **US English** —
-   proof the final text specifically for it.
+5. **NO em-dashes, and no AI tells.** The refused words, phrases and punctuation, and the words to avoid, are printed by
+   `profile.py --writing`; read them there, and `letter_out.py --check` finds what is left. **US English**: proof the final
+   text specifically for it.
 6. **Never mention compensation.**
 7. **Never force the AI/agentic angle** where the JD has no hook for it.
 8. **Nothing is submitted on the candidate's behalf.** The candidate pastes it into the ATS directly.
@@ -165,26 +164,32 @@ In the entry they are two lines under `**Status:**`, exactly in this form:
 **Needs:** one process across the clinics -> P1; front desks using the new platform -> P2; numbers directors act on -> P3
 ```
 
-`P1` is the first body paragraph **after** the header block (the paragraph with the candidate's name), and the sign-off is
-never counted. **After staging, run `jobsearch-core run letter_out.py --check`** and fix your entry until it shows no FAIL.
+`P1` is the first body paragraph **after** the header block (the paragraph with the candidate's name) and the greeting line
+("Dear Dana Reyes,"); the closing is never counted. Several needs may point at one paragraph. **After staging, run
+`jobsearch-core run letter_out.py --check`** and fix your entry until it shows no FAIL, two tries at most for its wording. What is
+still there then stays on the entry, and you hand it back word for word. Never run `voice_check.py --use-as-written`: it records
+the candidate's own yes. A letter not in English carries `**Language:** <name>` under `**Status:**`.
 
 ## THE DEFAULT STRUCTURE
 
 A profile letter guide, if declared, replaces this section (YOUR GUIDE, below).
 
-1. **Open on the work, not on the application.** Why the work matters, or the problem as the team feels it, in a sentence or
-   two. The reader knows you are applying.
-2. **One paragraph per need, or two needs that belong together.** Open the paragraph on the need. Use one or two
-   experiences as evidence, each with its result. Never order paragraphs by employer or by date: the resume already does.
-3. **Say how the candidate would do this job,** in at least one paragraph: the first thing they would do, and why. A plan
-   is not a claim; a result is, and every result traces to `presence/claims.md`.
+1. **Open on the work, not on the application.** The first paragraph is the problem as the team feels it, from a specific
+   detail of the posting. The reader knows you are applying.
+2. **Three paragraphs: the problem, the proof, the start.** The second answers the needs with one or two experiences, each with
+   its result. Show a trait with a situation; never claim one. Never order it by employer or by date: the resume already does.
+3. **Say how the candidate would do this job,** in the third paragraph: the first thing they would do, and why. A plan is not a
+   claim; a result is, and every result traces to `presence/claims.md`. For a role whose stored `engagement_type` is `contract`,
+   `fractional`, `interim` or `advisory`, that is how fast they are useful and one bottleneck they solved. Write about ownership
+   or the long term only when the posting does: a stored `full-time` proves little.
 4. **Carry one idea through.** The opening's problem is the one the closing invites the reader to talk about.
 5. **Reread each paragraph as the reader holding the resume.** If it would read the same as the resume's bullet with
    "I" added, rewrite it around the need.
 6. **A DO NOT CLAIM item is never implied.** Naming one plainly, once, with how the candidate would close it, is allowed
    when the posting lists it as required; leaving it out is the default.
-7. **Close on a specific invitation:** what to talk about, with whom, in what form. "I look forward to hearing from you"
-   does not count (THE TWO JOBS, unchanged).
+7. **Close on a specific invitation:** one easy question about what to talk about, with whom, in what form (THE TWO JOBS,
+   unchanged). Write plainly, one professional to a peer: varied sentence length, contractions, no flattery, the posting's name
+   for the work and never its buzzwords.
 
 ## YOUR GUIDE
 

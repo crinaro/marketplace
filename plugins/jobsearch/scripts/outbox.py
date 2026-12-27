@@ -23,7 +23,7 @@ run's `draft` does the same for an approved row whose draft was not made yet. Th
 STAGING (design 9.2, owner O7: on request; `auto` is an opt-in whose key is B7's). A draft is staged only when it is an `email-cold`
 or `email-reply` draft that `precondition.py` reports `sendable` (so its **To:** and **Brief:** resolve and no precondition holds
 it), its recipient has a recorded address, it carries a `**Subject:**` line (a subject is always explicit, design 10.5) and exactly
-one quoted body, and no row exists for it yet. The session then makes the ONE printed call: `gmail_create_draft` under gmail-multi,
+one quoted body, whose wording has no FAIL (`voice.enforce`, dev 1260), and no row exists for it yet. The session then makes the ONE printed call: `gmail_create_draft` under gmail-multi,
 or the selected claude.ai connector's own published draft tool (`mail_connectors.py` `draft_tool`); a connector that publishes none
 refuses with the reason. gmail-multi cannot delete a draft, so stage only text that is final. Nothing here sends.
 
@@ -54,6 +54,8 @@ from sending import detect as _detect  # noqa: E402
 from sending.detect import _entry_body, describe, quoted_body  # noqa: E402 -- moved there in B7
 from sending import modes as _modes  # noqa: E402
 from sending import outbox_store as store  # noqa: E402
+from migrations.stamp import read_stamp  # noqa: E402
+from voice import enforce as _voice  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(os.path.realpath(__file__)))
 STAGEABLE_MEDIA = ("email-cold", "email-reply")
@@ -173,11 +175,14 @@ def cmd_stage(root, refs, all_ready, account):
         print("Nothing to stage.")
         return 0
     today, rc, probe = datetime.date.today().isoformat(), 0, _probe(root)
+    voice = _voice.load(root, _approval.load_config(root), _voice.engine_skew(root, HERE), read_stamp(root))
     for ref in refs:
         try:
             with store.lock(root, why="outbox.py stage"):
                 rows = store.load(root)
                 row, person = build_row(root, ref, account, rows, today, states, people, mode)
+                if (wording := _voice.refusal(voice, _voice.drafts_text(root), ref)):
+                    raise Refused(wording)
                 # under `me` too: a row whose approval could not be drafted is not made (its attachment is decided at draft)
                 tool, args, notes = _approval.call_for(root, row, probe) if mode == "you" else draft_call(root, row) + ([],)
                 rows.append(row)

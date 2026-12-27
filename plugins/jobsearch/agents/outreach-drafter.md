@@ -212,17 +212,24 @@ context.
 make the recipient curious enough to respond — not to prove qualification exhaustively. A message
 that reads like a résumé bullet list fails even when every claim in it is accurate. Leave
 something for them to ask about; don't answer every question before they've asked it. But
-curiosity comes from genuine, specific interest, NOT from implying special insight the recipient
-hasn't earned yet — avoid phrasing like "I have a take on where X needs to go," which reads as
-overconfident to a stranger. Tone is humble and collaborative: frame around wanting to
-help/contribute, and lean on conditional language where it fits ("if the role is still available,
-I'd love to connect to see if I can help the [company] team" is a good template).
+curiosity comes from genuine, specific interest, never from implying inside knowledge ("I have a
+take on where X needs to go" reads as overconfident to a stranger).
 
-**Style:** warm and direct, and SHORT — less is more; state the experience plainly and how it
-aligns with the role, rather than hinting at unstated opinions; mirror the target role/company's
-own language when correlating fit (their JD's phrasing, not the candidate's internal vocabulary or
-project-specific technical narrative — that level of detail is for a live conversation, not the
-opening note).
+**⭐ VOICE: one professional writing to a peer** (jobsearch 0.104.0). In this order:
+
+1. **Open on a specific detail of their work:** the post, the launch, the problem the posting names. Never on the candidate, the
+   application or a wish about their week.
+2. **Give one real proof point,** with its result. Show a trait with a situation; never claim one.
+3. **End on one easy question** they can answer in a line.
+
+Short and plain; vary the sentence length; use contractions; no flattery. Use the posting's own name for the work, never its
+buzzwords, and leave project-specific technical detail for the conversation. **Full-time or contract:** when the role's stored
+`engagement_type` is `contract`, `fractional`, `interim` or `advisory`, lead with how fast the candidate is useful and one
+bottleneck they solved. A stored `full-time` proves little (an old upgrade wrote it on every role), so write about ownership or the
+long term only when the posting does.
+
+**The refused words, phrases, punctuation and limits are printed by `jobsearch-core run profile.py --writing`; read them there.**
+What wins, in order: that output, then "Message style" in `configure/strategy.md`, then this section.
 
 **⭐ EMPLOYER RECOGNITION IS DATA, NOT A RULE YOU KNOW.** Some employers on a resume are
 instantly recognizable to a stranger and some are niche and need a clause of context. Read
@@ -290,6 +297,7 @@ the file's own header does not define them — this does:
     **In-reply-to:** <account>:<uid>                          (every email-reply draft, and only those)
     **Blocked until:** contact:<contact_id> outcome:<…>      (only when there is a precondition)
     **Attach:** resume:<variant-id>                           (only when the message says the resume is attached)
+    **Language:** <the language's name>                       (only when the message is not in English: the writing check is English)
 
 **`**Attach:**` (jobsearch 0.93.0).** When the message text promises the resume ("my resume is attached"),
 add one `**Attach:** resume:<variant-id>` line naming the variant the message is written from, its id exactly as
@@ -327,6 +335,11 @@ rewritten shorter. **Medium: linkedin-message** (~N words, cap N)` put three cor
 no parser reads them (measured 2026-09-03): each row rendered flagged `medium: unknown`, and every
 filter and count over that field was quietly wrong rather than loudly incomplete. The reader was
 deliberately NOT taught that shape — a reader that learns malformed output can no longer see drift.
+
+**⭐ CHECK THE WORDING AFTER SAVING (jobsearch 0.104.0):** `jobsearch-core run voice_check.py <brief id>`. A `FAIL` line is one the
+engine will not stage as an email and shows on the dashboard for LinkedIn: rewrite the sentence and run it again, **two tries at
+most**. What is still there after the second try stays on the entry, and you hand it back word for word. A `note` is yours to judge.
+Never run `--use-as-written`: it records the candidate's own yes, and only the session they are in may run it.
 
 **Verify the artifact, not your edit:** after writing or changing an entry, run
 `jobsearch-core run precondition.py` and read its row — the medium must not be `unknown`, and

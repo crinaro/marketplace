@@ -202,7 +202,7 @@ Scripts, run as `~/.claude/jobsearch/run <script> ...`. The plugin never edits y
 every change it drafts is a proposal you paste in yourself, then record.
 
 - **`resume_report.py`**. The coverage report: whether each resume version leads with one of your target
-  titles, how the requirements of the roles you are pursuing are covered, how many bullets carry a number,
+  titles, how the requirements of the roles you are pursuing are covered, how many bullets carry a number, notes on their wording,
   how each version has done (no rate under five applications), readability, and your LinkedIn headline
   and skills against the topics that recur. **Shows** only: it stores nothing it prints. A
   `NOT CHECKED (reason)` line means a source could not be read, never that it is empty. Forms:
@@ -286,6 +286,10 @@ naming a destination or an employer **runs**. Nothing is sent to anyone.
 
 - **`letter_out.py --check`**. Checks every letter waiting in `applying/cover_letters.md` and your letter guide, and
   says which fails and why. It also runs at the start of a run. **Runs**; it changes nothing.
+- **`voice_check.py [<brief id>]`**. Checks the wording of the messages waiting in `outreach/drafts.md`, or of one. An email with a
+  problem is not put in your drafts until it is reworded, or until you say to use it as written. **Runs**; it changes nothing.
+- **`voice_check.py --use-as-written <brief id or part of a letter's heading> --attended`**. Records that you want that exact text used as it is.
+  Claude runs it when you say so; an unattended run cannot. **Runs**.
 - **`letter_out.py --preflight <opp_id> [--record]`**. Asks whether a letter can be written for one role: it needs a fit
   analysis with something that matched, and a letter guide that still works. It prints one line, `ok` or `stop` with the
   reason. With `--record` a stop is also saved as an item in your Open asks (the desktop panel and `/jobsearch:status`).
@@ -293,7 +297,7 @@ naming a destination or an employer **runs**. Nothing is sent to anyone.
 - **`letter_out.py --set-guide <path|none>`**. Declares your own letter guide, a file in your profile, or stops using
   one with `none`. It records the guide's headings, and refuses a path outside your profile or a file that is missing or
   empty. The setting it writes is `writing.letter_guide`. **Runs**.
-- **`profile.py --writing`**. Prints the writing rules a letter follows: your header, the length, the banned characters,
+- **`profile.py --writing`**. Prints the writing rules: your letter header, the lengths, the banned characters, words and phrases,
   US English, and your guide if you declared one. **Runs**; it only reads.
 
 ---

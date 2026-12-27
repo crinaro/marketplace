@@ -266,12 +266,10 @@ before they were centralized — a value stated twice is a value that disagrees 
 - **⭐ STRIP AI-TELL MARKERS FROM EVERYTHING A READER SEES** — cover letters, outreach, drafts,
   profile copy, any human-facing message. **The banned characters and phrasings are DATA:
   `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/profile.py" --writing`.**
-  The em-dash is the specific tell the candidate named; also avoid the "not just X, but Y"
-  construction, "not only… but also," reflexive tricolons, and AI-cliché vocabulary.
+  `voice_check.py` and `letter_out.py --check` find what is left; an email or letter with a FAIL is not staged or rendered.
   **PROOF EVERY PIECE FOR US ENGLISH before it goes out — `config.writing.us_english` carries the
   word list.** **Scope = the LETTER/MESSAGE TEXT a reader sees, NOT internal tracker or log prose.**
-  **Before pushing any letter or staging any draft, grep the body for the banned characters and
-  confirm zero, then do the US-English pass** — a letter shipped with em-dashes once had to be
+  **Before pushing any letter or staging any draft, run its check, then do the US-English pass** — a letter shipped with em-dashes once had to be
   re-created clean, so do both checks up front.
 - **THE DOCUMENT AND MAIL CONNECTORS ARE CREATE-ONLY — no update, no delete.** Capabilities per
   connector live in `config.tooling`. Consequences: **push a document only when the text is

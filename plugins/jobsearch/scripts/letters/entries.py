@@ -11,9 +11,13 @@ regex), drops the `⚠️ Questions that would sharpen` section, and returns `En
                  next line is stray prose that would fold the value onto a second line (the two named lines must be one line).
 * `quote_paragraphs`  every `> `-quoted paragraph, in order, split as `parse_drafts` splits a quote run: a bare `>`, a blank
                  line, or any other non-quote line ends one. A paragraph is its lines joined by `\\n`.
-* `header`, `signoff`, `paragraphs`  the counted body. A leading **header block** (the first paragraph, when it contains
-                 `full_name`; the rule `letter_out.render()` uses) and a trailing **sign-off** (the last paragraph, when it has
-                 six words or fewer) are set aside; `paragraphs` is what is left, and `P1` is its first item.
+* `header`, `greeting`, `signoff`, `paragraphs`  the counted body (`split_body`, 0.104.0, dev 1260). Set aside: a leading **header
+                 block** (the first paragraph, when it contains `full_name`; the rule `letter_out.render()` uses), the **greeting line**
+                 ("Dear Dana,"), and the **closing block**: from a closing word ("Sincerely,") on, or else a last paragraph of six
+                 words or fewer. `paragraphs` is what is left, and `P1` is its first item.
+* `old_paragraphs`  the paragraphs as counted before 0.104.0 (the greeting counted). An entry written then cites its needs in that
+                 numbering, and `letters/check.py` reads it so while the entry is unchanged.
+* `counted_words`  the words of `paragraphs`: what the letter's target is measured on.
 * `has_body`     any non-blank quoted paragraph. `body_text` is every quoted paragraph (header and sign-off included) joined by
                  blank lines: the text word counts and banned characters are measured on, as `letter_out.check_text` did.
 
@@ -47,12 +51,17 @@ _ENTRY_RE = re.compile(r"^##\s+(.+?)$(.*?)(?=^##\s|\Z)", re.M | re.S)
 _META_RE = re.compile(r"^\*\*([^*:]+):\*\*\s*(.*)$")
 _ITEM_RE = re.compile(r"^(.+?)\s*(?:->|→)\s*P(0|[1-9][0-9]*)$")
 _RULES = ("---", "***", "___")
+_GREETING_RE = re.compile(r"^\s*(?:(?:dear|hi|hello|hey|greetings)\b(?:\s+[^\s,:]+){0,6}\s*[,:.]?|(?:to|good\s+(?:morning|afternoon|evening))\b"
+                          r"(?:\s+[^\s,:]+){0,6}\s*[,:])\s*$", re.I)
+_CLOSING_RE = re.compile(r"^\s*(?:sincerely|respectfully|regards|cheers|thanks|thank\s+you|many\s+thanks|best|all\s+the\s+best|"
+                         r"(?:best|kind|kindest|warm|warmest)\s+(?:regards|wishes)|yours(?:\s+(?:truly|sincerely|faithfully))?|with\s+thanks)"
+                         r"(?:\s+yours)?\s*[,.]?\s*$", re.I)
 
 
 class Entry(object):
     """One cover-letters entry; see the module docstring for the fields."""
 
-    def __init__(self, heading, raw, meta, quote_paragraphs, header, signoff, paragraphs):
+    def __init__(self, heading, raw, meta, quote_paragraphs, header, signoff, paragraphs, greeting=None, old_paragraphs=None):
         self.heading = heading
         self.raw = raw
         self.meta = meta
@@ -60,6 +69,8 @@ class Entry(object):
         self.header = header
         self.signoff = signoff
         self.paragraphs = paragraphs
+        self.greeting = greeting
+        self.old_paragraphs = paragraphs if old_paragraphs is None else old_paragraphs
 
     @property
     def has_body(self):
@@ -68,6 +79,10 @@ class Entry(object):
     @property
     def body_text(self):
         return "\n\n".join(self.quote_paragraphs)
+
+    @property
+    def counted_words(self):
+        return sum(len(p.split()) for p in self.paragraphs)
 
     def values(self, label):
         """[(value, continued)] for every meta line carrying `label` (case-insensitive), in order."""
@@ -135,7 +150,7 @@ def _meta_lines(lines):
 
 
 def counted_paragraphs(paragraphs, full_name):
-    """(header, signoff, counted): set aside a leading header block and a trailing sign-off of six words or fewer."""
+    """(header, signoff, counted) as it was before 0.104.0: a leading header block and a trailing sign-off of six words or fewer."""
     paras = list(paragraphs)
     name = (full_name or "").strip()
     header = signoff = None
@@ -144,6 +159,25 @@ def counted_paragraphs(paragraphs, full_name):
     if paras and len(paras[-1].split()) <= SIGNOFF_MAX_WORDS:
         signoff = paras.pop()
     return header, signoff, paras
+
+
+def split_body(paragraphs, full_name):
+    """(header, greeting, signoff, counted): the header block, the greeting line and the closing block set aside, by line, so a greeting or a
+    closing typed in the same paragraph as the text is set aside too."""
+    paras, name = list(paragraphs), (full_name or "").strip()
+    header = paras.pop(0) if paras and name and name in paras[0] else None
+    greeting = closing = None
+    if paras and _GREETING_RE.match(paras[0].split("\n")[0]):
+        greeting, _nl, rest = paras[0].partition("\n")
+        paras[:1] = [rest] if rest.strip() else []
+    at = next(((i, j) for i, p in enumerate(paras) for j, line in enumerate(p.split("\n")) if _CLOSING_RE.match(line)), None)
+    if at:
+        lines = paras[at[0]].split("\n")
+        closing = "\n\n".join(["\n".join(lines[at[1]:])] + paras[at[0] + 1:])
+        paras = paras[:at[0]] + (["\n".join(lines[:at[1]])] if at[1] else [])
+    elif paras and len(paras[-1].split()) <= SIGNOFF_MAX_WORDS:
+        closing = paras.pop()
+    return header, greeting, closing, paras
 
 
 def parse_entries(text, full_name=""):
@@ -155,8 +189,9 @@ def parse_entries(text, full_name=""):
             continue
         lines = body.splitlines()
         quote = _quote_paragraphs(lines)
-        header, signoff, counted = counted_paragraphs(quote, full_name)
-        out.append(Entry(heading, m.group(0), _meta_lines(lines), quote, header, signoff, counted))
+        header, greeting, signoff, counted = split_body(quote, full_name)
+        out.append(Entry(heading, m.group(0), _meta_lines(lines), quote, header, signoff, counted, greeting,
+                         counted_paragraphs(quote, full_name)[2]))
     return out
 
 

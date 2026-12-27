@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from dashboard.markup import _rec_attrs, esc, md_inline, plain, theirs, theirs_html
 from letters import check as _check, entries as _entries, guide as _guide, rules as _rules
 from migrations import stamp as _stamp
+from voice import enforce as _voice
 
 
 # `parse_focus` is gone with focus.md (dev #93), and `render_focus` followed on 2026-08-29
@@ -80,12 +81,36 @@ def letters_notice(root, md, config, skew, asks):
             return '<div class="sub letters-line">%s</div>' % esc(LETTERS_UNCHECKED)
         report = _check.check_file(md, rules, _guide.check_guide(cfg, root),
                                    _check.version_at_least(_stamp.read_stamp(root)), bool(skew), _check.read_marked(root),
-                                   (user.get("identity") or {}).get("full_name") or "")
+                                   (user.get("identity") or {}).get("full_name") or "", voice=_voice.load(root, cfg, bool(skew), _stamp.read_stamp(root)))
     except Exception as e:                                           # noqa: BLE001 - said, never swallowed
         print("  !! WARNING: the cover-letter check could not run (%s: %s) - the page says so" % (type(e).__name__, e))
         return '<div class="sub letters-line">%s</div>' % esc(LETTERS_UNCHECKED)
     n = sum(1 for r in report.rows if r["fails"]) + stopped
     return '<div class="sub letters-line">%s</div>' % esc(LETTERS_LINE % (n, "" if n == 1 else "s")) if n else ""
+
+
+WORDING_SHOWN = 2
+
+
+def wording_fails(root, md, config, skew, keys):
+    """`PageData.wording`: {entry key: [what `outbox.py stage` would refuse, or a LinkedIn message should not carry]} over `md`, the drafts text, for every
+    pending entry with a FAIL (dev 1260, V5). `keys` is `your_move.entry_keys` over the same entries in file order. A check that cannot run is a warning
+    in the log and a line on every row (`{None: [...]}`), never a clean page."""
+    try:
+        state = _voice.load(root, config if isinstance(config, dict) else {}, bool(skew), _stamp.read_stamp(root))
+        rows = [(k, _voice.check_draft(state, t, raw)["fails"]) for (t, raw), k in zip(_voice.entries(md), keys) if _voice.is_pending(t, raw)]
+    except Exception as e:                                           # noqa: BLE001 - said, never swallowed
+        print("  !! WARNING: the drafts' wording could not be checked (%s: %s) - the page says so" % (type(e).__name__, e))
+        return {None: ["not checked; /jobsearch:status says why"]}
+    return {k: fails for k, fails in rows if fails}
+
+
+def _wording(key, pd):
+    """The row's wording line: the first findings that stop this draft, and how many more; "" when nothing does."""
+    known = getattr(pd, "wording", None) or {}
+    fails = known.get(key) or known.get(None) or []
+    more = " · +%d more" % (len(fails) - WORDING_SHOWN) if len(fails) > WORDING_SHOWN else ""
+    return '<div class="sub draft-wording">Wording: %s</div>' % theirs(" · ".join(fails[:WORDING_SHOWN]) + more, "message-snippet") if fails else ""
 
 
 def parse_drafts(md: str):
@@ -381,17 +406,17 @@ def _row(title, blocks, key, st, pd, pick_html, full, medium=None):
             m_to = re.search(r"To:\s*contact:(\S+)", meta)
             act_id = pd.queued_by_contact.get(m_to.group(1)) if m_to else None
             note = (" · queued: %s" % act_id) if act_id else ""
-        return ('<div class="draft draft-line"%s>%s%s <span class="chip %s">%s</span><span class="sub">%s</span>%s%s'
+        return ('<div class="draft draft-line"%s>%s%s <span class="chip %s">%s</span><span class="sub">%s</span>%s%s%s'
                 '</div>' % (attrs, pick_html, theirs_html(md_inline(title), "message-snippet"), cls, esc(label),
-                            esc(note), hand, _text_fold(title, blocks, st, label)))
+                            esc(note), _wording(key, pd), hand, _text_fold(title, blocks, st, label)))
     medium_flag = ""
     if medium == "unknown":
         # Loud on the row: the **Medium:** line names no MEDIA value (or there is no line); never a guess.
         medium_flag = ' <span class="chip action" title="the Medium line names no known medium">medium: unknown</span>'
     loud = st in pd.needs_human
     why = ('<div class="sub">%s</div>' % md_inline(plain(_SEND_WHERE.get(st, st)))) if loud else ""
-    return ('<div class="draft%s"%s><div class="draft-title">%s%s <span class="chip %s">%s</span>%s</div>%s%s%s%s</div>'
+    return ('<div class="draft%s"%s><div class="draft-title">%s%s <span class="chip %s">%s</span>%s</div>%s%s%s%s%s</div>'
             % (" ws-loud" if loud else "", attrs, pick_html, theirs_html(md_inline(title), "message-snippet"), cls,
                esc(label), medium_flag,
-               ('<div class="draft-meta">%s</div>' % theirs(meta, "message-snippet")) if meta else "", why, hand,
+               ('<div class="draft-meta">%s</div>' % theirs(meta, "message-snippet")) if meta else "", why, _wording(key, pd), hand,
                _text_fold(title, blocks, st, label)))

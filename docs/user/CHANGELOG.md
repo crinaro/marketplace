@@ -2,55 +2,8 @@
 
 Generated from fixes confirmed shipped — public reports and internal fixes alike, each verified against its release tag on the published remote; older releases after their push, the newest one by the publish that pushed it, so the section for the version you installed is in the file that came with it. Sections are grouped by plugin, then by version. Newest first.
 
-## gmail-multi 0.8.3
-Nothing changes in how gmail-multi works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; gmail-multi publishes nothing, so that change does not touch it.
-
-## gmail-multi 0.8.2
-Documentation only: nothing changes in how gmail-multi works. The README now says to close and reopen the terminal, OpenCode or the Claude app after installing Python or Git for Windows, because a program that was already open cannot see a new one, and that gmail-multi needs no GitHub sign-in.
-
-## gmail-multi 0.8.1
-Documentation only: nothing changes in how gmail-multi works. The README now shows how to install it in one project first, for Claude Code and for OpenCode, so it adds nothing to your other projects, and then how to install it for every project.
-
-## gmail-multi 0.8.0
-gmail-multi now also runs in OpenCode, on macOS and on Windows, using the same account list as Claude Code. In OpenCode, the question it asks before sending may not appear; where nobody can answer, the send is refused, and you can send a draft from Gmail instead. On Claude Code, gmail-multi now needs version 2.1.139 or later and says so if yours is older. On Windows it has been tested on GitHub's Windows machines, not on a personal Windows PC. Nothing for you to do beyond quitting and reopening the app after updating.
-
-## gmail-multi 0.7.0
-gmail-multi's account list moves to a folder any app can use: ~/.config/gmail-multi/accounts.json. The first session after you update moves it for you, keeps a copy of your old list beside it (accounts.json.pre-0.7.0), and leaves a short note at the old place, ~/.claude/gmail-multi/accounts.json, saying where the list went. If the move cannot finish, for example because two different lists exist, it says so and names both files instead of guessing. Nothing for you to do, and your accounts, app passwords and the way you use Claude do not change. Another plugin that starts its own gmail-multi can now ask it to leave out sending and to look only at the accounts it names; you do not need to use these. A jobsearch older than 0.101.0 cannot read the moved list and says so: update jobsearch to 0.101.0 or later. Quit and reopen Claude after updating.
-
-## gmail-multi 0.6.0
-Drafts can carry attachments. `gmail_create_draft` takes an optional `attachments` list: up to five `.docx` or `.pdf` files, 5 MB each and 10 MB together, given as absolute paths, never through a symlink, and checked against their file type before any draft is made; a refused file means no draft. For each file attached, the result prints `attached <sha256> <bytes> <filename>`, which jobsearch 0.93.0 reads to confirm the draft held your resume. Without `attachments` a draft is exactly as before. Send, reply and forward take no attachments, and inside a job search every send through this connector is still refused. Quit and reopen Claude after updating.
-
-## gmail-multi 0.5.3
-Documentation only: nothing changes in how gmail-multi works. The README now says how it works with jobsearch 0.91.0, which can send an email for you if you choose. In a session you are attending, after you approve the message, jobsearch lets that one send or reply reach this connector, and this connector still asks you before it goes. Forward stays blocked inside a job search, and a scheduled or unattended run still cannot send.
-
-## gmail-multi 0.5.2
-The connector now has a privacy page (PRIVACY.md, linked from the README) that says what it reads and sends, what it stores and where, and how long it stays. Its contact address is now a shared marketplace address, given on that page. Nothing changes in how it works.
-
-## gmail-multi 0.5.1
-The README now says exactly what the connector runs and which servers it connects to (only Google's own mail servers), and gives the two install commands. The connector also has its own icon, ready for the Claude plugin directory.
-
-## gmail-multi 0.5.0
-Reply drafts look right again. The quoted original no longer shows stray '>' marks inside the quote box, and anything in the original message that looks like code or a link is shown as plain text rather than becoming live in your draft.
-gmail-multi now keeps one list of your accounts, and it moves your existing setup over by itself the next time Claude starts (your old file is kept beside it). Every search or read must name which account to use, so nothing reaches across all your mailboxes by accident. Sending, replying and forwarding now always ask you first, so a scheduled or unattended run can draft but never send. gmail-multi is also safe to use on its own, without the job search plugin.
-
-## gmail-multi 0.4.1
-gmail-multi 0.4.1 changes what a failed send tells you, and there is nothing for you to run. If the connection to the mail server was lost or timed out after the message body had begun to go out, a send, reply or forward used to fail with a bare connection error that did not say whether the message had been delivered, so retrying could deliver it twice from your own address. It now reports that delivery is UNKNOWN, asks you to look in [Gmail]/Sent Mail before trying again, and says not to retry blindly. A failure before that point (the server cannot be reached, its name cannot be looked up, the login is refused, or every recipient is refused) now says plainly that nothing was sent, so a retry is safe. The message for a send that reached only some recipients is unchanged.
-
-## gmail-multi 0.4.0
-- Release: jobsearch 0.53.0 + gmail-multi 0.4.0 — the connector heals itself; per-profile mailbox scoping *(tracked internally as crinaro/marketplace-dev PR#438)*
-
-## gmail-multi 0.3.0
-- [#76](https://github.com/crinaro/marketplace/issues/76) — gmail-multi: a non-ASCII character in a search query aborts the whole multi-account search
-- Gmail special folders are hardcoded English literals and select_all_mail silently falls back to INBOX *(tracked internally as crinaro/marketplace-dev#311)*
-
-## gmail-multi 0.2.0
-- gmail-multi should support send/reply/forward; jobsearch must enforce draft-only as policy rather than rely on the capability being absent *(tracked internally as crinaro/marketplace-dev#213)*
-
-## gmail-multi 0.1.1
-- Marketplace identifier: careers-plugins -> crinaro-marketplace, with a launcher self-heal *(tracked internally as crinaro/marketplace-dev#216)*
-
-## gmail-multi 0.1.0
-- Release: jobsearch 0.29.0 and gmail-multi 0.1.0 — connector self-install replaces the declared dependency *(tracked internally as crinaro/marketplace-dev#210)*
+## jobsearch 0.104.0
+What jobsearch writes for you now reads like one professional writing to another. Messages, recruiter replies and cover letters are checked before they reach you or go out: no em-dashes, semicolons or exclamation points, no stock openers and closers, no worn-out buzzwords or flattery. A first LinkedIn message is at most 75 words and a LinkedIn reply 120. A cover letter is at most three short paragraphs and aims for 250 words instead of 320; if you set your own length, it stays. An email or letter that breaks a rule waits until it is fixed, or until you say to use it as written. LinkedIn messages are yours to send, so the dashboard only points out what to change. Resume bullets get suggestions only; your record is never rewritten. Drafts that were already waiting when you update are listed and left as they are. Nothing for you to do beyond quitting and reopening the app after updating.
 
 ## jobsearch 0.103.3
 Nothing changes in how jobsearch works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; jobsearch publishes nothing, so that change does not touch it.
@@ -711,6 +664,56 @@ This release backfills your own data on first run: the 0.54.0 migration rewrites
 - [#19](https://github.com/crinaro/careers-plugins/issues/19) — No schema field represents a pursued opportunity's post-application play-sequence stage
 - [#20](https://github.com/crinaro/careers-plugins/issues/20) — Generated dashboard renders knowledge-base and call-preparation artifacts as filename strings, not their content
 - [#21](https://github.com/crinaro/careers-plugins/issues/21) — OPEN DESIGN QUESTION: two dashboard views present the same records through two different taxonomies instead of one lifecycle-state view
+
+## gmail-multi 0.8.3
+Nothing changes in how gmail-multi works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; gmail-multi publishes nothing, so that change does not touch it.
+
+## gmail-multi 0.8.2
+Documentation only: nothing changes in how gmail-multi works. The README now says to close and reopen the terminal, OpenCode or the Claude app after installing Python or Git for Windows, because a program that was already open cannot see a new one, and that gmail-multi needs no GitHub sign-in.
+
+## gmail-multi 0.8.1
+Documentation only: nothing changes in how gmail-multi works. The README now shows how to install it in one project first, for Claude Code and for OpenCode, so it adds nothing to your other projects, and then how to install it for every project.
+
+## gmail-multi 0.8.0
+gmail-multi now also runs in OpenCode, on macOS and on Windows, using the same account list as Claude Code. In OpenCode, the question it asks before sending may not appear; where nobody can answer, the send is refused, and you can send a draft from Gmail instead. On Claude Code, gmail-multi now needs version 2.1.139 or later and says so if yours is older. On Windows it has been tested on GitHub's Windows machines, not on a personal Windows PC. Nothing for you to do beyond quitting and reopening the app after updating.
+
+## gmail-multi 0.7.0
+gmail-multi's account list moves to a folder any app can use: ~/.config/gmail-multi/accounts.json. The first session after you update moves it for you, keeps a copy of your old list beside it (accounts.json.pre-0.7.0), and leaves a short note at the old place, ~/.claude/gmail-multi/accounts.json, saying where the list went. If the move cannot finish, for example because two different lists exist, it says so and names both files instead of guessing. Nothing for you to do, and your accounts, app passwords and the way you use Claude do not change. Another plugin that starts its own gmail-multi can now ask it to leave out sending and to look only at the accounts it names; you do not need to use these. A jobsearch older than 0.101.0 cannot read the moved list and says so: update jobsearch to 0.101.0 or later. Quit and reopen Claude after updating.
+
+## gmail-multi 0.6.0
+Drafts can carry attachments. `gmail_create_draft` takes an optional `attachments` list: up to five `.docx` or `.pdf` files, 5 MB each and 10 MB together, given as absolute paths, never through a symlink, and checked against their file type before any draft is made; a refused file means no draft. For each file attached, the result prints `attached <sha256> <bytes> <filename>`, which jobsearch 0.93.0 reads to confirm the draft held your resume. Without `attachments` a draft is exactly as before. Send, reply and forward take no attachments, and inside a job search every send through this connector is still refused. Quit and reopen Claude after updating.
+
+## gmail-multi 0.5.3
+Documentation only: nothing changes in how gmail-multi works. The README now says how it works with jobsearch 0.91.0, which can send an email for you if you choose. In a session you are attending, after you approve the message, jobsearch lets that one send or reply reach this connector, and this connector still asks you before it goes. Forward stays blocked inside a job search, and a scheduled or unattended run still cannot send.
+
+## gmail-multi 0.5.2
+The connector now has a privacy page (PRIVACY.md, linked from the README) that says what it reads and sends, what it stores and where, and how long it stays. Its contact address is now a shared marketplace address, given on that page. Nothing changes in how it works.
+
+## gmail-multi 0.5.1
+The README now says exactly what the connector runs and which servers it connects to (only Google's own mail servers), and gives the two install commands. The connector also has its own icon, ready for the Claude plugin directory.
+
+## gmail-multi 0.5.0
+Reply drafts look right again. The quoted original no longer shows stray '>' marks inside the quote box, and anything in the original message that looks like code or a link is shown as plain text rather than becoming live in your draft.
+gmail-multi now keeps one list of your accounts, and it moves your existing setup over by itself the next time Claude starts (your old file is kept beside it). Every search or read must name which account to use, so nothing reaches across all your mailboxes by accident. Sending, replying and forwarding now always ask you first, so a scheduled or unattended run can draft but never send. gmail-multi is also safe to use on its own, without the job search plugin.
+
+## gmail-multi 0.4.1
+gmail-multi 0.4.1 changes what a failed send tells you, and there is nothing for you to run. If the connection to the mail server was lost or timed out after the message body had begun to go out, a send, reply or forward used to fail with a bare connection error that did not say whether the message had been delivered, so retrying could deliver it twice from your own address. It now reports that delivery is UNKNOWN, asks you to look in [Gmail]/Sent Mail before trying again, and says not to retry blindly. A failure before that point (the server cannot be reached, its name cannot be looked up, the login is refused, or every recipient is refused) now says plainly that nothing was sent, so a retry is safe. The message for a send that reached only some recipients is unchanged.
+
+## gmail-multi 0.4.0
+- Release: jobsearch 0.53.0 + gmail-multi 0.4.0 — the connector heals itself; per-profile mailbox scoping *(tracked internally as crinaro/marketplace-dev PR#438)*
+
+## gmail-multi 0.3.0
+- [#76](https://github.com/crinaro/marketplace/issues/76) — gmail-multi: a non-ASCII character in a search query aborts the whole multi-account search
+- Gmail special folders are hardcoded English literals and select_all_mail silently falls back to INBOX *(tracked internally as crinaro/marketplace-dev#311)*
+
+## gmail-multi 0.2.0
+- gmail-multi should support send/reply/forward; jobsearch must enforce draft-only as policy rather than rely on the capability being absent *(tracked internally as crinaro/marketplace-dev#213)*
+
+## gmail-multi 0.1.1
+- Marketplace identifier: careers-plugins -> crinaro-marketplace, with a launcher self-heal *(tracked internally as crinaro/marketplace-dev#216)*
+
+## gmail-multi 0.1.0
+- Release: jobsearch 0.29.0 and gmail-multi 0.1.0 — connector self-install replaces the declared dependency *(tracked internally as crinaro/marketplace-dev#210)*
 
 ## site-studio 0.17.0
 Publishing from OpenCode no longer stops when OpenCode updates itself. Before, site-studio refused every OpenCode version it had not been tried on; now every version asks you, and the publish runs only if you choose Allow once. An approval that arrives faster than a person could read the prompt is refused, and a version found not to ask properly can be switched off by name in an update. And you can now report a problem with site-studio itself: type /site-studio:report, in Claude Code or OpenCode, in any folder. Claude writes a short report, shows you all of it, and files it as a public issue only if you say yes. A script refuses a report that holds a path, an address, a key, your name, or a title, file name or sentence from your site; it can miss a name written in lower case, so read the text before you say yes. Without the gh command you get the text and the address to paste it at. Your published site does not change. Quit and reopen the app after updating.

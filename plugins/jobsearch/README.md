@@ -19,6 +19,7 @@ and a CI gate enforces that.
   what it can; the `jd-reader` agent reads the rest in jobsearch's own browser; a posting only you can
   open comes to you as *your read*), is screened, and, if it passes, is researched. Anything a run took on
   and did not finish is shown as a process failure with its cause and age, never hidden.
+- **Checks the wording** of every draft and letter: stock phrases, buzzwords, dashes and length. You can overrule it.
 - **Drafts** outreach and cover letters that cite your own resume sentences rather than paraphrasing
   them, and refuses to invent facts to fill a gap.
 - **Remembers** every touch, so you never send someone a cold introduction they already answered.

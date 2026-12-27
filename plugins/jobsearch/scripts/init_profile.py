@@ -167,11 +167,10 @@ CONFIG_SKELETON = {
     },
     "writing": {
         "banned_characters": ["—"],
-        "_banned_note": "The em-dash is the AI tell people notice. Also avoid 'not just X but Y', "
-                        "'not only... but also', reflexive tricolons, and delve/landscape/realm/"
-                        "showcase/seamless.",
+        "_banned_note": "The em-dash is the AI tell people notice. The words and phrases to avoid are the "
+                        "plugin's list: profile.py --writing prints it.",
         "us_english": True,
-        "cover_letter_target_body_words": 320,
+        "cover_letter_target_body_words": 250,
         "cover_letter_max_pages": 1,
         # ⭐ `email_signature_template` / `cover_letter_header_template` are LISTS of {placeholder}
         # lines (issue #34, part 1). `profile.py`'s `_render()` formats each line against

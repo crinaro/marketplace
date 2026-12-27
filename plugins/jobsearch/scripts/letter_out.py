@@ -14,6 +14,7 @@ update, delete or move), so the session pushes it once, when the text is final, 
 ⭐ THE BODY COMES FROM `> `-QUOTED LINES ONLY, as the dashboard parsers read it: a plain-text body once published EMPTY, and
 every check passed on a file that read perfectly. ONE CHECK, TWO CALLERS (dev 1073): `--check` and `--render` run
 `letters.check.check_entry` over entries from `letters.entries`, with the inputs `_inputs()` reads, so they cannot disagree.
+The wording is `voice.wording`'s (dev 1260), the lists the messages are held to; the greeting and the closing are not counted.
 `--render` REFUSES (exit 1, nothing written) a letter with a FAIL. `--check --advisory` always exits 0 (a run-start line); an
 input it cannot read prints `NOT CHECKED`, never a quiet pass. `--json` prints one object for the status page: `guide` (the
 verdict line), `problems` (the writing rules'), `pending`, `closed`, `letters` (heading, fails, notes), `stops` (open
@@ -25,7 +26,7 @@ letter-stopped asks: id, title), or `{"not_checked": why}`; the exit code is `--
 persists, a different reason replaces its text, a resolved row is not reopened by the same stop (a different reason files a new
 row, id suffixed `~<n>`), an `ok` closes the open row. The outcome goes to stderr. `--answer <opp_id> write-anyway` resolves
 the open `no-pitch` stop on the candidate's word, and then `--preflight` passes that role. ENGINE SKEW is the `skew` of
-`lifecycle.py --report --json` (a child: an entry point is never imported, G5.L2); unreadable, it is read as none.
+`lifecycle.py --report --json` (`voice.enforce.engine_skew`, a child, G5.L2); unreadable, it is read as none.
 `config.json` is edited as TEXT (`letters.jsonedit`): its escapes and key order stay; only the changed key moves.
 """
 
@@ -34,7 +35,6 @@ import datetime
 import json
 import os
 import re
-import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,6 +48,7 @@ from _docx import write_docx
 from letters import check as _check, entries as _entries, guide as _guide, jsonedit as _jsonedit, rules as _rules
 from letters import stop_asks as _asks
 from migrations import stamp as _stamp
+from voice import enforce as _voice
 
 MODES = ("drive", "local_docx")
 DEFAULT_MODE = "drive"
@@ -122,24 +123,19 @@ def _letters_text():
 
 
 def _inputs():
-    """What both checks need, read once: (rules, guide verdict, stamp_ok, skew, marked, full_name)."""
+    """What both checks need, read once: (rules, guide verdict, stamp_ok, skew, marked, full_name), and the writing voice's state."""
     root, cfg, user = profile_root(), _load_config(), prof.user()
-    skew = False
-    try:        # `lifecycle.py` is an entry point (G5.L2: never imported), so its own `--report --json` says it: rc 3 = a mismatch, still read
-        skew = bool(json.loads(subprocess.run([sys.executable, "-X", "utf8", os.path.join(HERE, "lifecycle.py"), "--report", "--json"],
-                                              capture_output=True, text=True, timeout=60, encoding="utf-8").stdout)["skew"])
-    except Exception as e:      # noqa: BLE001 - said, never silent
-        print("NOT CHECKED: engine skew (%s: %s); read as no skew" % (type(e).__name__, str(e)[:120]), file=sys.stderr)
+    skew = _voice.engine_skew(root, HERE)
     return (_rules.writing_rules(cfg, user), _guide.check_guide(cfg, root),
             _check.version_at_least(_stamp.read_stamp(root)), skew, _check.read_marked(root),
-            (user.get("identity") or {}).get("full_name") or "")
+            (user.get("identity") or {}).get("full_name") or ""), _voice.load(root, cfg, skew, _stamp.read_stamp(root))
 
 
 def check(advisory, as_json=False):
     """`--check [--advisory] [--json]`: the STAGED LETTERS block (or its JSON object); exit 1 on any FAIL, always 0 under `--advisory`."""
     try:
-        ins = _inputs()
-        rep = _check.check_file(_letters_text(), *ins)
+        ins, voice = _inputs()
+        rep = _check.check_file(_letters_text(), *ins, voice=voice)
         stops = _asks.open_stops(profile_root()) if as_json else None
     except Exception as e:      # noqa: BLE001 - a run-start line must say it could not look, never pass quietly
         why = "%s: %s" % (type(e).__name__, str(e)[:160])
@@ -227,9 +223,9 @@ def _send_hold(heading):
 
 
 def render(needle, out_path=None):
-    rules, _verdict, stamp_ok, skew, marked, name = _inputs()
+    (rules, verdict, stamp_ok, skew, marked, name), voice = _inputs()
     e = find_entry(needle, _letters_text(), name)
-    found = _check.check_entry(e, rules, stamp_ok, skew, marked)
+    found = _check.check_entry(e, rules, stamp_ok, skew, marked, voice, verdict.state != "none")
     s = output_settings()
 
     print("Entry : %s\nBody  : %d words" % (e.heading, len(e.body_text.split())))
@@ -242,7 +238,8 @@ def render(needle, out_path=None):
             print("\n%s\n%s" % (title, "\n".join("   - %s" % t for lv, t in found if lv == level)))
     print()
     if any(lv == _check.FAIL for lv, _t in found):      # a letter with a FAIL is never made into a document (dev 1073)
-        print("⛔ NOT rendered: fix the FAIL above in cover_letters.md, then re-run. Nothing was written.")
+        print("⛔ NOT rendered: fix the FAIL above in cover_letters.md, then re-run. Nothing was written.\n   If the candidate says to use the wording "
+              "as it is: voice_check.py --use-as-written \"%s\" --attended (wording only)." % e.heading)
         return 1
 
     if s["mode"] == "drive":

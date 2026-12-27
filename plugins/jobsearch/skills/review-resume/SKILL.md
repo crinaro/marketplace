@@ -24,7 +24,8 @@ Run it from the user's search directory and print what it says, verbatim:
   character counts sit in their own strip line, outside the preview (ADR-028 rules 1, 6 and 7);
   do not re-flow or "tidy" them, because the preview exists to show exactly how the page will look.
 - The second command is the **coverage report**: what the variants say against the target titles and the
-  requirements of pursued roles, and the open gaps. It stores nothing it prints.
+  requirements of pursued roles, the open gaps, and notes on the bullets' wording. The notes are advice on the user's own
+  record: never offer to rewrite a bullet because of one unless they ask. It stores nothing it prints.
 - It is **read-only**. Revising a variant is a separate step the user asks for: hand it to
   `profile-optimizer`, which drafts proposals for the gaps the report names. Show the user each one and
   apply the ones they accept with `~/.claude/jobsearch/run record.py presence-apply <id>`: a variant file

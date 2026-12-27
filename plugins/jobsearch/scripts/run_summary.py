@@ -869,10 +869,10 @@ def expiry_line(recs, run_id, root, kind=None):
 
 
 def _plan_lines(root, start_at, as_of, day):
-    """The summary's lines about the plans (`play_drafts.py --summary`, a child: `journal.py` imports this module and the plan path imports half the engine, so an import would grow the segmentation cycle, G6)."""
-    argv = [sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), "play_drafts.py"), "--summary", "--from", start_at, "--to", as_of, "--today", day]
-    r = subprocess.run(argv, capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root)), encoding="utf-8") if root else None
-    return [] if r is None else r.stdout.splitlines() if r.returncode == 0 else ["Next messages from your plans could not be worked out this run (the check did not run); replies were drafted as usual."]
+    """The summary's lines about the plans and the waiting drafts' wording (`play_drafts.py --summary`; 0.104.0, dev 1260: `voice_check.py --summary`), children: `journal.py` imports this module and the plan path imports half the engine, so an import would grow the segmentation cycle, G6."""
+    asked = [(["play_drafts.py", "--summary", "--from", start_at, "--to", as_of, "--today", day], "Next messages from your plans could not be worked out this run (the check did not run); replies were drafted as usual."), (["voice_check.py", "--summary"], "The wording of the waiting drafts could not be checked this run.")]
+    ran = [(subprocess.run([sys.executable, "-X", "utf8", os.path.join(os.path.dirname(os.path.abspath(__file__)), a[0])] + a[1:], capture_output=True, text=True, env=dict(os.environ, CLAUDESEARCH_ROOT=str(root)), encoding="utf-8"), failed) for a, failed in asked] if root else []
+    return [ln for r, failed in ran for ln in (r.stdout.splitlines() if r.returncode == 0 else [failed])]
 
 
 def render_detail(recs, run_id, fp, root=None, at=None, report=None):

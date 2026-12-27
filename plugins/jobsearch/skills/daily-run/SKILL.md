@@ -263,7 +263,8 @@ exactly as printed, one call per draft, nothing added. Under `ask` an unattended
 stages every ready draft itself, once, after the replies block (§4a)** (§7, "Staging under `auto`"), attended or not. It stages
 only a sendable `email-cold` or `email-reply` draft with a `**Subject:**` line and one quoted body. A reply also needs its
 `**In-reply-to:** <account>:<uid>` line, goes from that mailbox, and stages only under gmail-multi; a reply draft without the line
-is not staged, never staged as a new message. Every refusal names its reason, so report it rather than work around it. gmail-multi cannot delete a draft, so stage only text the candidate has called final. Staging sends
+is not staged, never staged as a new message. Every refusal names its reason, so report it rather than work around it. A wording refusal is lifted by a rewrite, or by the candidate
+reading it and saying to keep their words: only then, attended, run `~/.claude/jobsearch/run voice_check.py --use-as-written <brief id> --attended`. gmail-multi cannot delete a draft, so stage only text the candidate has called final. Staging sends
 nothing: the candidate opens their drafts, edits if they like, and sends. No run, attended or not, ever calls a send tool from
 this step. `outbox.py list` shows the open rows; `outbox.py discard <id>` drops one the candidate will not send. An
 `actions.email.stage` that reads anything but `ask` or `auto` is neither: stage nothing unasked and say so in the summary
