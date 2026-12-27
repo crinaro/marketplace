@@ -1,5 +1,5 @@
 """guarding.matching -- which subcommands are a publish: `deploy.py` with `--confirm`, `adopt.py report --file` (with `--suggestion`:
-the kind `suggestion`, 0.7.0), `adopt.py apply` (no
+the kind `suggestion`, 0.7.0; with `--problem`: the kind `problem`, a report in the person's own words), `adopt.py apply` (no
 `--dry-run`), each abbreviation-tolerant (the conservative direction), recursing into quoted strings that hold a name
 (`sh -c '...'`). Also the hooks.json early-gate patterns in Python (`_mentions_*`) and the `cd`/`pushd` the target follows.
 
@@ -53,12 +53,15 @@ def _has_report_file(tokens):
     return j is not None and any(_is_file_token(t) for t in tokens[j + 1:])
 
 
-def _has_suggestion(tokens):
-    """`adopt.py ... report ... --suggestion` (0.7.0, design-adopt-ownership-line 13.5): a report that files ONE look suggestion.
-    Exact, as the `report` subparser takes it (allow_abbrev=False): an abbreviation is still a report, and asks as one."""
-    i = next((k for k, t in enumerate(tokens) if _is_adopt_token(t)), None)
-    j = next((k for k in range(i + 1, len(tokens)) if tokens[k].lower() == "report"), None) if i is not None else None
-    return j is not None and any(t == "--suggestion" or t.startswith("--suggestion=") for t in tokens[j + 1:])
+def _report_kind(tokens):
+    """Which report an `adopt.py ... report ... --file` files: `problem` with `--problem`, `suggestion` (ONE look suggestion, 0.7.0,
+    design-adopt-ownership-line 13.5) with `--suggestion`, else `report`. Exact, as the `report` subparser takes them
+    (allow_abbrev=False): an abbreviation is still a report, and asks as one."""
+    i = next(k for k, t in enumerate(tokens) if _is_adopt_token(t))
+    after = tokens[next(k for k in range(i + 1, len(tokens)) if tokens[k].lower() == "report") + 1:]
+    if "--problem" in after:
+        return "problem"
+    return "suggestion" if any(t == "--suggestion" or t.startswith("--suggestion=") for t in after) else "report"
 
 
 def _mentions_report(text):
@@ -146,9 +149,10 @@ def scan(cmd, cwd, depth=0):
             found.append(("confirm", cwd, tokens))
             continue
         if _has_report_file(tokens):
-            found.append(("suggestion" if _has_suggestion(tokens) else "report", cwd, tokens))
-            continue
-        if _has_apply(tokens):
+            found.append((_report_kind(tokens), cwd, tokens))
+            if found[-1][0] != "problem":          # a problem report is filed alone, so a publish inside one of its words is looked for too
+                continue
+        elif _has_apply(tokens):
             found.append(("apply", cwd, tokens))
             continue
         if depth < MAX_DEPTH:
@@ -158,23 +162,43 @@ def scan(cmd, cwd, depth=0):
     return found
 
 
-def read(text, cwd, tool_name=None):
-    """What `scan` finds in a tool's command. On Windows the text is read a second time with each backslash as `/`, the way PowerShell and
+def readings(text, cwd, tool_name=None):
+    """What `scan` finds in a tool's command, one list per way of reading it. On Windows the text is read a second time with each backslash as `/`, the way PowerShell and
     a quoted path in Git Bash mean it, and both readings count: asking once too often is the safe direction. The PowerShell tool has
     only that reading, because there a backslash is never an escape. A second reading that cannot be split adds nothing: the first could."""
     if not _windows.is_windows():
-        return scan(text, cwd)
+        return [scan(text, cwd)]
     cwd = winpaths.joined(None, cwd) if cwd else None
     slashed = text.replace(chr(92), "/")
     if tool_name == "PowerShell":
-        return scan(slashed, cwd)
-    found = scan(text, cwd)
+        return [scan(slashed, cwd)]
+    out = [scan(text, cwd)]
     if slashed != text:
         try:
-            found += [m for m in scan(slashed, cwd) if m not in found]
+            out.append(scan(slashed, cwd))
         except ValueError:
             pass
+    return out
+
+
+def merged(read_ways):
+    """Every match of `readings`, each once."""
+    found = list(read_ways[0])
+    for more in read_ways[1:]:
+        found += [m for m in more if m not in found]
     return found
+
+
+def read(text, cwd, tool_name=None):
+    """Every publish in a tool's command (`readings`, merged)."""
+    return merged(readings(text, cwd, tool_name))
+
+
+def problem_not_alone(read_ways):
+    """True when a command that files a problem report holds anything else that publishes or files. Counted within one reading: on Windows
+    the same command is read twice, and a backslash path gives the second reading other words."""
+    kinds = [m[0] for m in merged(read_ways)]
+    return "problem" in kinds and (any(k != "problem" for k in kinds) or any(len(r) > 1 for r in read_ways))
 
 
 _PS_CONTINUE = re.compile(r"`[ \t]*\r?\n")

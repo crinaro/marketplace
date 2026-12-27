@@ -1,6 +1,6 @@
 ---
 name: coordinator
-description: 'Help with a person''s site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup and adopt are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).'
+description: 'Help with a person''s site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup, adopt and report are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).'
 ---
 
 # site-studio coordinator
@@ -66,9 +66,10 @@ Everything here comes from the ORIENT output.
 | "put it live", "publish" | **the person types `/site-studio:publish`**. You never run a publish step |
 | a new site from nothing | **the person types `/site-studio:setup`** |
 | an existing site repo with its own copy of the tools | **the person types `/site-studio:adopt`** |
+| something is wrong with site-studio itself, or "tell its makers" | **the person types `/site-studio:report`** |
 | a message to a recruiter, outreach, a job application, tailoring a resume to a job | not this plugin: a job-search plugin (`jobsearch`) does that |
 
-`publish`, `setup` and `adopt` cannot be started by you: each is marked so only the person can
+`publish`, `setup`, `adopt` and `report` cannot be started by you: each is marked so only the person can
 type it. Say the command for them to type. Never reproduce their steps another way.
 
 ## HELP — "what can I do", "what next", "what does this error mean"
@@ -79,9 +80,9 @@ path or to the plugin's source repository: neither is on their computer.
 - **"What can I do?"** Answer from the DECIDE table, as a short list in the person's terms: start
   a new site, move an existing one over (adopt), add work, save a page as a card, update the resume
   and its PDF, bring in a downloaded profile, choose or derive the site's look (the markup its pages
-  print through), get ideas, preview, review, publish. Say which three
-  they type themselves (`/site-studio:setup`, `/site-studio:adopt`, `/site-studio:publish`). If
-  ORIENT found no site here, lead with setup and adopt.
+  print through), get ideas, preview, review, publish, report a problem with site-studio itself. Say
+  which four they type themselves (`/site-studio:setup`, `/site-studio:adopt`, `/site-studio:publish`,
+  `/site-studio:report`). If ORIENT found no site here, lead with setup and adopt.
 - **"What next?"** Run ORIENT and DRAIN, then name ONE next step: anything DRAIN found comes
   first; then the next step `HANDOFF.md` names; then, for changes not yet reviewed, `review`; for
   reviewed work not yet live, the person types `/site-studio:publish`.

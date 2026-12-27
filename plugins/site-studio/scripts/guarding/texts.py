@@ -26,6 +26,19 @@ SUGGESTION_SHOWN = " Digest %s. It begins:\n%s"
 SUGGESTION_NOT_SHOWN = " Digest %s. The text could not be printed here (%s): run that command to read it before you allow this."
 SUGGESTION_OTHER_DIGEST = " The digest in this command is not the text's now (%s), so adopt.py will refuse to file it."
 SHOWN_LINES = 12              # the body lines the suggestion ask carries (round 2, M4)
+PROBLEM_REMOTE_POLICY = ("site-studio files a problem report only from a session on your own computer. Open one there and type "
+                         "/site-studio:report.")
+PROBLEM_DENY_NO_ASK = ("Filing a problem report asks you every time, and this session is set not to ask. Switch the permission mode, "
+                       "then run the command again.")
+PROBLEM_ASK = "File this problem report as a public issue on the marketplace, where anyone can read it? %s Digest %s."
+PROBLEM_TITLE = "Its title: \"%s\". `problem.py --draft FILE` prints the whole text."
+PROBLEM_NOT_READ = ("Its draft could not be read here (%s), so this question cannot show the title: run problem.py --draft FILE and read "
+                    "what it prints before you allow this.")
+PROBLEM_OTHER_DIGEST = " The draft gives another digest here (%s). If its text changed since you read it, adopt.py files nothing."
+PROBLEM_ALONE = ("A problem report is filed by a command of its own, so that your yes is to that one text. This command also holds "
+                 "another publish or report: run them one at a time.")
+PROBLEM_NO_DIGEST = ("adopt.py report --problem needs one --draft FILE and the 12-character --digest that problem.py printed; run "
+                     "problem.py --draft FILE first, then the command on its last line.")
 APPLY_REMOTE_POLICY = ("site-studio adopts a site only from a session on your own computer. "
                        "Open this repo there and run adopt.py apply.")
 APPLY_DENY_NO_ASK = ("Adopting publishes your site and retires your old builder, so it asks you every time, and this session "
@@ -54,6 +67,9 @@ KINDS = {                     # what each match is called in the texts that name
                    "not": "one that files a look suggestion", "run": "run the command again",
                    "unknown": "Run adopt.py report --suggestion ID --file from a session in default or acceptEdits mode.",
                    "who": "Filing a look suggestion", "cmd": "adopt.py report --suggestion --file"},
+    "problem": {"name": "adopt.py report --problem", "does": "files one problem report", "not": "one that files a problem report",
+                "run": "run the command again", "who": "Filing a problem report", "cmd": "adopt.py report --problem --file",
+                "unknown": "Run adopt.py report --problem --file from a session in default or acceptEdits mode."},
     "apply": {"name": "adopt.py apply", "does": "adopts the site (publishes it and retires the old builder)",
               "not": "an adoption", "run": "run adopt.py apply again",
               "unknown": "Run adopt.py apply from a session in default or acceptEdits mode.",
@@ -65,5 +81,5 @@ KINDS = {                     # what each match is called in the texts that name
                       "run": "run repos.py first-publish again", "who": "The first publish", "cmd": "repos.py first-publish",
                       "unknown": "Run /site-studio:setup from a session in default or acceptEdits mode."},
 }
-RANK = {"report": 0, "suggestion": 0, "create-public": 0, "first-publish": 1, "apply": 1, "confirm": 2}      # when one command holds several, the larger publish decides
+RANK = {"report": 0, "suggestion": 0, "problem": 0, "create-public": 0, "first-publish": 1, "apply": 1, "confirm": 2}      # when one command holds several, the larger publish decides
 RELEASED_SHOWN = 3            # released addresses the ask names before "+N more"

@@ -114,9 +114,9 @@ What is different, and why:
   site-studio site, as your private repository's Claude Code settings ask there. In a folder before setup has made the
   site, it does not.
 - **Not covered:** an editor that connects to OpenCode (for example over ACP), OpenCode's web screen, and other
-  OpenCode clients may answer the prompt for you; use the terminal screen or Claude Code to publish. On an OpenCode
-  version site-studio has not been tried with, publishing from OpenCode stays off, saying so, until a site-studio update
-  has tried that version; until then, publish from Claude Code.
+  OpenCode clients may answer the prompt for you; use the terminal screen or Claude Code to publish. Every
+  OpenCode version asks, so an OpenCode update does not stop you publishing. An answer that arrives faster than a person
+  can read the prompt is refused, and so is an OpenCode version a site-studio update lists as not asking properly.
 - **No start-up line.** OpenCode has no session-start hook, so the plugin's "is anything missing" line at the start of
   a session does not appear. Ask "what can I do" or "what next" and Claude reads where your site stands.
 - **The helper agents have no run cap, no pinned model and no colour,** and an agent that could write files can also
@@ -530,6 +530,18 @@ error mean". Claude reads where your site stands and answers, and for a refusal 
 and reads the relevant part of the reference. For adopt, it reads you the line that says whether the
 run `completed` or is `blocked at step N`, the cause, and the one next step.
 
+## Report a problem
+
+If site-studio itself does something wrong, type `/site-studio:report`, in any folder. Claude asks what happened, writes a short
+report about the rule that misbehaved, and shows you all of it. It is filed as a **public issue** on the marketplace only if you say yes,
+and a last question names its title before it goes. Besides what you said, it holds only the plugin's version, your settings' schema number,
+the Python version, the operating system and the app.
+
+Before you see it, a script compares the report with your site's text, titles and file names, your git name, email and repository, and your
+computer's user name, and refuses it if any of them is in it, or a path, an address or a key. It cannot catch everything: a name written in lower case may
+pass, so read the text before you say yes. Filing needs `gh`, signed in; without it you get the text and the address to paste it at. A cloud
+session does not file.
+
 ## Where it runs
 
 - **Mac (desktop app or terminal):** everything. That publish's question reaches you is not yet
@@ -566,4 +578,5 @@ Your content and settings live in your own repositories. The plugin has no serve
 When adopt is blocked by something in the plugin itself, it can file a report, only after you say yes,
 made only of version numbers and the names of the plugin's own parts. A look suggestion is filed the same
 way, one per yes, and holds only the shape of one part of your look with every class name, id, address and
-word taken out, and the numbers the plugin measured. See [PRIVACY.md](PRIVACY.md).
+word taken out, and the numbers the plugin measured. A problem report you start yourself (`/site-studio:report`)
+holds what you said, after you have read all of it. See [PRIVACY.md](PRIVACY.md).

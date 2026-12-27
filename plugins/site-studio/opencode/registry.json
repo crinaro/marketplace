@@ -354,7 +354,7 @@
     },
     {
       "body_line": null,
-      "description": "Help with a person's site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup and adopt are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).",
+      "description": "Help with a person's site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup, adopt and report are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).",
       "name": "site-studio:coordinator",
       "sha256": null,
       "source": null,
@@ -398,6 +398,14 @@
       "name": "site-studio:publish",
       "sha256": "1e8d54c853f0e5027149b7b4c8415ccad84024ff9dbab2876ad23c808be8044f",
       "source": "skills/publish/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Report a fault in site-studio itself to its makers, as a public issue, after you read the exact text and say yes. Not for what an error on your site means (coordinator).",
+      "name": "site-studio:report",
+      "sha256": "b96933bc53f455d990d5c681cf80b16caed63fe4bef095925707acc2a3ed882c",
+      "source": "skills/report/SKILL.md",
       "template": null
     },
     {
@@ -468,7 +476,7 @@
     },
     {
       "label": "OURS",
-      "what": "Publishing on S7 refuses on an OpenCode version other than 2.5.1 until a site-studio release adds it"
+      "what": "Publishing on S7 asks on every OpenCode version, while the approval prompt was run on 2.5.1 only: an approval that arrives in under 500 ms is refused, as is a version a site-studio release lists as broken, and a version that approved a required request by itself later than that would publish without a person"
     },
     {
       "label": "READ",
@@ -497,13 +505,15 @@
     "approval": {
       "action": "site-studio.publish",
       "message": "site-studio asks before this command because it can publish to the public internet or change your public repository. Choose Allow once only if you asked for it.",
+      "min_ms": 500,
       "timeout_s": 900
     },
     "flags": "is",
     "hand": "repos\\.py.*protect|git +push|gh +secret +set|gh +api.*-X|gh +api.*--method|gh +repo +create",
     "messages": {
+      "fast": "site-studio did not run this command: it was approved sooner than a person can read the prompt, so nothing ran. Run it again, wait until the prompt is on the screen, then choose.",
       "refused": "site-studio did not run this command: it can publish, and nobody chose Allow once in OpenCode's own prompt. `opencode run`, `--auto` runs and anything else that cannot show that prompt are refused. Type the command again in OpenCode's terminal interface and choose Allow once, or publish from Claude Code.",
-      "version": "site-studio did not run this command: it can publish, and site-studio has not tested its approval prompt on this OpenCode version (%VERSION%). Publishing from OpenCode stays off on this version until a site-studio update has tried it; until then, publish from Claude Code.",
+      "version": "site-studio did not run this command: it can publish, and this OpenCode version (%VERSION%) is known not to ask you properly before such a command runs. Publish from Claude Code, or from OpenCode once you are on another version.",
       "waiting": "site-studio is waiting for you to answer its publish prompt in this session. Nothing else runs in this session's shell until you choose Allow once or Reject."
     },
     "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*(first-publish|create-public)",
@@ -514,6 +524,7 @@
       ],
       "up": 8
     },
+    "refused_versions": [],
     "tested_versions": [
       "2.5.1"
     ]
@@ -560,11 +571,11 @@
     },
     {
       "body_line": 5,
-      "description": "Help with a person's site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup and adopt are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).",
+      "description": "Help with a person's site and run their site work: say what site-studio can do, what to do next, and what an error or refusal means; read where things stand, route a request to the right skill or advisor, and record what was decided. Use when a session opens in a site-studio dev repo, or whenever the person asks for help with their site, even before one exists. Publishing, setup, adopt and report are typed by the person. Not for doing the work it routes (review, add-work, ideas and the other skills).",
       "hidden": false,
       "id": "site-studio:coordinator",
       "name": "site-studio:coordinator",
-      "sha256": "354c652664efb6efe61cfd7fcddb2c4ce5de93c9beacd6af62868e64a0bda7c7",
+      "sha256": "47bde924de3dd4b926138e00f299a6c5ec1fd9846f30b6308b3b2f991761a31c",
       "source": "skills/coordinator/SKILL.md"
     },
     {
@@ -613,6 +624,15 @@
       "source": "skills/publish/SKILL.md"
     },
     {
+      "body_line": 6,
+      "description": "Report a fault in site-studio itself to its makers, as a public issue, after you read the exact text and say yes. Not for what an error on your site means (coordinator).",
+      "hidden": true,
+      "id": "site-studio:report",
+      "name": "site-studio:report",
+      "sha256": "b96933bc53f455d990d5c681cf80b16caed63fe4bef095925707acc2a3ed882c",
+      "source": "skills/report/SKILL.md"
+    },
+    {
       "body_line": 5,
       "description": "Update the person's resume, the one Markdown source the resume page and its PDF are made from. Use for any resume change to the site or to make the PDF. Not for tailoring a resume to a job application, which belongs to a job-search plugin (jobsearch's application-session).",
       "hidden": false,
@@ -642,6 +662,6 @@
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "withheld": []
 }

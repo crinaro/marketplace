@@ -95,13 +95,12 @@ export default Plugin.define({
 
     if (servers.length) await ctx.mcp.transform((e) => { for (const m of servers) e.set(m.name, { type: "local", command: m.command }) })
 
-    // The publish guard (design-opencode-publish sections 2 to 3). An ask is auto-approved under --auto and this hook
-    // cannot see --auto (TESTED, P-4), so a publish is asked through a required request instead, which every tested
-    // client leaves for the person (TESTED, A6-A8, A13). Anything else that ends the request is a deny.
+    // The publish guard (design-opencode-publish sections 2 to 3, amended for dev 1205: every version asks). --auto approves
+    // an ask unseen by this hook (TESTED, P-4), so a publish is a required request, which the 2.5.1 terminal interface leaves for
+    // the person and `run` refuses (TESTED, A6-A8, A13). A yes too fast for a person is a deny, as is any other end of it.
     const g = reg.guard
     if (!g) return // a plugin with no publish guard registers no hook
-    const pattern = new RegExp(g.pattern, g.flags)
-    const hand = new RegExp(g.hand, g.flags)
+    const pattern = new RegExp(g.pattern, g.flags), hand = new RegExp(g.hand, g.flags)
     const pending = new Map(), projects = new Map() // per family root / per session, in this project's instance
     // A guarded project: one of project.files within project.up parents; no directory reads as yes (asks more).
     const inProject = (dir) => {
@@ -130,13 +129,14 @@ export default Plugin.define({
       if (pending.get(family)) return deny(g.messages.waiting)
       const asked = ev.resources.some((r) => pattern.test(r)) || (project && ev.resources.some((r) => hand.test(r)))
       if (!asked) return
-      if (!g.tested_versions.includes(ctx.app && ctx.app.version)) return deny(g.messages.version.split("%VERSION%").join(String(ctx.app && ctx.app.version)))
+      if (g.refused_versions.includes(ctx.app && ctx.app.version)) return deny(g.messages.version.split("%VERSION%").join(String(ctx.app && ctx.app.version)))
       pending.set(family, (pending.get(family) || 0) + 1)
-      let timer
+      let timer; const since = performance.now() // monotonic: an approval no person could have given in the time is refused
       try {
         const timeout = new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), g.approval.timeout_s * 1000) })
         await Promise.race([ctx.permission.assert({ sessionID: ev.sessionID, agent: ev.agent, source: ev.source,
           action: g.approval.action, resources: ev.resources, metadata: { required: true } }), timeout])
+        if (!(typeof g.approval.min_ms === "number" && performance.now() - since >= g.approval.min_ms)) deny(g.messages.fast)
       } catch (e) {
         if (e && e.message === "timeout") {
           try { for (const p of (await ctx.permission.list({ sessionID: ev.sessionID })) || [])

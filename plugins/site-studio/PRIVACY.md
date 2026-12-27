@@ -17,6 +17,8 @@ it reads, what it writes, where that goes, and who sees it.
   your built pages from a folder on your computer, or fetches your published pages from your own
   GitHub Pages address (at most 40 pages, never a script, stylesheet or image, and `robots.txt` is
   honoured).
+- **When you report a problem** (`/site-studio:report`): your git name, email and repository address, your computer's user name, and the
+  text, titles and file names of the site in the folder you are in, only to refuse a report that holds one of them.
 - Your git settings (name, email) and whether `gh` is signed in, to tell you what is missing. It does
   not read your credentials.
 
@@ -53,6 +55,11 @@ it reads, what it writes, where that goes, and who sees it.
   name, word, address and key of your site is taken out first, and the same checks as a report refuse it if anything
   of yours is left. It also says what evidence it carries (your adopt measurement, or only that it builds). Nothing is
   filed unless you type `/site-studio:adopt` and approve that one suggestion; each needs its own yes.
+- **A problem report, to the same tracker, only if you type `/site-studio:report` and say yes.** It is in your own words, so it is the one report
+  that can say anything: you are shown all of it first. The plugin adds its version, your settings' schema number, the Python version, the
+  operating system and the app. A script refuses a report that holds a path, an address, a key, a name of yours, or a title, file name or five
+  words in a row from your site. A name written in lower case, or one that is nowhere in your site or settings, is not caught, so read it. It then
+  searches the tracker for the same title (a read-only `gh` query), and files one public issue. Nothing is recorded in your repository.
 - **To nobody else.** There is no server of ours, no telemetry and no analytics. The plugin's
   authors, and the marketplace's owner, never receive your data, your content or your site.
 

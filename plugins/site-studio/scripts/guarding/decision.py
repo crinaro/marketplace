@@ -6,6 +6,7 @@ imported only on that path).
 """
 
 import os
+import re
 import subprocess
 import sys
 from collections import namedtuple
@@ -18,7 +19,9 @@ from guarding.matching import (
     _mentions_report,
     command_text,
     mentions_repos_verb,
-    read,
+    merged,
+    problem_not_alone,
+    readings,
 )
 from guarding.targeting import _apply_target, _public_repo_of, resolve_target
 from guarding.texts import (
@@ -30,6 +33,14 @@ from guarding.texts import (
     DENY_NO_ASK,
     KINDS,
     NOT_ASKED_MODES,
+    PROBLEM_ALONE,
+    PROBLEM_ASK,
+    PROBLEM_DENY_NO_ASK,
+    PROBLEM_NO_DIGEST,
+    PROBLEM_NOT_READ,
+    PROBLEM_OTHER_DIGEST,
+    PROBLEM_REMOTE_POLICY,
+    PROBLEM_TITLE,
     RANK,
     RELEASED_SHOWN,
     REMOTE_POLICY,
@@ -51,6 +62,7 @@ from guarding.texts import (
 
 ConfirmAsk = namedtuple("ConfirmAsk", "repo digest msg matches matched")
 ADOPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "adopt.py")
+PROBLEM = os.path.join(os.path.dirname(ADOPT), "problem.py")
 SHOW_TIMEOUT = 6              # seconds: inside the guard's own budget (publish_guard.py, 10 s by default)
 
 
@@ -64,13 +76,12 @@ def _option(tokens, name):
     return None
 
 
-def show_suggestion(repo, sid):
-    """(the first SHOWN_LINES body lines, the digest the dry print gives) of `adopt.py report --suggestion ID` run on `repo`
-    (it writes nothing), or (None, why). Its own process, so the guard imports no look code; bounded by SHOW_TIMEOUT."""
+def _dry_print(argv, **kw):
+    """(the title and the body's lines, the digest) of a script's dry print, which writes nothing, or (None, why). Its own process, so the
+    guard imports none of that code; bounded by SHOW_TIMEOUT."""
     try:
-        p = subprocess.run([sys.executable, "-X", "utf8", ADOPT, "--repo", repo, "report", "--suggestion", sid], stdout=subprocess.PIPE,
-                           stderr=subprocess.PIPE, timeout=SHOW_TIMEOUT)
-    except (OSError, subprocess.SubprocessError) as e:
+        p = subprocess.run([sys.executable, "-X", "utf8"] + argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=SHOW_TIMEOUT, **kw)
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
         return None, "it did not run: %s" % type(e).__name__
     lines = p.stdout.decode("utf-8", "replace").split("\n")
     at = next((k for k, line in enumerate(lines) if line.startswith("title:  ")), None)
@@ -78,7 +89,31 @@ def show_suggestion(repo, sid):
     if p.returncode != 0 or at is None or " --digest " not in last:
         why = (p.stderr.decode("utf-8", "replace").strip() or p.stdout.decode("utf-8", "replace").strip()).split("\n")[-1]
         return None, (why[:160] or "exit status %d" % p.returncode)
-    return lines[at + 1:at + 1 + SHOWN_LINES], last.rsplit(" ", 1)[-1]
+    return [lines[at][len("title:  "):]] + lines[at + 1:], last.rsplit(" ", 1)[-1]
+
+
+def show_suggestion(repo, sid):
+    """(the first SHOWN_LINES body lines, the digest the dry print gives) of `adopt.py report --suggestion ID` run on `repo`, or (None, why)."""
+    lines, got = _dry_print([ADOPT, "--repo", repo, "report", "--suggestion", sid])
+    return (None if lines is None else lines[1:1 + SHOWN_LINES]), got
+
+
+def show_problem(cwd, tokens):
+    """(the title, the digest) `problem.py` gives this command's draft now, or (None, why). CLAUDECODE is set because the verb will run in
+    Claude Code's shell, which sets it, and the text names the app; a hook's own environment may not."""
+    named = [(n, _option(tokens, n)) for n in ("--draft", "--repo")]
+    argv = [PROBLEM] + ["%s=%s" % (n, os.path.expandvars(os.path.expanduser(v))) for n, v in named if v]
+    lines, got = _dry_print(argv, cwd=cwd or None, env=dict(os.environ, CLAUDECODE="1"))
+    return (None if lines is None else lines[0]), got
+
+
+def problem_reason(cwd, tokens):
+    """The ask for `adopt.py report --problem ... --digest D`: the title and digest as the draft gives them now, or that it could not be read."""
+    digest = _option(tokens, "--digest")
+    title, got = show_problem(cwd, tokens)
+    if title is None:
+        return PROBLEM_ASK % (PROBLEM_NOT_READ % got, digest)
+    return PROBLEM_ASK % (PROBLEM_TITLE % title, digest) + ("" if got == digest else PROBLEM_OTHER_DIGEST % got)
 
 
 def suggestion_reason(repo, tokens):
@@ -119,6 +154,8 @@ def grant(kind, tokens):
         return kind, _digest_and_message(tokens)[0] or ""
     if kind == "suggestion":
         return "report", ""                   # one verb, `adopt.py report --file`; adopt.py checks the suggestion's own digest
+    if kind == "problem":
+        return "report", _option(tokens, "--digest") or ""      # the yes is for the one text with this digest
     if kind == "create-public":
         return kind, "%s/%s" % (_option(tokens, "--owner"), _option(tokens, "--name"))
     return kind, ""
@@ -142,15 +179,26 @@ def _refusal_by_mode(payload, env, kind):
     """(decision, reason) when the environment or the permission mode forbids asking, else None."""
     if env.get("CLAUDE_CODE_REMOTE") == "true":
         return "deny", {"confirm": REMOTE_POLICY, "report": REPORT_REMOTE_POLICY, "apply": APPLY_REMOTE_POLICY,
-                        "suggestion": SUGGESTION_REMOTE_POLICY}.get(kind, REPOS_REMOTE_POLICY)
+                        "suggestion": SUGGESTION_REMOTE_POLICY, "problem": PROBLEM_REMOTE_POLICY}.get(kind, REPOS_REMOTE_POLICY)
     mode = payload.get("permission_mode")
     if mode in NOT_ASKED_MODES:
         return "deny", {"confirm": DENY_NO_ASK, "report": REPORT_DENY_NO_ASK, "apply": APPLY_DENY_NO_ASK,
-                        "suggestion": SUGGESTION_DENY_NO_ASK}.get(kind, REPOS_DENY_NO_ASK)
+                        "suggestion": SUGGESTION_DENY_NO_ASK, "problem": PROBLEM_DENY_NO_ASK}.get(kind, REPOS_DENY_NO_ASK)
     if mode not in ASK_MODES:
         shown = "no permission_mode in the hook payload" if mode is None else \
             "permission mode %r is not one the publish prompt has been verified in" % (mode,)
         return "deny", "%s asks you every time, and %s. %s" % (KINDS[kind]["who"], shown, KINDS[kind]["unknown"])
+    return None
+
+
+def _problem_refusal(ways, matches):
+    """Why a command that files a problem report is not one to ask about, or None."""
+    if problem_not_alone(ways):
+        return PROBLEM_ALONE
+    for kind, _cwd, tokens in matches:
+        once = all(sum(t == n or t.startswith(n + "=") for t in tokens) == 1 for n in ("--draft", "--digest"))
+        if kind == "problem" and not (once and re.match(r"[0-9a-f]{12}\Z", _option(tokens, "--digest") or "")):
+            return PROBLEM_NO_DIGEST
     return None
 
 
@@ -170,15 +218,19 @@ def decide(payload, env, ctx=None):
     if ctx is not None:
         ctx["names"] = kinds
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) and payload.get("cwd") else None
-    matches = read(text, cwd, payload.get("tool_name"))
+    ways = readings(text, cwd, payload.get("tool_name"))
+    matches = merged(ways)
     if not matches:
         return None, "", "none"
     if ctx is not None:
         ctx["publish"], ctx["fix"] = True, KINDS[matches[0][0]]["run"]
         ctx["grants"] = [grant(k, tokens) for k, _cwd, tokens in matches]
+    why = _problem_refusal(ways, matches)
+    if why:
+        return "deny", why, "problem"
     repo, unresolved, chosen, kind = None, False, None, None
     for mkind, mcwd, tokens in matches:
-        r, status = resolve_target(mcwd, tokens)
+        r, status = (mcwd or cwd or ".", "repo") if mkind == "problem" else resolve_target(mcwd, tokens)      # it needs no site: it asks in any folder
         if mkind == "apply" and status == "other":
             r, status = _apply_target(mcwd, tokens), "repo"     # adopt makes a folder a site-studio repo: it still asks
         if mkind == "create-public":
@@ -198,6 +250,8 @@ def decide(payload, env, ctx=None):
     denied = _refusal_by_mode(payload, env, kind)
     if denied:
         return denied[0], denied[1], matched
+    if kind == "problem":
+        return "ask", problem_reason(repo, chosen), matched
     if repo is None:
         return "ask", ("Run %s? site-studio could not tell which folder it acts on (the command changes "
                        "directory in a way it cannot follow). Check the target before you allow this."

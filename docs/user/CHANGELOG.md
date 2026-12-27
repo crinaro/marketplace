@@ -2,6 +2,9 @@
 
 Generated from fixes confirmed shipped — public reports and internal fixes alike, each verified against its release tag on the published remote; older releases after their push, the newest one by the publish that pushed it, so the section for the version you installed is in the file that came with it. Sections are grouped by plugin, then by version. Newest first.
 
+## gmail-multi 0.8.3
+Nothing changes in how gmail-multi works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; gmail-multi publishes nothing, so that change does not touch it.
+
 ## gmail-multi 0.8.2
 Documentation only: nothing changes in how gmail-multi works. The README now says to close and reopen the terminal, OpenCode or the Claude app after installing Python or Git for Windows, because a program that was already open cannot see a new one, and that gmail-multi needs no GitHub sign-in.
 
@@ -48,6 +51,9 @@ gmail-multi 0.4.1 changes what a failed send tells you, and there is nothing for
 
 ## gmail-multi 0.1.0
 - Release: jobsearch 0.29.0 and gmail-multi 0.1.0 — connector self-install replaces the declared dependency *(tracked internally as crinaro/marketplace-dev#210)*
+
+## jobsearch 0.103.3
+Nothing changes in how jobsearch works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; jobsearch publishes nothing, so that change does not touch it.
 
 ## jobsearch 0.103.2
 Documentation only: nothing changes in how jobsearch works. The README now says to close and reopen the terminal, OpenCode or the Claude app after installing something it needs, because a program that was already open cannot see a new one, and that jobsearch needs no GitHub sign-in.
@@ -705,6 +711,9 @@ This release backfills your own data on first run: the 0.54.0 migration rewrites
 - [#19](https://github.com/crinaro/careers-plugins/issues/19) — No schema field represents a pursued opportunity's post-application play-sequence stage
 - [#20](https://github.com/crinaro/careers-plugins/issues/20) — Generated dashboard renders knowledge-base and call-preparation artifacts as filename strings, not their content
 - [#21](https://github.com/crinaro/careers-plugins/issues/21) — OPEN DESIGN QUESTION: two dashboard views present the same records through two different taxonomies instead of one lifecycle-state view
+
+## site-studio 0.17.0
+Publishing from OpenCode no longer stops when OpenCode updates itself. Before, site-studio refused every OpenCode version it had not been tried on; now every version asks you, and the publish runs only if you choose Allow once. An approval that arrives faster than a person could read the prompt is refused, and a version found not to ask properly can be switched off by name in an update. And you can now report a problem with site-studio itself: type /site-studio:report, in Claude Code or OpenCode, in any folder. Claude writes a short report, shows you all of it, and files it as a public issue only if you say yes. A script refuses a report that holds a path, an address, a key, your name, or a title, file name or sentence from your site; it can miss a name written in lower case, so read the text before you say yes. Without the gh command you get the text and the address to paste it at. Your published site does not change. Quit and reopen the app after updating.
 
 ## site-studio 0.16.0
 You can publish your site from Windows. As on a Mac, Claude asks you before anything goes public; on Windows the command you are shown starts with a one-time code, SITE_STUDIO_ASK, which is how the publish knows you were asked. If you say no, or no question appears, nothing is published and you get one line saying what to do. You can also run a publish yourself in a PowerShell window and type yes. Setting up a new site and adopting one work from Windows too; setup now creates the public repo as its own step there, and asks first. The setup steps now say to close and reopen the terminal and the app after installing something new. Nothing changes on macOS or Linux, or in the pages you publish. Windows was tested on GitHub's Windows machines, not on a personal Windows PC. Quit and reopen the app after updating.

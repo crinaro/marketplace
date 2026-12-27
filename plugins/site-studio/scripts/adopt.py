@@ -24,6 +24,7 @@ design 6.4; named changes S2, S8, S9, S10 (round 1), M9, M13). Python 3.9, stand
     adopt.py [--repo R] preview [--seconds N] [--port N]
     adopt.py [--repo R] report [--file | --decline]
     adopt.py [--repo R] report --suggestion ID [--file --digest D | --decline]
+    adopt.py [--repo R] report --problem --draft FILE --file --digest D      (any folder; problem.py prints it first)
     adopt.py [--repo R] suggest [--offer ID]
 
 WHAT IT IS FOR. The person's dev repo may hold local copies of what the plugin now does (agents,
@@ -145,7 +146,9 @@ def _build_parser():
     s.add_argument("--decline", action="store_true", help="record every pending cause as declined")
     s.add_argument("--suggestion", action="append", metavar="ID", help="one look suggestion adopt.py suggest printed: print it, "
                                                                        "or with --file --digest file it, or with --decline record no")
-    s.add_argument("--digest", metavar="D", help="with --suggestion --file: the 12 hex the print showed")
+    s.add_argument("--problem", action="store_true", help="file one problem report in the person's own words (any folder; problem.py --draft FILE prints it first)")
+    s.add_argument("--draft", action="append", metavar="FILE", help="with --problem: the report's draft")
+    s.add_argument("--digest", metavar="D", help="with --suggestion or --problem, and --file: the 12 hex the print showed")
     s = sub.add_parser("suggest", allow_abbrev=False)
     s.add_argument("--offer", action="append", metavar="ID", help="record the person's yes to one ask line")
     s = sub.add_parser("file", allow_abbrev=False)
@@ -198,7 +201,7 @@ def _windows_rc(args):
     """1 after printing the one refusal line when this verb is a public write nobody was asked about on Windows, else None."""
     for verb, flag, wanted, what in WINDOWS_ASKED:
         if args.cmd == verb and bool(getattr(args, flag)) == wanted:
-            return permit.refusal_rc(what, verb)
+            return permit.refusal_rc(what, verb, (args.digest or "") if getattr(args, "problem", False) else "")   # a problem report's yes is for its one text
     return None
 
 

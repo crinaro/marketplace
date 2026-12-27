@@ -32,7 +32,7 @@ from adoption.report import _conversion_block, cmd_inventory
 from adoption.review_cover import run_tool
 from adoption.reports import cmd_report
 from adoption.settings import cmd_setting
-from adoption import suggestions
+from adoption import problem_filing, suggestions
 from adoption.suggest import cmd_suggest
 from adoption.spec import load_spec
 
@@ -342,11 +342,16 @@ def _one(ids, option):
 
 def verb_report(repo, args):
     """`adopt.py report [--file] [--decline]`: the pending cause reports; with `--suggestion ID`, one look suggestion (handled
-    before the blocker record is read, so a repo that never held one still answers, U-G1). Returns the exit code."""
+    before the blocker record is read, so a repo that never held one still answers, U-G1); with `--problem`, one report in the
+    person's own words, from any folder. Returns the exit code."""
+    if args.problem:
+        return problem_filing.cmd_report_problem(repo, args)
+    if args.draft is not None:
+        raise Refused("--draft belongs to report --problem --file; other reports take none")
     if args.suggestion is not None:
         return suggestions.cmd_report_suggestion(repo, _one(args.suggestion, "--suggestion"), args.file, args.decline, args.digest)
     if args.digest is not None:
-        raise Refused("--digest belongs to report --suggestion ID --file; blocker reports take none")
+        raise Refused("--digest belongs to report --suggestion ID --file or --problem --file; blocker reports take none")
     return cmd_report(repo, args.file, args.decline)
 
 

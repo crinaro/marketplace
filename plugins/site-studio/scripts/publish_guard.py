@@ -112,6 +112,7 @@ message body that quotes `adopt.py report --file` is not a publish, a body fed t
 hooks.json shell prefix reaches it with a second, narrow, case-insensitive pattern (`adopt.py` followed later by
 `report`); every other adopt call starts no python. The ask text cannot name a count: this script does not read the
 reports record, and the adopt skill prints the reports before it asks.
+`report --problem --file` (one report in the person's own words) asks in ANY folder, naming its title and digest, and only when it stands alone in the command.
 
 `adopt.py apply` IS A PUBLISH TOO (template-fidelity step 1.9f; owner rulings 26 and 27, "one-process apply"). With no
 `--dry-run`, `apply` runs the whole adoption in one process: it publishes the converted site to the public repo through
