@@ -74,7 +74,8 @@ settled · the `content/` files each fact on a changed page came from.
 **RUNS:** `python3 -X utf8 <scripts dir>/build.py --list` for the inventory of pieces ·
 `python3 -X utf8 <scripts dir>/check_site.py --json` when the brief does not already carry the gate
 output (the `unfinished` and `comments` families have already found placeholders and stray
-comments; do not re-derive them by reading).
+comments; do not re-derive them by reading) · `python3 -X utf8 <scripts dir>/wording.py --since <commit>` when the brief says
+`wrote since: <commit>`, for the wording of the text Claude wrote. With `wrote since: none`, or nothing said, do not run it.
 
 **DOES NOT READ:** images, PDFs or capture cards (that bulk is `privacy-guard`'s and
 `visual-qa`'s) · `.site-studio/reviews.jsonl` · any page the brief did not list, except the
@@ -97,7 +98,8 @@ caller already ran it.
 page, the sentence quoted, the kind (untraced fact, voice, structure, inconsistency across pages),
 the `content/` or `decisions/` file that settles it or "no source found", and a proposed fix ·
 the list of pages read and pages not read · a verdict line: no findings, or N findings with how
-many are untraced facts.
+many are untraced facts. Wording suggestions go in a table of their own, headed "Suggestions, none required", and are not counted in the
+verdict.
 
 **Refuse, do not guess:** a brief with no page list, or a page whose facts have no source in
 `content/` or `decisions/`, is reported as such. An untraced fact is a finding, never something to
@@ -112,7 +114,10 @@ fill in.
    **untraced fact**, the first kind of finding.
 3. Judge voice against `BRAND.md` only, never against your own taste, and quote the sentence.
 4. Check consistency across the listed pages: the same role, date or name said the same way.
-5. Write the findings file, then hand back its path and the verdict line.
+5. When the brief names a commit, run `wording.py --since` it. Keep a line only if it still reads badly to you, drop what `BRAND.md`, the
+   site's addendum or the person's own words call for, and give each one you keep a plainer sentence that says the same thing. It prints
+   nothing about text that was there before that commit, and neither do you. Skip it on a site that is not in English.
+6. Write the findings file, then hand back its path and the verdict line.
 
 ## The site kind (dev #857)
 

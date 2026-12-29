@@ -94,7 +94,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "cc4a6a0ad5ad280b3db2d7ec7b88a6dc241d2971b89557d49c3cfd3e7c1a418e",
+      "sha256": "328825bce61f3abb8183c9f9e2bf24e85b550930de246b56f1bd925e8cdabb84",
       "source": "agents/content-editor.md"
     },
     {
@@ -145,7 +145,7 @@
           "resource": "*repos.py*create-public*"
         }
       ],
-      "sha256": "b1337479c9669ef32ade4edbe85d96fb0f4f57add5f5e6bb20604811a2d668ce",
+      "sha256": "b415b1c113182270fad52ec2d8366cbf30d8e03c072ffa88f748c4fb41f76dd1",
       "source": "agents/portfolio-advisor.md"
     },
     {
@@ -548,7 +548,7 @@
       "hidden": false,
       "id": "site-studio:add-work",
       "name": "site-studio:add-work",
-      "sha256": "7186d12e37342b9116cb296ce3e7712c6b1ddb8132656252560752dfbef313fa",
+      "sha256": "de8ad1da3b244c0be434736df3094bfb37cab031c0ebc721d3070303068f9128",
       "source": "skills/add-work/SKILL.md"
     },
     {
@@ -584,7 +584,7 @@
       "hidden": false,
       "id": "site-studio:ideas",
       "name": "site-studio:ideas",
-      "sha256": "6d52493bdaebba77108a4efc99d4184095a8941547db4c1c3d29586ec12e5dea",
+      "sha256": "369ad4172fca19bc0a6163eacb493e86112a4907bd0617e51125293550df6516",
       "source": "skills/ideas/SKILL.md"
     },
     {
@@ -593,7 +593,7 @@
       "hidden": false,
       "id": "site-studio:import-profile",
       "name": "site-studio:import-profile",
-      "sha256": "27afc8da0759f4075ca71168386d225fc1a7f342241bbab584cceb5e31ba0b66",
+      "sha256": "8db7aef89356f0da83dace00ca532cd04b0e49455b0678e858fe6ed821ed6e25",
       "source": "skills/import-profile/SKILL.md"
     },
     {
@@ -638,7 +638,7 @@
       "hidden": false,
       "id": "site-studio:resume",
       "name": "site-studio:resume",
-      "sha256": "1108fa3ee2a56dcb75c902200de1b5c7e44be2d0ca2df1c9253f773c2e6a6739",
+      "sha256": "f4f5ebc354a9f62e14bc52da08ea6447808c81b0f09e5fc26e3ce2f8d7ef8544",
       "source": "skills/resume/SKILL.md"
     },
     {
@@ -647,7 +647,7 @@
       "hidden": false,
       "id": "site-studio:review",
       "name": "site-studio:review",
-      "sha256": "c1d26c910ad1dcaffb9bd079816320038645e886e24b7eed518a57b7831c35eb",
+      "sha256": "c35c461fc671eeb3bd3cf795bb978c85ac7ec5940d39c8a2d51f81e967346990",
       "source": "skills/review/SKILL.md"
     },
     {
@@ -662,6 +662,6 @@
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "withheld": []
 }

@@ -41,7 +41,8 @@ every dispatch of this skill. The bare name can be taken over by a file in the p
   file it opened) and a findings file with stable ids `F1`, `F2`, …, and proposes `clear` or
   `blocked`.
 - **`content-editor`**: hand it the changed pages and the build to read them in, and tell it the
-  site kind: the packet's `siteKind`.
+  site kind: the packet's `siteKind`. If you wrote or reworded page text in this session, also give it the commit before the
+  first of that text, as `wrote since: <commit>`; if you did not, say `wrote since: none`.
 
 ## 4. The link report
 
@@ -58,7 +59,7 @@ refuses: put that in the list as "visual check not run", never as passed.
 ## 6. One ordered list
 
 Read each agent's file. Give the person one list: gate failures, then privacy findings, then
-untraced facts, then other content findings, then visual defects, then links. Each row says where
+untraced facts, then other content findings, then visual defects, then links, then wording suggestions (optional, and called that). Each row says where
 it is and what would fix it. Then say what was **not** checked: files privacy-guard did not open,
 PDFs not read, widths not rendered.
 

@@ -30,7 +30,8 @@ truth over the resume: it is one more thing the person says about themselves.
 
 ## 4. Write and hand on
 
-Write the picked changes to the resume source, then follow `/site-studio:resume` from its PDF step
+Write the picked changes to the resume source. For a line you worded yourself, run the wording step in part 1 of
+`/site-studio:resume`; a line taken from the profile stays in the person's words. Then follow `/site-studio:resume` from its PDF step
 (the PDF and its sidecar are remade, so the build does not refuse a stale PDF). Note in
 `HANDOFF.md` what changed and that the profile file was the source.
 

@@ -74,6 +74,14 @@ Bring in `portfolio-advisor` with the piece's folder: it drafts the story only f
 the folder and returns the questions for every gap. Ask the person those questions. Write the
 piece's text from their answers; a fact they did not give is not written.
 
+Write it in the voice `BRAND.md` sets. Where it sets none, write plainly, as one professional tells another: open on the problem or the
+work, show what was done and what came of it, and leave out praise. Vary the length of the sentences.
+
+**Then look at the wording.** Run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/wording.py"` from the
+dev repo, before the commit. It lists wording to look at (dashes, semicolons, exclamation points, worn-out words) in the text that is new
+since the last commit, and never what was on the site before. Fix what you wrote. Leave the person's own words as they are, and show them the line if they might
+want to change it. These are suggestions: `BRAND.md` and the person win, nothing waits on them, and on a site that is not in English skip this.
+
 ### Order and blocks (schema 3 and 4; offer, never assume)
 
 - **Order.** A piece may carry `order: <whole number>` in its front matter, and it is read **only** when

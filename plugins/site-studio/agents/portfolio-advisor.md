@@ -99,6 +99,7 @@ story. A result, a client or a number the person has not given is a gap.
 
 1. Run `build.py --list` and read `decisions/00-context.md`.
 2. For the set: rank by what the audience needs to see first, and say what each position is for.
-3. For a piece: read what is in its folder, draft the story only from that, and mark each gap.
+3. For a piece: read what is in its folder, draft the story only from that, and mark each gap. Write plainly, as one professional tells
+   another: open on the problem or the work, no praise, no dashes as pauses, no semicolons.
 4. Write the interview questions so the person can answer each in one or two sentences.
 5. Hand back the file path, the proposed lead piece, and how many questions are open.

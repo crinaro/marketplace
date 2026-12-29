@@ -396,6 +396,10 @@ The adopt skill holds the detail; ask Claude to walk you through it.
 - **Ideas** (`/site-studio:ideas`): three advisors (brand, portfolio, presence) put two or three
   options in front of you. Nothing is published.
 - **Preview** (`/site-studio:preview`): shows the site as it will look, drafts included.
+- **Wording** (0.18.0): when Claude writes or rewords page text, it now looks it over for dashes used as pauses, semicolons,
+  exclamation points and worn-out words, and for resume bullets with no number, and fixes its own text. It does not go through
+  the text you already had. In a review you may see a short list of wording suggestions: all optional, none stops a publish, and
+  your `BRAND.md` wins. The lists are for English.
 - **Review** (`/site-studio:review`): checks the built site before publishing and gives one ordered
   list of what to fix, including anything too personal.
 

@@ -49,4 +49,6 @@ put to the person as words alone.
 
 Write the decision to `decisions/` (what was chosen, the date, the options that lost) and note it
 in `HANDOFF.md`. If nothing was decided, record the open question instead. Building the change is
-the next step (`add-work`, `resume`, or an edit to `site/src/` with the person), then `preview`.
+the next step (`add-work`, `resume`, or an edit to `site/src/` with the person), then `preview`. After an edit in which you wrote page text,
+run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/wording.py"` from the dev repo before the commit: it lists wording
+to look at in the new text only. Suggestions: `BRAND.md` and the person win, and on a site that is not in English skip it.

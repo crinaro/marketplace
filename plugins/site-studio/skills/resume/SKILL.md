@@ -13,6 +13,11 @@ page and its PDF are both made from it; never edit the page or the PDF directly.
 Make the change the person asks for in the Markdown source. Every fact is theirs: a date, title or
 result they did not give is a question, not a guess.
 
+After you write or reword a line, run `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/wording.py"` from the dev repo,
+before the PDF is made. It lists wording to look at in the lines that are new since the last commit, and on the resume also a bullet with no number or with
+an "I". Fix what you wrote; show the person a line in their own words and let them choose. Never add a number they did not give: ask for
+it. These are suggestions, `BRAND.md` and the person win, and on a resume that is not in English skip this.
+
 ### The header, the headings and role cards (schema 4; offer, never assume)
 
 On a site at schema 4 the resume's front matter may also hold `tagline` (one line under the title) and
