@@ -1,0 +1,165 @@
+{
+  "agents": [],
+  "commands": [
+    {
+      "body_line": 7,
+      "description": "Make a presentation board in InDesign out of one folder of images, with a print PDF and a small PDF, or update a board made this way when the images change",
+      "name": "architecture-studio:boards",
+      "sha256": "3b879f7260a414c0a2ac5d4e23212d721af47c777083877f30e62e0b4ca950d0",
+      "source": "skills/boards/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Report a problem with the architecture-studio plugin itself as a public GitHub issue, after you have read the exact text",
+      "name": "architecture-studio:report",
+      "sha256": "27d1b456da0923b3fa2f050f73257b0ee8463d5d517a56c0f6cba94ed967e55f",
+      "source": "skills/report/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "Export sheets and views from the open Revit project as PDFs or images, with two presses of Run in Dynamo Player",
+      "name": "architecture-studio:revit",
+      "sha256": "72a60df749490b7407e2e66e85547f465093fb0f447b852857aa256bfa810eaf",
+      "source": "skills/revit/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 7,
+      "description": "In the open Rhino model, export named views or layouts at a scale, or check a drawing for laser cutting and make a cleaned copy",
+      "name": "architecture-studio:rhino",
+      "sha256": "f2461d5d60c2e32f6c1ea65e98c909e697e78a29d01c58363338da188b47ecec",
+      "source": "skills/rhino/SKILL.md",
+      "template": null
+    },
+    {
+      "body_line": 6,
+      "description": "Get architecture-studio ready on this computer and in this project by checking Rhino, InDesign and Revit and saving the sheet size, the laser bed and what the course allows",
+      "name": "architecture-studio:setup",
+      "sha256": "789f9fe9ef4d8046cebef05a6cf7df436bf127108bd74da6b6695f7a04f1dd0d",
+      "source": "skills/setup/SKILL.md",
+      "template": null
+    }
+  ],
+  "degradations": [
+    {
+      "label": "READ",
+      "what": "The hook that asks before a problem report is filed is replaced by the loader's evaluate hook, which asks the person through a required permission request and refuses wherever that request cannot be answered"
+    },
+    {
+      "label": "INFERRED",
+      "what": "Filing a problem report asks a person through a required permission request, which auto-approval leaves for the person; opencode run refuses it. The request was tried with site-studio's publish on OpenCode 2.5.1, and this plugin uses the same loader"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "An editor connected over ACP, the web UI, a paired browser or app and SDK clients are not covered: one that approves requests by itself could file a report"
+    },
+    {
+      "label": "OURS",
+      "what": "In a project this plugin was set up in, a hand gh issue create and a gh api call on issues ask the same question; elsewhere they do not"
+    },
+    {
+      "label": "READ",
+      "what": "Not caught by the guard: a renamed copy of the script and a variable holding its name"
+    },
+    {
+      "label": "UNVERIFIED",
+      "what": "Remote and CI OpenCode hosts are not supported"
+    }
+  ],
+  "generator": "the marketplace OpenCode generator",
+  "guard": {
+    "action": "shell",
+    "approval": {
+      "action": "architecture-studio.report",
+      "message": "architecture-studio asks before this command because it files a problem report as a PUBLIC issue on GitHub. Choose Allow once only if you have read the exact text and want it public.",
+      "min_ms": 500,
+      "timeout_s": 900
+    },
+    "flags": "is",
+    "hand": "gh +issue +create|gh +api.*issues",
+    "messages": {
+      "fast": "architecture-studio did not file the report: it was approved sooner than a person can read the prompt. Run it again, wait until the prompt is on the screen, then choose.",
+      "refused": "architecture-studio did not file the report: nobody chose Allow once in OpenCode's own prompt. `opencode run`, `--auto` runs and anything else that cannot show that prompt are refused. Ask again in OpenCode's window and choose Allow once, or paste the text yourself at https://github.com/crinaro/marketplace/issues/new.",
+      "version": "architecture-studio did not file the report: this OpenCode version (%VERSION%) is known not to ask you properly. Paste the text yourself at https://github.com/crinaro/marketplace/issues/new.",
+      "waiting": "architecture-studio is waiting for you to answer its question about a public report in this session. Nothing else runs in this session's shell until you choose Allow once or Reject."
+    },
+    "pattern": "report\\.py.* +file +--",
+    "project": {
+      "files": [
+        ".architecture-studio"
+      ],
+      "up": 8
+    },
+    "refused_versions": [],
+    "tested_versions": [
+      "2.5.1"
+    ]
+  },
+  "plugin": "architecture-studio",
+  "root": {
+    "must_exist": [
+      "scripts",
+      "templates"
+    ],
+    "safe": "^([A-Za-z]:)?[A-Za-z0-9._/@+ -]+$",
+    "token": "${CLAUDE_PLUGIN_ROOT}",
+    "up": 1
+  },
+  "schema": 1,
+  "skills": [
+    {
+      "body_line": 7,
+      "description": "Make a presentation board in InDesign out of one folder of images, with a print PDF and a small PDF, or update a board made this way when the images change",
+      "hidden": true,
+      "id": "architecture-studio:boards",
+      "name": "architecture-studio:boards",
+      "sha256": "3b879f7260a414c0a2ac5d4e23212d721af47c777083877f30e62e0b4ca950d0",
+      "source": "skills/boards/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Report a problem with the architecture-studio plugin itself as a public GitHub issue, after you have read the exact text",
+      "hidden": true,
+      "id": "architecture-studio:report",
+      "name": "architecture-studio:report",
+      "sha256": "27d1b456da0923b3fa2f050f73257b0ee8463d5d517a56c0f6cba94ed967e55f",
+      "source": "skills/report/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "Export sheets and views from the open Revit project as PDFs or images, with two presses of Run in Dynamo Player",
+      "hidden": true,
+      "id": "architecture-studio:revit",
+      "name": "architecture-studio:revit",
+      "sha256": "72a60df749490b7407e2e66e85547f465093fb0f447b852857aa256bfa810eaf",
+      "source": "skills/revit/SKILL.md"
+    },
+    {
+      "body_line": 7,
+      "description": "In the open Rhino model, export named views or layouts at a scale, or check a drawing for laser cutting and make a cleaned copy",
+      "hidden": true,
+      "id": "architecture-studio:rhino",
+      "name": "architecture-studio:rhino",
+      "sha256": "f2461d5d60c2e32f6c1ea65e98c909e697e78a29d01c58363338da188b47ecec",
+      "source": "skills/rhino/SKILL.md"
+    },
+    {
+      "body_line": 6,
+      "description": "Get architecture-studio ready on this computer and in this project by checking Rhino, InDesign and Revit and saving the sheet size, the laser bed and what the course allows",
+      "hidden": true,
+      "id": "architecture-studio:setup",
+      "name": "architecture-studio:setup",
+      "sha256": "789f9fe9ef4d8046cebef05a6cf7df436bf127108bd74da6b6695f7a04f1dd0d",
+      "source": "skills/setup/SKILL.md"
+    }
+  ],
+  "substitutions": [],
+  "tested_opencode": "2.5.1",
+  "tested_versions": [
+    "2.5.1"
+  ],
+  "version": "0.1.0",
+  "withheld": []
+}

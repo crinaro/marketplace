@@ -11,6 +11,7 @@ general-purpose productivity capabilities, not pinned to any one vertical.
 | **gmail-multi** | Searches, reads, drafts, sends, replies, and forwards across several Gmail accounts at once, tagging every result with its mailbox. The managed Gmail connector binds to one account; this covers them all in a single query. | available |
 | **site-studio** | Builds, checks, previews and publishes your own portfolio, resume, links-hub or hand-made custom site on GitHub Pages from a private repo, and reviews copy, looks and privacy before anything goes public. Fields can carry display labels, a page can show a link only when another page is built, and `/site-studio:adopt` converts an existing site repo, turning old forwarding pages into redirects. Publishing is a command you type, and it asks you to confirm first. | available; on Windows everything but publishing works |
 | **ai-readiness** | Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, and what to fund first. You choose the files and answer the questions, agents write findings and challenge each other, and you confirm each finding before the report. It gives no score or verdict. Runs in the Code tab of the desktop app. | new in 0.1.0; tried on macOS, expected to work on Windows, where nobody has tried it yet |
+| **architecture-studio** | Saves architecture students production time in the design programs open on their own Windows PC: presentation boards in InDesign from a folder of images, scaled view exports and a laser-cutting check in Rhino, and sheet exports in Revit. It makes new files and never changes the model. | new in 0.1.0; Windows only |
 
 More are planned. Each plugin lives under `plugins/<name>/` and installs independently — you take
 the ones you want.
@@ -52,13 +53,14 @@ For jobsearch, do the same for gmail-multi, unless you use gmail-multi in other 
 
 ### OpenCode: one project (recommended)
 
-jobsearch, gmail-multi and site-studio run in OpenCode. Put this in a file named `opencode.json` in the project's
+architecture-studio, jobsearch, gmail-multi and site-studio run in OpenCode. Put this in a file named `opencode.json` in the project's
 folder, keeping only the plugins you want; if the file exists, add the `plugins` part to it:
 
 ```json
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
+    "github:crinaro/marketplace#opencode-architecture-studio::path:plugins/architecture-studio",
     "github:crinaro/marketplace#opencode-gmail-multi::path:plugins/gmail-multi",
     "github:crinaro/marketplace#opencode-jobsearch::path:plugins/jobsearch",
     "github:crinaro/marketplace#opencode-site-studio::path:plugins/site-studio"
@@ -72,7 +74,7 @@ first start downloads the plugins; if one is missing, restart once more.
 **On Windows,** install what the plugin's page asks for first (Git for Windows, Python, and what else it names), then
 close and reopen the terminal and OpenCode before the next step. A window that was already open cannot see a new
 program and says it is "not recognized". Only site-studio needs the GitHub command line, `gh`, and a sign-in to it
-(`gh auth login`); jobsearch and gmail-multi do not.
+(`gh auth login`); architecture-studio uses it only to file a problem report, and jobsearch and gmail-multi do not need it.
 
 ### OpenCode: every project
 
@@ -88,7 +90,8 @@ opencode plugin add "github:crinaro/marketplace#opencode-site-studio::path:plugi
 
 Follow the plugin's own page: [jobsearch](plugins/jobsearch/README.md#getting-started),
 [gmail-multi](plugins/gmail-multi/README.md#setup), [site-studio](plugins/site-studio/README.md#install),
-[ai-readiness](plugins/ai-readiness/README.md#install).
+[ai-readiness](plugins/ai-readiness/README.md#install),
+[architecture-studio](plugins/architecture-studio/README.md#install).
 
 Adding the marketplace from a **local path** registers it as a `directory` source. That works on
 the machine you did it on and nowhere else — a clone or a cloud session will report

@@ -1,0 +1,17 @@
+{
+  "description": "In Claude Code, asks the person before a problem report is filed as a public issue. The shell starts Python only for a command that names report.py; no Python 3.9 found, or any failure, blocks that command. In OpenCode the plugin's loader asks instead.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Monitor|PowerShell|mcp__.*terminal.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "p=$(cat); case \"$p\" in *[rR][eE][pP][oO][rR][tT].[pP][yY]*) py=\"\"; for c in python3 python py; do if command -v \"$c\" >/dev/null 2>&1 && \"$c\" -c 'import sys; sys.exit(sys.version_info < (3, 9))' >/dev/null 2>&1; then py=$c; break; fi; done; [ -n \"$py\" ] || { echo 'architecture-studio: no Python 3.9 or newer was found, so this command could not be checked and was blocked' >&2; exit 2; }; printf '%s' \"$p\" | \"$py\" -X utf8 \"${CLAUDE_PLUGIN_ROOT}/scripts/hook.py\"; rc=$?; [ \"$rc\" -eq 0 ] || rc=2; exit $rc;; esac; exit 0",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
