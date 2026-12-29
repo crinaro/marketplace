@@ -2,7 +2,7 @@
 design-build-reach.md 8; R2 N11, N13a; owner O17, O20).
 
 NOTHING IS STORED. Every figure is a function of the stores, the mailbox coverage and a date; `build_reach.py --measures` prints it, the
-weekly review reads it, and `strategy_view.py` asks `build_reach.measures_text` for the same text. The week is the ISO week of
+strategy review reads it, and `strategy_view.py` asks `build_reach.measures_text` for the same text. The week is the ISO week of
 `today` (`reach.weeks.iso_week`), counted from its Monday through `today`. **The weekly view is counts only** (O20): a week holds
 too few asks of any one kind to reach `MIN_SAMPLE`.
 

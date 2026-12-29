@@ -19,7 +19,7 @@ READABILITY = {
     "drive": ("Readability: NOT CHECKED (render mode is drive: the document is made by the documents connector, not "
               "by this plugin's renderer)."),
 }
-ATTENDED_FORM = "/jobsearch:weekly-review attended"
+ATTENDED_FORM = "/jobsearch:strategy-review"
 
 
 def header(name):

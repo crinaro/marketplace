@@ -10,7 +10,7 @@ and making incremental updates during the daily runs."*
 
 **`data/*.jsonl` is the system of RECORD. The mailbox is the system of TRUTH**, consulted
 periodically to catch drift. The daily run reads and writes the JSON as things happen; it does not
-re-derive state from the mailbox. This script runs **weekly**, as an audit.
+re-derive state from the mailbox. This is an audit, at most every 7 days.
 
 **Anything it finds is a PROCESS FAILURE, not a routine result.** An unrecorded reply means the
 daily run that should have written it missed something — log that, don't just apply the fix. A
@@ -63,9 +63,10 @@ It NEVER writes by default. `--apply` fills in `medium` **only** where the evide
 unambiguous, and never touches `outcome` — a reply changes what the candidate should DO, so it is surfaced
 for a human decision rather than silently absorbed.
 
-Usage (weekly audit; NOT part of the daily run):
+Usage (0.105.0, dev 1265: the daily run does `--all` at most once in 7 days, when `--audit-due` says so):
     python3 scripts/reconcile.py                    # report on live pursuits
-    python3 scripts/reconcile.py --all              # every opportunity with outreach
+    python3 scripts/reconcile.py --all              # every opportunity with outreach: the audit
+    python3 scripts/reconcile.py --audit-due        # is it due? One line, reads the journal only
     python3 scripts/reconcile.py --unknown-medium   # only rows needing a medium
     python3 scripts/reconcile.py --apply            # write the unambiguous medium fixes
     python3 scripts/reconcile.py --role <opp_id>
@@ -115,6 +116,7 @@ from ats_mail import ask_digest as _ad          # dev #1031
 from ats_mail import inbound_retry as _ir        # dev #1028
 # 0.97.0 (dev 1135, dev 1140): the sender predicates moved to the one predicate set; the old names stay
 from mailparts import _classes, human as _human
+from scheduling import audit_clock as _audit
 from mailparts._classes import (LINKEDIN_MESSAGE_HINTS, LINKEDIN_SENDERS, derived_sender_domains, identify_sender_class,  # noqa: F401
                                 is_automated_sender)
 
@@ -1987,15 +1989,10 @@ def main():
     ap.add_argument("--days", type=int, default=0,
                     help="--ats --verify: window in days (default: "
                          "the backfill ceiling: 30, or 3 under a mail connector).")
-    # ⭐ public #101 — the test seam. `--apply`'s provenance note used to carry a LITERAL date
-    # string (the date this feature was first written), so a row recovered weeks later carried
-    # a false provenance date forever — nothing about the write depended on when the RUN
-    # actually happened. `--as-of` lets a test assert the stamp tracks a controlled clock
-    # rather than reading real wall time in the harness; every real invocation leaves it unset
-    # and gets today, exactly as before this fix in every way except correctness.
+    ap.add_argument("--audit-due", action="store_true", help="Is `--all` due? Yes when any mailbox has had no audit in 7 days.")
+    # ⭐ public #101 — the test seam: `--apply`'s provenance note once carried a LITERAL date.
     ap.add_argument("--as-of", dest="as_of", default=None,
-                    help="ISO date (YYYY-MM-DD) this run's own provenance stamps use — "
-                         "default: today. Test seam; a real run never needs this.")
+                    help="ISO date (YYYY-MM-DD) this run's own provenance stamps use — default: today. Test seam.")
     ap.add_argument("--backfill-asks", action="store_true",
                     help="--ats: write the historical unresolved/proposed candidates the "
                          "first-run history branch (design §5, decision 5) normally only "
@@ -2014,6 +2011,9 @@ def main():
               "accounting against; it means nothing without --ats (and --verify records nothing)")
         return 1
 
+    if args.audit_due:
+        print(_audit.due_line(_journal.read(ROOT), configured_accounts(), datetime.date.fromisoformat(run_date))[1])
+        return 0
     if args.ats:
         return cmd_verify(args) if args.verify else cmd_ats(args)
 
@@ -2080,7 +2080,7 @@ def main():
         return [], sess.open_account(account)
 
     _sweep_results, incomplete = sweep_accounts(
-        search_one, since_days=backfill_max_days(ROOT), root=ROOT, by="reconcile",
+        search_one, since_days=backfill_max_days(ROOT), root=ROOT, by=_audit.BY if args.all and not (args.role or args.limit or args.unknown_medium) else "reconcile",
         accounts=accounts)
     # dev #799 — under a connector each account states what its bundle covered. The harvest's query
     # has NO date bound, so the rest of the mailbox is named as not covered (a no-op under gmail-multi).

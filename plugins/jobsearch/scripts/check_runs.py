@@ -39,6 +39,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
+from scheduling import next_run as _next_run, run_mode as _run_mode
 
 try:
     import journal as _journal
@@ -475,6 +476,8 @@ def main():
 
     root = profile_root()
     fp = footprints(root)
+    on_demand = _next_run.mode(root) == "on-demand"      # dev 1265: nothing to compare with a scheduler
+    fp["on_demand"] = on_demand
 
     if args.json:
         print(json.dumps(fp, indent=1, sort_keys=True))
@@ -486,7 +489,9 @@ def main():
     # footprint is the ambiguous state (#65's whole premise) that FIRED/START exists to resolve,
     # and the early return threw the resolution away right when it was needed. Report the empty
     # footprint, then fall through to the same FIRED/START section every other path prints.
-    if not fp["log_entries"] and not fp["inbox_posts"]:
+    if on_demand and not fp["log_entries"] and not fp["inbox_posts"] and not fp.get("run_starts"):
+        print("  no run yet. This install runs on demand: /jobsearch:daily-run starts one.")
+    elif not fp["log_entries"] and not fp["inbox_posts"]:
         print("  ⚠️ No run footprint found at all. Either nothing has run, or every run is dying")
         print("     before it writes. Both are serious; the scheduler cannot tell you which.")
     else:
@@ -590,21 +595,7 @@ def main():
               "not exist yet) — counted, not flagged (dev #703)."
               % (fp["end_legacy_no_footprint"], FOOTPRINT_FIELD_SINCE))
 
-    print("\n  ⭐ NOW COMPARE WITH THE SCHEDULER — `list_scheduled_tasks`. FOUR STATES:")
-    print("     (If `list_scheduled_tasks` is not available on this surface, SKIP this comparison")
-    print("      and say so: it needs the desktop app. dev #487)")
-    print("     lastRunAt newer than any FIRED      -> THE RUN NEVER STARTED. No session was")
-    print("                                            created and nothing executed. (#7, #65)")
-    print("     a FIRED with no START that follows  -> the SessionStart hook ran but the run's")
-    print("                                            own logic never got a turn to call")
-    print("                                            journal.py --start. (public #65)")
-    print("     a START with no matching end        -> it began and died; `journal.py --unfinished`")
-    print("                                            has the findings it managed to record —")
-    print("                                            `--dispose` once they are reviewed (#72).")
-    print("     START + end, footprint empty        -> it ran and the day was quiet. Normal.")
-    print("\n     ⚠️ `lastRunAt` IS NOT EVIDENCE THAT A RUN OCCURRED. It advances even when no")
-    print("     session is created, so a run can be missed every morning with every automated")
-    print("     signal still green. The FIRED record is the evidence; the scheduler is not.")
+    print(_run_mode.NO_SCHEDULER if on_demand else _run_mode.COMPARE_WITH_SCHEDULER)
     return 0
 
 

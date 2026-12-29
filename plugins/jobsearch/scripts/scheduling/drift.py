@@ -2,9 +2,8 @@
 
 THE CRON (`message_cron`): the message cadence is ONE cron, `0 <hours> * * 1-5` (every weekday) or `0 <hours> * * *` (every day), local time, days as
 numbers, the form `create_scheduled_task` takes (DOCUMENTED, code.claude.com/docs/en/desktop-scheduled-tasks). Boards ride that one routine
-(concurrent tasks are skipped), so a board schedule has no cron of its own. The weekly review keeps its own task (`weekly_cron`): minute 30, so it
-never fires at a message hour, on an hour at least 2 hours from every message hour of its weekday; if its Sunday has none it moves to another weekday
-and says so (`note`).
+(concurrent tasks are skipped), so a board schedule has no cron of its own. There is no weekly task since 0.105.0:
+the strategy review runs only when a person types it.
 
 DRIFT (`drift`): only an S1 `/jobsearch:setup-routines` applies the cron, so a SCHEDULED run that finds it started off the cadence prints one line and
 goes on; it never calls `update_scheduled_task`. The run passes `--scheduled` (the `TRIGGER=scheduled` line setup-routines writes into the thin
@@ -25,11 +24,7 @@ import datetime
 
 ALLOWANCE_MIN = 20
 CATCH_UP_DAYS = 7
-WEEKLY_HOURS = (18, 17, 19, 16, 20, 15, 21, 14, 22, 13, 12, 11, 10, 9, 8)
-WEEKLY_MIN_GAP = 2
-WEEKLY_DAYS = (0, 6, 5, 4, 3, 2, 1)         # cron numbers, Sunday 0: the review's own day first, then the others
 WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-CRON_NAMES = ("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
 
 
 def message_cron(m):
@@ -40,19 +35,6 @@ def message_cron(m):
 def _message_days(m):
     """Cron day numbers (Sunday 0) that carry message hours."""
     return {1, 2, 3, 4, 5} if m["days"] == "every-weekday" else set(range(7))
-
-
-def weekly_cron(m):
-    """`(cron, note)` of the weekly review: minute 30, Sunday evening unless a message hour is within `WEEKLY_MIN_GAP` hours of the hour; `(None, note)`
-    when no weekday has a free hour. `note` is None when the first choice held, else the sentence naming where it moved."""
-    for dow in WEEKLY_DAYS:
-        hours = m["hours"] if dow in _message_days(m) else []
-        for h in WEEKLY_HOURS:
-            if all(abs(h - x) >= WEEKLY_MIN_GAP for x in hours):
-                note = None if dow == WEEKLY_DAYS[0] else (
-                    "the weekly review moved to %s %02d:30 because %s has a message hour near every evening hour" % (CRON_NAMES[dow], h, CRON_NAMES[WEEKLY_DAYS[0]]))
-                return "30 %d * * %d" % (h, dow), note
-    return None, "no weekday has an hour at least %d hours from every message hour; lower the number of message hours" % WEEKLY_MIN_GAP
 
 
 def cadence_words(m):

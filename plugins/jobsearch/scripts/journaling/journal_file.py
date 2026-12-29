@@ -9,8 +9,9 @@ import os
 import re
 import subprocess
 import _engine_version
+from _machine import MACHINE_FILE, _git_common_dir, machine_id  # noqa: F401
 from _root import is_tracked_fixture, is_unbound, engine_root
-from journaling.row_shapes import PIN_EVENT, _MACHINE_RE, _ROW_CHECKS, _pin_ver
+from journaling.row_shapes import PIN_EVENT, _ROW_CHECKS, _pin_ver
 from journaling.tables import CITATION_RE, DISPATCH_FIELDS, EVENTS, JOURNAL, JournalError
 
 
@@ -51,51 +52,7 @@ def head_sha(root):
 # imports config_keys (config_keys imports check_followups, which imports this module): the liveness window is a PARAMETER
 # of `run_states`, passed by lifecycle, check_runs and panel.
 # ─────────────────────────────────────────────────────────────────────────────
-MACHINE_FILE = "jobsearch-machine"
-
-
-def _git_common_dir(root):
-    """The absolute `git rev-parse --git-common-dir` of the profile, or None when git cannot answer (not a repository, no
-    git on PATH, a timeout). The machine file lives THERE, which is never pushed, so a synced profile has one id per
-    machine."""
-    try:
-        r = subprocess.run(["git", "-C", root, "rev-parse", "--git-common-dir"],
-                           capture_output=True, text=True, timeout=10, encoding="utf-8")
-    except (OSError, subprocess.SubprocessError):
-        return None
-    out = (r.stdout or "").strip()
-    if r.returncode != 0 or not out:
-        return None
-    return out if os.path.isabs(out) else os.path.normpath(os.path.join(root, out))
-
-
-def machine_id(root, create=False):
-    """This machine's id for the profile at `root`: the content of `<git common dir>/jobsearch-machine` (a random
-    `uuid4().hex`), or None when absent / unreadable / not a repository. `create=True` writes it when absent, only
-    when git names a common dir (N10); a write that fails is None, never fatal. STATED LIMIT: a profile directory COPIED
-    to another machine copies this file with it, so two machines can share an id; only the profile's git remote
-    (ADR-012) is the supported way to move a profile."""
-    gdir = _git_common_dir(root)
-    if gdir is None:
-        return None
-    p = os.path.join(gdir, MACHINE_FILE)
-    try:
-        with open(p, encoding="utf-8") as fh:
-            v = fh.read().strip()
-        if _MACHINE_RE.match(v):
-            return v
-    except OSError:
-        pass
-    if not create:
-        return None
-    try:
-        import uuid
-        v = uuid.uuid4().hex
-        with open(p, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(v + "\n")
-        return v
-    except OSError:
-        return None
+# `_git_common_dir` and `machine_id` live in the core file `_machine.py` (0.105.0): `cadence.py` asks for the id and must not join this package's import cycle.
 
 
 def dirty_paths(root):

@@ -391,7 +391,7 @@ state from the mailbox; it reads `data/*.jsonl` and writes changes **immediately
 | a **meeting booked** | advance `stage`, add it to This Week |
 | **the candidate reports sending** | the touch AND the draft body moved into `data/messages.jsonl` (`direction: outbound`) |
 
-**Never leave a change for the weekly audit to find.** A reply once sat unrecorded for 11 days
+**Never leave a change for the missed-reply check to find.** A reply once sat unrecorded for 11 days
 while the knowledge was already in the repo, written in one place and not the other.
 
 **⭐ READ THE WHOLE THREAD, BOTH DIRECTIONS — the candidate may have ALREADY REPLIED (added 2026-08-05, per
@@ -431,6 +431,17 @@ closed.
 fetch above, and it runs ahead of pass a.) New recruiter/human inbound, thread replies,
 and — swept FIRST per the hard rule — meeting artifacts. **It is NOT trusted for the digests**
 (pass a owns those); brief it so it neither re-reports nor skips them.
+
+**d. ⭐ ONCE A WEEK, WAS A REPLY MISSED? (jobsearch 0.105.0; the retired weekly review did this.)** Ask the clock, then do what it says:
+
+```bash
+~/.claude/jobsearch/run reconcile.py --audit-due      # one line, from the journal: AUDIT DUE yes or no
+~/.claude/jobsearch/run reconcile.py --all            # ONLY when it says yes: what is stored against what the mailboxes hold. A read
+```
+
+`data/*.jsonl` is the system of record and the mailbox is the system of truth: passes a to c are how state is kept, and this is only the
+check on them. **Anything it finds is a PROCESS FAILURE, not a routine result:** record the reply now, treat it as §7b says, and name it in the
+summary as missed, with the day it arrived. A mailbox it could not read stays due, and the next run tries again.
 
 ## 4. LINKEDIN — delegate to `linkedin-runner`
 
@@ -1286,6 +1297,24 @@ verbatim. **`--run <id>` is what records the count against this run; without it 
 under THIS run's own lock hold (`--already-locked`); invoked with the lock unheld it degrades
 to plan-only and exits 2 — never a hard failure, never a half-written store.
 
+**On a run whose §3d audit was due, look once more, independently of the ledger** (a read; it writes nothing):
+
+```bash
+~/.claude/jobsearch/run reconcile.py --ats --verify   # after the sweep above, never before it: an ATS message the sweep should have resolved and did not
+```
+
+**7a″. UPKEEP — every run, inside this same window (jobsearch 0.105.0; the retired weekly review did this).**
+
+```bash
+~/.claude/jobsearch/run record.py presence-docx --all --already-locked   # each resume's Word file, kept in the candidate's own layout; print every line it prints
+~/.claude/jobsearch/run precondition.py --prune --already-locked         # every finished drafts.md entry (sent, or moot because its role ended) leaves the file, with a row that says so
+~/.claude/jobsearch/run compact.py --holding-lock                        # retention: handled queue rows and old log entries
+```
+
+Each takes the lock itself when run bare, and this window already holds it, so the bare form refuses and does nothing. **A Word file whose words the candidate
+changed is held, never settled here:** the line says an ask was filed, and `/jobsearch:strategy-review` or `/jobsearch:review-resume` settles it with them.
+`SKIPPED`, `ELSEWHERE`, `REFUSED`, `TRACKED` and `UNMERGED` lines go into the summary as printed.
+
 **Staging under `auto`** (§2d; owner O7). Only when `profile.py --options` shows `actions.email.stage` as `auto`: the network
 block's drafts are written by now (the block itself only reads and drafts), so run
 
@@ -1532,8 +1561,8 @@ channel but never for content.
 
 ## 11. PROCESS DEBT (advisory here)
 
-`~/.claude/jobsearch/run check_process_debt.py`. Daily runs may append freely; **the WEEKLY run drains it
-to zero.**
+`~/.claude/jobsearch/run check_process_debt.py`. Runs may append freely. Put its open count in
+the summary with `/jobsearch:checkup`, which drains it with the candidate; never drain it here.
 
 ## 12. DASHBOARD — after the LAST mutation
 
@@ -1588,6 +1617,8 @@ Top 3 focus areas · new items with comp/fit assessment · status changes · pro
 **the mail connector this run used** (`gmail-multi`, `claude-gmail`, `claude-m365`, `claude-fastmail` or
 `claude-superhuman`), its preflight verdict when it was a claude.ai connector, and every `NOT COVERED` line
 (a gap, never a zero).
+**The boards this run skipped:** `run_summary.py` prints one `Job boards not checked this run: …` line, with the command that
+checks them all; repeat it as printed.
 **The drain's lines, verbatim:** the `drain:` line from `lifecycle.py --drain-close`, every `LEFT` line under it
 (each a PROCESS FAILURE, never left out), and the plan's `intake capped …` line when it printed one.
 **NEVER send messages, emails or applications — drafts are for approval only.** If nothing is new,

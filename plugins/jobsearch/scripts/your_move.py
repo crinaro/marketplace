@@ -2390,17 +2390,8 @@ def _message_calls(root, today, failed):
             if c.get("state") not in ("unresolved-date", "unreadable-date")]
 
 
-def _message_weekly(root, today, failed):
-    import journal as _journal
-    try:
-        return _owed.weekly_line(_journal.read(root), today)
-    except Exception as e:                                       # noqa: BLE001 - said under the header: an unreadable journal hides no person
-        failed.append("weekly review: %s: %s" % (type(e).__name__, str(e)[:100]))
-        return None
-
-
 def messages_block(root, today):
-    """`{"rows", "calls", "weekly", "failed", "lines", "checked"}` for the profile at `root` on ISO day `today`. Never raises. A person read that
+    """`{"rows", "calls", "failed", "lines", "checked"}` for the profile at `root` on ISO day `today`. Never raises. A person read that
     fails is the header `MESSAGES FROM PEOPLE NOT CHECKED (<why>)`, so the start of a session is never an empty block that reads as "nobody
     wrote"; a calls or journal read that fails is one `NOT CHECKED` line under the header and hides no person."""
     failed, rows, head = [], [], None
@@ -2408,7 +2399,7 @@ def messages_block(root, today):
         rows = _message_rows(root, today, failed)
     except Exception as e:                                       # noqa: BLE001 - said, never an empty block
         head = _owed.not_checked(e)
-    return _owed.block(rows, _message_calls(root, today, failed), _message_weekly(root, today, failed), failed, head)
+    return _owed.block(rows, _message_calls(root, today, failed), failed, head)
 
 
 def messages_block_lines(root, today):

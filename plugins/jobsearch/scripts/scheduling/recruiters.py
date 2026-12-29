@@ -16,7 +16,8 @@ THE DECISION (`decide`), per run:
     missed   today is past the batch week, no event holds the month: nothing is batched and the line says so, naming `cadence.py recruiter-batch --now`.
              A missed week is loud, never silent and never caught up by itself
     early    before the batch week: nothing
-`now=True` (`--now`) asks for the batch outside its week, once: the same list, refused when the month's event exists. `decision_for` reads the stores and
+On demand (`scheduling/run_mode`, 0.105.0) the batch is due in the first run from the batch week to the month's end, days 29 to 31 included: `batch`, never `missed`,
+and still once a month. `now=True` (`--now`) asks for the batch outside its week, once: the same list, refused when the month's event exists. `decision_for` reads the stores and
 the config for a caller that holds only the profile root (`cadence.py`, `dispatch_packet.py --drafts`).
 
 THE EVENT (B7a, design 4.2): the one row that makes the batch once a month, whatever the message cadence. Its shape is `journaling/row_shapes._check_recruiter_batch_row`, its one
@@ -29,7 +30,7 @@ import datetime
 import json
 import os
 
-from scheduling import _cadence_cfg as cfgmod       # this package imports nothing from the engine (`_cadence_cfg`'s note: the largest import cycle, G6)
+from scheduling import _cadence_cfg as cfgmod, run_mode       # this package imports nothing from the engine (`_cadence_cfg`'s note: the largest import cycle, G6)
 
 
 def week_of(day):
@@ -93,7 +94,7 @@ def last_contact(channel, touches, messages):
     return max(days) if days else None
 
 
-def decide(channels, touches, messages, events, today, rec_cfg, now=False):
+def decide(channels, touches, messages, events, today, rec_cfg, now=False, on_demand=False):
     """The batch decision for the run of `today`. `rec_cfg` is `{batch_week, gap_weeks}`. Returns `{month, week, batch_week, state, batch, never, line}`:
     `state` is `batch`, `done`, `missed` or `early`; `batch` is `[(channel id, label, last contact or None, days since)]`, oldest contact first, never
     contacted first; `never` is the ids with no contact on record; `late` is True for a batch asked for outside its week (`now`). `ValueError` when a
@@ -102,7 +103,7 @@ def decide(channels, touches, messages, events, today, rec_cfg, now=False):
     bw, gap = rec_cfg["batch_week"], rec_cfg["gap_weeks"]
     out = {"month": month, "week": week_of(today), "batch_week": bw, "gap_weeks": gap, "late": False, "state": None, "batch": [], "never": [], "line": ""}
     held = any(e.get("month") == month for e in events)
-    in_week = week_of(today) == bw
+    in_week = week_of(today) >= bw if on_demand else week_of(today) == bw
     if held:
         out.update(state="done", line="RECRUITER BATCH for %s: already drafted" % month)
         return out
@@ -138,7 +139,7 @@ def decision_for(root, today, ordinary, now=False):
     except (OSError, ValueError) as e:
         raise ValueError("cannot read config.json (%s)" % e)
     return decide(read_rows(root, "channels"), ordinary(read_rows(root, "touches")), read_rows(root, "messages"), read_events(root), today,
-                  cfgmod.recruiters(cfg), now=now)
+                  cfgmod.recruiters(cfg), now=now, on_demand=run_mode.here(cfg) == run_mode.ON_DEMAND)
 
 
 def record_refusal(decision, drafted):

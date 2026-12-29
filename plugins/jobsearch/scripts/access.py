@@ -2,7 +2,7 @@
 """access.py — the reach table: how far into each target company the candidate's network gets, DERIVED
 from the rows every time, never stored (ADR-031 B5b / design-network-first.md sections 4.2 and 10.2, dev #834).
 
-    python3 scripts/access.py [--since YYYY-MM-DD] [--by vertical] [--json] [--as-of YYYY-MM-DD]
+    python3 scripts/access.py [--since YYYY-MM-DD|last-review] [--by vertical] [--json] [--as-of YYYY-MM-DD]
 
 THE QUESTION. "Is my access to the companies I want improving?" has to cash out as numbers that move when
 the candidate does the work and do not move when they do not. One row per `active-target` company:
@@ -66,7 +66,6 @@ value that is not an integer in range is a loud `ValueError`, never the default.
 
 Exit codes: 0 (a table, or NO TARGETS DECLARED, printed loudly), 1 NOT CHECKED, 2 a malformed argument.
 Python 3.9+, standard library only, no network.
-
     import access
     access.table(root_or_graph, as_of, since=None, warm_days=None)  -> [row]
 """
@@ -86,6 +85,7 @@ from reach import standing_rows as _rows  # noqa: E402
 # 0.91.0 B4: the path and open introductions moved to reach/way_in.py (reachouts and brief ask the same question); the reach block
 from reach.way_in import chat_dates as _chat_dates, landings as _landings, open_intros as _open_intros, path_word  # noqa: E402
 from reach import block as _block, keys as _rk  # noqa: E402
+from scheduling import recruiters as _sched, review_clock as _clock  # noqa: E402
 
 WARM_DAYS_KEY = _ck.ACCESS_WARM_DAYS
 WARM_DAYS_DEFAULT = _graph.WARM_DAYS     # test_access pins this equal to the registered default
@@ -327,14 +327,14 @@ def render(rows, as_of, since=None, warm_days=WARM_DAYS_DEFAULT, vertical=False)
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="The reach table: access to each target company, derived.")
-    ap.add_argument("--since", metavar="YYYY-MM-DD", help="also print what moved since this date (replayed)")
+    ap.add_argument("--since", metavar="YYYY-MM-DD|last-review", help="also print what moved since this date (replayed); last-review: the last completed strategy review, at most 90 days back")
     ap.add_argument("--by", choices=["vertical"], help="roll the table up by vertical")
     ap.add_argument("--json", action="store_true", help="print JSON")
     ap.add_argument("--as-of", metavar="YYYY-MM-DD", help="the date to compute for (default today)")
     args = ap.parse_args(argv)
     try:
         as_of = _graph.to_date(args.as_of) if args.as_of else datetime.date.today()
-        since = _graph.to_date(args.since) if args.since else None
+        since = _clock.since(_sched.read_rows(_graph.ROOT, "runs"), as_of) if args.since == _clock.WORD else _graph.to_date(args.since) if args.since else None
     except ValueError as e:
         print("access.py: %s" % e, file=sys.stderr)
         return 2

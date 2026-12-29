@@ -6,11 +6,10 @@ LinkedIn").
       Rowan Example · email · asked: "Could you do Thursday at 2?" · act by Tue 2026-12-08 · draft staged (drafts.md, Reply to Rowan)
       Dana Fixture · LinkedIn · asked: "Are you open to contract work?" · act by Mon 2026-12-07 · not drafted: /jobsearch:reply contact:p-0193
       CALL Thu 2026-12-10 14:00 · Rowan Example · Intro call · prep owed
-    WEEKLY REVIEW last ran 2026-11-25 (11 days ago)
 
 THIS MODULE IS PURE (dev 1133, B6fix): it builds the block from data it is GIVEN and reads no profile. The reader that opens the profile, the graph,
-the drafts, the calls and the journal is `your_move.messages_block(root, today)`, which composes the entry points a package module may not import
-and hands their answers to the functions here; it returns `{"rows", "calls", "weekly", "failed", "lines", "checked"}` and prints nothing, and
+the drafts and the calls is `your_move.messages_block(root, today)`, which composes the entry points a package module may not import
+and hands their answers to the functions here; it returns `{"rows", "calls", "failed", "lines", "checked"}` and prints nothing, and
 `your_move.messages_block_lines` is what both callers (`coordinator.py`, `run_summary.py`) print, first, ahead of every pipeline count. A person is
 a row when `reach.follow_rows.plan_people` would list them as owed a reply (so the dev 1141 clearing, the aged cutoff, the ended-role drop and a
 stopped person apply), WITH a staged draft or an open outbox row too: those rows are the Network's "in hand", but a person who wrote to you is owed a
@@ -22,8 +21,8 @@ reply whether or not a draft exists, and the block says which.
   act by   the inbound day plus 2 business days on `network.workdays` (OURS: a reply within two working days).
   channel  `email` for an email medium, `LinkedIn` for a linkedin one, the stored medium otherwise.
   CALL     a `commitments` row inside the conversations horizon (`conversations.report`), nearest first.
-  WEEKLY   the newest journal `start` row of kind `weekly` is older than 8 days, or there is none: a skipped weekly review is seen at the next
-           start-up and never re-run by a rule.
+
+A strategy review is never counted as late here (0.105.0, dev 1265): it runs when the person asks.
 
 Nothing is ever an empty block by silence: a read that fails prints `MESSAGES FROM PEOPLE NOT CHECKED (<why>)` (`not_checked`, `block`), and a person
 the plan could not read is named under it. The functions take strings, rows and the graph the caller built (`inbound` calls its
@@ -40,7 +39,6 @@ from reach.measures import add_business_days
 HEADER = "MESSAGES FROM PEOPLE (%d)"
 ASKED_CAP = 100                      # characters of the `asked:` text, the cut included
 ACT_BY_BUSINESS_DAYS = 2             # OURS: a reply within two working days
-WEEKLY_STALE_DAYS = 8                # the weekly review's cadence is one week; a start older than this was skipped
 DRAFT_COMMAND = "/jobsearch:reply contact:%s"
 CLOSED_STATE = {"sent": "reply sent, not yet recorded", "discarded": "draft discarded"}      # what a closed reply entry's row says (dev #1143, second review item 3)
 DAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")      # never `%a`: it follows the machine's locale
@@ -121,25 +119,11 @@ def call_line(call):
     return "  CALL %s · %s · %s%s" % (when, who, call.get("title") or "?", owed)
 
 
-def weekly_line(recs, today):
-    """The weekly review line, or None. `recs` are the journal rows; the newest `start` row of kind `weekly` decides: none is `has never
-    run`, one older than `WEEKLY_STALE_DAYS` days is `last ran <date> (<n> days ago)`, a newer one says nothing."""
-    today = _day(today)
-    starts = sorted(str(r.get("at") or "") for r in recs or () if r.get("event") == "start" and r.get("kind") == "weekly" and r.get("at"))
-    if not starts:
-        return "WEEKLY REVIEW has never run"
-    last = _day(starts[-1])
-    if last is None or today is None:
-        return "WEEKLY REVIEW last run not readable (%s)" % starts[-1][:30]
-    age = (today - last).days
-    return "WEEKLY REVIEW last ran %s (%d days ago)" % (last.isoformat(), age) if age > WEEKLY_STALE_DAYS else None
-
-
-def render(rows, calls, weekly, failed):
+def render(rows, calls, failed):
     """The block's lines, header first. Rows are oldest act-by first."""
     lines = [HEADER % len(rows)] + [row_line(r) for r in rows] + [call_line(c) for c in calls]
     lines += ["  NOT CHECKED — %s" % f for f in failed]
-    return lines + ([weekly] if weekly else [])
+    return lines
 
 
 # ── the assembly of what the reader hands over ─────────────────────────────────────────────────────────────────────────────────────
@@ -202,10 +186,10 @@ def not_checked(e):
     return "MESSAGES FROM PEOPLE NOT CHECKED (%s: %s)" % (type(e).__name__, str(e)[:160])
 
 
-def block(rows, calls, weekly, failed, head=None):
-    """`{"rows", "calls", "weekly", "failed", "lines", "checked"}`. `head` is `not_checked(...)` when the person read failed: it replaces the
+def block(rows, calls, failed, head=None):
+    """`{"rows", "calls", "failed", "lines", "checked"}`. `head` is `not_checked(...)` when the person read failed: it replaces the
     header, so the start of a session is never an empty block that reads as "nobody wrote"."""
-    lines = render(rows, calls, weekly, failed)
+    lines = render(rows, calls, failed)
     if head:
         lines[0] = head
-    return {"rows": rows, "calls": calls, "weekly": weekly, "failed": failed, "lines": lines, "checked": head is None}
+    return {"rows": rows, "calls": calls, "failed": failed, "lines": lines, "checked": head is None}

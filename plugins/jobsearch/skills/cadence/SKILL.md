@@ -1,11 +1,11 @@
 ---
 name: cadence
-description: "Show or change how often messages are checked and which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines."
-argument-hint: "[messages|schedule|recruiters]"
+description: "Show or change whether the search runs on a schedule or only when asked, how often messages are checked, which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often, or to stop or start running by itself. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines."
+argument-hint: "[runs|messages|schedule|recruiters]"
 disable-model-invocation: true
 ---
 
-Show, and change, the two cadences: **how often messages from people are read** (email and LinkedIn), and **which days each job board is polled**. The command only relays
+Show, and change, whether the search runs by itself, and the two cadences: **how often messages from people are read** (email and LinkedIn), and **which days each job board is polled**. The command only relays
 `cadence.py` and runs its setters. Nothing here is decided in prose.
 
 **Reading messages and drafting replies is on in every setting.** No cadence turns either off. The message hours say how often a scheduled run looks, and the board
@@ -18,12 +18,13 @@ schedule says which boards that run polls. A reply waits for the next run, never
 ~/.claude/jobsearch/run cadence.py schedule --list
 ```
 
-The first prints the message cadence (the days, the hours, and whether LinkedIn messages are read on scheduled runs), the cron it implies, and the recruiter batch week.
+The first prints whether the search runs on a schedule or on demand, the message cadence (the days, the hours, and whether LinkedIn messages are read on scheduled runs), the cron it implies, and the recruiter batch week.
 The second prints every board with its schedule, its last reached poll and its next slot, then a `NOT SCHEDULED` line for every board nobody polls.
 
 ## 2. If they named a change, make it with the setters
 
 ```bash
+~/.claude/jobsearch/run cadence.py runs <scheduled|on-demand> [--dry-run]
 ~/.claude/jobsearch/run cadence.py messages --days every-weekday --hours 8,15 [--linkedin on|off] [--dry-run]
 ~/.claude/jobsearch/run cadence.py schedule <board> <every-weekday|weekly|tue-fri|off> [--on mon..fri] [--split on|off] [--dry-run]
 ```
@@ -36,7 +37,22 @@ A board is **due** when one of its own days has passed since its last poll that 
 on Wednesday, and one already polled on Tuesday is not polled again until Friday. A board with no schedule is not polled, and every run says so with a `NOT SCHEDULED` line:
 a board never falls back to a default.
 
-The days apply to scheduled runs only. A person who wants to look now uses `/jobsearch:search attended`; it ignores the days and does not use up the scheduled poll.
+The days hold for every ordinary run, one the person starts included, so asking for a run twice a day does not poll a weekly board twice. The run's summary names the boards it
+skipped. To check every board that is on, whatever its day, they start `/jobsearch:daily-run attended`; it leaves out only a board already checked today, and LinkedIn keeps its own
+days. `/jobsearch:search <board> attended` looks at one.
+
+## 2b. ⭐ On a schedule, or only when they ask (jobsearch 0.105.0)
+
+`cadence.py runs on-demand` stores the choice: nothing then reports a missing schedule or a next run time, and the start of a session says when the last run was and how to start
+one. The hours and board days stay stored, so `cadence.py runs scheduled` brings them back. **It changes when things run, never what a run may do.** Tell them what on demand
+costs in one line: a message from a recruiter waits until they start a run.
+
+**The setting does not stop a desktop task that is already on.** After changing it, where the desktop app's scheduled-task tools exist, call `list_scheduled_tasks` and find `search-daily`:
+- **to on demand**, and the task is on: ask *"Your daily run is still scheduled. Turn it off?"* On a yes, `update_scheduled_task` with `enabled: false`. It is a pause, so it can be turned back on.
+- **to scheduled**, and the task is off: ask to turn it on, and on a yes `update_scheduled_task` with `enabled: true`. No task at all: `/jobsearch:setup-routines` creates it.
+
+⚠️ **If those tools are not available on this surface (anything other than the desktop app's Code tab), SKIP this and say in one plain line** that the setting is saved, and that a schedule
+already on keeps running until they switch it off on the Scheduled page of the Claude desktop app. On OpenCode nothing can be scheduled, so every run is on demand there whatever is stored.
 
 ## 3. ⭐ A message cadence change takes effect only when it is applied to the schedule
 

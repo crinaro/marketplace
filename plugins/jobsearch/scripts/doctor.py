@@ -26,7 +26,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root, engine_root, looks_like_profile
 from _atomic import write_jsonl, write_json
-from scheduling import our_runs as _our      # dev 1156: which scheduled tasks are ours
+from scheduling import audit_clock as _audit, run_mode as _run_mode, task_check as _tasks      # dev 1265: on demand, or which scheduled tasks are ours (dev 1156)
 from hostcheck.host import check_platform, harness_of_env    # 0.103.0: the HOST section (Claude Code floors, Node, Windows; OpenCode wording, dev 1237)
 
 ROOT, ENGINE = profile_root(), engine_root()
@@ -38,6 +38,15 @@ def _cfg():
         return json.load(open(os.path.join(ROOT, "config.json"), encoding="utf-8"))
     except Exception:
         return None
+
+
+def _load_user():
+    try:
+        with open(os.path.join(ROOT, "user.json"), encoding="utf-8") as fh:
+            u = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return u if isinstance(u, dict) else {}
 
 
 def _load_jsonl(name):
@@ -284,52 +293,13 @@ def check_config_currency(fix=False):
     return out
 
 
-# The two routines `/jobsearch:setup-routines` creates, by the task names it gives them, and the skill each one's thin prompt must name (skills/setup-routines/SKILL.md § 2).
-DAILY_TASK, DAILY_SKILL = "search-daily", "jobsearch:daily-run"
-WEEKLY_TASK, WEEKLY_SKILL = "search-strategy-weekly", "jobsearch:weekly-review"
-
-
 def check_scheduled_tasks():
-    """The failure that actually happened: prompts pointing at pre-plugin paths.
-
-    Finding #259 (dev #770): the weekly routine was never checked. `setup-routines` creates TWO routines, and this used to accept any task naming
-    EITHER skill as healthy, so a weekly task whose prompt named `jobsearch:daily-run` read as fine, and a missing weekly task read as nothing at all.
-    Now the weekly routine is checked for what it must be: present once the daily one is, and naming
-    `jobsearch:weekly-review`. Degrade rules are unchanged: no scheduled-tasks directory, or no task, is a WARN (the scheduler is the desktop app's;
-    this host may not have one), never a FAIL; only a prompt that cannot work (stale paths, the wrong skill) is a FAIL. dev 1156: only a job-search run is judged (`scheduling/our_runs`)."""
-    out, base = [], os.path.expanduser("~/.claude/scheduled-tasks")
-    if not os.path.isdir(base):
-        return [(WARN, "scheduled tasks", "none installed — the search will not run unattended")]
-    seen = set()
-    for name in sorted(os.listdir(base)):
-        f = os.path.join(base, name, "SKILL.md")
-        if not os.path.exists(f):
-            continue
-        seen.add(name)
-        with open(f, encoding="utf-8", errors="ignore") as fh:
-            t = fh.read()
-        if not _our.is_job_search_run(name, t, (DAILY_TASK, WEEKLY_TASK), ENGINE, ROOT):
-            out.append((OK, name, _our.NOT_OURS))
-        elif name == WEEKLY_TASK and WEEKLY_SKILL not in t:
-            out.append((BAD, name, "prompt does not name %s — this routine will not run the weekly "
-                        "review (re-run /jobsearch:setup-routines to repair it)" % WEEKLY_SKILL))
-        elif DAILY_SKILL in t or WEEKLY_SKILL in t:
-            out.append((OK, name, "thin pointer -> plugin skill (updates with the plugin)"))
-        elif ENGINE in t:
-            out.append((WARN, name, "references the engine path but does not invoke the plugin "
-                        "SKILL - run behaviour is pinned here and a plugin update will not reach it"))
-        elif "python3 scripts/" in t or "the `jobsearch:daily-run` skill" in t.replace(ENGINE, ""):
-            out.append((BAD, name, "STALE pre-plugin paths — this run fails at step 0"))
-        else:
-            out.append((WARN, name, "does not reference the engine path; verify by hand"))
-    if WEEKLY_TASK not in seen:
-        # setup-routines creates the daily run and the weekly review together: once the daily task
-        # exists, the weekly one missing is a half-finished setup, not a choice.
-        out.append((WARN, WEEKLY_TASK,
-                    "not installed%s — no weekly review runs unattended; /jobsearch:setup-routines "
-                    "creates it" % (" (the %s task is, so setup stopped half way)" % DAILY_TASK
-                                    if DAILY_TASK in seen else "")))
-    return out
+    """Which scheduled tasks are ours and healthy, or that none is expected: `scheduling/task_check.rows` over this profile and this machine's tasks."""
+    try:
+        return [({"ok": OK, "warn": WARN, "bad": BAD}[st], label, note) for st, label, note in
+                _tasks.rows(os.path.expanduser("~/.claude/scheduled-tasks"), _run_mode.here(_cfg() or {}) == _run_mode.ON_DEMAND, ENGINE, ROOT)]
+    except ValueError as e:
+        return [(BAD, "scheduled tasks", "NOT CHECKED (%s)" % e)]
 
 
 def check_cost_matches_intent():
@@ -347,6 +317,8 @@ def check_cost_matches_intent():
         m = _cc.messages(cfg)
     except ValueError as e:
         return [(WARN, "message cadence", "unset or unreadable (%s) — cost is whatever the scheduler says" % e)]
+    if _run_mode.effective(cfg, _run_mode.install_class()) == _run_mode.ON_DEMAND:
+        return [(OK, "message cadence", "runs on demand: the cost is the runs you start")]
     want = _drift.message_cron(m)
     out = [(OK, "message cadence", "%s (%d check(s) a day)" % (_drift.cadence_words(m), len(m["hours"])))]
     f = os.path.expanduser("~/.claude/scheduled-tasks/search-daily/SKILL.md")
@@ -356,6 +328,13 @@ def check_cost_matches_intent():
     out.append((WARN, "declared cron", "%s — verify the search-daily task matches; "
                 "if it does not, run /jobsearch:setup-routines to apply it" % want))
     return out
+
+
+def check_reply_audit():
+    """dev 1265: one line per mailbox whose last SUCCESSFUL missed-reply audit is over 30 days old. Nothing else says it, and nothing at start."""
+    boxes = [m.get("address") for m in (_load_user().get("mailboxes") or []) if isinstance(m, dict) and m.get("address")]
+    late = _audit.overdue(_load_jsonl("runs.jsonl"), boxes, date.today())
+    return [(WARN, box, "missed-reply audit: %s" % why) for box, why in late] or [(OK, "missed-reply audit", "nothing over %d days old" % _audit.STALE_DAYS)]
 
 
 def check_data():
@@ -550,7 +529,7 @@ def main():
                 ("CONFIG CURRENCY (does it have what this engine reads?)", check_config_currency(args.fix)),
                 ("COST — does the schedule match the message cadence you chose?", check_cost_matches_intent()),
                 ("SCHEDULED RUNS", check_scheduled_tasks()),
-                ("DATA", check_data()),
+                ("DATA", check_data()), ("MISSED REPLIES (the weekly audit inside the daily run)", check_reply_audit()),
                 ("SOURCING (public #83 — board/aggregator sightings with no recoverable link)",
                  check_linkless_sightings()),
                 ("HOST (the hook floors on Claude Code, Node; on Windows Git Bash, Python, home)", check_platform(harness=harness_of_env(os.environ))),

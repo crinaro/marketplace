@@ -22,8 +22,8 @@ This repo is the single source of truth for the candidate's executive job search
   opportunity and the contact, each with a `source` (`gmail:<account>:<uid>`) so it can be
   re-verified. On send a draft **moves** here rather than being deleted.
 - **⭐ THE JSON IS THE OPERATING STORE. Update it INCREMENTALLY, during the daily run**, as
-  replies land and people are found — **never leave a change for the weekly audit to find.**
-  `scripts/reconcile.py` re-derives state from the mailbox, but it is a **weekly AUDIT ONLY**
+  replies land and people are found — **never leave a change for the audit to find.**
+  `scripts/reconcile.py` re-derives state from the mailbox, but it is an **AUDIT ONLY**
   (the candidate, 2026-08-02); anything it finds is a process failure, not a routine result.
 - **`user.json`** (who the candidate is) · **`config.json`** (how the search behaves). Never retype a
   value from prose — read it with `~/.claude/jobsearch/run profile.py`.
@@ -99,7 +99,7 @@ This repo is the single source of truth for the candidate's executive job search
 EXPEL RESOLVED ITEMS** the moment they're answered — never rewrite one into a "✅ CONFIRMED"
 status line in place · **a Your Move line must read as a question or an imperative aimed at
 the candidate**; if it reads as a status report it is in the wrong section. `check_sections.py` enforces
-this. **⭐ The weekly run drains ENGINE observations by FILING them** — `engine-reporter` proposes,
+this. **⭐ `/jobsearch:checkup` drains ENGINE observations by FILING them** — `engine-reporter` proposes,
 the candidate agrees, `report_issue.py` files. Nothing engine-related stays local.
 
 ## ⭐ PROFILE vs ENGINE — `config.json` / `user.json` HOLD THE VALUES
@@ -399,7 +399,7 @@ broken one reads downstream as "no matching proof points" — same as having non
   the mechanism (connector · site plugin · jobsearch-browser) resolves at run time. **Never
   pick one from memory.** An unreadable `access` exits 1: an unroutable channel is skipped, and
   that looks exactly like one searched and found empty. _Why they were fused: the script header._
-- `check_process_debt.py --weekly` — the zero-open-items invariant.
+- `check_process_debt.py --drained` — the zero-open-items invariant.
 - `check_profile_leakage.py` — `config.json` is the single source of truth for values.
 - `parse_ics.py` · `parse_meeting_mail.py` — decode a meeting time. `generate_dashboard.py`.
 - `push_init.sh` / `push.sh` — mint and use this session's push token.
@@ -417,9 +417,8 @@ each, and the known limits. Read it before changing how the jobs fit together.
 
 ## ⭐ THE PROCESS FLOW — in one paragraph
 
-**the candidate talks to ONE session: the COORDINATOR, which they start themselves — `/jobsearch:coordinator`** in any session, any device. **Deliberately not scheduled:** a scheduled version was built and removed 2026-08-02 because it gained no asynchrony and **lost the one thing only a session opened directly can do — arm the mod's watcher (`jobsearch_watch`).** Rationale: `docs/architecture.md`. **`search-daily` runs per `cadence.py --cron`** and **⭐ RUNS ITS READ PHASE UNLOCKED, ALONGSIDE AN OPEN SESSION** (mailbox, browser, research: reads never conflict). **The lock covers the WRITE only** — `changed.py` → `--take --wait 120` → edits + commit → `--release`. Holding it for a whole run or a whole session is the 2026-08-03 bug that cost a scheduled run; see §3e.
-**`search-strategy-weekly` runs weekly** and, if refused, reports SKIPPED rather than
-downgrading — a silently degraded audit is worse than none. **Updates reach the coordinator by
+**the candidate talks to ONE session: the COORDINATOR, which they start themselves — `/jobsearch:coordinator`** in any session, any device. **Deliberately not scheduled:** a scheduled version was built and removed 2026-08-02 because it gained no asynchrony and **lost the one thing only a session opened directly can do — arm the mod's watcher (`jobsearch_watch`).** Rationale: `docs/architecture.md`. **`search-daily` runs per `cadence.py --cron`, or only when asked (`cadence.runs`),** and **⭐ RUNS ITS READ PHASE UNLOCKED, ALONGSIDE AN OPEN SESSION** (mailbox, browser, research: reads never conflict). **The lock covers the WRITE only** — `changed.py` → `--take --wait 120` → edits + commit → `--release`. Holding it for a whole run or a whole session is the 2026-08-03 bug that cost a scheduled run; see §3e.
+**`/jobsearch:strategy-review` runs only when the candidate types it.** **Updates reach the coordinator by
 PULL (`scripts/inbox.py`, durable) and WAKE-UP (the mod starts one turn in the coordinator when a run queues work; only the coordinator arms it, and only where mods are on).**
 
 ## ⭐ WHY IT CANNOT CLOBBER — the mechanics
@@ -446,15 +445,15 @@ read its tail with `list_events` and fold the candidate's instructions in before
 
 ## Run hygiene
 
-**Both task prompts inline the run-start commands** — that is where they are read. Dispose of what
+**The skills carry the run-start commands** — that is where they are read. Dispose of what
 they report BEFORE new work: **verify every system-state claim against the machine** (read the
 plist, tail the log, run the script) and correct the tracker line in the same pass. A stale line is
 how a wrong fact gets laundered into a confident report.
 
 ## End-of-session checklist
 
-**The task prompts carry the ordered steps** — the `jobsearch:daily-run` skill and
-the `jobsearch:weekly-review` skill. In short: update state → regenerate the dashboard → **grep the
+**The skills carry the ordered steps** — `jobsearch:daily-run` and
+`jobsearch:strategy-review`. In short: update state → regenerate the dashboard → **grep the
 OUTPUT for what you just added** → publish it via the Artifact tool (its
 `_url.txt` as `url`: `views/dashboard_artifact_url.txt`) → commit → **push with `~/.claude/jobsearch/run push.sh`** → **release the
 run lock**. Save any pending draft in FULL to `outreach/drafts.md` and any pending letter to

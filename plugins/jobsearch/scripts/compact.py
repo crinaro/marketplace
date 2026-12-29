@@ -35,20 +35,18 @@ avoid. So **this takes the write lock and refuses if it cannot get it.**
 
 ⚠️ **`--holding-lock` exists because the original design contradicted itself and never once ran.**
 This docstring used to say it "is invoked from the weekly review, which already holds the lock" —
-and the weekly review DOES hold it, which made `--take` fail every single time. Verified
+and that review DID hold it, which made `--take` fail every single time. Verified
 2026-08-02 by running it mid-review: exit 1, `REFUSED`, zero bytes compacted, and the refusal text
 blamed a phantom concurrent writer. **The one caller it was written for could never call it.**
 So a caller that already owns the lock passes `--holding-lock`: compaction proceeds without taking
 it, and does NOT release it — the lock stays the caller's to release, on whatever schedule the
-caller's own window follows (the weekly review holds a narrow window around this call and
-`archive_preps.py`, released before the strategist dispatch — public #68 — then opens a second,
-separate window later for its own commit). Without a lock held by anyone, the flag is refused
+caller's own window follows (since 0.105.0 the caller is the daily run, inside its write phase). Without a lock held by anyone, the flag is refused
 rather than treated as a bypass.
 
 Usage:
     python3 scripts/compact.py --dry-run       # what would move, and how much
     python3 scripts/compact.py                 # do it (takes and releases the lock itself)
-    python3 scripts/compact.py --holding-lock  # caller already owns the lock (the weekly review)
+    python3 scripts/compact.py --holding-lock  # caller already owns the lock (the daily run)
 
 Python 3.9+. Standard library only.
 """
@@ -200,7 +198,7 @@ def main():
     ap = argparse.ArgumentParser(description="Periodic compaction of append-only data.")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--holding-lock", action="store_true",
-                    help="The CALLER already owns the write lock (the weekly review). Proceed "
+                    help="The CALLER already owns the write lock (the daily run). Proceed "
                          "without taking it, and do not release it.")
     args = ap.parse_args()
 
@@ -219,7 +217,7 @@ def main():
         if lock.returncode == 0:
             took_lock = True
         elif args.holding_lock:
-            # The caller (the weekly review) owns it. Proceed, but leave the release to them —
+            # The caller (the daily run) owns it. Proceed, but leave the release to them —
             # they still have a commit to make after this returns.
             print("  Lock is held and --holding-lock was passed: the CALLER owns it. Compacting")
             print("  under the caller's lock; it stays theirs to release.")

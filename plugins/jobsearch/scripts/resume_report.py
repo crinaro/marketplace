@@ -9,7 +9,7 @@ prints and writes nothing.
 
 Advisory: always exit 0, or 2 on a bad flag. A section that cannot read a source prints `NOT CHECKED (<reason>)`,
 never an empty result; an unchecked input is named on the `scanned:` line and makes the clean "no" impossible
-(`DISPATCH: no (NOT CHECKED: <inputs>)`). The `DISPATCH:` line is computed in `presence/gaps.py`; the weekly review
+(`DISPATCH: no (NOT CHECKED: <inputs>)`). The `DISPATCH:` line is computed in `presence/gaps.py`; the strategy review
 relays it. `record.py presence-propose --dispatched` asks `--gaps --json` for the dispatchable set (§R3-2).
 
 **Variant state arrives by one subprocess contract** (§11): this entry point runs `resume_variants.py --json` once,

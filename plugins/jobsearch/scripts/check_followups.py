@@ -17,7 +17,7 @@ remembering to scan a 97-row table.
      recognizable next step. "Pursue" without a next action is how the 2026-07-15
      "next action identified != next action executed" gap happened.
 
-Run it at the START of every daily and weekly run, alongside check_stale_claims.py.
+Run it at the START of every daily run and strategy review, alongside check_stale_claims.py.
 
     python3 scripts/check_followups.py [--days N] [--quiet]
 

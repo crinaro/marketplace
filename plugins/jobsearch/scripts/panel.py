@@ -37,7 +37,7 @@ THE CONTRACT (both renderers and `check_dashboard_coverage.py`'s ELSEWHERE test 
                   `unreadable[]` are roles whose re-run raised: said, never dropped.
     inbox         {unacked, urgent}           pending rows of data/inbox.jsonl (acks replayed)
     lock          {held, by, since, stale}    the write lock, read not taken
-    runs          {last_at, last_task, next_at, next_task}
+    runs          {mode, last_at, last_task, next_at, next_task, command}   on demand (`mode`, 0.105.0) there is no next run
     runs_effect   {verdict, detail}           did the background runs do anything
     dashboard     {state, as_of}              published dashboard vs the repo           (full only)
     gates[]       {name, ok}                  the ORIENT gates, then the `letters` rows (letters.status_rows, dev 1071; a row may carry `detail` or `error`)   (full only)
@@ -48,7 +48,7 @@ THE CONTRACT (both renderers and `check_dashboard_coverage.py`'s ELSEWHERE test 
                   `sources[]` {id, title, kind, on, state} is `sources.report`'s rows (dev #774): the ONE composer the
                   text view and the mod's Sources block share. A button in the mod runs `record.py source on|off <id>`;
                   THIS script writes nothing.
-    tasks         {daily, weekly}             the scheduled-task ids the Run buttons start
+    tasks         {daily}                     the scheduled-task id the Run button starts
     band          one line for the status band
 
 `--fast` omits the (full only) keys; the mod keeps its last full snapshot for them. A source that
@@ -71,7 +71,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from letters import status_rows
 
-TASKS = {"daily": "search-daily", "weekly": "search-strategy-weekly"}
+TASKS = {"daily": "search-daily"}
 
 FAST_KEYS = ("needs_you", "rescreen_flags", "inbox", "lock", "runs", "runs_effect", "tasks")
 FULL_ONLY_KEYS = ("dashboard", "gates", "elsewhere")
@@ -318,12 +318,12 @@ def sec_runs(root, now):
     fp = check_runs.footprints(root)
     starts = fp.get("run_starts") or []
     last = starts[0] if starts else {}
+    out = {"mode": _next_run.mode(root), "last_at": last.get("at"), "last_task": last.get("kind"), "next_at": None, "next_task": None, "command": "/jobsearch:daily-run"}
+    if out["mode"] == "on-demand":
+        return out
     cron = _next_run.message_cron(root)         # the message cadence's cron (0.97.0: one routine); unreadable reads as no next run, never a guess
     n = next_cron(cron, now) if cron else None
-    nxt = n.isoformat(timespec="minutes") if n else None
-    return {"last_at": last.get("at"), "last_task": last.get("kind"),
-            "next_at": nxt, "next_task": TASKS["daily"],
-            "next_weekly": "Sunday evening", "next_weekly_task": TASKS["weekly"]}
+    return dict(out, next_at=n.isoformat(timespec="minutes") if n else None, next_task=TASKS["daily"])
 
 
 def sec_runs_effect(root, today):
@@ -603,10 +603,9 @@ def render_text(obj):
     if _na(rn):
         add("%s: %s" % (LABELS["runs"], _na(rn)))
     else:
-        add("%s: last %s (%s); next %s (%s); weekly %s (%s)" % (
+        add("%s: last %s (%s); %s" % (
             LABELS["runs"], rn.get("last_at") or "none recorded", rn.get("last_task") or "-",
-            rn.get("next_at") or "unknown", rn.get("next_task"),
-            rn.get("next_weekly"), rn.get("next_weekly_task")))
+            "on demand, start one with %s" % rn.get("command") if rn.get("mode") == "on-demand" else "next %s (%s)" % (rn.get("next_at") or "unknown", rn.get("next_task"))))
     re_ = obj.get("runs_effect")
     add("%s: %s" % (LABELS["runs_effect"],
                     _na(re_) or "%s - %s" % (re_["verdict"], re_["detail"])))
@@ -645,9 +644,10 @@ def render_text(obj):
     else:
         add("(fast mode: %s, %s and %s are not computed; run with --full)" % (
             LABELS["dashboard"].lower(), LABELS["gates"].lower(), LABELS["elsewhere"].lower()))
-    t = obj.get("tasks") or {}
-    add("%s: daily = %s, weekly = %s (start from the Desktop app's Scheduled sidebar)" % (
-        LABELS["tasks"], t.get("daily"), t.get("weekly")))
+    if isinstance(rn, dict) and rn.get("mode") == "on-demand":
+        add("%s: %s" % (LABELS["tasks"], rn.get("command")))
+    else:
+        add("%s: daily = %s (start from the Desktop app's Scheduled sidebar)" % (LABELS["tasks"], (obj.get("tasks") or {}).get("daily")))
     return "\n".join(L) + "\n"
 
 

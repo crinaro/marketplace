@@ -1,7 +1,7 @@
 ---
 name: engine-reporter
 color: red
-description: 'Raise a defect or enhancement request with the team that owns the PLUGIN, as an issue on its marketplace repository. Use when a script, skill, gate or agent misbehaved, or when the plugin lacks a capability the search needs. NOT for how this person should run their search — titles, regions, cadence or missing proof points are search-strategist. Normally dispatched by /jobsearch:checkup or the weekly review after triage, rather than reached directly from a user complaint. Proposes by default; files only what the prompt says was approved. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
+description: 'Raise a defect or enhancement request with the team that owns the PLUGIN, as an issue on its marketplace repository. Use when a script, skill, gate or agent misbehaved, or when the plugin lacks a capability the search needs. NOT for how this person should run their search — titles, regions, cadence or missing proof points are search-strategist. Normally dispatched by /jobsearch:checkup after triage, rather than reached directly from a user complaint. Proposes by default; files only what the prompt says was approved. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: sonnet
 effort: medium
 disallowedTools: Agent, mcp__Claude_Browser, mcp__claude-in-chrome, mcp__Control_Chrome, mcp__computer-use, mcp__plugin_jobsearch_jobsearch-browser
@@ -67,7 +67,7 @@ dispatching session's context (dev #482 / public #111).
 
 - **The machinery misbehaved.** A script, gate, hook, skill or agent did the wrong thing, or did nothing while reporting success.
 - **A capability is missing.** The search needs something the plugin cannot do — stated as the RULE that is absent, never as one person's instance.
-- **After triage, not before.** `/jobsearch:checkup` and the weekly review decide whether a complaint is engine, data or settings; this agent handles the engine share.
+- **After triage, not before.** `/jobsearch:checkup` decides whether a complaint is engine, data or settings; this agent handles the engine share.
 
 **Not this agent:** how the search should be AIMED (`search-strategist`), or anything resolvable in the candidate's own config, credentials or data — no issue on the engine repo can settle those.
 

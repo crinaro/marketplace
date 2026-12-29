@@ -66,8 +66,7 @@ startup is identical every time, rather than depending on what anyone remembers.
 
 **Its FIRST lines are the MESSAGES FROM PEOPLE block (jobsearch 0.97.0, dev 1133 a), ahead of every pipeline count and every other line, the LinkedIn warning included.**
 `MESSAGES FROM PEOPLE (n)` is one row per person who wrote and is owed a reply (`<name> · <channel> · asked: "<the question>" · act by <day> · draft staged (<file>, <entry>)`
-or `not drafted: /jobsearch:reply contact:<id>`), then a `CALL <day> <time> · <name> · <title>` line for a booked call, then `WEEKLY REVIEW last ran <date> (<n> days ago)`
-when it has not run in 8 days. Give the block as printed, first, and offer to draft the reply for a row that is not drafted. A person you have already answered (a sent
+or `not drafted: /jobsearch:reply contact:<id>`), then a `CALL <day> <time> · <name> · <title>` line for a booked call. Give the block as printed, first, and offer to draft the reply for a row that is not drafted. A person you have already answered (a sent
 reply or a recorded answer dated after their newest message, on any thread) is not on it; a person on a thread whose role has ended is not either. A block that reads
 `MESSAGES FROM PEOPLE NOT CHECKED (<why>)` is not an empty one: say so and say why. After it, **the first pipeline line is the start line when the pipeline reports a failure; otherwise it is the run summary's network counts line,
 and the start line is the second** (jobsearch 0.86.0, `coordinator.py`'s `first_lines`; a network-first search may hold no
@@ -166,7 +165,16 @@ tell the candidate to re-create the task from the profile root with `/jobsearch:
 there means no launch directory is on record for that run, which is not a pass. This block cannot see a task
 launched where the plugin is not enabled; the comparison below is the check for that.
 
-Then call `list_scheduled_tasks` and **compare the two**:
+**A search that runs on demand has no scheduler to compare with** (jobsearch 0.105.0). `coordinator.py` then prints `Runs on demand. Last run <date>. Start one with
+/jobsearch:daily-run`: give that line as printed, SKIP the comparison below, and never call a missing schedule or an old last run a problem.
+
+**⭐ ONE QUESTION, ONCE PER MACHINE (0.105.0), on demand or not.** ⚠️ If `list_scheduled_tasks` is not available on this surface (anything other than the desktop app), SKIP this
+question and say nothing: there is no task to turn off here. Otherwise, if it lists `search-strategy-weekly` and the task is on, whatever its prompt says, run
+`~/.claude/jobsearch/run cadence.py weekly-task`. `WEEKLY TASK ANSWERED`: say nothing. `WEEKLY TASK NOT ANSWERED`: ask *"The weekly strategy review no longer runs by itself. Turn its
+schedule off?"* On a yes, `update_scheduled_task` with `enabled: false` (a pause; deleting it is theirs, on the app's Scheduled page). Then run the record command it printed, with `off`
+or `keep` as the resolution, so neither answer is asked again here. No answer: record nothing. Never turn the task off without the yes.
+
+Otherwise call `list_scheduled_tasks` and **compare the two**:
 
 ⚠️ **If `list_scheduled_tasks` is not available on this surface (anything other than the desktop
 app), SKIP this comparison and say so in one plain line** — for example: *"Skipped the scheduler
@@ -244,7 +252,7 @@ had one subscriber slot that kept being cleared and could not be verified.
 
 **Rules of the watcher:**
 
-1. **Only you call it.** `daily-run` and `weekly-review` never do. An armed watcher in a scheduled run's own
+1. **Only you call it.** `daily-run` never does. An armed watcher in a scheduled run's own
    session would wake that session on its own inbox write and drain the queue inside the run.
 2. **Once per session.** Calling it again answers `already armed` and changes nothing. A reload of the mod
    (`/reload-plugins`) or a plugin update disarms it; if the tool is present and the answer was `already armed`
@@ -348,7 +356,7 @@ already know.
 | a message to a recruiter, warm intro, or reply | `outreach-drafter` |
 | a letter accompanying a formal application | `cover-letter-writer` |
 | resume variant and LinkedIn profile copy | `profile-optimizer` |
-| how the search itself is going | `search-strategist` (fable — the expensive one, weekly) |
+| how the search itself is going | `search-strategist` (fable — the expensive one), only when the candidate asks: point them to `/jobsearch:strategy-review` |
 
 ⭐ **ONE WRITE-CAPABLE AGENT AT A TIME.** They share this working tree; two writers is not
 parallelism, and a subagent staging `git add -A` bundles this session's in-flight edits. Fan out
@@ -565,7 +573,7 @@ by the next one instead of by the candidate.
 
 **Why this is step 5 and not a footnote.** the candidate, 2026-08-03: *"Why did the coordinator not update
 the dashboard? It pushed items to drafts, but not the dashboard, why?"* Because
-`generate_dashboard.py` appeared in the `jobsearch:daily-run` skill and the `jobsearch:weekly-review` skill and
+`generate_dashboard.py` appeared in the `jobsearch:daily-run` skill and the weekly review and
 **zero times in this file** — the one session the candidate actually works in. CLAUDE.md's own rule
 is that **the candidate reads the full text of drafts and letters off the DASHBOARD, not the
 transcript**, so the session producing that text was the session that never published it. That

@@ -64,7 +64,7 @@ ATS_CLOSE = "ats.close"
 
 # dev #914 / #915 (jobsearch 0.88.0, design D3/D4). Home is a `network` section: the
 # communication plan's own two numbers. The anchor for the first default is `ats.silence_days`
-# (30); the second is the weekly review a person can do in one sitting (10). Neither has
+# (30); the second is the review a person can do in one sitting (10). Neither has
 # external support: each is OURS (the design's "What this section does not claim").
 OWED_FOLLOWUP_DAYS = "network.owed_followup_days"
 OWED_FOLLOWUP_DAYS_DEFAULT = ATS_SILENCE_DAYS_DEFAULT

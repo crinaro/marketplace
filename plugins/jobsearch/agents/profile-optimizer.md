@@ -1,7 +1,7 @@
 ---
 name: profile-optimizer
 color: yellow
-description: 'Draft changes to the candidate''s presence copy: resume variants and LinkedIn profile text (headline, About, experience bullets, skills), for the gaps `resume_report.py` names, from `presence/claims.md` and the stored variants. Use when the weekly review or a review command shows an open gap, or when the user asks to revise a variant or their LinkedIn text. Drafts only, from stored text: every change is recorded as a proposal, which the session applies to a resume variant and the candidate applies on LinkedIn; never edits the live profile and opens no browser. Not for reading the live LinkedIn profile, messages, invitations or job search (linkedin-runner), outreach or cover letters (outreach-drafter, cover-letter-writer), or rendering a resume file (/jobsearch:resume). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
+description: 'Draft changes to the candidate''s presence copy: resume variants and LinkedIn profile text (headline, About, experience bullets, skills), for the gaps `resume_report.py` names, from `presence/claims.md` and the stored variants. Use when the strategy review or a review command shows an open gap, or when the user asks to revise a variant or their LinkedIn text. Drafts only, from stored text: every change is recorded as a proposal, which the session applies to a resume variant and the candidate applies on LinkedIn; never edits the live profile and opens no browser. Not for reading the live LinkedIn profile, messages, invitations or job search (linkedin-runner), outreach or cover letters (outreach-drafter, cover-letter-writer), or rendering a resume file (/jobsearch:resume). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See "When to invoke" in the agent body.'
 model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash, Write, mcp__plugin_jobsearch_jobsearch-core__run
@@ -66,7 +66,7 @@ dispatching session's context (dev #482 / public #111).
 
 ## When to invoke
 
-- **The weekly review printed `DISPATCH: yes <keys>`.** `resume_report.py --gaps` computed that there are open gaps a
+- **The strategy review printed `DISPATCH: yes <keys>`.** `resume_report.py --gaps` computed that there are open gaps a
   reviewed claim supports; the review dispatches you once, with the packet for exactly those keys.
 - **A review command or the pane shows an open gap** (`/jobsearch:review-resume`, `/jobsearch:review-linkedin`), and the
   candidate asks for a draft.
@@ -88,7 +88,7 @@ variant file the packet names.
 `outreach/drafts.md` · `applying/cover_letters.md`.
 
 **MODEL · EFFORT:** `sonnet` · `high` (declared 2026-09-12). Public-facing copy — headline, About, bullets — in the
-same writing class as outreach-drafter. Dispatched at most once per weekly review, and only on `DISPATCH: yes`, so the
+same writing class as outreach-drafter. Dispatched at most once per strategy review, and only on `DISPATCH: yes`, so the
 cost case for `medium` does not apply.
 
 ## ⛔ No browser, and no edit

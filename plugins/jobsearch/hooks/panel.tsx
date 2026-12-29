@@ -94,6 +94,11 @@ export function rescreenLines(snap: any): string[] {
   return out
 }
 
+// jobsearch 0.105.0 (dev 1265): panel.py says how this install runs; on demand there is no next run and no Run button.
+function onDemand(snap: any): boolean {
+  return !!(snap && snap.runs && snap.runs.mode === 'on-demand')
+}
+
 export function systemLines(snap: any): string[] {
   const out: string[] = []
   const ib = snap && snap.inbox
@@ -106,7 +111,7 @@ export function systemLines(snap: any): string[] {
   if (notChecked(rn)) out.push('runs: ' + notChecked(rn))
   else if (rn) {
     out.push('last run: ' + (rn.last_at || 'none recorded') + (rn.last_task ? ' (' + rn.last_task + ')' : ''))
-    out.push('next run: ' + (rn.next_at || 'unknown') + ' (' + rn.next_task + '); weekly ' + rn.next_weekly)
+    out.push(onDemand(snap) ? 'runs on demand: ' + rn.command : 'next run: ' + (rn.next_at || 'unknown') + ' (' + rn.next_task + ')')
   } else out.push('runs: NOT CHECKED')
   const re = snap && snap.runs_effect
   out.push('background runs did anything: ' + (notChecked(re) || (re ? re.verdict + ' - ' + re.detail : 'not computed yet')))
@@ -134,7 +139,6 @@ function elsewhereLines(snap: any, key: string): string[] {
 export type StatusHandlers = {
   refresh: () => any
   runDaily: () => any
-  runWeekly: () => any
   // dev #774: turn one job source on or off. register.ts runs `record.py source <on|off> <id>` and nothing else; this
   // file only draws the button and says which way it turns.
   toggleSource?: (id: string, enabled: boolean) => any
@@ -187,14 +191,15 @@ export function sourcesSection(els: Els, snap: any, handlers: StatusHandlers): a
 export function statusTree(els: Els, snap: any, canRun: boolean, note: string, handlers: StatusHandlers): any {
   const held = !!(snap && snap.lock && snap.lock.held)
   const runRow: any[] = []
-  if (!canRun) {
+  if (onDemand(snap)) {
+    runRow.push(txt(els, 'Start a run with ' + snap.runs.command))
+  } else if (!canRun) {
     runRow.push(txt(els, RUN_NOW_ELSEWHERE))
   } else if (held) {
     // The scheduled task is refused while it is already running: say so instead of offering it.
     runRow.push(txt(els, 'run in progress'))
   } else {
     runRow.push(els.Button({ key: 'run-daily', label: 'Run daily now', onPress: handlers.runDaily }))
-    runRow.push(els.Button({ key: 'run-weekly', label: 'Run weekly now', onPress: handlers.runWeekly }))
   }
   return els.Box({
     flexDirection: 'column',

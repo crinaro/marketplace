@@ -115,7 +115,11 @@ Two pages can be open at once. To change that, see [INSTALL.md](INSTALL.md#how-m
 
 ## When it runs, and what it costs
 
-Since 0.97.0 there are two cadences, and no tier. Cost is essentially `runs per day x agents per run`; deterministic work (mailbox sweeps, calendar checks, silence
+**On a schedule, or only when you ask** (since 0.105.0). Setup asks which, and `/jobsearch:cadence` changes it. On a schedule, the daily run starts by itself in the Claude
+desktop app at the hours you set. On demand, nothing starts until you type `/jobsearch:daily-run`, nothing warns you about a missing schedule, and a message waits until you
+start a run. The strategy review runs only when you type `/jobsearch:strategy-review`, whichever you chose.
+
+There are two cadences, and no tier. Cost is essentially `runs per day x agents per run`; deterministic work (mailbox sweeps, calendar checks, silence
 detection, the dashboard) is free whatever you set and carries most of the daily value.
 
 - **Messages.** How often a scheduled run reads your email and your LinkedIn messages (`cadence.messages`). Reading and drafting replies are on in every setting.
@@ -133,7 +137,7 @@ first LinkedIn warning until you turn it back on.
 
 **Research is never limited by a setting.** Every role a run reads that passes your screen (`VERDICT keep`) is researched in that same run, in batches of up to 10, with any
 overflow on the next run. A borderline role (`review`) waits for you. A run is unattended unless started in its explicit attended form (`/jobsearch:daily-run attended`), which polls
-every board whatever its days but never lifts the LinkedIn limit.
+every board that is on, whatever its days, unless it was already checked today; it never lifts the LinkedIn limit.
 
 **To search by hand,** use `/jobsearch:search attended` (both kinds), `/jobsearch:search companies attended` or `/jobsearch:search boards attended`. The form without `attended`
 only previews. An on-demand search ignores the board days, researches the roles it keeps in the same session, and does not use up the scheduled poll.
@@ -175,8 +179,7 @@ only): for this project when jobsearch is installed for this project, for every 
     (the resume and LinkedIn review panes) and `record.py source on|off <id>` (the Sources buttons;
     the only way the mod changes a file).
   - Calls one tool itself: the Desktop app's `scheduled-tasks` → `run_scheduled_task`, when you press
-    **Run daily now** or **Run weekly now**. It starts your own `search-daily` or
-    `search-strategy-weekly` task and sends nothing else.
+    **Run daily now**. It starts your own `search-daily` task and sends nothing else.
   - Runs one slash command itself: `/jobsearch:resume <variant>`, when you press **Render**.
   - Submits three prompts, all fixed text:
     - "Start the scheduled task … and report only whether it started", when a Run button cannot call

@@ -77,7 +77,23 @@ working well.
 ~/.claude/jobsearch/run check_followups.py
 ~/.claude/jobsearch/run check_action_claims.py
 ~/.claude/jobsearch/run check_stale_claims.py
+~/.claude/jobsearch/run check_process_debt.py         # plugin problems noted by runs and not dealt with yet
+~/.claude/jobsearch/run check_remote_gate.py          # is the push gate enforced on the remote?
+~/.claude/jobsearch/run check_profile_leakage.py      # no profile value retyped into the engine
+~/.claude/jobsearch/run check_engine_purity.py        # agent specs, prompts and ADRs carry no profile data
 ```
+
+**⭐ Drain what `check_process_debt.py` lists, here and with the person** (jobsearch 0.105.0; the retired weekly review did this). Run it again with `--drained` at the
+end: it exits 1 while anything remains. Every item leaves in exactly one of four ways:
+
+1. **FILED**: the engine's fault. An issue through §3 and §4, then archive the entry with the issue number. State the RULE that misbehaved, never the
+   instance: the intake tool refuses a comp figure, address, phone or name.
+2. **FIXED HERE**: this profile's data, config or cadence. Do it, verify by running the thing, archive.
+3. **NOT MINE**: it needs a decision, a credential or a fact only the person has. Move it to `Process → ⚡ Needs the candidate`, which renders in **Your Move**.
+4. **WON'T FIX**: one line saying why, then archive. A declined item is closed.
+
+**Before archiving, check the lesson has a durable home**: `CLAUDE.md`, a config key, or an issue that asks the engine for the rule. Archiving an item whose rule lives
+nowhere else deletes the knowledge. **Do not hand the person a queue of things you could have done:** what a rule of theirs already decides is arithmetic, not an approval.
 
 **Do not hand-derive anything these compute.** `funnel_report.py` refuses to print a rate below
 n=5 and states plainly what the data cannot answer; deriving a rate by hand is how a confidently

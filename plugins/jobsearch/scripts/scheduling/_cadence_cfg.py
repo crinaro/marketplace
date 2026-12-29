@@ -3,6 +3,7 @@
     cadence.messages            {"days": every-weekday|every-day, "hours": [0-23, 1 to 8, ascending, unique], "linkedin": on|off}
     cadence.boards              {<board key>: {"every": every-weekday|weekly|tue-fri|off, "on": mon..fri, "split": bool}}
     cadence.board_batches_per_run   1 to 5
+    cadence.runs                scheduled|on-demand (0.105.0; absent is scheduled; its one reader is `scheduling/run_mode.py`)
     recruiters                  {"batch_week": 1-4, "gap_weeks": 1-8}
 
 `problems(cfg)` is the ONE validator: every refusal in design 4.1 is a sentence naming its key. `validate_data.py` runs it, and the two setters
@@ -31,6 +32,7 @@ COMPANY_KEY = "company-pages"
 SPECIAL_KEYS = (LINKEDIN_KEY, COMPANY_KEY)
 ON_DAYS = WEEKDAYS[:5]
 MAX_HOURS = 8
+RUNS = ("scheduled", "on-demand")
 BATCHES_RANGE = (1, 5)
 SEED = {
     "cadence": {"messages": {"days": "every-weekday", "hours": [8, 15], "linkedin": "on"},
@@ -58,6 +60,10 @@ def validate_days(value, key="board_days"):
     if not problems and len(set(value)) != len(value):
         problems.append("%s repeats a day: %r" % (key, value))
     return problems
+
+
+def runs_problem(value):
+    return "cadence.runs is %r: one of %s" % (value, ", ".join(RUNS))
 
 
 def _int(v):
@@ -114,8 +120,10 @@ def problems(cfg):
         if not isinstance(cad, dict):
             out.append("cadence is %r: an object" % (cad,))
         else:
-            out += ["cadence.%s is not a known key (known: messages, boards, board_batches_per_run)" % k
-                    for k in cad if k not in ("messages", "boards", "board_batches_per_run")]
+            out += ["cadence.%s is not a known key (known: messages, boards, board_batches_per_run, runs)" % k
+                    for k in cad if k not in ("messages", "boards", "board_batches_per_run", "runs")]
+            if "runs" in cad and cad["runs"] not in RUNS:
+                out.append(runs_problem(cad["runs"]))
             if "messages" in cad:
                 out += _messages_problems(cad["messages"])
             boards = cad.get("boards", {})

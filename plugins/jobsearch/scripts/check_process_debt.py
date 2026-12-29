@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Enforce the process-debt invariant: **ZERO open process items after a weekly run.**
+Enforce the process-debt invariant: **ZERO open process items after `/jobsearch:checkup`** (0.105.0, dev 1265; the weekly
+review drained it before then).
 
 THE RULE (the candidate, 2026-08-02)
 ---------------------------
@@ -8,8 +9,8 @@ THE RULE (the candidate, 2026-08-02)
      they should be resolved in the weekly strategy run. The issues can accumulate
      during the week from the daily runs but zero should exist after the weekly run."
 
-So `## ⚙️ Process — 🔧 Open` in focus.md is a WEEKLY WORK QUEUE, not a museum. Daily
-runs may append to it freely; the weekly run must drain it to empty. An item leaves
+So `## ⚙️ Process — 🔧 Open` in focus.md is a WORK QUEUE, not a museum. Daily
+runs may append to it freely; a checkup drains it to empty. An item leaves
 the queue exactly one of four ways:
 
   1. FIXED           — do the work, verify it by running the thing, archive the entry.
@@ -34,7 +35,7 @@ and re-interpreted every run, while a check fails loudly and for free.
 
 Usage:
     python3 scripts/check_process_debt.py            # advisory (daily) — always exit 0
-    python3 scripts/check_process_debt.py --weekly   # ENFORCING — exit 1 if not drained
+    python3 scripts/check_process_debt.py --drained  # ENFORCING — exit 1 if not drained (`--weekly`, its old name, still works)
 
 Python 3.9+. Standard library only.
 """
@@ -86,7 +87,7 @@ def oldest_date(body):
 
 def main():
     ap = argparse.ArgumentParser(description="Process-debt invariant check.")
-    ap.add_argument("--weekly", action="store_true",
+    ap.add_argument("--drained", "--weekly", action="store_true",
                     help="Enforcing mode: exit 1 unless the Open queue is empty.")
     ap.add_argument("--today", metavar="YYYY-MM-DD")
     args = ap.parse_args()
@@ -120,13 +121,13 @@ def main():
         return 0
 
     rows = items(open_sec)
-    mode = "ENFORCING (weekly)" if args.weekly else "advisory (daily)"
+    mode = "ENFORCING (checkup)" if args.drained else "advisory (daily)"
     print("Process-debt check — %s — as of %s" % (mode, today.isoformat()))
     print("=" * 72)
     print("Open process items (mine to fix): %d" % len(rows))
 
     if not rows:
-        print("\n  ✅ Queue is EMPTY. The invariant holds: a weekly run leaves zero")
+        print("\n  ✅ Queue is EMPTY. The invariant holds: a checkup leaves zero")
         print("     process items outstanding.")
         return 0
 
@@ -159,15 +160,15 @@ def main():
                                    "  (%dd old)" % age if age else ""))
 
     print("\n" + "=" * 72)
-    if args.weekly:
-        print("❌ INVARIANT VIOLATED: the weekly run must leave this queue EMPTY.")
+    if args.drained:
+        print("❌ INVARIANT VIOLATED: a checkup must leave this queue EMPTY.")
         print("   %d item(s) remain. Drain them before finishing the run — fix, archive," % len(rows))
         print("   reassign to 'Needs the candidate', or decline with a reason. Do not carry them.")
-        print("   (the candidate, 2026-08-02: 'zero should exist after the weekly run.')")
+        print("   (the candidate, 2026-08-02: zero should exist after the run that drains it.)")
         return 1
 
-    print("Advisory only — daily runs may accumulate debt. The WEEKLY run must drain it")
-    print("to zero (`--weekly` enforces this and is wired into the weekly task prompt).")
+    print("Advisory only — daily runs may accumulate debt. A checkup drains it")
+    print("to zero (/jobsearch:checkup drains it; `--drained` enforces this).")
     return 0
 
 

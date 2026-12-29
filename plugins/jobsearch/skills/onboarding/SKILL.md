@@ -143,7 +143,7 @@ with the one writer (`kind` stated, by the candidate):
 ```
 
 **A stated `none` or `skip` ends the question**: nothing asks it again until they state `active` (stating a headline
-or skills does that). If they set it aside, write nothing; the next `/jobsearch:weekly-review attended` asks it. The
+or skills does that). If they set it aside, write nothing; the next `/jobsearch:strategy-review` asks it. The
 engine never edits their profile: the coverage report only compares what they stated with what they are aiming for.
 
 ## 3. Show the cadence — say the trade-off out loud
@@ -198,14 +198,21 @@ way through — sourced, researched, screened against their comp floors, a draft
 them the dashboard. **A system that has done one useful thing gets used; an empty one gets
 abandoned.**
 
-## 7. ⭐ TURN THE ROUTINES ON — the step that makes it a system rather than a tool
+## 7. ⭐ One question: by itself, or only when they ask? (jobsearch 0.105.0)
 
-**Do not stop at a working profile.** Everything so far runs only when they ask. The background
-routines are what catch a recruiter reply at 9am while they are in a meeting, and a new user has no
-idea they need to be created.
+Everything so far runs only when they ask. Ask exactly this, once:
 
-**Invoke `/jobsearch:setup-routines`.** It creates `search-daily` and `search-strategy-weekly` as
-thin pointers to the plugin's own skills, with the cron taken from the message cadence they chose in step 3.
+> **"Should the search run on a schedule, or only when you ask? On a schedule it reads your messages at the hours above and drafts replies while you are busy; the computer has to be on
+> and the Claude app open. If only when you ask, a message waits until you start a run."**
+
+- **On a schedule:** run `~/.claude/jobsearch/run cadence.py runs scheduled`, then invoke `/jobsearch:setup-routines`. It creates one task, `search-daily`, as a thin pointer to the plugin's
+  own skill, with the cron taken from the message cadence they chose in step 3.
+- **Only when they ask:** run `~/.claude/jobsearch/run cadence.py runs on-demand`, and create nothing. Tell them the command: `/jobsearch:daily-run`. Nothing will report a
+  missing schedule after that.
+- **They set it aside:** write nothing, create nothing, and say `/jobsearch:cadence` sets it later.
+- **On OpenCode, do not ask:** nothing can be scheduled there. Say that it runs when they ask, with `/jobsearch:daily-run`.
+
+Both are complete setups; do not steer them. Either can be changed any time with `/jobsearch:cadence`.
 
 ⚠️ **Never hand-write a scheduled-task prompt.** Pinning run steps into a per-machine file is
 precisely what made an earlier version unmaintainable: a plugin improvement could never reach an
@@ -222,8 +229,8 @@ Green means the profile is healthy AND current with the installed plugin. **Tell
 command to run after any plugin update** — it is the only thing that catches a config that has
 fallen behind the engine, or a schedule that no longer matches the message cadence they chose.
 
-Then tell them, in one line each, what now happens without them: when the sweeps run, and that
-**nothing is ever sent on their behalf.**
+Then tell them, in one line each: when the runs happen, or that they start one with `/jobsearch:daily-run`; that `/jobsearch:strategy-review` looks at how
+the search is going whenever they want it, and never by itself; and that **nothing is ever sent on their behalf.**
 
 ## Last steps — connect the two surfaces the search actually reads
 
@@ -249,6 +256,6 @@ one, never sign in on their behalf.
   claim in a cover letter three weeks later.
 - **Do not set comp floors "provisionally."** They are the screen. A guessed floor silently
   discards real roles or fills the pipeline with ones they would never take.
-- **Do not leave the routines uncreated.** A profile with no schedule is a tool they must remember to use, and they will not. Step 7 is not optional.
+- **Do not create a schedule they did not ask for**, and do not call a search that runs on demand unfinished.
 - **Do not skip the boundaries question** because it feels negative. It is the highest-signal
   answer in this whole conversation.

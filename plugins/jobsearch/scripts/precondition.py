@@ -881,7 +881,7 @@ def cmd_prune(root, already_locked=False):
     opportunities.jsonl or channels.jsonl gets) — never touches drafts.md itself until every
     relocation has actually landed (durability before deletion).
 
-    `already_locked` (design-inbound-resolution.md §8) — weekly-review's own write window
+    `already_locked` (design-inbound-resolution.md §8) — the daily run's own write window
     already holds the run lock when it calls `--prune`; passed through to every `record.py`
     relocation call so it writes under THAT hold rather than trying to take a second one
     (record.py's own `--already-locked` contract, the same one every other in-run caller
@@ -1062,7 +1062,7 @@ def main():
                     help="States & Views V1b (design §4): relocate every TERMINAL (sent/moot) "
                          "drafts.md entry to the record it belongs to, then remove it")
     ap.add_argument("--already-locked", dest="already_locked", action="store_true",
-                    help="--prune: the calling run already holds the run lock (weekly-review's "
+                    help="--prune: the calling run already holds the run lock (the daily run's "
                          "own write window) — every relocation write passes this through to "
                          "record.py rather than trying to take a second lock "
                          "(design-inbound-resolution.md §8).")

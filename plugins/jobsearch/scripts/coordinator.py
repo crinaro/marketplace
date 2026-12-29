@@ -29,10 +29,7 @@ session runs first.
     │  WRITE phase -> lock, edit, commit, release  │   └───────────────────────────────┘
     │                 SECONDS, not hours            │
     └──────────────────────────────────────────────┘
-    ┌─ search-strategy-weekly ── Sun 11am ─────────┐
-    │  audit: funnel yield, process debt -> zero,  │
-    │  reconcile vs mail/LinkedIn, proposals       │
-    └──────────────────────────────────────────────┘
+    (the strategy review is /jobsearch:strategy-review: a person types it, nothing schedules it)
 
 ## How the coordinator gets UPDATES — the honest mechanics
 
@@ -102,6 +99,7 @@ from _root import profile_root as _profile_root
 import profile as _profile
 from pipeline_index import is_excluded as _is_excluded
 from browser_fallback import hidden_passes as _hidden_passes   # dev #1026: hidden-pane LinkedIn passes block
+from scheduling import run_mode as _run_mode   # dev 1265: the on-demand start line
 import journal as _journal   # 0.94.0 (dev 1065): the LinkedIn search lines of the start (`journal.search_due`)
 # dev #820 / public #175: the role lifecycle (`lifecycle.py`) and its Your Move groups (`your_move.py`), named here by file: a bare `import` is invisible to `publish_manifest.py`'s reachability closure.
 try:
@@ -289,7 +287,7 @@ def main():
     except Exception as e:                                      # noqa: BLE001 - said, never empty
         lc_error = "%s: %s" % (type(e).__name__, str(e)[:200])
     for first in _journal.search_due.start_lines(ROOT, (lc_data or {}).get("journal"), first_lines(lc_report, lc_error, _network_line(ROOT) if lc_report is not None else None)
-                                                  + _hidden_passes.start_lines((lc_data or {}).get("journal"))):
+                                                  + _hidden_passes.start_lines((lc_data or {}).get("journal"))) + _run_mode.start_lines(_profile.load(), _run_mode.install_class(), (lc_data or {}).get("journal") or ()):
         print(first)
     print()
     print("COORDINATOR — %s" % lc_now.strftime("%A %Y-%m-%d %H:%M"))
@@ -539,7 +537,7 @@ def main():
     # human-attended session that reads and acts on it directly) but into nothing scheduled
     # or coordinator-visible, so a candidate who never opens application-session had no way
     # to learn a trigger or sequence link had gone unreadable. It belongs HERE and not in
-    # daily-run/weekly-review's `&&`-chained step sequences: --check is deliberately NOT
+    # daily-run/strategy-review's `&&`-chained step sequences: --check is deliberately NOT
     # advisory (it exits 1 on purpose — the loudness IS the point, see trigger.py's own
     # docstring), so chaining it into an unattended run would wedge that run on exactly the
     # kind of legacy-data finding a human needs to see, not a script to die on. This loop's

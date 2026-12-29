@@ -9,7 +9,7 @@ the dashboard? Especially since my conversations should have caused it to update
 to drafts, but not the dashboard, why?"*
 
 **Because the coordinator had no dashboard step at all.** `generate_dashboard.py` appeared in
-`the `jobsearch:daily-run` skill` and `the `jobsearch:weekly-review` skill` — and **zero times** in
+`the `jobsearch:daily-run` skill` and `the weekly review` — and **zero times** in
 `.claude/skills/coordinator/SKILL.md`.
 
 That is the worst possible place for the gap, because the coordinator is the session the candidate actually

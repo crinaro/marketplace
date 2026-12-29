@@ -94,7 +94,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root
 from browser_fallback import run_lines as _fallback_lines
-from searching import query_plan as _qplan, unpolled_boards as _unpolled, local_titles as _lt   # 0.98.0 (dev 1145): an aggregator nobody polls; 0.99.0 (dev 1164)
+from searching import query_plan as _qplan, unpolled_boards as _unpolled, every_board as _every, local_titles as _lt   # 0.98.0 (dev 1145): an aggregator nobody polls; 0.99.0 (dev 1164)
 from pursuits import research_record as _research, owed_followups as _owed     # 0.100.0 (dev 1172): the follow-ups owed, moved here from the applying view
 import journal as _journal, _dates   # _dates.fromiso: an ISO time ending in Z (dev 1177)
 import inbox as _inbox
@@ -885,7 +885,7 @@ def render_detail(recs, run_id, fp, root=None, at=None, report=None):
     lines = ["  %s" % ln for ln in roles_lines(recs, run_id, root=root, kind=_kind, at=at) + _fallback_lines.browser_fallback_lines(root, run_id)]
     lines[:0] = ["  %s" % ln for ln in _hidden_passes.start_lines(recs) + _hidden_passes.note_lines(recs, run_id)]   # dev #1026: first, it blocks; a hidden pass that read every list is a note (0.94.0)
     lines[:0] = ["  %s" % n for n in [upgrade_notice(recs, run_id)] if n]   # dev #834 (M5): run summary only, never the page
-    lines += ["  %s" % ln for ln in _research.summary_lines(root) + _unpolled.summary_lines(root) + _owed.lines_for(root, _your_move._trig.report)]   # 0.96.0 F1: a play waiting on a search nobody recorded; 0.98.0 (dev 1145): an aggregator nobody polls; 0.100.0 (dev 1172): follow-ups owed
+    lines += ["  %s" % ln for ln in _research.summary_lines(root) + _unpolled.summary_lines(root) + _every.skipped_lines(root, recs, run_id, _kind, datetime.date.fromisoformat((at or start_at)[:10])) + _owed.lines_for(root, _your_move._trig.report)]   # 0.96.0 F1: a play waiting on a search nobody recorded; 0.98.0 (dev 1145): an aggregator nobody polls; 0.100.0 (dev 1172): follow-ups owed
     lines += ["  %s" % ln for ln in _plan_lines(root, start_at, as_of, (at or datetime.date.today().isoformat())[:10])]   # 0.97.0 B7c2: the next messages drafted, named or told (no ids, no commands)
     swept = [r for r in recs if r.get("event") == "swept" and _in_window(r)]
     if swept:

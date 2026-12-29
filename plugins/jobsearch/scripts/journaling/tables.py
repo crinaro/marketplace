@@ -248,7 +248,7 @@ REASONS = {"browser-unavailable", "credential-missing", "rate-limited", "timeout
            # sweeper for one id. `run-ended`: `journal --end` found the batch loop open and closed it, so this channel was
            # never handed out; written by the script, never by the sweeper. A cost stop reuses `skipped-for-cost`.
            "run-budget", "route-refused", "run-ended",
-           # dev #834 (jobsearch 0.86.0, design-network-first.md 7): the network block (and the weekly review's network section) did not run
+           # dev #834 (jobsearch 0.86.0, design-network-first.md 7): the network block (and the strategy review's network section) did not run
            # because the profile's 0.86.0 migration has not (the pin is absent): scope `jobsearch:network`, the line the script printed is in
            # the summary. Not `version-skew` (the scripts are NOT older than the prose; the profile is behind both) and not `other`: a
            # code exists to be counted, and "how many runs went without the network block, waiting on a migration" is the question.

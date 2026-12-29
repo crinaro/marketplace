@@ -1,7 +1,7 @@
 // jobsearch mod (dev #750 part 1; design docs/design-local-surfaces-and-mods.md section 3).
 //
 // WHAT IT IS. A zero-token status panel for a job-search profile: a band under the prompt, a pane,
-// Run daily / Run weekly buttons that start the SCHEDULED TASK as its own session, three commands
+// Run daily button that starts the SCHEDULED TASK as its own session, three commands
 // that open panes (status, review-resume, review-linkedin), and a watcher that wakes the
 // coordinator when a background run queues work. It holds no logic a script can hold: every number
 // it shows comes from scripts/panel.py, scripts/presence_set.py or scripts/resume_report.py, and every
@@ -29,7 +29,7 @@ import {
   reviseText, runTaskText, drainText,
 } from './panel'
 
-const TASKS: any = { daily: 'search-daily', weekly: 'search-strategy-weekly' }
+const TASKS: any = { daily: 'search-daily' }
 const FAST_MS = 120000
 const FULL_MS = 1800000
 const WATCH_MS = 60000
@@ -200,7 +200,6 @@ function paneFor($: any, els: any, id: string, surface: string): any {
     const h = {
       refresh: () => refresh($, true),
       runDaily: () => runTask($, 'daily'),
-      runWeekly: () => runTask($, 'weekly'),
       toggleSource: (id: string, enabled: boolean) => toggleSource($, id, enabled),
     }
     return statusTree(els, snapshot, surface === 'desktop', note, h)

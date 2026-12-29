@@ -8,14 +8,14 @@ design-build-reach.md 6).
 For every `active-target` company whose path is `none` (current employees only), the ranked BUILD lines `reach/build.py` derives
 (an advice ask to a former employee, an affiliation search, the side-door play's next step, pointers, the plain lookup), the
 company's vertical and stated motivation, and, on EVERY target, an adopted side-door play's pending step and the side-door asks
-still awaiting (`side_asks_open`: an ask is never a way in, owner O17). The weekly strategy turn reads `--json` for the verticals of
+still awaiting (`side_asks_open`: an ask is never a way in, owner O17). The strategy review reads `--json` for the verticals of
 the path-none targets it suggests public events for (`agents/search-strategist.md`); nothing here is a draft source
 (`dispatch_packet.py --drafts` takes an inbound message, the recruiter batch or a pursued role's letter and nothing else).
 
 `--measures` prints the WEEK's network counts (conversations held against `network.conversations_per_week`, asks sent by kind,
 people added with a stated tie, targets with a new way in, side-door asks awaiting, events attended, employment confirmed), the
 side-door chain, and the reply rate per ask kind over a trailing 12-week cohort of RESOLVED asks (design 8, R2 N11, N13a; owner O17, O20): `reach/measures.py` replays them from the rows and `access.py --json --since <the Sunday before the week>`;
-nothing is stored. `measures_text(root, today)` is the same text, for `strategy_view.py` and the weekly review.
+nothing is stored. `measures_text(root, today)` is the same text, for `strategy_view.py` and the strategy review.
 
 It is a VIEW over `access.py --json` (the derived `reach` block on each row), run as its own process so this entry point imports
 no other entry point: the table, the path and the lines are computed once, by `access.py`, and nothing is stored. It sends nothing,

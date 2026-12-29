@@ -10,7 +10,7 @@ every one rendering IN FULL on the one dashboard page — most of a phone page, 
 existed to show the NEXT call's prep. A step a model is told to remember is a step that is
 skipped exactly when the session is busy, which is every session. **A change ships as a
 version, never as an instruction** — so the archive is a deterministic step of the run's
-HYGIENE (daily-run §1, weekly-review), and the 0.36.0 migration
+HYGIENE (daily-run §1, strategy-review), and the 0.36.0 migration
 (`migrate.m_0_36_0_archive_past_preps`) runs the same function once at upgrade so the
 backlog moves on the first session after the release, with nobody asked to do anything.
 
@@ -44,7 +44,7 @@ lock", and this ran in hygiene, unattended, before the daily run takes its lock 
 coordinator session could commit a half-moved prep (archive copy present, live copy present)
 into its own change. So the CLI takes the lock itself for the seconds the move takes, the
 way `compact.py` does, and releases it in a `finally`. A caller that already owns the lock
-(the weekly review, which holds it for this narrow window — public #68 corrected this from a
+(the strategy review, which holds it for this narrow window — public #68 corrected this from a
 run-long hold to one taken immediately before the window's writes) passes `--holding-lock`: the
 move proceeds under the caller's hold, which stays theirs to release. A refused lock moves NOTHING and
 exits 1, loudly — the next run's hygiene moves the same preps; nothing is lost by waiting.
@@ -167,7 +167,7 @@ def main():
     ap.add_argument("--check", action="store_true",
                     help="report only; exit 1 if any past-dated prep is still live")
     ap.add_argument("--holding-lock", action="store_true",
-                    help="The CALLER already owns the write lock (the weekly review). Move "
+                    help="The CALLER already owns the write lock (the strategy review). Move "
                          "under its hold and leave the release to it.")
     ap.add_argument("--today", help="ISO date (test seam)")
     args = ap.parse_args()

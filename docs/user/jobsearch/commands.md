@@ -4,10 +4,11 @@ Everything you can type to the job search, grouped by what you want to do. Each 
 use it and whether it **runs** something (it changes a setting, writes a file or starts work) or only
 **shows** you something. Type the full name, for example `/jobsearch:status`.
 
-Two ideas first:
+Three ideas first:
 
 - **`attended` is a word you type.** A few commands do real work only when you add it, because the
   plugin never guesses that you are at the keyboard. Without it they show what would happen and stop.
+- **On a schedule, or only when you ask** (since 0.105.0). You choose at setup, and `/jobsearch:cadence` changes it. On demand, nothing starts by itself: you type `/jobsearch:daily-run`.
 - **Your two cadences** (since 0.97.0) say how often scheduled runs read your messages and which days each job board is polled. They never decide whether a message gets
   answered or a role gets researched: both happen on every run. See [How it works: When it runs, and what it costs](how-it-works.md#when-it-runs-and-what-it-costs-since-0970).
 
@@ -28,9 +29,9 @@ check and lists what needs you; from there, changes happen as you decide things.
 healthy and current. Add `fix` to let it repair the safe gaps. **Shows** a report; with `fix` it
 **runs** and only ever adds missing settings. Whether the search is *working well* is `checkup`.
 
-**`/jobsearch:setup-routines`**. Use it after setup, after changing your cadence, or when a scheduled
-run has drifted: it creates or repairs the two scheduled runs (daily and weekly). **Runs** (it creates
-or changes scheduled tasks, in the desktop app).
+**`/jobsearch:setup-routines`**. Use it when you want the search to run by itself, after changing your cadence, or when
+the scheduled run has drifted: it creates or repairs the one scheduled run (daily). **Runs** (it creates
+or changes a scheduled task, in the desktop app). You do not need it if you run on demand.
 
 **`/jobsearch:mailboxes`** *(also `add <address>` and `check`)*. Use it to choose which mail accounts
 the search reads and to check that each one can actually be searched. With no argument it **shows**
@@ -49,9 +50,10 @@ installs the browser jobsearch keeps for itself, then opens a window for LinkedI
 ## Run the search
 
 **`/jobsearch:daily-run`** *(skill; add `attended` to run it yourself)*. Use it when you want a full
-sweep now instead of waiting for the scheduled one: mail, LinkedIn, sources, state updates and the
+sweep now (this is the command if you run on demand): mail, LinkedIn, sources, state updates and the
 dashboard. **Runs.** On its own it follows your cadences exactly as a scheduled run does. With
-`/jobsearch:daily-run attended` it also polls every board whatever its days. It never overrides the LinkedIn limit.
+`/jobsearch:daily-run attended` it also polls every job board that is on, whatever its days, except one already checked today; LinkedIn keeps its own days.
+The summary of an ordinary run names the boards it did not check. Once a week the run also compares what it recorded with your mailboxes, in case a reply was missed.
 
 **`/jobsearch:search attended`**. Use it when you want to look for roles now, on any day, in both
 employer career pages and job boards. **Runs** a sweep, then screens what it found and researches
@@ -72,7 +74,7 @@ that has none yet. **Runs**: it reads each company's careers page (plus one link
 then proposes what it found, and you accept or decline each one. Without `attended`
 (`/jobsearch:sourcing employers`) it only **shows** what is waiting.
 
-**`/jobsearch:cadence`** *(`messages`, `schedule` or `recruiters`)*. Use it to change how often your messages are read, and on which days each job board is polled
+**`/jobsearch:cadence`** *(`runs`, `messages`, `schedule` or `recruiters`)*. Use it to choose between a schedule and running only when you ask, to change how often your messages are read, and on which days each job board is polled
 (every weekday, weekly, Tuesday and Friday, or off). **Shows** where you are; naming a change **runs** it (it saves the setting, and offers to update the scheduled run with
 your approval). A board with no schedule is not polled, and every run says so. It also sets the week of the month for the recruiter check-ins, and whether scheduled
 runs read LinkedIn messages. Nothing here turns off reading your messages or drafting replies.
@@ -124,19 +126,19 @@ healthy. **Shows** only; it changes nothing and is safe to run at any time.
 
 **`/jobsearch:coordinator`**. Listed above; use it when you want to *work* the items, not just see them.
 
-**`/jobsearch:weekly-review`** *(skill)*. Use it for the weekly strategy look: it opens with your network (who
+**`/jobsearch:strategy-review`** *(skill, since 0.105.0)*. Use it whenever you want to step back: it opens with your network (who
 you can reach and how, the network funnel and any open suggestions), then which channels
-produced roles, whether you kept to your own cadence, and proposed setting changes. **Runs** and writes a
-review; any change to your settings, and any suggestion it makes about a company, a plan or a person, is a proposal for you
-to confirm. Since 0.93.0 it also runs the resume and LinkedIn coverage report (`resume_report.py --gaps`) and, when that report's
-last line says `DISPATCH: yes`, has `profile-optimizer` draft changes for the open gaps; each draft is recorded as a proposal
-for you to apply. **`/jobsearch:weekly-review attended`** is the form for when you are at the keyboard: only it asks you
-questions (your LinkedIn headline, skills or whether you have a profile at all), redrafts a gap whose last draft recorded
-nothing, or starts a live read of your own LinkedIn profile. A review is unattended unless you type `attended`; an unattended
-one only lists those questions, and drafts only what it is asked to.
+produced roles, whether you kept to your own cadence, and proposed setting changes. **Runs**, and only when you type it: it is never
+scheduled and nothing reminds you. "Since the last review" means your last completed one, at most 90 days back. Any change to your settings, a company, a plan or a person
+is a proposal for you to accept or decline. It also runs the resume and LinkedIn coverage report (`resume_report.py --gaps`), asks what that report
+needs to know (your LinkedIn headline, skills, or whether you have a profile), and can have `profile-optimizer` draft changes for the open gaps;
+a draft reaches a resume version only when you keep it.
+
+**`/jobsearch:weekly-review`** is retired. A weekly task made before 0.105.0 may still start it: it says that the review now runs when you ask, and stops. The next
+`/jobsearch:coordinator` session in the desktop app offers to turn that schedule off.
 
 **`/jobsearch:checkup`**. Use it when something is not working, or you want to know whether the search
-is working well. **Runs** an investigation and tells you whether the cause is a setting here, a decision
+is working well. It also clears the list of plugin problems that runs have noted. **Runs** an investigation and tells you whether the cause is a setting here, a decision
 for you, or a defect in the plugin; a defect is turned into a report for the plugin's maintainers only
 after you approve what is in it.
 
@@ -220,7 +222,7 @@ every change it drafts is a proposal you paste in yourself, then record.
   skills --from-file <file>`** (one skill per line). Record your current headline or skills. **Runs**.
   `presence-state --observed --from-file <file> --attended` records what a read of your own profile saw,
   after you confirm it.
-- **`record.py presence-propose --from-file <file> --dispatched <gap> ...`**. The weekly review runs it to
+- **`record.py presence-propose --from-file <file> --dispatched <gap> ...`**. The strategy review runs it to
   record the optimizer's drafts. Each line prints `RECORDED pc-<n> <gap>` or `REFUSED <gap>: <reason>`; a
   gap that got no draft is recorded as refused, so an unattended review does not pay to draft it again.
   You do not normally run it. **Runs**.
@@ -256,7 +258,7 @@ every change it drafts is a proposal you paste in yourself, then record.
   --answer resume-word-edited:<version id>`. `--fresh --attended` goes back to the default layout after a
   `before-fresh` backup. `--here --attended` makes this machine the home of a file another machine last
   wrote (a profile with no git remote; the `ELSEWHERE` line says so). `--all` settles every active print
-  version and every version an approved email attaches, and is what the weekly review runs. Under Drive
+  version and every version an approved email attaches, and is what the daily run and the strategy review run. Under Drive
   output it prints `SKIPPED` and writes nothing. Other lines: `TRACKED` (a Word file committed to your
   profile, with the command that stops tracking it, which you run yourself), `UNMERGED` (your two machines
   both changed it; the other side is saved beside it as `<name>.remote-<id>.docx`), `REFUSED` (with the

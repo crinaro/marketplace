@@ -2,7 +2,7 @@
 """The sourcing queue: which channels are due for review, from data/channels.jsonl.
 
 Turns sourcing from "remember to check Dice" into a data-driven loop. Run at the
-start of every daily/weekly run: it lists the active-search channels that are due
+start of every daily run: it lists the active-search channels that are due
 (cadence + last_reviewed); after reviewing a channel you stamp its last_reviewed so it drops off the queue.
 
     python3 scripts/channels_due.py                 # what's due today
@@ -28,8 +28,7 @@ algorithmic ALERT EMAILS, which are noise. Recruiters are reviewed on-inbound an
 Date handling: pass --today YYYY-MM-DD (the runtime forbids Date.now-style calls
 being assumed; scripts should be handed the date). Defaults to the system date.
 
-Targets Python 3.9+, stdlib only.
-"""
+Targets Python 3.9+, stdlib only."""
 
 import argparse
 import datetime
@@ -39,7 +38,7 @@ _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 from _atomic import write_jsonl, write_json
 from browser_fallback import channel_reach as _channel_reach   # dev #1025: a due channel no agent reaches
-from searching import connector_batches as _cb, batch_order as _bo, local_titles as _lt   # 0.96.0 (dev 784): connector boards; 0.98.0 (dev 1145): turns; 0.99.0 (dev 1164)
+from searching import connector_batches as _cb, batch_order as _bo, every_board as _every, local_titles as _lt   # 0.96.0 (dev 784): connector boards; 0.98.0 (dev 1145): turns; 0.99.0 (dev 1164)
 # public #98 — your_move.py is the SINGLE OWNER of "which group does a channel plan belong
 # in" (ADR-031 §14, your_move.py's own docstring: "generate_dashboard.py must never
 # re-derive group membership"). This queue used to have zero awareness of `next_touch` at
@@ -502,10 +501,10 @@ def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
     (a board channel's own id; `slots.split_day(id, K.split)` when the career-page split is on, else `"*"`); it is open when that
     bucket is due, or -- split channels only -- when `slots.nearer_chance` says today is strictly
     nearer its due date than its next split day (a `current` channel is then moved from `upcoming` to
-    `due`). `attended=True` lifts the whole schedule: every kind open, no split, nothing waiting."""
+    `due`). `attended=True` lifts the whole schedule: every kind open, no split, nothing waiting; and
+    (0.105.0, dev 1265) a job board's own review interval, unless it was reached today (`searching/every_board.widen`)."""
     if sched is None:
-        raise ValueError("schedule_due needs the sweep schedule (slots.board_schedule); None is "
-                         "never read as 'no schedule'")
+        raise ValueError("schedule_due needs the sweep schedule (slots.board_schedule); None is never read as 'no schedule'")
     import config_keys as _ck
     from scheduling import slots as _slots
     state = due_state(chans, companies, recs, cfg, today)
@@ -563,8 +562,9 @@ def schedule_due(chans, companies, recs, cfg, today, sched, attended=False):
                                        B["next_slot"].isoformat())))
                         continue
         upcoming.append((c, next_due))
-    problems = [] if attended else [sched[k]["line"] for k in sched
-                                    if sched[k]["state"] in ("unreadable", "journal")]
+    if attended:
+        due, upcoming = _every.widen(due, upcoming, sched["board"]["buckets"], recs, today, lambda c: sweep_kind(c) == "board" and _board_admissible(c)[0])
+    problems = [] if attended else [sched[k]["line"] for k in sched if sched[k]["state"] in ("unreadable", "journal")]
     out = dict(state)
     out.update({"due": due, "upcoming": upcoming, "cadence_warnings": warnings,
                 "waiting": waiting, "no_pass": no_pass, "blocked": blocked,
@@ -670,8 +670,8 @@ def board_decision(chans, companies, recs, cfg, today, run_id, dry_run, attended
     board-sweeper is given) and `  <kind> worklist: <ids>` per dispatched kind.
 
     `recs` is the journal's rows (read once by the caller; `fresh=True` when `runs.jsonl` did not
-    exist). `attended` (the explicit attended form only) lifts the schedule gate (an
-    unreadable `cadence.board_batches_per_run` is still exit 3), never the worklist, and every row it writes carries `attended: true`, which spends no scheduled slot
+    exist). `attended` (the explicit attended form only) lifts the schedule gate and a job board's own interval (`schedule_due`; an
+    unreadable `cadence.board_batches_per_run` is still exit 3), never the admission rules, and every row it writes carries `attended: true`, which spends no scheduled slot
     (`slots.board_spent_on`), so the scheduled sweep still runs on its day. `kinds` (`--kind`,
     `/jobsearch:search companies|boards`) limits the decision to those sweep kinds; None is both.
     `--dry-run` writes nothing."""
@@ -1060,7 +1060,7 @@ def main():
                     help="with --board-decision: print the answer, write nothing.")
     ap.add_argument("--attended", action="store_true",
                     help="with --board-decision: the run was started with the EXPLICIT attended form (/jobsearch:daily-run attended); "
-                         "lifts the weekday schedule, never the worklist. Never inferred. Its rows carry `attended: true`, spend no slot.")
+                         "lifts the weekday schedule and a job board's own interval. Never inferred. Its rows carry `attended: true`, spend no slot.")
     ap.add_argument("--kind", choices=("company", "board"),
                     help="with --board-decision: decide only this sweep kind (company career pages, or job boards and aggregators); "
                          "/jobsearch:search companies|boards. Omitted: both.")

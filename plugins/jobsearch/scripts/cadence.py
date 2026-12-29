@@ -5,13 +5,15 @@ Postures are gone. A profile carries a MESSAGE cadence (how often mail and Linke
 SCHEDULE (every weekday, weekly on one day, Tuesday and Friday, or off). Reading messages from people and drafting replies is on in every setting.
 
     cadence.py                                       show both cadences, the board schedule and the recruiter batch settings
-    cadence.py --cron [weekly]                       the cron the routine implies (`weekly`: the weekly review's own)
+    cadence.py --cron                                the cron the routine implies (one routine: the daily run)
+    cadence.py runs [on-demand|scheduled] [--dry-run]  run only when asked, or on a schedule (0.105.0); with no word, say which it is
     cadence.py --may board|linkedin|linkedin-messages [--attended|--scheduled] [--run ID] [--today D]
                                                      exit 0 yes, 1 no, 3 unreadable (the posture script's `--may` contract); an attended run lifts the schedule;
                                                      `--scheduled` (the run's `TRIGGER=scheduled` marker) is accepted and changes no answer
     cadence.py messages [--days every-weekday|every-day] [--hours 8,15] [--linkedin on|off] [--dry-run]
     cadence.py schedule <board> every-weekday|weekly|tue-fri|off [--on mon..fri] [--split on|off] [--dry-run]
     cadence.py schedule --list                       every board with its schedule, last reached poll and next slot; what is NOT SCHEDULED
+    cadence.py weekly-task                           was "turn the retired weekly task off?" answered on this machine? (read-only)
     cadence.py drift --now <ISO time> [--scheduled] [--run ID]   one CADENCE DRIFT line, or nothing; always exit 0
     cadence.py recruiter-batch [--today D] [--json] [--now]      who the month's recruiter batch is (read-only; `dispatch_packet.py --drafts` drafts it, `recruiter_batch.py` records it)
 
@@ -28,14 +30,19 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import _atomic
+import _machine
 from _localzone import local_zone as _local_zone
 from _root import profile_root as _profile_root
 from reach import follow_stop
-from scheduling import _cadence_cfg as cfgmod, drift, recruiters, slots
+from scheduling import _cadence_cfg as cfgmod, drift, recruiters, run_mode, slots, task_check
 
 ROOT = _profile_root()
 LAUNCHER = "~/.claude/jobsearch/run"
 EFFECT = "takes effect when /jobsearch:setup-routines applies it in the Code tab"
+RUNS_EFFECT = {"on-demand": "nothing expects a schedule now. This does not switch a scheduled task off: /jobsearch:cadence does that in the Code tab, with your yes. "
+                            "Your message hours and board days are kept.\n   If another computer shares this profile, update jobsearch there too: "
+                            "an older version reports this setting as an error until it is updated.",
+               "scheduled": "your stored hours and board days apply again; /jobsearch:setup-routines in the Code tab creates or resumes the scheduled task"}
 LINKEDIN_OFF_LINE = ("LINKEDIN MESSAGES NOT READ: off-by-setting (kept from your 0.96 setting) · cadence.py messages --linkedin on turns it on")
 
 
@@ -133,13 +140,33 @@ def _cmd_cron(args):
     except ValueError as e:
         print("NOT CHECKED: %s" % e)
         return 3
-    if args.cron == "weekly":
-        cron, note = drift.weekly_cron(m)
-        print(cron or "")
-        if note:
-            print(note, file=sys.stderr if cron else sys.stdout)
-        return 0 if cron else 1
     print(drift.message_cron(m))
+    return 0
+
+
+def _mode_line(cfg):
+    """`RUNS on demand` / `RUNS on a schedule`, as this install runs. `ValueError` when the setting cannot be read."""
+    if run_mode.here(cfg) == run_mode.SCHEDULED:
+        return "RUNS      on a schedule"
+    return "RUNS      on demand: only when you ask (%s)" % run_mode.COMMAND
+
+
+def _cmd_runs(args):
+    if not args.mode:
+        try:
+            print(_mode_line(_config()))
+        except ValueError as e:
+            print("NOT CHECKED: %s" % e)
+            return 3
+        return 0
+
+    def mutate(cfg):
+        return run_mode.set_runs(cfg, args.mode), "cadence.runs = %s\n   %s" % (args.mode, RUNS_EFFECT[args.mode])
+    return _change(args, mutate)
+
+
+def _cmd_weekly_task(args):
+    print("\n".join(task_check.weekly_lines(recruiters.read_rows(ROOT, "asks"), _machine.machine_id(ROOT, create=True), _today(args).isoformat())))
     return 0
 
 
@@ -208,10 +235,11 @@ def _cmd_recruiters(args):
 def _show():
     try:
         cfg = _config()
-        m, rec = cfgmod.messages(cfg), cfgmod.recruiters(cfg)
+        m, rec, mode = cfgmod.messages(cfg), cfgmod.recruiters(cfg), _mode_line(cfg)
     except ValueError as e:
         print("NOT CHECKED: %s" % e)
         return 3
+    print(mode)
     print("MESSAGES  %s%s" % (drift.cadence_words(m), "" if m["linkedin"] == "on" else "; LinkedIn messages off on scheduled runs"))
     print("  cron    %s" % drift.message_cron(m))
     print("BOARDS    (cadence.py schedule --list for each board)")
@@ -222,7 +250,7 @@ def _show():
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="The two cadences: how often messages are read, which boards are polled on which days.")
-    ap.add_argument("--cron", nargs="?", const="messages", choices=("messages", "weekly"), help="print the cron the cadence implies")
+    ap.add_argument("--cron", action="store_true", help="print the cron the cadence implies")
     ap.add_argument("--may", choices=("board", "linkedin", "linkedin-messages"), help="exit 0 yes, 1 no, 3 unreadable")
     ap.add_argument("--attended", action="store_true", help="an explicitly attended run: lifts the schedule, never inferred")
     ap.add_argument("--scheduled", action="store_true", help="the run was started by the scheduler (the `TRIGGER=scheduled` marker); --may answers the same")
@@ -240,8 +268,11 @@ def main(argv=None):
     s.add_argument("--split", choices=("on", "off"))
     s.add_argument("--list", action="store_true")
     s.add_argument("--today", type=datetime.date.fromisoformat, metavar="YYYY-MM-DD")
-    for p in (m, s):
+    u = sub.add_parser("runs")
+    u.add_argument("mode", nargs="?", choices=cfgmod.RUNS)
+    for p in (m, s, u):
         p.add_argument("--dry-run", action="store_true")
+    sub.add_parser("weekly-task")
     d = sub.add_parser("drift")
     d.add_argument("--now", required=True, metavar="ISO")
     d.add_argument("--scheduled", action="store_true")
@@ -251,7 +282,7 @@ def main(argv=None):
     r.add_argument("--json", action="store_true")
     r.add_argument("--now", action="store_true", help="ask for the batch outside its week")
     args = ap.parse_args(argv)
-    verbs = {"messages": _cmd_messages, "schedule": _cmd_schedule, "drift": _cmd_drift, "recruiter-batch": _cmd_recruiters}
+    verbs = {"messages": _cmd_messages, "schedule": _cmd_schedule, "runs": _cmd_runs, "weekly-task": _cmd_weekly_task, "drift": _cmd_drift, "recruiter-batch": _cmd_recruiters}
     if args.verb:
         return verbs[args.verb](args)
     if args.cron:

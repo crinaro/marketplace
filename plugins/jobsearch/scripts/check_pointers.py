@@ -79,7 +79,7 @@ ENGINE_ROOT = _engine_root()
 # ships it (`/docs/adr-` in PRIVATE_RULES: "the design rationale, deliberately not shipped") —
 # so an INSTALLED engine has zero files under that glob BY DESIGN, and this gate printed
 # "THE GATE SCANNED NOTHING — this is a BROKEN GATE" on every daily/weekly run for every real
-# install, because `check_pointers.py` is instructed from daily-run and weekly-review SKILL.md.
+# install, because `check_pointers.py` is instructed from daily-run and strategy-review SKILL.md.
 # check_engine_purity.py hit the identical shape first (its `docs` family) and the fix there is
 # the fix here too: an empty family is a hard failure in a CHECKOUT (a glob has gone stale) but
 # only a NOTE in a SHIPPED PACKAGE (the family was never going to be there). `tests/` never

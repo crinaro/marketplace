@@ -290,7 +290,7 @@ longer a way into their old employer. Someone whose employment you have not conf
 and contacted columns, flagged as unconfirmed, but is never treated as a way in until you confirm it (since 0.93.0).
 At a target where you have no way in, a plan offers a **BUILD** step instead of a bare lookup: an advice
 ask to someone who used to work there, a lookup angled by your school or past employer, a side-door ask to someone
-already involved, and others. The weekly review counts what you did that week, and quotes
+already involved, and others. The strategy review counts what you did that week, and quotes
 a reply rate only over the last 12 weeks once there are at least 5 answered asks.
 
 ### Chats, and what a held chat is worth
@@ -310,13 +310,13 @@ you changed it).
 
 `active-target` is simply your list of companies. You can state how much you want each one (`motivation`, 1 to 5, optional since 0.94.0) and, for
 each person, how you know them (`people.ties`: former colleague, alumni, community, friend, introduced, other). From
-those and from what is recorded, the weekly review's reach table works out for each target how many people you know there, how many are
+those and from what is recorded, the strategy review's reach table works out for each target how many people you know there, how many are
 alumni, how many roles are live and when you last made contact. None of it is stored: change a tie and the table
 changes. A target with no stated motivation is counted, not guessed.
 
-### Suggestions, and the weekly review
+### Suggestions, and the strategy review
 
-The weekly review opens with a network section, and the strategist may suggest a company to target, a plan, or a
+The strategy review opens with a network section, and the strategist may suggest a company to target, a plan, or a
 cadence for a person. A suggestion is a question waiting for you in Your Move, with the change it would make written
 out. **Nothing changes until you confirm it** (`record.py confirm <id>`), and `record.py decline <id>` closes it. The
 plugin also writes `views/network_strategy.md`, a generated page of your targets, the people at them and
@@ -335,7 +335,7 @@ engagement. See `record.py proposal` in [Your data](your-data.md).
 The page has two lists, **Opportunities to review** and **Messages to send**, and the network is in the second: the replies you owe, a new contact who wrote about a job (reply to add them, or ignore), this month's recruiter check-ins and the
 next message of a role you are pursuing. Everything else about the network (chats to record, who you are awaiting a reply from, introductions, suggestions) is in `/jobsearch:status` and the
 coordinator session. Every button copies text to paste into your jobsearch session; nothing is recorded by the click. See *The page since 0.97.0* in [Reading your files](reading-your-files.md).
-The numbers (chats booked and held, introductions) live in the weekly review and in `views/network_strategy.md`. A run that found no roles but worked your network is not a quiet run, and
+The numbers (chats booked and held, introductions) live in the strategy review and in `views/network_strategy.md`. A run that found no roles but worked your network is not a quiet run, and
 a profile with no applications is not a stalled one.
 
 ### If you use more than one machine
@@ -701,7 +701,17 @@ tell you "12 unclassified". A guess folded quietly into a bucket cannot.
 ## When it runs, and what it costs (since 0.97.0)
 
 Cost is mostly how often a run fires and how many agents it starts. The deterministic half (sweeps, calendar checks, silence detection, the dashboard) is free at every setting and
-carries most of the daily value. There are no cost tiers. You set two things, with `/jobsearch:cadence`:
+carries most of the daily value. There are no cost tiers.
+
+**On a schedule, or only when you ask (since 0.105.0).** Setup asks which, and `/jobsearch:cadence` changes it. On a schedule, the daily run starts by itself in the Claude desktop
+app, as long as the computer is on and the app is open. On demand, nothing starts until you type `/jobsearch:daily-run`; a message waits until you do, nothing warns you about a missing
+schedule, and the start of a session tells you when the last run was. A run does the same work either way, and the board days below still say which boards an ordinary run checks. If a
+daily task is already on when you switch to on demand, `/jobsearch:cadence` offers to turn it off. In OpenCode nothing can be scheduled, so every run is on demand there.
+
+**The strategy review runs only when you type `/jobsearch:strategy-review`.** It used to run weekly. The upkeep it carried moved: the daily run checks about once a week whether a reply
+was missed, and keeps its files tidy; `/jobsearch:checkup` clears the list of plugin problems.
+
+You set two more things, with `/jobsearch:cadence`:
 
 - **How often messages are checked:** the days (every weekday, or every day) and the hours of the day, up to eight. A new profile checks every weekday at 8 and 15. Each of these runs
   reads your mail and, unless you turned it off, your LinkedIn messages, and drafts the replies you owe. **Reading messages and drafting a reply are never turned off by a setting.**
@@ -740,7 +750,7 @@ schedule. The same command without `attended` only previews what is due. An on-d
 same session, and does not use up the scheduled poll: a Monday on-demand board search leaves Tuesday's scheduled one due.
 
 **A run counts as unattended unless you say otherwise.** A scheduled run, or a session where you just type `/jobsearch:daily-run`, follows the schedule. To sweep outside a board's days, start the run in its attended form:
-`/jobsearch:daily-run attended`. The engine never guesses that you are at the keyboard. Attended lifts the board days only. It never lets a run touch LinkedIn when you turned LinkedIn off, and
+`/jobsearch:daily-run attended`. The engine never guesses that you are at the keyboard. Attended lifts the board days only: every board that is on is checked, except one already checked today, and LinkedIn keeps its own days. The summary of an ordinary run names the boards it did not check. It never lets a run touch LinkedIn when you turned LinkedIn off, and
 LinkedIn still depends on whether a signed-in browser is available.
 
 **When a sweep cannot read everything, it says so (since 0.82.0).** A board sweep that hits a bot check
@@ -787,7 +797,7 @@ The search runs **on your own machine**, on macOS or Windows (on Windows you als
 Supported places to run it:
 
 - the **Claude Code tab of the Desktop app**, in your profile directory;
-- a **scheduled task in the Desktop app**, which is how the daily and weekly background runs happen;
+- a **scheduled task in the Desktop app**, which is how the daily background run happens, if you chose a schedule;
 - the **`claude` command-line interface in a terminal**, which includes Linux;
 - **OpenCode** on macOS or Windows (since 0.103.0), where you start every run yourself and there is no status pane;
 - a **phone or another browser driving Claude Code through Remote Control**, as a remote: the

@@ -41,6 +41,7 @@ import os, sys as _sys, reach.follow_stop as _fstop    # 0.92.0: the outreach co
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
+from scheduling import review_clock as _review      # dev 1265: the date of the last strategy review
 from reach.resolution import (
     MIN_SAMPLE,
     TERMINAL_TOUCH_OUTCOMES,
@@ -52,7 +53,6 @@ from reach.resolution import (
     _iso_to_date,
     days_since,
 )
-# Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from pursuits.app_outcomes import pct, buckets
 
 ROOT = _profile_root()
@@ -134,7 +134,7 @@ def recommend(cut_stats, comms_cfg):
     Both thresholds are PRINTED alongside the verdict so the recommendation is auditable
     rather than oracular.
 
-    It NEVER edits config.json. It emits a proposal that the weekly review takes to the candidate —
+    It NEVER edits config.json. It emits a proposal that the strategy review takes to the candidate —
     same rule search-strategist already follows.
     """
     rule("RECOMMENDATION — is the configured default supported by the data?")
@@ -142,7 +142,7 @@ def recommend(cut_stats, comms_cfg):
     print("  configured default_sequence: %s" % " + ".join(default))
     print("  thresholds: n>=%d RESOLVED per arm AND a >=%d point gap. This script NEVER"
           % (MIN_SAMPLE, MIN_GAP_PP))
-    print("  edits config.json — it proposes; the candidate decides at the weekly review.\n")
+    print("  edits config.json — it proposes; the candidate decides at the strategy review.\n")
 
     ratable = {k: v for k, v in cut_stats.items() if v["resolved"] >= MIN_SAMPLE}
     if not ratable:
@@ -796,7 +796,7 @@ def network_section(ctx_or_root, as_of, window_from=None):
 
     # ---- print ---------------------------------------------------------------------------
     L.insert(0, "NETWORK  (window %s .. %s)" % (wf, as_of))
-    line("coverage", (" · ".join(cov_text) or "no journal events") + ("   PARTIAL" if any_gap else ""))
+    line("coverage", (" · ".join(cov_text) or "no journal events") + ("   PARTIAL" if any_gap else "")); line("last strategy review", _review.line(recs))
     tag = ("   " + "; ".join(partial_tags)) if partial_tags else ""
     line("new reach-outs sent", ("at least %d (+%d send unobserved)" % (len(new_out), len(unobs)) if unobs
                                  else "%d" % len(new_out)) + tag)
@@ -867,7 +867,7 @@ def network_section(ctx_or_root, as_of, window_from=None):
 # these keys, so the page and its gate cannot disagree about what the Network list owes the reader.
 #
 # Only rows the owner ACTS ON — status (reach-outs against budget, chats held, intros, targets, the LAMP
-# table) is NOT here: it lives in the weekly review and `views/network_strategy.md`. Each row is
+# table) is NOT here: it lives in the strategy review and `views/network_strategy.md`. Each row is
 # `net:<kind>:<id>`, in these sub-groups (each omitted when empty):
 #   chat        a past `kind: chat` commitment with no `attendance` (the M4 "unrecorded chat")
 #   booking     a `meeting-booked` touch no chat was ever recorded for
@@ -966,7 +966,7 @@ def main():
                     help="Also compare the configured channel default against the data.")
     ap.add_argument("--by", choices=("step",), default=None,
                     help="ADR-031 B5: `--by step` prints the per-play-step funnel INSTEAD of "
-                         "the standard report (the assessment's arithmetic; weekly-review "
+                         "the standard report (the assessment's arithmetic; strategy-review "
                          "runs the two as separate commands).")
     ap.add_argument("--as-of", default=None, metavar="YYYY-MM-DD",
                     help="the last day of the replay (--by step) or of the NETWORK section's "

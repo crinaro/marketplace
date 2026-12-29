@@ -200,7 +200,7 @@
     },
     {
       "body_line": 9,
-      "description": "Raise a defect or enhancement request with the team that owns the PLUGIN, as an issue on its marketplace repository. Use when a script, skill, gate or agent misbehaved, or when the plugin lacks a capability the search needs. NOT for how this person should run their search — titles, regions, cadence or missing proof points are search-strategist. Normally dispatched by /jobsearch:checkup or the weekly review after triage, rather than reached directly from a user complaint. Proposes by default; files only what the prompt says was approved. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "description": "Raise a defect or enhancement request with the team that owns the PLUGIN, as an issue on its marketplace repository. Use when a script, skill, gate or agent misbehaved, or when the plugin lacks a capability the search needs. NOT for how this person should run their search — titles, regions, cadence or missing proof points are search-strategist. Normally dispatched by /jobsearch:checkup after triage, rather than reached directly from a user complaint. Proposes by default; files only what the prompt says was approved. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
       "id": "jobsearch:engine-reporter",
       "level": "standard",
       "mode": "subagent",
@@ -231,7 +231,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "8a62f199eea666082393f518cd70519f676f7ee688335087d1a41aadceb4f798",
+      "sha256": "3ca27443a65e17098ccaa23028abf5458c31ff0605fb660bd2f2a032eb5e2808",
       "source": "agents/engine-reporter.md"
     },
     {
@@ -616,7 +616,7 @@
     },
     {
       "body_line": 10,
-      "description": "Draft changes to the candidate's presence copy: resume variants and LinkedIn profile text (headline, About, experience bullets, skills), for the gaps `resume_report.py` names, from `presence/claims.md` and the stored variants. Use when the weekly review or a review command shows an open gap, or when the user asks to revise a variant or their LinkedIn text. Drafts only, from stored text: every change is recorded as a proposal, which the session applies to a resume variant and the candidate applies on LinkedIn; never edits the live profile and opens no browser. Not for reading the live LinkedIn profile, messages, invitations or job search (linkedin-runner), outreach or cover letters (outreach-drafter, cover-letter-writer), or rendering a resume file (/jobsearch:resume). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "description": "Draft changes to the candidate's presence copy: resume variants and LinkedIn profile text (headline, About, experience bullets, skills), for the gaps `resume_report.py` names, from `presence/claims.md` and the stored variants. Use when the strategy review or a review command shows an open gap, or when the user asks to revise a variant or their LinkedIn text. Drafts only, from stored text: every change is recorded as a proposal, which the session applies to a resume variant and the candidate applies on LinkedIn; never edits the live profile and opens no browser. Not for reading the live LinkedIn profile, messages, invitations or job search (linkedin-runner), outreach or cover letters (outreach-drafter, cover-letter-writer), or rendering a resume file (/jobsearch:resume). Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
       "id": "jobsearch:profile-optimizer",
       "level": "standard",
       "mode": "subagent",
@@ -667,12 +667,12 @@
           "resource": "*"
         }
       ],
-      "sha256": "e823cd85a6016d29ce5599178d804d0ebd7a29eac0be96a6aa65cc184b8301be",
+      "sha256": "026c6af6ae8143b8e6340c992061bfa4297f131b2b7f263e8ee7d949d8879c48",
       "source": "agents/profile-optimizer.md"
     },
     {
       "body_line": 9,
-      "description": "Analyse and improve THIS PERSON'S search — which companies to target and whom to reach there (it proposes target, plan and cadence rows for the candidate to confirm), whether the network is reaching the targets, channel yield and cadence, and whether the search is aimed correctly: titles, regions and comp posture, plus the data gaps (projects and off-resume proof points) that would improve the responses they get. Use for the weekly strategy review, \"which companies should I target\", \"why am I not getting responses\", or \"should I widen the search\". Never writes the messages; that is outreach-drafter. NOT for defects or missing features in the plugin itself; that is engine-reporter. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
+      "description": "Analyse and improve THIS PERSON'S search — which companies to target and whom to reach there (it proposes target, plan and cadence rows for the candidate to confirm), whether the network is reaching the targets, channel yield and cadence, and whether the search is aimed correctly: titles, regions and comp posture, plus the data gaps (projects and off-resume proof points) that would improve the responses they get. Use for the strategy review a person asks for (/jobsearch:strategy-review), \"which companies should I target\", \"why am I not getting responses\", or \"should I widen the search\". Never writes the messages; that is outreach-drafter. NOT for defects or missing features in the plugin itself; that is engine-reporter. Operates only on a configured job-search profile and asserts that binding at entry; not for sessions unrelated to this job search. See \"When to invoke\" in the agent body.",
       "id": "jobsearch:search-strategist",
       "level": "deep",
       "mode": "subagent",
@@ -703,7 +703,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "0c4f9a5b8efe82c0c4757e581587f8482d6116c3882763af33ea2e3a0ed84b13",
+      "sha256": "d2271512becf5a4f585bbd383d2c1421f0ac868baa0c921911566a4c3a2d6cc9",
       "source": "agents/search-strategist.md"
     }
   ],
@@ -726,9 +726,9 @@
     },
     {
       "body_line": 7,
-      "description": "Show or change how often messages are checked and which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines.",
+      "description": "Show or change whether the search runs on a schedule or only when asked, how often messages are checked, which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often, or to stop or start running by itself. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines.",
       "name": "jobsearch:cadence",
-      "sha256": "fdf491136f4e33b16bbb699d7274574bab2ef5d3ab29d3b30cdb1c8fd33f8e41",
+      "sha256": "e2e5af388edd3c7e4a5d264c8da6670b4836d9ffc5bb12e0feb1fa078a5d876f",
       "source": "skills/cadence/SKILL.md",
       "template": null
     },
@@ -744,7 +744,7 @@
       "body_line": 6,
       "description": "Something is not working, or you want to know whether the search is working well. Use whenever the user says a thing is broken, wrong, missing, stuck, or slow — \"this doesn't work\", \"why didn't it find that\", \"it keeps failing\", \"how do I get this fixed\" — and for a periodic effectiveness review. Triages the complaint, then routes it: a fix here, a decision for the user, or an issue filed on the plugin's repository.",
       "name": "jobsearch:checkup",
-      "sha256": "127c694c98ae25dde6ef914b60b8826e933e7b2c932bfe0cf478bd97f120072c",
+      "sha256": "5669056cebfb6f81df5f6137bf15cef5f522bdeab718ad0cc127a4201d8ee207",
       "source": "skills/checkup/SKILL.md",
       "template": null
     },
@@ -846,9 +846,9 @@
     },
     {
       "body_line": 6,
-      "description": "Create or repair the two scheduled runs for this job search (the daily run and the weekly review), with thin prompts and the cron your message cadence sets. Use after setup, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence.",
+      "description": "Create or repair the one scheduled run for this job search (the daily run), with a thin prompt and the cron your message cadence sets. Use when the user wants the search to run by itself, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence.",
       "name": "jobsearch:setup-routines",
-      "sha256": "c1f413ad66e539ea1d7bd42399cc93b259a3413c9fcf60645a51b61535e776e1",
+      "sha256": "19755248250470a0d6fbe3216b91089580e97f62d384af03510ecffbcfef680b",
       "source": "skills/setup-routines/SKILL.md",
       "template": null
     },
@@ -869,8 +869,16 @@
       "template": null
     },
     {
+      "body_line": 6,
+      "description": "Strategy review of the search, only when the person types it: the network (who to reach, what moved), which channels work, resume and profile gaps, and proposals they accept or decline. Never scheduled, never suggested as late. Not for something broken; that is /jobsearch:checkup.",
+      "name": "jobsearch:strategy-review",
+      "sha256": "c7648ba482fd0952419d143ea788a4e600478e09cc8c1f8552084a3e873bde42",
+      "source": "skills/strategy-review/SKILL.md",
+      "template": null
+    },
+    {
       "body_line": null,
-      "description": "Weekly strategy review: the network (who to reach, what moved), channel yield, cadence adherence, and config proposals. Invoked by the scheduled routine, or on demand. Not for something broken; that is /jobsearch:checkup.",
+      "description": "Retired in jobsearch 0.105.0. It runs no review: it only says that the strategy review now runs when a person asks for it, and ends. Kept so that a scheduled task made before 0.105.0 stops here instead of failing.",
       "name": "jobsearch:weekly-review",
       "sha256": null,
       "source": null,
@@ -1013,11 +1021,11 @@
     },
     {
       "body_line": 7,
-      "description": "Show or change how often messages are checked and which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines.",
+      "description": "Show or change whether the search runs on a schedule or only when asked, how often messages are checked, which job boards are polled on which days (every weekday, weekly, Tuesday and Friday, or off), and the recruiter batch week. Use when the user wants the search to check more or less often, or to stop or start running by itself. Not for turning a source on or off; that is /jobsearch:sourcing. Not for creating the scheduled run; that is /jobsearch:setup-routines.",
       "hidden": true,
       "id": "jobsearch:cadence",
       "name": "jobsearch:cadence",
-      "sha256": "fdf491136f4e33b16bbb699d7274574bab2ef5d3ab29d3b30cdb1c8fd33f8e41",
+      "sha256": "e2e5af388edd3c7e4a5d264c8da6670b4836d9ffc5bb12e0feb1fa078a5d876f",
       "source": "skills/cadence/SKILL.md"
     },
     {
@@ -1035,7 +1043,7 @@
       "hidden": true,
       "id": "jobsearch:checkup",
       "name": "jobsearch:checkup",
-      "sha256": "127c694c98ae25dde6ef914b60b8826e933e7b2c932bfe0cf478bd97f120072c",
+      "sha256": "5669056cebfb6f81df5f6137bf15cef5f522bdeab718ad0cc127a4201d8ee207",
       "source": "skills/checkup/SKILL.md"
     },
     {
@@ -1044,7 +1052,7 @@
       "hidden": false,
       "id": "jobsearch:coordinator",
       "name": "jobsearch:coordinator",
-      "sha256": "43f1cec4b604b6c6553d0d38011d1d9b55d0c3e94c6b481fb7c966215e078f46",
+      "sha256": "acefa89409a7b45edb63c1f47b07a28ca34b855ae9cb08e6bcfa4f1089c354c6",
       "source": "skills/coordinator/SKILL.md"
     },
     {
@@ -1053,7 +1061,7 @@
       "hidden": false,
       "id": "jobsearch:daily-run",
       "name": "jobsearch:daily-run",
-      "sha256": "7da4e6d39d365883e6c6f9903a026f6dda13f458eb4052071bc9932e648fac86",
+      "sha256": "07f723ad2c23955639f2eee3d80b25ea7cee9bfafda9925a154b9c4995c7def4",
       "source": "skills/daily-run/SKILL.md"
     },
     {
@@ -1098,7 +1106,7 @@
       "hidden": false,
       "id": "jobsearch:onboarding",
       "name": "jobsearch:onboarding",
-      "sha256": "2b79b84a883a3e5375852a60d801cb1fc454ef584ff855bbaebaca76fd357cb9",
+      "sha256": "686289b2767891b6f54b9267286247ba3b746f8c534250acfbe44b841a8a3e15",
       "source": "skills/onboarding/SKILL.md"
     },
     {
@@ -1148,11 +1156,11 @@
     },
     {
       "body_line": 6,
-      "description": "Create or repair the two scheduled runs for this job search (the daily run and the weekly review), with thin prompts and the cron your message cadence sets. Use after setup, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence.",
+      "description": "Create or repair the one scheduled run for this job search (the daily run), with a thin prompt and the cron your message cadence sets. Use when the user wants the search to run by itself, after changing the message cadence, or when a routine has drifted. Not for changing how often the search runs; that is /jobsearch:cadence.",
       "hidden": true,
       "id": "jobsearch:setup-routines",
       "name": "jobsearch:setup-routines",
-      "sha256": "c1f413ad66e539ea1d7bd42399cc93b259a3413c9fcf60645a51b61535e776e1",
+      "sha256": "19755248250470a0d6fbe3216b91089580e97f62d384af03510ecffbcfef680b",
       "source": "skills/setup-routines/SKILL.md"
     },
     {
@@ -1174,12 +1182,21 @@
       "source": "skills/status/SKILL.md"
     },
     {
+      "body_line": 6,
+      "description": "Strategy review of the search, only when the person types it: the network (who to reach, what moved), which channels work, resume and profile gaps, and proposals they accept or decline. Never scheduled, never suggested as late. Not for something broken; that is /jobsearch:checkup.",
+      "hidden": true,
+      "id": "jobsearch:strategy-review",
+      "name": "jobsearch:strategy-review",
+      "sha256": "c7648ba482fd0952419d143ea788a4e600478e09cc8c1f8552084a3e873bde42",
+      "source": "skills/strategy-review/SKILL.md"
+    },
+    {
       "body_line": 5,
-      "description": "Weekly strategy review: the network (who to reach, what moved), channel yield, cadence adherence, and config proposals. Invoked by the scheduled routine, or on demand. Not for something broken; that is /jobsearch:checkup.",
+      "description": "Retired in jobsearch 0.105.0. It runs no review: it only says that the strategy review now runs when a person asks for it, and ends. Kept so that a scheduled task made before 0.105.0 stops here instead of failing.",
       "hidden": false,
       "id": "jobsearch:weekly-review",
       "name": "jobsearch:weekly-review",
-      "sha256": "5d1a0fa2f23230eeb586a0a2ba32cbfa3e43a3bf8d6657e40b1fbf2178dff667",
+      "sha256": "dfc03bd9dd535ff33edbc291d2f9e915236d9720af040d232481ca90396a3bc0",
       "source": "skills/weekly-review/SKILL.md"
     }
   ],
@@ -1529,6 +1546,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.104.0",
+  "version": "0.105.0",
   "withheld": []
 }
