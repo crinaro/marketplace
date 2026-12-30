@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "ai-readiness",
-      "description": "Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, what to fund first. You pick the files and answer; agents write and challenge findings; you confirm each one. No score or verdict. An optional scan names how Claude Code is set up on this computer; not an inventory of an AI environment. Needs the desktop Code tab and python3 3.9+. Tried on macOS; expected to work on Windows, where nobody has tried it yet.",
+      "description": "Shows what the AI tools on your Mac can reach, and the risk of it: connections, hooks, plugins, folders, sign-in files, Codex and Grok Build. Can then turn off a plugin, block an MCP server or close a sign-in file to Claude, and search your files and saved Claude conversations for keys, on your Mac alone: no value reaches the AI. Asks before each; writes private reports. No score or verdict. Mac only for now. Needs Claude Code in the desktop app's Code tab or a terminal, and python3 3.9+.",
       "author": {
         "name": "Crinaro",
         "email": "marketplace@crinaro.ai"

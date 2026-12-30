@@ -1,7 +1,7 @@
 {
   "name": "ai-readiness",
-  "description": "Follows one customer request through an organization, for an executive: who owns each step, what is done twice, where information is exposed, what to fund first. You pick the files and answer; agents write and challenge findings; you confirm each one. No score or verdict. An optional scan names how Claude Code is set up on this computer; not an inventory of an AI environment. Needs the desktop Code tab and python3 3.9+. Tried on macOS; expected to work on Windows, where nobody has tried it yet.",
-  "version": "0.1.1",
+  "description": "Shows what the AI tools on your Mac can reach, and the risk of it: connections, hooks, plugins, folders, sign-in files, Codex and Grok Build. Can then turn off a plugin, block an MCP server or close a sign-in file to Claude, and search your files and saved Claude conversations for keys, on your Mac alone: no value reaches the AI. Asks before each; writes private reports. No score or verdict. Mac only for now. Needs Claude Code in the desktop app's Code tab or a terminal, and python3 3.9+.",
+  "version": "0.2.0",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"
@@ -11,14 +11,14 @@
   "privacyPolicyUrl": "https://github.com/crinaro/marketplace/blob/main/plugins/ai-readiness/PRIVACY.md",
   "keywords": [
     "ai-readiness",
-    "assessment",
-    "executive",
-    "ownership",
-    "evidence"
+    "privacy",
+    "permissions",
+    "mcp",
+    "risk"
   ],
   "metadata": {
     "versioningPolicy": "Explicit releases; version reflects the release group's largest change (minor/patch). Bump before any sync or push, or the change ships nothing and looks like a broken install.",
-    "provides": "11 agents, 2 skills, MCP server helper (55 tools, reference/grants.json), one PreToolUse hook. Data: ai-readiness/ in the project folder, store schema 1."
+    "provides": "5 skills, MCP server helper (7 tools). Writes report.html and secrets.html in ~/ai-readiness-report; clean-up also changes your Claude Code settings.json and a project's settings.local.json, after you approve each change."
   },
   "mcpServers": {
     "helper": {
@@ -26,7 +26,7 @@
       "args": [
         "-I",
         "-B",
-        "${CLAUDE_PLUGIN_ROOT}/scripts/helper.py"
+        "${CLAUDE_PLUGIN_ROOT}/scripts/reach_server.py"
       ]
     }
   }
