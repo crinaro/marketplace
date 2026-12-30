@@ -16,11 +16,12 @@ from building.acceptance import (
 from building.constants import ACCEPT_PREVIEW_URL, PREVIEW_SITE_URL, ACCEPT_YEAR
 from building.digest import _check_out_dir, _write_outputs, _digest_tree
 from building.gitfiles import _commit_files, _disk_files, _is_shallow, _last_commit_epoch, _utc_date
-from building import mediause, provenance
+from building import declared, mediause, prebuilt, prebuiltrecord, provenance
 from building.lookneeds import look_needs
 from building.outcomes import Acceptance, BuildError, PublishResult, BuildResult
 from configschema import diagnostics, model as model_mod, treeschema
 from configschema.diagnostics import SiteConfigError
+from configschema.prebuiltcheck import is_prebuilt, output_files
 from contentmodel.errors import ContentError
 from building.builder import _Builder
 
@@ -104,10 +105,9 @@ def _accept(files, drafts, year, lastmod, grammar=None):
         for text in treeschema.kind_conflicts(cfg):
             add(diagnostics.make_problem(text, "site/site.json", "a portfolio-only key", "none, on a %s site"
                                         % cfg.siteKind, "remove the key, or set siteKind to portfolio"))
-        if "site/src/index.html" not in files:
-            add(diagnostics.make_problem("a %s site's home page is site/src/index.html, and it is missing"
-                                        % cfg.siteKind, "site/src/index.html", "missing", "a home page",
-                                        "add site/src/index.html"))
+        home = prebuilt.home_problem(cfg, files)
+        if home is not None:
+            add(home)
         model = models.Content()
     if model is None:
         return finish(cfg)
@@ -144,6 +144,9 @@ def _accept(files, drafts, year, lastmod, grammar=None):
     for path in sorted(files):
         if path.startswith("site/src/"):
             stage("_Builder.build_site_src", path, b.build_site_src_file, path)
+    if is_prebuilt(cfg):
+        for path in output_files(files).values():
+            stage("_Builder.build_prebuilt_file", path, b.build_prebuilt_file, path)
     if cfg.siteKind == "portfolio":
         for pf in model.portfolios:
             stage("_Builder.build_portfolio", pf.page_source or "content/%s/" % pf.slug, b.build_portfolio, pf)
@@ -163,7 +166,7 @@ def _accept(files, drafts, year, lastmod, grammar=None):
     _ok, left_out = stage("_Builder.withhold_media", "content/", b.withhold_media)     # 0.11.0 (dev 1101): the media no page uses stays out of the output
     left_out = left_out or {}
     warnings.extend(mediause.left_out_warnings(left_out))
-    for p in _cr_problems(b.out):
+    for p in _cr_problems(b.out, prebuilt.as_committed(cfg, files)):
         add(p)
     notes.extend(b.notes)
     if not problems and cfg.siteKind == "portfolio":      # dev 1058: every page rendered and none refused: what no page read
@@ -177,7 +180,8 @@ def accept(files, drafts=False):
     (design-site-fidelity section 4.1). `files` is {repo path: bytes} for `site/` and `content/`; nothing
     is written, no git call is made, no date is computed. Returns an `Acceptance`: `.problems` empty means
     the build would accept the tree. `adopt check`, `inventory`, `apply --dry-run` and parity read this, so
-    adopt can never say "can be converted" about a tree the build refuses."""
+    adopt can never say "can be converted" about a tree the build refuses. The one thing it cannot say is whether a generator's
+    output is current (`prebuiltrecord`): that is asked of git, and only the two builds do."""
     return _accept(files, drafts, ACCEPT_YEAR, lambda _src: None)
 
 
@@ -206,27 +210,29 @@ def _run(repo, out_dir, drafts):
         return _utc_date(e) if e is not None else None
 
     acc = _accept(files, drafts, year, lastmod)
-    if acc.problems:
-        raise _refusal(acc.problems)
+    made = prebuiltrecord.check(repo, acc.cfg, files, drafts) if acc.cfg is not None and is_prebuilt(acc.cfg) else None
+    stale = made.problems if made is not None else []
+    if acc.problems or (stale and not drafts):      # a preview shows an output that is not current, and warns
+        raise _refusal(acc.problems + ([] if drafts else stale))
     if epoch is None and not drafts:
         raise BuildError("no commit touches site/ or content/, so there is nothing to build",
                          fix="commit your site/ and content/ files, then build again")
     os.makedirs(out_dir, exist_ok=True)
-    _write_outputs(out_dir, acc.output)
+    _write_outputs(out_dir, acc.output, prebuilt.as_committed(acc.cfg, files))
     files_out = sorted(acc.output, key=lambda p: p.encode("utf-8"))
     pages = sorted((p, acc.pages[p]["kind"]) for p in acc.pages)
     return (out_dir, files_out, pages, acc.cfg.site_url() or PREVIEW_SITE_URL, acc.notes, acc.cfg.siteKind,
-            acc.warnings, acc.left_out_media, tuple(acc.cfg.publishMedia or ()))
+            acc.warnings + stale, acc.left_out_media, tuple(acc.cfg.publishMedia or ()), declared.lines(acc.cfg, acc.output, made))
 
 
 def publish_build(repo, out_dir):
     """The one digested build: committed tree at HEAD, no drafts. Returns a PublishResult."""
-    out_dir, files, pages, site_url, notes, site_kind, warnings, left_out, kept = _run(repo, out_dir, drafts=False)
+    out_dir, files, pages, site_url, notes, site_kind, warnings, left_out, kept, says = _run(repo, out_dir, drafts=False)
     return PublishResult(out_dir, files, pages, site_url, False, notes, _digest_tree(out_dir, site_kind),
-                         site_kind, warnings, left_out, kept)
+                         site_kind, warnings, left_out, kept, says)
 
 
 def preview_build(repo, out_dir):
     """A drafts-included build of the working tree. Returns a BuildResult with NO digest."""
-    out_dir, files, pages, site_url, notes, _kind, warnings, left_out, kept = _run(repo, out_dir, drafts=True)
-    return BuildResult(out_dir, files, pages, site_url, True, notes, warnings, left_out, kept)
+    out_dir, files, pages, site_url, notes, _kind, warnings, left_out, kept, says = _run(repo, out_dir, drafts=True)
+    return BuildResult(out_dir, files, pages, site_url, True, notes, warnings, left_out, kept, says)

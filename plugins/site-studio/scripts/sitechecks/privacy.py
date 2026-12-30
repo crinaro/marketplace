@@ -35,6 +35,17 @@ PRIVACY (design 7.1) -- what it scans, and how
       page's <main> text, else it is NOT READ. A resume PDF with no matching sidecar is NOT READ.
       Rule 1 of the reader has so far been validated only against generator PDFs (see pdftext.py).
 
+  Dated note, 2026-12-29 (design-site-studio-handmade-sites section 8.4, dev 1274): since 0.19.0 the family also reads what no visitor is shown, on
+  every site, carried pages and a generator's pages included. This is the one place where an unchanged site can be refused after an upgrade, by
+  exactly four kinds of finding, each about data that is public today (`tests/test_gate_only_looser.py` holds the list closed):
+    1. a phone number or street address in an inline script, a published script, JSON, XML, a web manifest or a source map;
+    2. the same in a comment of a page or an svg, and in a `data-*`, `value`, `label` or `aria-*` attribute;
+    3. a private term, an unlisted email, a phone number or a street address in any other file that reads as text (.csv, .ics, .vcf, .bin ...);
+    4. a home folder (`textscan` says what counts) in a script, JSON, a comment or a source map: it names an account.
+  `textscan.py` finds them, and each such finding says where and on which line; the older findings keep their words. A stylesheet is read for terms,
+  emails and the home folders of its comments, not for phone numbers. A file that is neither text, a picture nor a PDF is named in a note. A page a
+  generator made is also read with its comments out of the text, because a mark can stand in the middle of a number. A file in UTF-16 is read as
+  UTF-16, where 0.18.0 read noise.
 """
 
 import hashlib
@@ -46,10 +57,15 @@ import os
 import posixpath
 import re
 from urllib.parse import unquote
+from configschema.prebuiltcheck import is_prebuilt
+from sitechecks import textscan
 from sitechecks.kinds import IMAGE_EXTS, KNOWN_GENERATORS, SITE_TEXT_EXTS
-from sitechecks.page import main_words
+from sitechecks.page import main_words, parse_page
 from sitechecks.report import Finding
-from sitechecks.shapes import email_hits, mask, norm_for_terms, phone_hits, street_hits
+from sitechecks.shapes import mask, norm_for_terms, phone_hits, street_hits
+
+
+_TAG = re.compile(r"<[^>]+>")
 
 
 class PrivacyChecks(object):
@@ -64,14 +80,15 @@ class PrivacyChecks(object):
         terms = [(x, norm_for_terms(x)) for x in cfg.privateTerms if x.strip()]
         n = 0
 
-        def scan_terms(where, text, label=None):
+        def scan_terms(where, text, label=None, lines=False):
             if not terms:
                 return
             forms = [norm_for_terms(text), norm_for_terms(html.unescape(text)),
                      norm_for_terms(unquote(text))]
             for raw, nt in terms:
                 if any(nt in f for f in forms):
-                    self.r.add(fam, where, "contains the private term %s%s" % (mask(raw), (" " + label) if label else ""))
+                    at = textscan.term_place(text, nt, norm_for_terms) if lines else label
+                    self.r.add(fam, where, "contains the private term %s%s" % (mask(raw), (" " + at) if at else ""))
 
         def scan_shapes(where, text, label=""):
             for hit in phone_hits(text):
@@ -80,7 +97,7 @@ class PrivacyChecks(object):
                 self.r.add(fam, where, "street address %s%s" % (mask(hit), label))
 
         def scan_emails(where, text, label=""):
-            for e in email_hits(text):
+            for _at, e in textscan.email_hits(text):
                 if e.lower() not in allowed:
                     self.r.add(fam, where, "email address %s is not in publicEmails%s" % (mask(e), label))
 
@@ -99,17 +116,27 @@ class PrivacyChecks(object):
                 except (OSError, ValueError):
                     sidecar = None
         titles = set(p.title.strip() for p in self.pages.values())
+        made = is_prebuilt(cfg)
+        unread = []
         for rel in sorted(t.files):
             low = rel.lower()
-            data = None
             if low.endswith((".html", ".htm")):
                 p = self.pages[rel]
-                text = html.unescape(" ".join([p.visible_text] + p.attr_text))
+                if textscan.is_wide(t.read(rel)):
+                    p = parse_page(rel, self._text_of(rel), made)
                 scan_terms(rel, p.source)
                 scan_terms(rel, p.fused_text, "(text split across tags)")
-                scan_shapes(rel, text)
                 scan_emails(rel, p.source)
-                scan_emails(rel, text)
+                said = None
+                for seen in [p.visible_text] + ([p.joined_text] if made else []):
+                    text, first = html.unescape(" ".join([seen] + p.attr_text)), len(self.r.findings)
+                    scan_shapes(rel, text)
+                    scan_emails(rel, text)
+                    if said is None:
+                        said = set(f.message for f in self.r.findings[first:])
+                    else:                       # what both readings hold is one finding, not two
+                        self.r.findings[first:] = [f for f in self.r.findings[first:] if f.message not in said]
+                self._unseen_places(rel, textscan.page_places(p), allowed)
                 for a in p.anchors:
                     h = (a["href"] or "").strip()
                     if h.lower().startswith("tel:"):
@@ -120,14 +147,49 @@ class PrivacyChecks(object):
                 for kind, detail in exif.inspect_metadata(t.read(rel)):
                     self.r.add(fam, rel, "hidden image metadata (%s): %s" % (kind, detail))
             elif low.endswith(SITE_TEXT_EXTS) or posixpath.basename(rel) in ("CNAME",):
-                text = t.text(rel)
+                text = self._text_of(rel)
                 scan_terms(rel, text)
                 scan_emails(rel, text)
-                if low.endswith((".txt", ".svg")):
-                    scan_shapes(rel, html.unescape(re.sub(r"<[^>]+>", " ", text)) if low.endswith(".svg") else text)
+                if low.endswith(".svg"):
+                    scan_shapes(rel, html.unescape(_TAG.sub(" ", text)))
+                    self._unseen_places(rel, textscan.page_places(parse_page(rel, text)), allowed)
+                elif low.endswith(".txt"):
+                    scan_shapes(rel, text)
+                else:
+                    self._unseen_places(rel, textscan.file_places(rel, text), allowed)
+            else:
+                text = textscan.read_text(os.path.join(t.root, *rel.split("/")))
+                if text is None:
+                    unread.append(rel)
+                    continue
+                scan_terms(rel, text, lines=True)
+                self._unseen_places(rel, textscan.file_places(rel, text), allowed)
         self.r.count(fam, n)
+        if unread:
+            self.r.notes.append("privacy: NOT CHECKED: %d file(s) hold no text the gate can read (fonts, films, archives): %s" % (
+                len(unread), ", ".join(unread)))
         self.r.notes.append("privacy: images carry text the gate cannot see; every public image is in the "
                             "judgement half's coverage set, never in a read count")
+
+    def _text_of(self, rel):
+        """The text of a file whose name says it is text: UTF-16 and UTF-32 by their mark, anything else as the whole gate reads it."""
+        data = self.t.read(rel)
+        text = textscan.decode(data) if textscan.is_wide(data) else None
+        return self.t.text(rel) if text is None else text
+
+    def _unseen_places(self, rel, places, allowed):
+        """Report what `textscan.hits` finds in `places` of the file `rel` (the dated note)."""
+        fam = "privacy"
+        for place in places:
+            for hit in textscan.hits(place, allowed):
+                if hit.kind == "phone":
+                    self.r.add(fam, rel, "phone number %s%s" % (mask(hit.value), hit.label))
+                elif hit.kind == "street":
+                    self.r.add(fam, rel, "street address %s%s" % (mask(hit.value), hit.label))
+                elif hit.kind == textscan.EMAIL:
+                    self.r.add(fam, rel, "email address %s is not in publicEmails%s" % (mask(hit.value), hit.label))
+                else:
+                    self.r.add(fam, rel, "names a folder on a person's computer, %s%s" % (mask(hit.value), hit.label))
 
     def _privacy_pdf(self, rel, allowed, scan_terms, scan_shapes, scan_emails, sidecar, titles):
         fam = "privacy"

@@ -1,4 +1,4 @@
-"""treeschema: which schema a site needs. The schema-2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 12 reasons a tree can hold, `required_schema` (the one
+"""treeschema: which schema a site needs. The schema-2, 3, 4, 5, 6, 7, 8, 9, 10, 11 and 12 reasons a tree can hold (13 and later: `laterreasons.py`), `required_schema` (the one
 place that says), `tree_schema_problems` and `check_tree_schema` (the build's refusal of a file whose schema is
 below what its tree needs) and `kind_conflicts`. K reasons are keys older plugins refused; I reasons are new
 readings of text they accepted (see the `siteconfig.py` docstring)."""
@@ -6,7 +6,6 @@ readings of text they accepted (see the `siteconfig.py` docstring)."""
 import json
 import re
 import unicodedata
-from collections import namedtuple
 from configschema.configkeys import (
     ADDRESSES_RECORD,
     CARD_ALT_TITLE,
@@ -49,6 +48,7 @@ from configschema.frontmatter import (
     front_matter_keys,
     front_matter_pairs,
 )
+from configschema.laterreasons import Reason, later_schema, later_tree_problems
 from configschema.partblocks import multi_block_part_lines, part_collision_problems
 from configschema.workcheck import labels_nonempty, validate_portfolio_settings
 
@@ -105,7 +105,6 @@ _EFFECT_K = "site-studio 0.2.0 would refuse it"
 _EFFECT_I_TEXT = "site-studio 0.2.0 publishes it as text"
 _EFFECT_I_FILE = "site-studio 0.2.0 publishes it as a plain media file"
 
-Reason = namedtuple("Reason", "where what effect lineno kind")
 
 
 def schema_3_reasons(cfg, files=None, interpretations=None, kinds=("K", "I")):
@@ -600,7 +599,8 @@ def _looks_read(files, look_needs):
 
 
 def required_schema(cfg, files=None, interpretations=None, look_needs=None):
-    """The lowest schema that holds the site: 11 when any schema-11 reason holds (`schema_11_reasons`, design-site-studio-adopt-friction
+    """The lowest schema that holds the site: 13 when any schema-13 reason holds (`laterreasons.schema_13_reasons`), 12 when any schema-12
+    reason holds (`schema_12_reasons`), 11 when any schema-11 reason holds (`schema_11_reasons`, design-site-studio-adopt-friction
     section 3), 10 when any schema-10 reason holds (`schema_10_reasons`, design-publish-preflight
     section 8), 9 when any schema-9 reason holds (`schema_9_reasons`, design-reference-layout
     section 5), 8 when any schema-8 reason holds (`schema_8_reasons`, design-adopt-local-reach
@@ -616,6 +616,9 @@ def required_schema(cfg, files=None, interpretations=None, look_needs=None):
     if files is not None and interpretations is None:
         raise ValueError("required_schema(cfg, files) needs interpretations= (content.interpretation_reasons"
                          "(files)); pass [] only when you know the tree holds none")
+    later = later_schema(cfg, files)
+    if later:
+        return later
     if schema_12_reasons(cfg, files):
         return 12
     if schema_11_reasons(cfg, files):
@@ -722,7 +725,7 @@ def tree_schema_problems(cfg, files, look_needs=None):
             out.append(make_problem("%s %s, which needs \"schema\": 12 in site/site.json (run `build.py raise-schema --to 12`)"
                                     % (at, r.what), r.where, "schema %d" % cfg.schema, "schema 12",
                                     "set \"schema\": 12 in site/site.json (a save by site-studio does this)", False, r.lineno))
-    return out
+    return out + later_tree_problems(cfg, files)
 
 
 def check_tree_schema(cfg, files, look_needs=None, committed=None):

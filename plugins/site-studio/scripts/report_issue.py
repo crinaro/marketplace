@@ -41,6 +41,7 @@ the count of the cause says how many there were; the value is never echoed (Q1.8
                                          the person releases it (`deploy.py drop`) or keeps it (`publishMedia`)
     publish/reserve                      a path released once (`deploy.py drop`) is served again by this build, so a later withdrawal
                                          would publish with no ask (0.12.0): the person ends the release (`deploy.py drop --undo`)
+    publish/domain-not-set               the site's `/` links need its domain, and GitHub has not saved it (0.19.0): the person saves it
     probe/windows                        the Windows probe's closed results (`PROBE_ROWS` x `PROBE_RESULTS` x `PROBE_REASONS`), filed
                                          by `report_probe.py` through `report` with a `probe` key; its body is one `probe <row>:
                                          <result> <reason>` line per row, built by `_probe_body` and checked by `_probe_line_problems`
@@ -54,7 +55,7 @@ EVERY CAUSE HAS A KIND, and only a PLUGIN cause is ever filed (R3N-13 amends dec
     plugin       a release of the plugin can resolve it. Filed on the person's yes, one issue per cause id.
     person       only the person can resolve it: `publish/other-publisher`, `publish/pages-workflow`,
                  `publish/serves-dev-repo`, `publish/release`, `publish/reserve`, `refusal/unknown-piece-key`, `apply/run-in-progress`, `apply/no-review`,
-                 `apply/push-refused`. Printed with its fix by the caller, never filed.
+                 `apply/push-refused`, `publish/domain-not-set`. Printed with its fix by the caller, never filed.
     environment  `env/*`. Printed with its fix by the caller, never filed.
 
 THE RECORD (`.site-studio/adopt-reports.json`, design 3.5): `parse_reports` is the strict reader and lives HERE so

@@ -171,12 +171,13 @@ any of them, so there is nothing for it to retry or repair.
    a record name.
 3. **The person, at the DNS provider:** add the records `pages_check.py` names for an apex or a
    subdomain. Wait for the person to say the DNS is changed.
-4. **The plugin:** set `cutover: true`. The person publishes with `/site-studio:publish` (the
-   build then writes the `CNAME` file).
-5. **The person, the custom-domain field:** if `pages_check.py` says Pages has no custom domain,
-   they type the domain under the repo's Settings, then Pages, then Custom domain, and save.
+4. **The person, the custom-domain field, before the site is published with `cutover: true`:** they type
+   the domain under the public repo's Settings, then Pages, then Custom domain, and save. Until then GitHub serves the
+   site under `/<repo>/`, where links that start with `/` break, and the dry run refuses a site that has any.
    Saving adds a commit with a `CNAME` file to `main`. Say that this is expected and harmless: the
    next publish replaces the whole tree and carries the same file.
+5. **The plugin:** set `cutover: true`. The person publishes with `/site-studio:publish` (the
+   build then writes the `CNAME` file).
 6. **The person, Enforce HTTPS:** tick it under the repo's Settings, then Pages, once GitHub offers
    it. That can take up to a day after the certificate is issued.
 

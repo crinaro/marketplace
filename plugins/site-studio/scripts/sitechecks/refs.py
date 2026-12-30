@@ -9,7 +9,9 @@ every media file whether or not anything referenced it, so one spare photo in a 
 Pure and stdlib-only: it imports nothing from `building` (segmentation G6), reads no disk, and takes the set of output paths a
 reference may land on (`files`) from its caller (the built tree's file names, or the build's own output dict).
 
-  read_ref     how one address is read: `tree.classify`, then the carried-page `rootabs` reading (`carriedpages.read_address`).
+  read_ref     how one address is read: `address.Address`, the one reader; a share tag's address keeps `tree.classify`'s reading unless it is full.
+  has_refresh  whether a page holds any meta refresh.
+  stub_target  the address a redirect stub sends its visitor to, or None when the page is no stub (the rule from schema 13).
   resolve      the target of an address from a page (`Checker.resolve` before 0.11.0): (output path or None, fragment, problem).
   referenced   {output path} every page, stylesheet and svg of `texts` reaches. An `.svg` is read for `href`, `xlink:href` and
                `url()` and counts ONLY toward this set: a problem in one of its references is never reported, so the gate's
@@ -21,6 +23,9 @@ reference may land on (`files`) from its caller (the built tree's file names, or
                `<link>`'s `imagesrcset` and the `xlink:href` of an inline `<svg>` (0.11.0 withheld a file a page named only through one of them), and every output
                file whose name a script, JSON, XML or web manifest output (or a page's inline `<script>`) writes. Like an svg's references,
                these only ever ADD to `referenced`: no finding comes from them, so the gate can only accept more.
+               A `/` ADDRESS AT A ROOT (0.19.0, dev 1274; design-site-studio-handmade-sites section 5, R10): in a place the gate checks it counts like
+               any other address; in a MAYBE USED place it counts from schema 13 only, because 0.18.0 did not count it and an unchanged site
+               keeps its bytes. On a carried file it counted before and still does.
   exempt       the `reachable` exemptions that do not depend on a reference: a page, a root file the site is served with, and a
                font licence in a folder that holds a font.
   kept_copy    a size copy of a referenced original, kept under `site.json` `images.sizes` (schema 10; design-publish-preflight 3.4).
@@ -29,15 +34,18 @@ reference may land on (`files`) from its caller (the built tree's file names, or
 import posixpath
 import re
 import unicodedata
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urljoin, urlsplit
 import _mediaplace
 import _sizecopies
+from contentmodel.links import url_as_browser_reads
+from html.parser import HTMLParser
 from sitechecks import carriedpages
+from sitechecks.address import Address
 from sitechecks.kinds import FONT_EXTS, ROOT_EXEMPT, is_font_licence
 from sitechecks.page import parse_page, parse_srcset
-from sitechecks.tree import classify, site_base
+from sitechecks.tree import classify
 
-SKIP = "skip"        # `read_ref`'s kind for an address on a carried file that the site's own path does not own: `links` leaves it to `basepath`
+SCHEMA_STRICT = 13       # the schema a rule that is stricter than 0.18.0's starts at (design-site-studio-handmade-sites section 3)
 
 _SVG_HREF = re.compile(r"""(?:xlink:)?href\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.I)
 _ANY_ATTR = re.compile(r"""\s(src|srcset|imagesrcset|poster|data|href|xlink:href|action|formaction|cite|background|data-[\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>"']+))""", re.I)
@@ -45,17 +53,20 @@ _INLINE_SCRIPT = re.compile(r"<script\b[^>]*>(.*?)</script\s*>", re.I | re.S)
 NAMED_EXTS = (".js", ".mjs", ".json", ".xml", ".webmanifest")     # outputs whose text is read for file names (MAYBE USED)
 
 
-def read_ref(rel, url, base, carried):
-    """(kind, rest) of the address `url` written on the file `rel`: `tree.classify`'s reading, except that on a CARRIED file a
-    root-absolute or own-host address is read as `carriedpages.read_address` reads it (inside the site's current path, with that path
-    removed, so it becomes `internal`); one the site's path does not own is `SKIP`, never judged here."""
-    k, rest = classify(url, base)
-    if rel in carried and k == "rootabs":
-        reading, rest = carriedpages.read_address(url, base)
-        if reading != carriedpages.SITE:
-            return SKIP, rest
-        k = "internal"
-    return k, rest
+def at_strict_schema(cfg):
+    """True when the site is held to the rules that start at schema 13 (`SCHEMA_STRICT`)."""
+    return (getattr(cfg, "schema", None) or 0) >= SCHEMA_STRICT
+
+
+def read_ref(address, rel, kind, url):
+    """(kind, rest) of the address `url` that `carriedpages.page_refs` or `css_refs` read as a `kind` on the file `rel`: `address.read`'s reading
+    (`address` is an `address.Address`). A share tag (`meta`: og:url, og:image, twitter:image) of a page that is not carried needs a FULL
+    address, so one with no scheme keeps `tree.classify`'s reading: at a root a `/` one is still `rootabs`, `basepath`'s finding."""
+    if kind == "meta" and rel not in address.carried:
+        k, rest = classify(url, address.base)
+        if k in ("rootabs", "rel", "protorel"):
+            return k, rest
+    return address.read(rel, url)
 
 
 def resolve(files, from_rel, url):
@@ -154,18 +165,114 @@ def _refs_of(rel, text):
     return []
 
 
+_HEAD_TAGS = frozenset(["html", "head", "title", "base", "link", "meta", "style", "script", "noscript", "template"])
+_STUB = re.compile(r"^\s*0\s*;\s*url\s*=\s*(.*)$", re.I | re.S)
+
+
+class _FirstRefresh(HTMLParser):
+    """The `content` of a page's first meta refresh, and whether a browser obeys it from the page's `<head>`."""
+
+    def __init__(self):
+        HTMLParser.__init__(self, convert_charrefs=True)
+        self.content = None
+        self.in_head = False
+        self._head = True           # no body content yet: a browser puts a leading <meta> in the head with or without the tag
+        self._inert = []            # open <noscript>, <template> and <title>: what stands in one is not obeyed
+
+    def handle_starttag(self, tag, attrs):
+        if tag not in _HEAD_TAGS:
+            self._head = False
+        if tag in ("noscript", "template", "title"):
+            self._inert.append(tag)
+        a = dict((k, v or "") for k, v in reversed(attrs))          # a browser keeps the first of a repeated attribute
+        if tag == "meta" and self.content is None and a.get("http-equiv", "").strip().lower() == "refresh":
+            self.content = a.get("content", "")
+            self.in_head = self._head and not self._inert
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)        # `<noscript/>` opens one: HTML has no self-closing form of it
+
+    def handle_endtag(self, tag):
+        if tag in self._inert:
+            del self._inert[len(self._inert) - 1 - self._inert[::-1].index(tag):]
+        elif tag in ("head", "body", "html"):
+            self._head = False
+
+    def handle_data(self, data):
+        if data.strip() and not self._inert and self.cdata_elem is None:
+            self._head = False
+
+
+def _same_page(rel, url, files, address):
+    """True when `url`, written on the page `rel`, brings a browser back to `rel`: any spelling of the site's own host included."""
+    home = (address.base or "https://site.invalid") + "/"
+    page = urljoin(home, quote(rel))
+    try:
+        to = urlsplit(urljoin(page, url_as_browser_reads(url).replace("\\", "/")))
+        hosts = set(urlsplit(o).hostname for o in address.origins + (home,))
+        if to.scheme not in ("http", "https") or to.hostname not in hosts:
+            return False
+    except ValueError:              # an address no browser can follow
+        return True
+    path, own = to.path or "/", urlsplit(home).path.rstrip("/")
+    if own:
+        if path != own and not path.startswith(own + "/"):
+            return False            # the same host, outside this site
+        path = path[len(own):] or "/"
+    if rel.lower().endswith((".html", ".htm")) and unquote(path).lstrip("/") == rel.rpartition(".")[0]:
+        return True                 # GitHub Pages opens `about.html` at `/about` too
+    return resolve(files, "index.html", path)[0] == rel
+
+
+def _first_refresh(text):
+    """The `_FirstRefresh` of a page's source."""
+    p = _FirstRefresh()
+    try:
+        p.feed(text)
+        p.close()
+    except Exception:       # noqa: BLE001 -- markup the parser cannot take is the page's own finding (`page.parse_page`)
+        pass
+    return p
+
+
+def has_refresh(text):
+    """True when the page holds any meta refresh: what excuses it below schema 13 (`checker._is_redirect`)."""
+    return _first_refresh(text).content is not None
+
+
+def stub_target(rel, text, files, address):
+    """The address the page `rel` (source `text`) sends its visitor to, or None when it is no redirect stub, by the rule that holds from schema 13
+    (design-site-studio-handmade-sites section 3, F2 and X4; dev 1274): its FIRST meta refresh stands in `<head>`, outside `<noscript>`,
+    and reads `0; url=` with an address that is not the page itself. A delay, or no address, reloads the page in front of the visitor, so
+    such a page is a page and is held to every page rule. `files` is the set of output paths, `address` an `address.Address`. ONE function:
+    the gate (`checker`) asks it from schema 13; below it the build prints each page this would no longer excuse."""
+    p = _first_refresh(text)
+    m = _STUB.match(p.content or "")
+    if not m or not p.in_head:
+        return None
+    url = m.group(1).strip().strip("'\"").strip()
+    kind = classify(url, address.base)[0]
+    if kind in ("empty", "fragment", "mail", "tel", "special") or _same_page(rel, url, files, address):
+        return None
+    return url
+
+
 def referenced(texts, files, cfg, base=None):
     """The set of output paths the files of `texts` reference: `texts` is {output path: str} of every `.html`, `.htm`, `.css` and `.svg`
     output; `files` is the set of output paths a reference may land on. Each address is read as `Checker.links` reads it
-    (`read_ref`, then `resolve`); only an internal or relative address that resolves with no problem names a file. `base` is the
+    (`read_ref`, then `resolve`); only an internal or relative address that resolves with no problem names a file. Below schema 13 a `/`
+    address in a MAYBE USED place of a file that is not carried is not counted (the module docstring). `base` is the
     site's address the references are read against: `tree.site_base(cfg)` unless the caller holds a better one (the build reads its
     OWN `site_url`, which stands in where `site.json` names none)."""
-    base = site_base(cfg) if base is None else base
-    carried = carriedpages.carried_in(cfg, files)
+    address = Address(cfg, base)
+    as_0180 = address.root and not at_strict_schema(cfg)
     found = set()
     for rel, text in texts.items():
-        for from_rel, _kind, url in _refs_of(rel, text):
-            k, rest = read_ref(from_rel, url, base, carried)
+        maybe = as_0180 and rel not in address.carried
+        for from_rel, kind, url in _refs_of(rel, text):
+            if maybe and (kind == "attr" or rel.lower().endswith(".svg")) and classify(url, None)[0] == "rootabs":
+                continue
+            k, rest = read_ref(address, from_rel, kind, url)
             if k not in ("rel", "internal"):
                 continue
             target, _frag, problem = resolve(files, from_rel, rest if k == "internal" else url)

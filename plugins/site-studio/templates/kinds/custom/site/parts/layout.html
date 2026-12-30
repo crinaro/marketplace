@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- A layout: a whole page with holes. A page in site/src uses it like this, and holds only what is its own:
+
+{{#part:layout title="About us" description="Who we are, and why."}}
+<h1>About us</h1>
+{{/part}}
+
+Change this file and every page that uses it changes. Comments are never published. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{value:title}} | {{siteTitle}}</title>
+  <meta name="description" content="{{value:description}}">
+  <link rel="stylesheet" href="{{root}}css/site.css">
+</head>
+<body>
+<!-- When site.json has "menus", write your own nav element here, with {{menu:main}} inside it, in place of the next line's nav. -->
+<header>{{nav}}</header>
+<main>
+{{content}}
+</main>
+{{part:footer}}
+<script src="{{root}}js/site.js" defer></script>
+</body>
+</html>

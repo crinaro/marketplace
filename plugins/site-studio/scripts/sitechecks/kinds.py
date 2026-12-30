@@ -13,6 +13,11 @@ KNOWN_GENERATORS = ("chromium", "chrome", "skia/pdf", "headlesschrome", "google 
 VIDEO_HOSTS = ("www.youtube-nocookie.com", "player.vimeo.com", "drive.google.com")
 ROOT_EXEMPT = ("robots.txt", "sitemap.xml", "CNAME", ".nojekyll", "404.html")
 FONT_EXTS = (".woff2", ".woff", ".ttf", ".otf")
+# how `textscan` reads a file whose text no visitor is shown (0.19.0, dev 1274): by what its lines are
+SCRIPT_EXTS = (".js", ".mjs", ".cjs", ".map")                   # a source map holds script sources
+JSON_EXTS = (".json", ".webmanifest", ".jsonl", ".geojson")
+XML_EXTS = (".xml", ".rss", ".atom", ".xhtml", ".xht", ".kml", ".gpx")
+FOLDED_EXTS = (".ics", ".vcf", ".vcard", ".ical")               # a long line goes on after a line end and a space
 
 
 def is_font_licence(name):

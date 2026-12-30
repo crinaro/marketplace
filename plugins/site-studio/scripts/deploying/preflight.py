@@ -21,6 +21,7 @@ from deploying.addressguard import check_pages_source, read_pages
 from deploying.clone import clone_public, public_paths
 from deploying.constants import EXIT_OK, EXIT_RED
 from deploying.gitrun import DeployError, NotChecked, _git, _toplevel, quiet_git
+from deploying.rootaddress import domain_not_saved
 from deploying.staging import staged_mismatch
 from deploying.target import check_not_dev_repo, check_public_repo, check_push_url, public_target
 
@@ -106,9 +107,9 @@ def _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out, left_ou
     except DeployError as e:
         cause("env/public-target", "blocks", str(e))
     # which tree Pages serves: the public repo's, then the dev repo's own (a dev repo that serves Pages blocks)
-    pages_readable = True
+    pages_readable, seen = True, []
     try:
-        check_pages_source(public_repo, gh)
+        check_pages_source(public_repo, gh, seen)
     except NotChecked as e:
         pages_readable = False
         cause("env/pages-source", "not-checked", "NOT CHECKED: %s" % e)
@@ -150,6 +151,9 @@ def _run_preflight(out_dir, repo, tree, public_url, dev_origin, gh, out, left_ou
                     cause("publish/address", "blocks", addresses.refusal(other, sorted(cfg.redirects)))
                 if unused:
                     cause("publish/release", "blocks", addresses.release_text(unused, left_out, adopt=True))      # `--left-out` is adopt's: it never runs `deploy.py drop`
+            refusal, _notes = domain_not_saved(cfg, seen[0], out_dir, build_paths) if seen else (None, [])       # dev 1274: asked with the settings read above
+            if refusal:
+                cause("publish/domain-not-set", "blocks", refusal)
         try:
             mismatch = staged_mismatch(clone, out_dir, build_paths, had_head, getattr(cfg, "siteKind", "portfolio"), work)
         except (DeployError, OSError) as e:

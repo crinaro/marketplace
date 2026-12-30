@@ -29,7 +29,6 @@ import re
 from sitechecks import imageweight
 from sitechecks.kinds import IMAGE_EXTS
 from sitechecks.page import parse_srcset
-from sitechecks.tree import classify
 
 
 class BudgetChecks(object):
@@ -42,7 +41,7 @@ class BudgetChecks(object):
         cands = []
         for u, d in parse_srcset(im["srcset"]):
             m = re.match(r"^(\d+)w$", d)
-            k, rest = classify(u, self.base)
+            k, rest = self.read(rel, u)
             if k not in ("rel", "internal"):
                 continue
             tgt, _f, pr = self.resolve(rel, rest if k == "internal" else u)
@@ -50,7 +49,7 @@ class BudgetChecks(object):
                 cands.append((int(m.group(1)) if m else 0, tgt))
         src = im["src"]
         if src:
-            k, rest = classify(src, self.base)
+            k, rest = self.read(rel, src)
             if k in ("rel", "internal"):
                 tgt, _f, pr = self.resolve(rel, rest if k == "internal" else src)
                 if tgt and not pr and tgt in self.t.files:

@@ -8,26 +8,41 @@ coverage packet reads. Since 0.6.0 it also holds the carried set (`carried`, `he
 `sitechecks/carriedpages.py`, design-adopt-parity-2 section 4.7.2), and `run` prints the `carried:`
 note when the tree holds a carried page. Since 0.10.0 it also holds `pieces` (`_piece_pages`: the pages that are a piece's, read from
 `content/<portfolio>/<slug>/index.md` in the repo it is given; design-publish-preflight section 4, dev 1068).
+
+Since 0.19.0 (design-site-studio-handmade-sites, dev 1274) it holds `address`, the one reader of an address, and the families that look at a held
+page's links and pictures read through `read` and `lands_on`. A PAGE CANNOT EXCUSE ITSELF: from schema 13 `redirects` holds only the pages
+`refs.stub_target` calls a stub; below it any meta refresh still excuses a page, as in 0.18.0, and the build prints the pages that would not be.
+A site that sets `menus` is held to them by `navmenus`. `run` adds a note naming the files of each page that has findings and is put together from
+parts (`builtfrom`).
+
+A site whose pages a GENERATOR made (`prebuilt`, schema 13; the same design, section 8.3) is held by every family as a hand-made one. This class
+holds the three things that differ in reading it: its pages are parsed with their comments ended as a browser ends them (`page.parse_page`), a page
+the person keeps out of search has its source in `site/prebuilt/`, and a missing head tag is the generator's to write, so the finding says so.
 """
 
 import os
-from configschema import frontmatter, model
+from configschema import frontmatter, model, prebuiltcheck
 from urllib.parse import urlsplit
-from sitechecks import carriedpages, refs as refs_mod
+from sitechecks import builtfrom, carriedpages, refs as refs_mod
+from sitechecks.address import Address
 from sitechecks.budgets import BudgetChecks
 from sitechecks.contentchecks import ContentChecks
 from sitechecks.domain import DomainChecks
 from sitechecks.linking import LinkChecks
+from sitechecks.navmenus import NavMenuChecks
 from sitechecks.page import parse_page, search_out
 from sitechecks.pagemeta import PageMetaChecks
 from sitechecks.privacy import PrivacyChecks
 from sitechecks.report import FAMILIES, Report
 from sitechecks.structure import StructureChecks
-from sitechecks.tree import Tree, site_base
+from sitechecks.tree import Tree, classify
+
+
+GENERATOR_WRITES = ": the generator must write it, because site-studio adds nothing to a generator's page"
 
 
 class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetChecks, PageMetaChecks,
-              PrivacyChecks):
+              NavMenuChecks, PrivacyChecks):
     """One check run over a built tree: the thirteen families live in the mixins above; this class holds the
     parsed pages, the reference resolver and `run`."""
 
@@ -36,12 +51,14 @@ class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetCh
         self.cfg = cfg
         self.repo = repo
         self.r = Report()
-        self.base = site_base(cfg)
+        self.address = Address(cfg)
+        self.base = self.address.base
+        self.prebuilt = prebuiltcheck.is_prebuilt(cfg)
         self.pages = {}
         for rel in sorted(tree.files):
             if rel.lower().endswith((".html", ".htm")):
-                self.pages[rel] = parse_page(rel, tree.text(rel))
-        self.redirects = set(r for r, p in self.pages.items() if self._is_redirect(p))
+                self.pages[rel] = parse_page(rel, tree.text(rel), self.prebuilt)
+        self.redirects = set(r for r, p in self.pages.items() if self._is_redirect(r, p))
         self.content_pages = [r for r in sorted(self.pages) if r not in self.redirects]
         # schema 6: the files `site.json` `carried` names, served as adopted. Each family module's dated note says what
         # it holds them to; `held_pages` are the content pages held to the plugin's own page form.
@@ -51,15 +68,32 @@ class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetCh
         # the sitemap because a `robots` meta holds noindex or none (`page.search_out`, the build's own function). Empty without the key.
         self.left_out = set(r for r in self.content_pages if getattr(cfg, "sitemap", None) == "indexable"
                             and search_out(self.pages[r]) == "noindex")
+        # the content pages the sitemap leaves out: those, and from schema 13 a page that reloads itself, which the build leaves out as a refresh
+        self.unlisted = self.left_out | set(r for r in self.content_pages if getattr(cfg, "sitemap", None) == "indexable"
+                                            and search_out(self.pages[r]) == "refresh")
         self.pieces = self._piece_pages()
         self.refs_by_page = {}
         self.referenced = set()
         self.flagged = set()      # files `structure` already refused: not reported again as orphans
 
     # -- helpers ----------------------------------------------------------------------------
-    @staticmethod
-    def _is_redirect(p):
+    def _is_redirect(self, rel, p):
+        """True when the page `rel` is held to no page rule because it sends its visitor on (the module docstring)."""
+        if refs_mod.at_strict_schema(self.cfg):
+            return refs_mod.stub_target(rel, p.fed, self.t.files, self.address) is not None
         return any(m.get("http-equiv", "").lower() == "refresh" for m in p.metas)
+
+    def _on_purpose(self, rel):
+        """`contentchecks`' answer; the source of a generator's page is its committed file."""
+        if not self.prebuilt:
+            return super(Checker, self)._on_purpose(rel)
+        return rel in self.left_out and bool(self.repo) and os.path.isfile(os.path.join(self.repo, *(prebuiltcheck.FOLDER + rel).split("/")))
+
+    def _generators_head(self):
+        """Say on each finding about a tag a head lacks that the generator must write it: the build adds nothing to its pages."""
+        for f in self.r.findings:
+            if f.family == "head" and f.message.startswith(("no ", "empty ")):
+                f.message += GENERATOR_WRITES
 
     def _piece_pages(self):
         """{page: the piece's own title} for the pages that are a PIECE's (design-publish-preflight section 4, T1; dev 1068): the page is
@@ -98,6 +132,22 @@ class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetCh
         media step reads too (design-site-studio-adopt-friction 2.1)."""
         return refs_mod.resolve(self.t.files, from_rel, url)
 
+    def read(self, rel, url):
+        """(kind, rest) of an address on the page `rel`, for the families that ask where a page's links lead and what its pictures weigh:
+        `address.read`, except that off a root a carried page's `/` address stays `rootabs`, as these families always read it."""
+        k, rest = self.address.read(rel, url)
+        if k == "internal" and not self.address.root and rel in self.carried:
+            return classify(url, self.base)
+        return k, rest
+
+    def lands_on(self, rel, url):
+        """The output path the address `url` on the page `rel` names, or None: another site's, no address of a file, or one that names none."""
+        k, rest = self.read(rel, url)
+        if k not in ("rel", "internal"):
+            return None
+        target, _frag, problem = self.resolve(rel, rest if k == "internal" else url)
+        return None if problem else target
+
     def collect_refs(self):
         """Every reference in every page and stylesheet: (from_rel, kind, url). The readers are
         `carriedpages.page_refs` and `css_refs`, which the build's reading of a carried page shares."""
@@ -120,6 +170,8 @@ class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetCh
         self.unfinished()
         self.performance()
         self.head()
+        if self.prebuilt:
+            self._generators_head()
         self.nav()
         self.basepath()
         self.size()
@@ -139,6 +191,7 @@ class Checker(StructureChecks, LinkChecks, DomainChecks, ContentChecks, BudgetCh
                 seen.add(key)
                 unique.append(f)
         self.r.findings = unique
+        self.r.notes.extend(builtfrom.notes([f.path for f in unique if f.path in self.pages], self.cfg, self.repo))
         self.r.not_read.sort(key=lambda f: f.path)
         return self.r
 

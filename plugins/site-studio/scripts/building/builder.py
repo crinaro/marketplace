@@ -1,6 +1,7 @@
 """builder: `_Builder`, the class that combines the builder's parts (page base, Markdown environment, home page,
 portfolios, site parts) and writes the plugin's own output files. The whole build is a method call on it."""
 
+from collections import namedtuple
 from contentmodel import frontmatter
 import os
 import re
@@ -12,7 +13,7 @@ from building.outcomes import BuildError
 from building.pagebase import _PageBase
 from building.portfolios import _Portfolios
 from building.siteparts import _SiteParts
-from building import carried, grouping
+from building import carried, grouping, handparts, menus, prebuilt
 from building.tokens import (
     ASSET_EXTS,
     TOKEN_SCOPES,
@@ -35,6 +36,10 @@ _REL = re.compile(r"""\brel\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
 _STYLE = re.compile(r"<style[\s>]", re.I)
 _HEAD_END = re.compile(r"</head\s*>", re.I)
 HELD_SHEET = "site-studio/held.css"
+
+# `out` the output page, `keys` {page key: output path}, `extra` the layout's own values, `featured` whether {{featured}} is read there,
+# `values` {token: what it prints} of the plain value tokens.
+TokenPlace = namedtuple("TokenPlace", "out keys extra featured values")
 
 
 def held_mode(cfg):
@@ -111,58 +116,72 @@ class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _Med
         unknown token's line number is then read from the file as the person wrote it. `home` is true only for
         a site/src page, the one place `{{home:<part>}}` is read."""
         text = self.sections(text, source)
-        keys = self.page_key_to_out()
-        keys.setdefault("home", keys.get(""))
-        root = rel_link(current_out, "index.html")
-        fix = esc if escape else (lambda s: s)
-        values = {"siteUrl": self.site_url, "siteTitle": fix(self.cfg.siteTitle),
-                  "name": fix(self.cfg.name), "year": str(self.year), "root": root}
+        place = self.token_place(current_out, extra, escape, featured)
 
         def sub(m):
             name, arg = m.group(1), m.group(2)
-            scope = TOKEN_SCOPES.get(name)
-            if (scope is None or TOKEN_SINCE.get(name, 0) > self.cfg.schema
-                    or (scope == "layout" and not (extra and name in extra))):
-                at = (origin or "").find(m.group(0))
-                raise BuildError("%s: unknown token {{%s}}" % (source, name),
-                                 lineno=(origin.count("\n", 0, at) + 1) if origin and at >= 0 else None,
-                                 fix="check the spelling of the token, or remove it (the tokens are listed in "
-                                     "%s)" % CONTENT_MODEL)
-            if name == "home":
+            if name == "home" and self.token_read(name, place):
                 nth = text.count(m.group(0), 0, m.start())
                 return self.home_part(arg, current_out, source, _line_of(origin, m.group(0), nth) if origin else None, home)
-            if name == "link":
-                if arg is None:
-                    raise BuildError("%s: {{link}} needs a page, such as {{link:work/slug}}" % source, fix="write {{link:work}} or {{link:work/slug}}")
-                to = keys.get(arg.strip("/"))
-                if to is None:
-                    raise BuildError("%s: {{link:%s}} names no built page (a draft never builds)"
-                                     % (source, arg), fix="check the page name, or build that page (a draft never builds)")
-                return rel_link(current_out, to)
-            if name == "nav":
-                return self.nav_html(current_out)
-            if name == "navLinks":
-                return self.nav_links_html(current_out)
-            if name == "featured" and arg is None:
-                if self.cfg.siteKind != "portfolio":
-                    raise BuildError("%s: {{featured}} is only for a portfolio site; a %s site has no pieces"
-                                     % (source, self.cfg.siteKind), fix="remove {{featured}} from this page, or set siteKind to portfolio")
-                if not featured:
-                    raise BuildError("%s: {{featured}} is for site/src pages and the layout; a Markdown "
-                                     "body is escaped, so it would print as text" % source, fix="move {{featured}} to a site/src page or the layout")
-                sel = self.selection()
-                return grouping.featured_html(self, sel, current_out) if sel else ""
-            if name == "assetVersion":      # schema 6 (TOKEN_SINCE): computed once, only where a page uses it
-                return self.asset_version()
-            if name in values:
-                return values[name]
-            if extra and name in extra:
-                return extra[name]
-            raise BuildError("%s: unknown token {{%s}}" % (source, name), fix="check the spelling of the token, or remove it (the tokens are listed in %s)" % CONTENT_MODEL)
+
+            def refuse(message, fix):
+                at = (origin or "").find(m.group(0)) if message.startswith(("unknown token", "{{nav")) else -1
+                return BuildError("%s: %s" % (source, message), lineno=origin.count("\n", 0, at) + 1 if at >= 0 else None, fix=fix)
+            return self.token_html(name, arg, place, refuse)
         printed = _TOKEN.sub(sub, text)
         if featured and held_mode(self.cfg):       # a whole page (the layout, or a hand page): `featured` is true for exactly those
             printed = self.link_held(printed, text, current_out)
         return printed
+
+    def token_place(self, current_out, extra=None, escape=True, featured=False):
+        """What the tokens of one page mean: the `TokenPlace` of the output page `current_out`. `extra` holds the values the layout alone
+        receives; `escape` is False where the text is escaped later (a Markdown body, a value given to a part)."""
+        keys = self.page_key_to_out()
+        keys.setdefault("home", keys.get(""))
+        fix = esc if escape else (lambda s: s)
+        return TokenPlace(current_out, keys, extra or {}, featured, {
+            "siteUrl": self.site_url, "siteTitle": fix(self.cfg.siteTitle), "name": fix(self.cfg.name), "year": str(self.year),
+            "root": rel_link(current_out, "index.html")})
+
+    def token_read(self, name, place):
+        """True when this site reads the token `name` at `place`: it is in the table, its schema has come, and a layout value was given."""
+        scope = TOKEN_SCOPES.get(name)
+        return scope is not None and TOKEN_SINCE.get(name, 0) <= self.cfg.schema and (scope != "layout" or name in place.extra)
+
+    def token_html(self, name, arg, place, refuse):
+        """What one token prints at `place`, every token but `{{home:}}`. The ONE reading of a token, for a page and for a part.
+        `refuse(message, fix)` makes the exception to raise, so each caller names its own file and line."""
+        if not self.token_read(name, place):
+            raise refuse("unknown token {{%s}}" % name,
+                         fix="check the spelling of the token, or remove it (the tokens are listed in %s)" % CONTENT_MODEL)
+        if name == "link":
+            if arg is None:
+                raise refuse("{{link}} needs a page, such as {{link:work/slug}}", fix="write {{link:work}} or {{link:work/slug}}")
+            to = place.keys.get(arg.strip("/"))
+            if to is None:
+                raise refuse("{{link:%s}} names no built page (a draft never builds)" % arg,
+                             fix="check the page name, or build that page (a draft never builds)")
+            return rel_link(place.out, to)
+        if name in ("nav", "navLinks"):
+            menus.refuse_nav(self.cfg, name, refuse)
+            return self.nav_html(place.out) if name == "nav" else self.nav_links_html(place.out)
+        if name == "featured" and arg is None:
+            if self.cfg.siteKind != "portfolio":
+                raise refuse("{{featured}} is only for a portfolio site; a %s site has no pieces" % self.cfg.siteKind,
+                             fix="remove {{featured}} from this page, or set siteKind to portfolio")
+            if not place.featured:
+                raise refuse("{{featured}} is for site/src pages and the layout; a Markdown body is escaped, so it would print as text",
+                             fix="move {{featured}} to a site/src page or the layout")
+            sel = self.selection()
+            return grouping.featured_html(self, sel, place.out) if sel else ""
+        if name == "assetVersion":      # schema 6 (TOKEN_SINCE): computed once, only where a page uses it
+            return self.asset_version()
+        if name in place.values:
+            return place.values[name]
+        if name in place.extra:
+            return place.extra[name]
+        raise refuse("unknown token {{%s}}" % name,
+                     fix="check the spelling of the token, or remove it (the tokens are listed in %s)" % CONTENT_MODEL)
 
     def link_held(self, printed, written, out_path):
         """Under `images.sizes: held` (section 3.2): the page `printed` links `site-studio/held.css` once, first among its stylesheets, when
@@ -178,6 +197,10 @@ class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _Med
         lead = printed[printed.rfind("\n", 0, at) + 1:at]       # the indent of the line it goes in front of, kept for the line it pushes down
         return printed[:at] + tag + "\n" + (lead if not lead.strip() else "") + printed[at:]
 
+    def prints_held(self, markup):
+        """True when `markup`, which the build printed, holds a picture that needs `held.css` linked."""
+        return held_mode(self.cfg) and bool(held_images(markup))
+
     def asset_version(self):
         """`{{assetVersion}}` (schema 6, design-adopt-parity-2 section 3.2): `tokens.asset_version` of the bytes this build
         serves for every `site/src` stylesheet and script, by the transform `build_site_src_file` publishes them with (a
@@ -192,8 +215,9 @@ class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _Med
             self._asset_version = asset_version(served)
         return self._asset_version
 
-    def presence(self, html_text, out_path, title, desc, image_out, og_type):
-        """Inject canonical and og/twitter tags before </head>, only those not already present."""
+    def presence(self, html_text, out_path, title, desc, image_out, og_type, escape=esc):
+        """Inject canonical and og/twitter tags before </head>, only those not already present. `escape` writes the title and the
+        description, which are plain text; a hand-made page gives its own (`tokens.share_text`)."""
         if "</head>" not in html_text:
             self.notes.append("%s: no </head>, so no canonical or og tags were added" % out_path)
             return html_text
@@ -206,7 +230,7 @@ class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _Med
             metas.append(("og:image", self.site_url + "/" + image_out))
         for prop, val in metas:
             if val and not re.search(r"property=[\"']%s[\"']" % re.escape(prop), html_text, re.I):
-                tags.append('<meta property="%s" content="%s">' % (prop, esc(val)))
+                tags.append('<meta property="%s" content="%s">' % (prop, (escape if prop in ("og:title", "og:description") else esc)(val)))
         if not re.search(r"name=[\"']twitter:card[\"']", html_text, re.I):
             tags.append('<meta name="twitter:card" content="%s">'
                         % ("summary_large_image" if image_out else "summary"))
@@ -244,6 +268,11 @@ class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _Med
     # ---- sitemap, robots, markers
     def build_sitemap(self, lastmod):
         self.build_carried()        # schema 6: before the sitemap lists the pages; nothing without the `carried` key
+        self.notes.extend(handparts.unused_notes(self))
+        # schema 13: a file a generator wrote into `site/prebuilt/` stands; the build writes only what is missing
+        if prebuilt.published(self, "sitemap.xml"):
+            self.build_markers()
+            return
         entries = []
         indexable = getattr(self.cfg, "sitemap", None) == "indexable"      # schema 10, dev 1068: a page that says it is out of search is not listed
         for out_path in sorted(self.pages):
@@ -260,8 +289,13 @@ class _Builder(_PageBase, _MarkdownEnv, _HomePage, _Portfolios, _SiteParts, _Med
             lines.append("  <url><loc>%s</loc>%s</url>" % (esc(loc), "<lastmod>%s</lastmod>" % lm if lm else ""))
         lines.append("</urlset>")
         self.add("sitemap.xml", ("\n".join(lines) + "\n").encode("utf-8"), "generated")
-        self.add("robots.txt", ("User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n"
-                                % self.site_url).encode("utf-8"), "generated")
-        self.add(".nojekyll", b"", "generated")
+        self.build_markers()
+
+    def build_markers(self):
+        """`robots.txt` and the two files that tell GitHub how to serve the site, each only when the generator did not write it."""
+        written = [("robots.txt", "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % self.site_url, "generated"), (".nojekyll", "", "generated")]
         if self.cfg.cutover:
-            self.add("CNAME", (self.cfg.domain + "\n").encode("utf-8"), "site.json cutover")
+            written.append(("CNAME", self.cfg.domain + "\n", "site.json cutover"))
+        for name, text, source in written:
+            if not prebuilt.published(self, name):
+                self.add(name, text.encode("utf-8"), source)

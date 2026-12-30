@@ -16,11 +16,17 @@
   Dated note, 2026-11-25 (design-publish-preflight section 7, dev 1068; looser only, `tests/test_gate_only_looser.py`): under `site.json`
   `sitemap: "indexable"` (schema 10) a page the build leaves out of the sitemap, because a `robots` meta holds `noindex` or `none`
   (`page.search_out`, the function the build asks too; `checker.left_out`), is not asked for: "page is missing from sitemap.xml" is not raised for
-  it, carried pages included. A page listed anyway is still a real page, so a listed one passes. Without the key: as before.
+  it, carried pages included. A page listed anyway is still a real page, so a listed one passes. Without the key: as before. From schema 13
+  a page that reloads itself is a page (`refs.stub_target`), and the build still leaves it out as a refresh, so it is not asked for either.
+
+  Dated note, 2026-12-29 (design-site-studio-handmade-sites section 4, dev 1274): before cutover an address of the planned domain under a path
+  `site.json` `otherSites` (schema 13) lists is another site's, which may be live already, so it is not refused
+  (`carriedpages.other_origin_hits`, which the build's reading of a carried page asks too). Any other address of that domain, and the
+  preview address after cutover, are refused as before.
 """
 
 import re
-from sitechecks.carriedpages import other_origins
+from sitechecks.carriedpages import other_origin_hits
 from sitechecks.tree import classify
 
 
@@ -62,17 +68,18 @@ class DomainChecks(object):
                     n += 1
                     if m.get("content") != expect:
                         self.r.add(fam, rel, "og:url is %s, expected %s" % (m.get("content"), expect))
-        other = other_origins(cfg)
+        read = {}                               # the addresses a parser read from each page (`links` filled `all_refs`)
+        for rel, _kind, url in getattr(self, "all_refs", []):
+            read.setdefault(rel, []).append(url)
         texts = [(rel, p.source) for rel, p in self.pages.items()]
         for rel in ("sitemap.xml", "robots.txt"):
             if rel in self.t.files:
                 texts.append((rel, self.t.text(rel)))
         for rel, src in texts:
             n += 1
-            for o in other:
-                if re.search(re.escape(o) + r"(?![\w.-])", src):
-                    why = "the preview address" if cfg.cutover else "the custom domain, which is not live before cutover"
-                    self.r.add(fam, rel, "absolute URL to %s (%s)" % (o, why))
+            for o in other_origin_hits(cfg, src, read.get(rel, ())):
+                why = "the preview address" if cfg.cutover else "the custom domain, which is not live before cutover"
+                self.r.add(fam, rel, "absolute URL to %s (%s)" % (o, why))
         locs = []
         if "sitemap.xml" in self.t.files:
             locs = re.findall(r"<loc>\s*(.*?)\s*</loc>", self.t.text("sitemap.xml"), re.S)
@@ -89,7 +96,7 @@ class DomainChecks(object):
                 else:
                     targets.add(target)
             for rel in self.content_pages:
-                if rel != "404.html" and rel not in targets and rel not in self.left_out:      # dated note 2026-11-25
+                if rel != "404.html" and rel not in targets and rel not in self.unlisted:      # dated note 2026-11-25
                     self.r.add(fam, rel, "page is missing from sitemap.xml")
         if "robots.txt" in self.t.files:
             n += 1

@@ -13,6 +13,7 @@ from deploying.addressguard import guard_addresses
 from deploying.clone import Staged, change_list, clone_public, replace_tree, stage
 from deploying.gitrun import DeployError, _git, quiet_git
 from deploying.materialize import commit_tree_digest, forbidden
+from deploying.rootaddress import check_domain_saved
 
 
 def digest_mismatch(files, paths, want, got, what="commit"):
@@ -46,17 +47,20 @@ def staged_mismatch(clone, out_dir, files, had_head, site_kind, work):
 def stage_and_verify(repo, out_dir, result, public_url, message, work, hooks=None, cfg=None, gh="gh"):
     """Design 7.3 step 2, items 2-6. Returns a Staged (clone, commit, changes, tree_digest). `cfg` is the site
     config: with it, and a public repo that holds something, the Pages source is read first (R2-5). The address
-    guard runs right after the clone, before anything is staged (section 8 A1)."""
+    guard runs right after the clone, before anything is staged (section 8 A1), then the question whether the domain is saved in GitHub
+    (`rootaddress`, dev 1274), from the same read of the Pages settings: with no `cfg` neither is asked."""
     clone = os.path.join(work, "public")
     had_head = clone_public(public_url, clone)
     # 0.11.0: a public path the build withheld because no page uses the file is a release the person approves (`ReleaseAsk`), never a silent drop
-    released, pages_note = guard_addresses(repo, clone, result.files, cfg, gh, getattr(result, "left_out_media", None)) if had_head else ([], None)
+    seen = []
+    released, pages_note = guard_addresses(repo, clone, result.files, cfg, gh, getattr(result, "left_out_media", None), seen) if had_head else ([], None)
+    root_notes = check_domain_saved(cfg, seen[0] if seen else None, out_dir, result.files) if cfg is not None else []
     replace_tree(clone, out_dir, result.files)
     stage(clone, result.files, had_head)
     changes = change_list(clone)
     st = Staged()
     st.clone, st.changes, st.had_head = clone, changes, had_head
-    st.released, st.pages_note = released, pages_note
+    st.released, st.pages_note, st.root_notes = released, pages_note, root_notes
     st.site_kind = getattr(result, "site_kind", "portfolio")     # push_and_verify's read-back digests with it
     # The base this publish is built on (guard (b), V4): the public main as cloned, None for an empty repo.
     st.base = _git(clone, "rev-parse", "HEAD").strip() if had_head else None

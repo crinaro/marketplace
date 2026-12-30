@@ -25,10 +25,21 @@ rule. A mixin of `checker.Checker`.
   NOT applied to it: they hold the plugin's output to the plugin's form, and refusing the page now would change nothing
   for a visitor and block the person. `checker.run` prints the `carried:` note, so the skip is never a quiet pass. A
   tree without the key has no carried file and is judged as before.
+
+  Dated note, 2026-12-29 (design-site-studio-handmade-sites section 4, dev 1274): a published file at or under a path `site.json` `otherSites`
+  (schema 13) gives to another site is a finding, ignoring case. The build refuses such an output itself; this is for a tree built elsewhere.
+
+  Dated note, 2026-12-29 (the same design, section 8.3): a page a GENERATOR made (`site.json` `prebuilt`, schema 13) is published byte for byte, so
+  the build neither expands nor strips it, and still it is held like a hand-made one, not skipped like a carried one. Two readings differ, both
+  answered by `configschema.prebuiltcheck`: a comment passes only when it is exactly a mark a framework needs (`is_framework_mark`), and of the
+  braces only this plugin's own forms are a finding (`braces`; the build prints the others). A source map is refused by name. What else differs on
+  a generator's files, here and in two other families, is `generated.py`'s.
 """
 
 import posixpath
 import re
+from configschema import othersites, prebuiltcheck
+from sitechecks import generated
 from sitechecks.kinds import FORBIDDEN_DIRS, FORBIDDEN_NAMES, JUNK_NAMES, JUNK_SUFFIXES
 from sitechecks.page import _CSS_COMMENT
 
@@ -74,6 +85,13 @@ class StructureChecks(object):
             elif name in JUNK_NAMES or name.endswith(JUNK_SUFFIXES) or name.startswith("._"):
                 self.r.add(fam, rel, "source, editor or OS leftover must never be published")
                 self.flagged.add(rel)
+            theirs = othersites.owner_of_output(getattr(self.cfg, "otherSites", None), rel)
+            if theirs:
+                self.r.add(fam, rel, "the file is under %s, which site.json otherSites gives to another site" % theirs)
+                self.flagged.add(rel)
+            if self.prebuilt and prebuiltcheck.refused_suffix(rel):
+                self.r.add(fam, rel, "a source map holds the generator's source files and must never be published")
+                self.flagged.add(rel)
             if re.search(r"[\s#?%\\<>\"|*:]", rel):
                 self.r.add(fam, rel, "file name is not URL-safe (space or reserved character)")
         for s in t.symlinks:
@@ -91,6 +109,10 @@ class StructureChecks(object):
         for rel in sorted(self.pages):          # every built page, redirect stubs and the 404 page too
             if rel in self.carried:             # never token-expanded by the build: its braces are the person's
                 continue
+            if self.prebuilt:
+                for form, lineno in prebuiltcheck.braces(self.pages[rel].source)[0]:
+                    self.r.add(fam, "%s:%d" % (rel, lineno), "the site-studio form %s in a generator's page, where nothing fills it" % form)
+                continue
             for lineno, line in enumerate(t.text(rel).split("\n"), 1):
                 if _UNEXPANDED.search(line):
                     self.r.add(fam, "%s:%d" % (rel, lineno), UNEXPANDED_MESSAGE)
@@ -103,7 +125,10 @@ class StructureChecks(object):
             if rel in self.carried:             # never comment-stripped by the build (the dated note)
                 continue
             n += 1
-            for c in p.comments:
+            for c, line in p.comment_places if self.prebuilt else ():
+                if not prebuiltcheck.is_framework_mark(c):
+                    self.r.add(fam, rel, "HTML comment that is no mark a framework needs (%d characters, line %d)" % (len(c), line))
+            for c in () if self.prebuilt else p.comments:
                 self.r.add(fam, rel, "HTML comment left in the published page (%d characters)" % len(c))
             for st in p.style_text:
                 if _CSS_COMMENT.search(st):
@@ -114,7 +139,7 @@ class StructureChecks(object):
                 pass
             elif low.endswith(".css"):
                 n += 1
-                css = self.t.text(rel)
+                css = generated.without_licence(self.t.text(rel)) if self.prebuilt else self.t.text(rel)
                 if _CSS_COMMENT.search(css.replace("/*# sourceMappingURL", "/*#sourceMappingURL")):
                     self.r.add(fam, rel, "CSS comment left in the published stylesheet")
             elif low.endswith(".svg"):

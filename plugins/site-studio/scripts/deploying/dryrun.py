@@ -5,6 +5,7 @@ from reviews.dryrun import DRYRUN_VERSION, write_dryrun
 import shutil
 import sys
 import time
+from building import declared
 from deploying.addressguard import print_released
 from deploying.constants import EXIT_OK, LIST_CAP
 from deploying.gitrun import _git
@@ -18,6 +19,7 @@ def run_dry(repo, public_url=None, hooks=None, build_fn=None, out=None, dev_orig
     repo, cfg, work, out_dir, result, note = prepare(repo, hooks, build_fn, adopt)
     try:
         print_warnings(result, out)
+        declared.show(result, out)
         url = public_url or public_target(cfg)[1]
         st = stage_and_verify(repo, out_dir, result, url, "site-studio dry run", work, hooks, cfg=cfg)
         verify_public_target(repo, cfg, st, public_url, dev_origin)
@@ -26,6 +28,8 @@ def run_dry(repo, public_url=None, hooks=None, build_fn=None, out=None, dev_orig
             print(note, file=out)
         if st.pages_note:
             print(st.pages_note, file=out)
+        for line in st.root_notes:
+            print("note: " + line, file=out)
         if st.commit is None:
             print("nothing to publish: the public repo already holds this exact build (digest %s)"
                   % result.digest, file=out)

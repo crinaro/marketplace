@@ -9,7 +9,7 @@ from contentmodel import keytables, layout as layout_mod, models, pagefiles
 from configschema import configkeys, diagnostics, treeschema
 from contentmodel.errors import ContentError
 
-from building import readsources
+from building import prebuilt, readsources
 from building.constants import HTML_EXTS
 from building.outcomes import BuildError
 
@@ -17,15 +17,16 @@ from building.outcomes import BuildError
 def _load_model(files, cfg, drafts, check_resume_pdf):
     """The content model for a site. A `portfolio` loads `content/`; a `hub` or `custom` builds
     nothing from it, so it gets an empty model after every refusal of design section 4.1 is
-    checked: portfolio-only keys, portfolio content, and a missing `site/src/index.html`."""
+    checked: portfolio-only keys, portfolio content, and a missing home page (`prebuilt.home_problem`)."""
     layout = [p.message for p in layout_mod.layout_problems(files, cfg.siteKind, cfg)]
     if cfg.siteKind == "portfolio":
         if layout:
             raise ContentError("; ".join(layout), fix="fix each problem listed, then build again")
         return C.load_content(files, cfg, drafts=drafts, check_resume_pdf=check_resume_pdf)
     problems = treeschema.kind_conflicts(cfg) + layout
-    if "site/src/index.html" not in files:
-        problems.append("a %s site's home page is site/src/index.html, and it is missing" % cfg.siteKind)
+    home = prebuilt.home_problem(cfg, files)
+    if home is not None:
+        problems.append(home.message)
     if problems:
         raise ContentError("; ".join(problems), fix="fix each problem listed, then build again")
     return models.Content()
@@ -58,9 +59,10 @@ def _not_checked(stage_name, e, default_path=None):
                                    "here", False)
 
 
-def _cr_problems(out):
+def _cr_problems(out, as_committed=frozenset()):
+    """One Problem per text output that holds a carriage return; the paths of `as_committed` are published as they were committed (dev 1274)."""
     probs = []
-    for rel in sorted(out, key=lambda p: p.encode("utf-8")):
+    for rel in sorted(set(out) - as_committed, key=lambda p: p.encode("utf-8")):
         if (rel.lower().endswith(keytables.TEXT_EXTS) or rel in ("CNAME", "robots.txt")
                 or rel.lower().endswith(HTML_EXTS)) and b"\r" in out[rel]:
             probs.append(diagnostics.make_problem("%s would be written with a carriage return" % rel, rel,

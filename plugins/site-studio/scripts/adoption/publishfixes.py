@@ -47,6 +47,7 @@ Row = namedtuple("Row", "family template who fix")
 
 _EDIT = "edit the page's source"
 _HAND = "edit the hand-written page (it is not made from content/)"
+_AGAIN = "run your generator again, run `build.py prebuilt-record`, and commit both"       # after any change to what a generator writes (dev 1274)
 
 ROWS = (
     # structure
@@ -64,8 +65,16 @@ ROWS = (
     Row("structure", "expected exactly one <h1>, found %d", SITE, "give the page one top heading (content is the person's: the plugin never writes it)"),
     Row("structure", "an unexpanded site-studio token or section; to show braces as text, write &#123;&#123;", SITE,
         "the page holds a {{token}} the build did not fill: fix its name, or write the braces as &#123;&#123;"),
+    Row("structure", "the file is under %s, which site.json otherSites gives to another site", SITE,
+        "publish the file at another address, or take the path out of otherSites if it is this site's own"),
+    Row("structure", "a source map holds the generator's source files and must never be published", SITE,
+        "turn source maps off in your generator's settings, delete the .map file, " + _AGAIN),
+    Row("structure", "the site-studio form %s in a generator's page, where nothing fills it", SITE,
+        "write the finished address or text in the generator's source (or the braces as &#123;&#123;), " + _AGAIN),
     # comments
     Row("comments", "HTML comment left in the published page (%d characters)", SITE, "remove the <!-- comment --> from the page's source"),
+    Row("comments", "HTML comment that is no mark a framework needs (%d characters, line %d)", SITE,
+        "take the comment out of the generator's source, or set the generator to leave comments out, " + _AGAIN),
     Row("comments", "CSS comment left in an inline <style>", SITE, "remove the /* comment */ from the page's <style>"),
     Row("comments", "CSS comment left in the published stylesheet", SITE, "remove the /* comment */ from the stylesheet"),
     Row("comments", "comment left in the SVG", SITE, "remove the comment from the SVG file"),
@@ -84,8 +93,12 @@ ROWS = (
     Row("reachable", "published but not referenced by any page or stylesheet", SITE, "reference the file from a page, or remove it"),
     # privacy
     Row("privacy", "contains the private term %s%s", SITE, "remove the term from the page, or its file name"),
-    Row("privacy", "phone number %s%s", SITE, "remove the number, or publish it on purpose in a way the site allows (publicEmails is for addresses)"),
-    Row("privacy", "street address %s%s", SITE, "remove the address from the page"),
+    Row("privacy", "phone number %s%s", SITE, "remove the number from the file, on the line the finding names when it names one; if a generator "
+        "wrote the file, remove it from the generator's source, " + _AGAIN),
+    Row("privacy", "street address %s%s", SITE, "remove the address from the file, on the line the finding names when it names one; if a generator "
+        "wrote the file, remove it from the generator's source, " + _AGAIN),
+    Row("privacy", "names a folder on a person's computer, %s%s", SITE, "remove the path from the file: it names an account on that computer. If a tool "
+        "wrote it, set the tool to write relative paths and no source maps, and run it again"),
     Row("privacy", "email address %s is not in publicEmails%s", SITE, "remove the address, or list it in site.json publicEmails if it is meant to be public"),
     Row("privacy", "tel: link %s", SITE, "remove the tel: link"),
     Row("privacy", "hidden image metadata (%s): %s", SITE, "import the picture again (the importer strips it), or export it without metadata"),
@@ -144,23 +157,35 @@ ROWS = (
     Row("head", "no meta description", SITE, "give the page a description (front matter `description`, or a <meta name=\"description\">)"),
     Row("head", "no canonical link", SITE, _HAND + ": add <link rel=\"canonical\"> to its head"),
     Row("head", "no %s meta", SITE, _HAND + ": add the share meta tag named"),
+    Row("head", "%s: the generator must write it, because site-studio adds nothing to a generator's page", SITE,
+        "set it in your generator (its head, metadata or SEO settings), " + _AGAIN),
     Row("head", "the title %r is also used by %s", SITE, "give the pages different titles (a search result shows them)"),
     # nav
     Row("nav", "the home page has no primary navigation", SITE, "add a <nav> with the site's main links to the home page"),
     Row("nav", "primary nav differs from the home page's (missing %s; extra %s)", SITE, "make the page's navigation match the home page's"),
     Row("nav", "the page does not link to the home page", SITE, "link the page to the home page (a logo or a nav link)"),
     Row("nav", "the page has no <nav>", SITE, "add the site's navigation to the page"),
+    Row("nav", "no menu covers this page: add it to a menu's `on` in site.json", SITE, "add the page to a menu's `on` in site.json"),
+    Row("nav", "the menu %s is on this page, and no nav element that a visitor is shown holds exactly its links", SITE,
+        "print it in a <nav> with {{menu:<name>}}, or take the page out of that menu's `on` in site.json"),
+    Row("nav", "nav element %s holds no link", SITE, "print a menu in it, or remove it (a {{#menu:<name>}} block leaves it out on pages the menu is not on)"),
+    Row("nav", "nav element %s is no menu of this page: %s", SITE,
+        "print the menu with {{menu:<name>}}, or correct the links; links that are no menu (a trail, previous and next) go in another element than <nav>"),
     # basepath
     Row("basepath", "a <base> tag changes how every relative link resolves", SITE, "remove the <base> tag"),
     Row("basepath", "carried %s %s lies outside the site's path %s: a carried page is never rewritten, so correct the address in site/carried/%s, or remove %s from carried", SITE,
         "correct the address in the carried page, or remove it from `carried`"),
     Row("basepath", "carried %s %s names the site's path, and site.json gives no address to read it against: set previewUrl, or domain with cutover", SITE,
         "set previewUrl in site.json, or domain with cutover"),
-    Row("basepath", "root-absolute %s %s breaks under the /<repo>/ preview path", SITE, "write the address relative to the page"),
+    Row("basepath", "root-absolute %s %s breaks under the /<repo>/ preview path", SITE,
+        "write the address relative to the page, or set cutover to true when the domain is ready"),
+    Row("basepath", "share address %s is not a full address: a share card needs one that starts with https://", SITE, "write the whole address, from https:// on"),
     Row("basepath", "development origin %s", SITE, "replace it with the site's own address"),
     Row("basepath", "absolute URL %s is on this site's host but outside %s", SITE, "write the address relative to the page"),
     Row("basepath", "file: URL %s", SITE, "replace it with a published address"),
-    Row("basepath", "script uses the root-absolute path %s", SITE, "write the script's address relative to the page"),
+    Row("basepath", "script uses the root-absolute path %s", SITE,
+        "write the script's address relative to the page, or set cutover to true when the domain is ready"),
+    Row("basepath", "script uses the path %s: %s", SITE, "correct the path in the script, or add the page or file it names"),
     # size
     Row("size", "the published tree is %.1f MB, over the %s MB budget (Pages allows 1 GB)", SITE, "remove or shrink the largest files, or raise budgets.treeMaxMB in site.json"),
     Row("size", "file is %.0f MB; GitHub warns at 50 MB and refuses 100 MB", SITE, "shrink or remove the file: GitHub refuses one over 100 MB"),
@@ -309,6 +334,7 @@ STOPS = {
     "deploying/prepare.py::prepare": (2, ("changed",), ("build",)),
     "deploying/pushing.py::push_and_verify": (4, ("moved", "refused"), ()),
     "deploying/pushing.py::push_main": (1, ("refused",), ()),
+    "deploying/rootaddress.py::check_domain_saved": (1, ("moved",), ("pages-source",)),        # 0.19.0, dev 1274
     "deploying/staging.py::stage_and_verify": (2, ("changed",), ("staging", "private")),
     "deploying/target.py::check_not_dev_repo": (2, ("moved",), ("public-target",)),
     "deploying/target.py::check_public_repo": (8, ("moved", "notchecked"), ("public-target",)),

@@ -4,6 +4,7 @@
 
 import re
 from html.parser import HTMLParser
+from sitechecks import textscan
 
 
 _VOID = frozenset(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track",
@@ -30,6 +31,13 @@ class Page(HTMLParser):
         self.script_text = []
         self.style_text = []
         self.comments = []
+        self.fed = source        # what the parser was given (`parse_page`)
+        self.script_places = []  # (text, line) of each piece of inline script and of inline style: `textscan.page_places` reads these four
+        self.style_places = []
+        self.comment_places = []
+        self.unseen = []         # (attribute, value, line) of the attributes no visitor is shown and `attr_text` lacks
+        self._joins = []         # what stands before each chunk of `text`: nothing where only a comment parts it from the last (`joined_text`)
+        self._after_comment = False
         self.ids = set()
         self.h1 = 0
         self.text = []           # visible text
@@ -56,9 +64,13 @@ class Page(HTMLParser):
 
     def handle_comment(self, data):
         self.comments.append(data)
+        self.comment_places.append((data, self.getpos()[0]))
+        self._after_comment = True
 
     def handle_starttag(self, tag, attrs):
         a = dict((k, (v if v is not None else "")) for k, v in attrs)
+        self._after_comment = False
+        self.unseen.extend((k, v, self.getpos()[0]) for k, v in attrs if v and textscan.is_unseen(k))
         if "id" in a:
             self.ids.add(a["id"])
         if "name" in a and tag == "a":
@@ -120,6 +132,7 @@ class Page(HTMLParser):
             self._stack.pop()
 
     def handle_endtag(self, tag):
+        self._after_comment = False
         if tag == "title":
             self._in_title = False
         elif tag in ("script", "style"):
@@ -149,10 +162,14 @@ class Page(HTMLParser):
         if self._skip:
             if self.scripts and self._stack and self._stack[-1] == "script":
                 self.script_text.append(data)
+                self.script_places.append((data, self.getpos()[0]))
             elif self._stack and self._stack[-1] == "style":
                 self.style_text.append(data)
+                self.style_places.append((data, self.getpos()[0]))
             return
         self.text.append(data)
+        self._joins.append("" if self._after_comment else " ")
+        self._after_comment = False
         in_pdf_link = self._cur_a is not None and (self._cur_a["href"] or "").lower().endswith(".pdf")
         if self._main_depth and not in_pdf_link:
             self.main_text.append(data)   # the "Download as PDF" caption is not resume content
@@ -168,6 +185,12 @@ class Page(HTMLParser):
     def visible_text(self):
         """Text chunks joined with a space, so `<dt>Email</dt><dd>a@b.c` cannot fuse into one word."""
         return re.sub(r"[ \t\r\f\v]+", " ", " ".join(self.text))
+
+    @property
+    def joined_text(self):
+        """`visible_text`, with two chunks that only a comment parts read as one, as a visitor reads them. A generator puts `<!-- -->` between two
+        pieces of one sentence, and so in the middle of a phone number."""
+        return re.sub(r"[ \t\r\f\v]+", " ", "".join(j + t for j, t in zip(self._joins, self.text)))
 
     @property
     def fused_text(self):
@@ -195,13 +218,25 @@ def search_out(page):
     return None
 
 
-def parse_page(rel, text):
+def parse_page(rel, text, as_a_browser=False):
+    """The `Page` of the built page `rel`. `as_a_browser` is for a page a generator made (`site.json` `prebuilt`): its comments stay in the page,
+    and Python's parsers end some forms of one where no browser does, each release in its own way. So the comments are read by
+    `textscan.html_comments`, and the parser is given the page with each of them written in the one form all agree on."""
     p = Page(rel, text)
+    found = textscan.html_comments(text) if as_a_browser else None
+    if as_a_browser:
+        p.fed = textscan.plain_comments(text, found)
     try:
-        p.feed(text)
+        p.feed(p.fed)
         p.finish()
     except Exception as e:  # malformed markup the parser cannot take is itself a finding
         p.errors.append("the HTML cannot be parsed (%s)" % e.__class__.__name__)
+    if as_a_browser:
+        line, at, p.comment_places = 1, 0, []
+        for c in found:
+            line, at = line + text.count("\n", at, c.start), c.start
+            p.comment_places.append((c.content, line))
+        p.comments = [content for content, _line in p.comment_places]
     return p
 
 

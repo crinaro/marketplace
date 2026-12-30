@@ -9,7 +9,7 @@ tracked file's (a file whose bytes ARE a tracked file's is a media address, `med
 `CARRY_BYTES`, at most `CARRY_MAX` of them; less every path section 4.7.1 reserves (the `carried` key's own check,
 `sectioncheck._carried_path`: `CNAME`, `.nojekyll`, `robots.txt`, `sitemap.xml`, `site-studio/`, a name the site gate never
 publishes), and less every page the build would refuse as carried (section 4.7.3, decision 2 (iv)): its addresses are read
-as the build reads them (`building.carried.addresses`, `sitechecks.carriedpages.read_address`) against the site's address in
+as the build reads them (`building.carried.addresses` and `read`) against the site's address in
 the CONVERTED `site.json`, and a page whose addresses lie outside the path the plugin's build is served at, or that names a
 path while `site.json` gives no address, is not offered. Each page left out keeps its reason line (`Offer.excluded`), and
 stays an ACCEPT row of kind `page`: nothing is rewritten, and nothing is carried that the next build would refuse.
@@ -52,12 +52,12 @@ import os
 import posixpath
 
 from building import running
-from building.carried import addresses
+from building.carried import addresses, read
 from configschema.configkeys import CARRIED_SOURCE
 from configschema.diagnostics import SiteConfigError
 from configschema.sectioncheck import _carried_path
 from sitechecks import carriedpages
-from sitechecks.tree import site_base
+from sitechecks.address import Address
 
 from adoption.base import Refused, gitt
 
@@ -101,10 +101,11 @@ def misfit(path, data, cfg, local, published):
     `local` is the old build: what a root-absolute address was evidently written for."""
     if not path.lower().endswith(_CHECKED):
         return None
-    base = site_base(cfg)
+    address = Address(cfg)
+    base = address.base
     outside, unanchored = [], []
     for _rel, _kind, url in addresses(path, data):
-        reading, rest = carriedpages.read_address(url, base)
+        reading, rest = read(address, path, url)
         if reading == carriedpages.UNANCHORED:
             unanchored.append(url)
         elif reading == carriedpages.OUTSIDE or (reading == carriedpages.SITE
@@ -162,10 +163,11 @@ def uncommitted(path, data, tracked, working):
             "your committed files never publishes it; commit it if the site should serve it" % (path, src[0][0], src[0][1]))
 
 
-def _named(src, url, base, published):
+def _named(src, url, address, published):
     """The file of `published` the address `url`, written on the file `src`, names, else None: a relative address is read from
-    `src`'s folder, a site address (`carriedpages.read_address`) from the site root, both as the gate resolves them."""
-    reading, rest = carriedpages.read_address(url, base)
+    `src`'s folder, a site address (`building.carried.read`) from the site root, both as the gate resolves them. Another site's
+    address (`otherSites`) names none."""
+    reading, rest = read(address, src, url)
     if reading == "rel":
         rest = "/" + posixpath.join(posixpath.dirname(src), rest)
     elif reading != carriedpages.SITE:
@@ -177,11 +179,11 @@ def loaded(files, pages, cfg, published):
     """The paths of `published` that the pages `pages` load or link (`building.carried.addresses`: anchors, images, scripts,
     link tags, frames, refreshes, `url()`s), through any stylesheet they load in turn. `files` {path: bytes} holds every
     page and stylesheet that may be read; a file of `published` outside it is reached but not read."""
-    base, seen, todo = site_base(cfg), set(), sorted(pages)
+    address, seen, todo = Address(cfg), set(), sorted(pages)
     while todo:
         src = todo.pop()
         for _rel, _kind, url in addresses(src, files[src]):
-            hit = _named(src, url, base, published)
+            hit = _named(src, url, address, published)
             if hit and hit not in seen:
                 seen.add(hit)
                 if hit.lower().endswith(".css") and hit in files and hit not in pages:

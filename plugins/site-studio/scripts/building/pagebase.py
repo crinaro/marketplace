@@ -6,15 +6,18 @@ import re
 from contentmodel import frontmatter
 import looks
 from lookgrammar import layering, stylesheets
+from configschema.othersites import owner_of_output
+from configschema.prebuiltcheck import is_prebuilt
 from contentmodel.errors import ContentError
 from contentmodel.links import esc
 from lookgrammar.errors import LookError
 
-from building import mediapaths, navparts
+from building import mediapaths, menus, navparts, prebuilt
 from building.constants import ABOUT_MENU_LABEL, HTML_EXTS, RESUME_MENU_LABEL
 from building.outcomes import BuildError
 from building.references import size_copies
 from building.tokens import _SECTION, _page_dir, nfc, rel_link, strip_html_comments
+from pageparts import calls
 
 
 def resume_label(builder):
@@ -56,6 +59,7 @@ class _PageBase(object):
         self._home_split = {}            # output page -> (intro, parts) of content/home.md for `{{home:<part>}}`
         self.assets_emitted = set()      # (page, kind) already linked, so a page links each plugin file once
         self.assets_used = set()         # kinds ("css", "js", "schema-4") some page links: those files are written
+        self.hand_parts = calls.Parts(files)     # `site/parts/`, each part read once in this build and only when a page uses it (schema 13)
         self.look = None                 # the site's effective look (`look`, then `lookLocal`), read by `load_look`; None: the default
 
     # ---- the look: every construct's markup is filled by looks.render (template-fidelity 1.4, design R5.8)
@@ -118,7 +122,13 @@ class _PageBase(object):
 
     # ---- output registry
     def add(self, out_path, data, source):
+        """Register one output: the one door every output goes through (a page, a redirect, a carried file, media, a plugin file). Nothing is
+        published at or under a path `site.json` `otherSites` gives to another site, whatever made it (dev 1274)."""
         out_path = nfc(out_path)
+        taken = owner_of_output(self.cfg.otherSites, out_path)
+        if taken:
+            raise BuildError("%s would be published from %s, and site.json 'otherSites' says %s belongs to another site" % (out_path, source, taken),
+                             path=source, fix="move or rename %s, or remove %s from otherSites if that address is this site's" % (source, taken))
         key = out_path.casefold()
         if key in self.owner:
             prev_out, prev_src = self.owner[key]
@@ -131,7 +141,7 @@ class _PageBase(object):
     def preregister(self):
         """Every page's output path, known before any page renders, so {{link:...}} and the nav
         can point at a page that is built later."""
-        known = {"index.html"}
+        known = prebuilt.pages(self.files) if is_prebuilt(self.cfg) else {"index.html"}
         for pf in self.model.portfolios:
             known.add("%s/index.html" % pf.slug)
             for piece in pf.pieces:
@@ -160,6 +170,7 @@ class _PageBase(object):
                         and parts[3] == "index.md"):
                     exist.add("%s/%s" % (parts[1], parts[2]))
         self.could_exist = exist
+        menus.check_pages(self.cfg, known)       # schema 13: a menu names pages, and which exist is known from here on
 
     def page_key_to_out(self):
         return dict((_page_dir(o), o) for o in self.known)
@@ -221,28 +232,37 @@ class _PageBase(object):
         exist for this site (design section 6.1)."""
         keys = self.page_key_to_out()
         keys.setdefault("home", keys.get(""))
-        out, pos, name = [], 0, None
+        out, pos, name, applies = [], 0, None, False
+
+        def refuse(message, fix):
+            return BuildError("%s: %s" % (source, message), fix=fix)
         for m in _SECTION.finditer(text):
             if m.group(1) is not None:
                 if name is not None:
                     raise BuildError("%s: {{#page:%s}} opens inside the section {{#page:%s}}; sections do "
                                      "not nest" % (source, m.group(1), name), fix="close the first section with {{/page}} before opening the next")
                 name = m.group(1).strip("/")
-                if name not in self.could_exist and name not in keys:
-                    raise BuildError("%s: {{#page:%s}} names a page this site cannot have (a misspelt "
-                                     "name would render nothing for ever)" % (source, name), fix="fix the page name in {{#page:...}}, or remove the section")
+                applies = self.section_applies(name, keys, refuse)
                 out.append(text[pos:m.start()])
                 pos = m.end()
             else:
                 if name is None:
                     raise BuildError("%s: {{/page}} closes a section that was never opened" % source, fix="remove the stray {{/page}}, or add the opening {{#page:name}}")
-                if name in keys:
+                if applies:
                     out.append(text[pos:m.start()])
                 name, pos = None, m.end()
         if name is not None:
             raise BuildError("%s: {{#page:%s}} is never closed with {{/page}}" % (source, name), fix="add {{/page}} after the section's content, or remove the opening {{#page:...}}")
         out.append(text[pos:])
         return "".join(out)
+
+    def section_applies(self, name, keys, refuse):
+        """Whether the block `{{#page:<name>}}` is printed: its page is built (`keys` is `page_key_to_out`'s, with `home`). A name this
+        site could never have is refused through `refuse(message, fix)`."""
+        if name not in self.could_exist and name not in keys:
+            raise refuse("{{#page:%s}} names a page this site cannot have (a misspelt name would render nothing for ever)" % name,
+                         fix="fix the page name in {{#page:...}}, or remove the section")
+        return name in keys
 
     def selection(self):
         """The featured pieces, once per build: `content/home.md`'s `featured:` list in its order

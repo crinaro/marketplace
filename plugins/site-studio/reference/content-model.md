@@ -2,7 +2,7 @@
 
 <!-- GENERATED from the tables in scripts/content.py, scripts/siteconfig.py and scripts/build.py. Do not edit by hand: the plugin's maintainers regenerate it, and their tests fail when it and the code disagree. -->
 
-What your site's files may hold, and what the build reads. This page is written from the build's own tables, so it names exactly the keys, tokens, blocks and settings this version knows. Where this page and the build disagree, the build is right, and that is a bug in the plugin to report. A site is schema 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 or 12 (this version reads up to 12); the plugin writes the lowest schema that holds your site, and nothing here changes a site that does not use it.
+What your site's files may hold, and what the build reads. This page is written from the build's own tables, so it names exactly the keys, tokens, blocks and settings this version knows. Where this page and the build disagree, the build is right, and that is a bug in the plugin to report. A site is schema 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 or 13 (this version reads up to 13); the plugin writes the lowest schema that holds your site, and nothing here changes a site that does not use it.
 
 ## Where things live
 
@@ -19,6 +19,8 @@ What your site's files may hold, and what the build reads. This page is written 
 | a reference | `content/references/<name>/` | `reference.json`, `text.md` (never published) and a `card` image (`jpg`, `jpeg`, `png`, `webp`); only the card of a reference a page uses is published |
 | your own pages | `site/src/` | copied as written, with tokens expanded |
 | the layout | `site/templates/layout.html` | wraps every generated page |
+| shared parts | `site/parts/<name>.html` | a hub or custom site's own layouts, footers and cards (schema 13), used by the pages that name them; never published |
+| another generator's pages | `site/prebuilt/` | the committed output of a generator (schema 13, with the key `prebuilt`), each file published at its own path in the folder, byte for byte; its record is `site/prebuilt.json` |
 
 ## site.json
 
@@ -26,7 +28,7 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 
 | key | schema | meaning |
 | --- | --- | --- |
-| `schema` | 1 | which reading of the tree this site uses (1 to 12); the plugin writes the lowest one that holds the site. |
+| `schema` | 1 | which reading of the tree this site uses (1 to 13); the plugin writes the lowest one that holds the site. |
 | `engine` | 1 | the marker that says this file is site-studio's; written for you. |
 | `name` | 1 | your name, as printed on the site. |
 | `siteTitle` | 1 | the site's title, used in page titles. |
@@ -36,12 +38,16 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 | `previewUrl` | 1 | the public address of the preview, an https URL; share tags and the sitemap need it. |
 | `domain` | 1 | your own domain, once the site is on it. |
 | `cutover` | 1 | true to use `domain` as the site's address instead of `previewUrl` (needs `domain`). |
+| `otherSites` | 13 | paths of your domain that belong to other sites (schema 13): a list such as `["/catalog/", "/tools/map/"]`, each written from the root of the domain, starting and ending with `/`, with no `%`, `?`, `#`, `\`, space or pattern, not `/` alone, not `/site-studio/`, and none inside another. A link to a listed path is another site's: it is not followed, and nobody checks that it answers. The full `https://<domain>/<path>/` address works at every stage; `/<path>/` and a relative link work only once the site is at the root of its address (`cutover: true`, or your account's own `<owner>.github.io` site). Listing a path gives it away: this site can then publish nothing there. Capitals count. It needs `domain`, or a site already at a root; `[]` is never written. |
 | `publicEmails` | 1 | the e-mail addresses the site is allowed to print. |
 | `privateTerms` | 1 | words the site must never publish; the checks look for them. |
 | `work` | 1 | the default portfolio's settings (see Portfolio settings). |
 | `featuredFrom` | 2 | `home` (the featured list in `content/home.md`) or `flags` (each piece's own `featured: true`). Values: `home`, `flags`. |
 | `featuredView` | 6 | how the featured selection prints (schema 6): `flat` (the default, never written) is one run of cards; `grouped` is each portfolio's index filtered to its featured pieces, in menu order, group by group. |
+| `prebuilt` | 13 | for a hub or custom site whose pages another generator made (schema 13): `{"sources": ["generator/", "package.json"]}`; `sources` lists what that generator reads, or is `elsewhere` when it lives in another repository. The pages are the files of `site/prebuilt/` (see Pages another generator made), and `text`, `nav` and `carried` cannot stand beside it. |
+| `text` | 13 | your site's own words, for a hub or custom site (schema 13): an object of names and one plain line each, such as `{"tagline": "Tools for small teams"}`; `{{text:tagline}}` prints it in a page or a part (see Parts, site text and menus). No token in it is read, and `{}` is never written. |
 | `nav` | 4 | the menu's settings: `{"home": false}` takes the Home item out of `{{nav}}` (schema 4; the default, with Home, is never written); at schema 6 `{"home": "title"}` makes the first item's text the site title, and `extra` adds one to four `{"label", "url"}` items after the built-in ones, each url an absolute `https:` or `mailto:` address; at schema 8 `labels` renames the two built-in items, `{"about": "<label>", "resume": "<label>"}` (each a non-empty one-line label, either key optional): the menu on every page and a page with no `title` of its own print your word in place of `About` or `Resume`, and `resume.titleForm: page` leads the resume page's `<title>` with the same word. |
+| `menus` | 13 | named menus, for a hub or custom site (schema 13; keys below): each says which pages it is on and what it links. A site has `nav` or `menus`, never both, and `{}` is never written. |
 | `look` | 4 | the markup look the site's generated pages use: a file `site/looks/<name>.json` (schema 4); absent means the plugin's own markup. |
 | `lookLocal` | 7 | your own look layered over `look`, construct by construct: exactly `site/looks/local.json` (schema 7). A construct it holds wins over the same construct in `look`; the build reads no other look file, and neither file is served. |
 | `blocks` | 4 | the settings of the `:::` blocks and of `ref:` lines (keys below): `{"headingLevel": 3}` prints the headings inside a block at h3, `{"loneReferenceGrid": true}` prints a lone `ref:` line inside the reference grid, `{"videoEmbed": "live"}` keeps a video's own address (schema 4; absent is the default). |
@@ -107,6 +113,16 @@ A word is one line of at most 80 characters. The words the plugin proposes when 
 | `sizeCopyOverKB` | 250 | an image over this many KB needs size copies. |
 | `treeMaxMB` | 200 | the whole published tree, in MB. |
 | `lazyImagesMaxMB` | 20 | the pictures of one page that load only as the visitor scrolls (`loading="lazy"`), at 2x, in MB, counted apart from the pictures that load first (schema 10); never less than `pageImagesMaxMB`. |
+
+`menus` holds one object per menu, each with `on`, `items`; an item holds `label` and exactly one of `page` and `url`:
+
+| menus key | meaning |
+| --- | --- |
+| `menus.<name>.on` | the pages the menu is on: `"all"`, or a list of page names. `guide` is that one page; `guide/` is that page and every page under it. |
+| `menus.<name>.items` | the links, in order, at least one; a page may be in one menu once. |
+| `menus.<name>.items[].label` | the words of the link, one plain line. |
+| `menus.<name>.items[].page` | a page of this site, by the name `{{link:}}` takes, such as `home` or `guide/install`. |
+| `menus.<name>.items[].url` | a full `https:` or `mailto:` address, for anything outside this site. |
 
 ## Portfolio settings
 
@@ -320,6 +336,32 @@ A token is `{{name}}` or `{{name:argument}}`, in a page under `site/src` or in t
   - `{{content}}`: the page's body.
 
 `{{#page:X}}...{{/page}}` prints its block only when page X is built, and nothing otherwise (schema 2).
+
+## Parts, site text and menus (schema 13)
+
+For a hub or custom site. A part is a file `site/parts/<name>.html` (lower-case letters, digits and hyphens). A page uses it with `{{part:card title="Fast" url="{{link:work}}"}}`, or around a body with `{{#part:layout title="About us"}} ... {{/part}}`. The part prints a value with `{{value:title}}` and the body with `{{content}}`. `{{text:<name>}}` prints a line of `site.json` `text`. A menu prints with `{{menu:<name>}}` (list items) or `{{menuLinks:<name>}}` (bare links), inside a `<nav>` you write; `{{#menu:<name>}} ... {{/menu}}` prints its block only on that menu's pages.
+
+- A call, a menu and `{{content}}` stand between two tags, never inside one, nor in a title, a script or a style.
+- A value is one plain line in double quotes (`&quot;` prints a quote). It may hold `{{link}}`, `{{text}}`, `{{value}}`, `{{root}}`, `{{siteTitle}}`, `{{siteUrl}}`, `{{name}}`, `{{year}}`.
+- Every value a part prints is given, and every value given is printed. There are no optional values; `title=""` is a value.
+- A part may use parts, but never itself, directly or through others.
+- A value may stand between tags, in `<title>`, in these quoted attributes: `alt`, `class`, `content`, `datetime`, `for`, `height`, `id`, `label`, `lang`, `name`, `placeholder`, `role`, `title`, `value`, `width`, `aria-*`, `data-*`; and in these quoted address attributes: `action`, `cite`, `data`, `formaction`, `href`, `poster`, `src`, `srcset`, `xlink:href`. Anywhere else it is refused, naming the place.
+- An address that holds a value must be `https:`, `mailto:`, `#`, relative or, at the root of a domain, `/`. A value that is only part of an address, or stands in `srcset`, holds letters, digits, `-`, `_`, `.`, `~` and `/` only, with no `..` step.
+
+## Pages another generator made (schema 13)
+
+For a hub or custom site. Your generator writes into `site/prebuilt/`, you commit what it wrote, and every file there is published at its own path, byte for byte. site-studio never runs the generator. `prebuilt` in `site.json` replaces `site/src/`: a site with files there, or in `site/parts/`, beside the key is refused, and so is a `site/prebuilt/` folder with files and no key.
+
+- `sources` lists what the generator reads: a file, or a folder with `/` at its end, written from the top of the repository, with no pattern. It cannot name `site/` whole, the output, its record, `.site-studio/` or `.git/`: a record over those could never stay true.
+- After each run, `build.py prebuilt-record` writes `site/prebuilt.json`: a fingerprint of the output and one of the sources. Commit both. A publish is refused when either no longer matches. It cannot see an input you did not list, nor a new version of the generator.
+- With `"elsewhere"`, nobody checks that the output is current, and each publish says so.
+- `menus` may stand beside it. Nothing is printed into your pages; the checks hold each page's `<nav>` to the menus it is on.
+- Refused in the folder: `.map` files. Skipped: files an operating system leaves behind, such as `.DS_Store`.
+- An HTML comment is refused, but for the marks some frameworks need, exactly: `<!---->`, `<!-- -->`, `<!--[-->`, `<!--[!-->`, `<!--]-->`, `<!--$-->`, `<!--/$-->`, `<!--$?-->`, `<!--$!-->`.
+- This plugin's own forms with an argument, such as `{{link:work}}`, are refused. Other double braces are the page's own text.
+- A file of code or data that no page, stylesheet or script names is published, and each build lists it: a script may work out the name while it runs. A page, picture, document or font that nothing names is refused.
+- `localhost` in a script is refused, but for the bare quoted `http://localhost` that libraries use as a stand-in. A CSS comment is refused, but for Tailwind's own licence line.
+- `sitemap.xml` must list your pages itself. If your generator writes an index of sitemaps, give the index another name or leave `sitemap.xml` out, and the build writes one.
 
 ## Your own look (schema 7)
 

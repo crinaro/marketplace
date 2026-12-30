@@ -10,13 +10,15 @@ from building.outcomes import BuildError
 from building.tokens import nfc
 
 
-def _write_outputs(out_dir, out):
+def _write_outputs(out_dir, out, as_committed=frozenset()):
+    """Write `out` ({output path: bytes}). A text file with a carriage return is refused, but for the paths of `as_committed`, which are published
+    exactly as they were committed (`prebuilt.as_committed`, dev 1274)."""
     for rel in sorted(out, key=lambda p: p.encode("utf-8")):
         full = os.path.join(out_dir, *rel.split("/"))
         os.makedirs(os.path.dirname(full), exist_ok=True)
         data = out[rel]
-        if rel.lower().endswith(keytables.TEXT_EXTS) or rel in ("CNAME", "robots.txt") or \
-                rel.lower().endswith(HTML_EXTS):
+        if rel not in as_committed and (rel.lower().endswith(keytables.TEXT_EXTS) or rel in ("CNAME", "robots.txt")
+                                        or rel.lower().endswith(HTML_EXTS)):
             if b"\r" in data:
                 raise BuildError("%s would be written with a carriage return" % rel, fix="save the file with LF line endings")
         with open(full, "wb") as fh:

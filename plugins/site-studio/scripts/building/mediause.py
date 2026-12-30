@@ -17,6 +17,9 @@ release ask when the public site served it). A file is kept when
   - `site.json` `publishMedia` (schema 11) lists it, or lists the original it is a size copy of (`refs.listed_outputs`, the function the
     gate's `reachable` exempts them by).
 
+A `/` ADDRESS AT A ROOT (0.19.0, dev 1274; design-site-studio-handmade-sites section 5): `refs.referenced` counts it in every place the gate checks,
+and in the others (`<video poster="/...">`) from schema 13 only, so a site that changes nothing publishes the same files. Nothing here decides it.
+
 Every page, stylesheet and other output is byte-identical to 0.10.0's: a withheld file was never read by a page (`img_tag` reads the INPUT
 files), so only the output SET changes, by exactly `left_out_media` ({output path: repo path}). Each withheld file is a build WARNING, one per
 folder, printed by build, preview and the deploy dry run (`warning_line`); never a refusal. A file the public site already serves that this

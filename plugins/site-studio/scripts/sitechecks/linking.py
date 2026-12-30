@@ -39,12 +39,18 @@
   `as-written` or `held`) a size copy (`<stem>.w<N>.<ext>` or `<stem>-<N>w.<ext>`) whose ORIGINAL a page or stylesheet references
   counts as referenced: the old site served those addresses and the address guard keeps them. One `reachable:` note counts them. A copy
   whose original nothing references, and any tree without the key, are judged as before.
+
+  Dated note, 2026-12-29 (design-site-studio-handmade-sites sections 4 and 5, dev 1274): every address is read by the one reader,
+  `sitechecks/address.py`. AT A ROOT (`SiteConfig.served_at_root()`) a `/` address is an ordinary internal link: it must resolve, and it makes
+  a page reachable and a file used. An address under a path `site.json` `otherSites` (schema 13) lists is another site's: it is listed with
+  the external links under its full address and never followed; one that differs from a listed path only in case is a finding that names
+  the listed spelling. Elsewhere, and without the key, every address is read as before.
 """
 
 import os
 from configschema import frontmatter
-from sitechecks import refs as refs_mod
-from sitechecks.tree import classify
+from sitechecks import generated, refs as refs_mod
+from sitechecks.address import OTHER
 
 
 class LinkChecks(object):
@@ -59,11 +65,10 @@ class LinkChecks(object):
         for rel, kind, url in refs:
             n += 1
             carried = rel in self.carried
-            k, rest = refs_mod.read_ref(rel, url, self.base, self.carried)     # a carried file's root-absolute address is read inside the site's path, or left to `basepath` (the dated note)
-            if k == refs_mod.SKIP:
+            k, rest = refs_mod.read_ref(self.address, rel, kind, url)     # a carried file's root-absolute address is read inside the site's path, or left to `basepath` as `rootabs` (the dated notes)
+            if k == OTHER:                      # another site's page: in the link report under its full address, never followed
+                self.r.externals.setdefault(rest, set()).add(rel)
                 continue
-            if kind == "meta" and k == "internal":
-                pass
             if k == "empty":
                 if kind in ("a",):
                     self.r.add(fam, rel, "an empty href")
@@ -84,6 +89,8 @@ class LinkChecks(object):
                     self.r.externals.setdefault(url, set()).add(rel)
                 continue
             target, frag, problem = self.resolve(rel, rest if k == "internal" else url)
+            if problem:
+                problem = self.case_of_listed(rel, url) or problem
             if problem and kind != "meta":
                 self.r.add(fam, rel, "%s link %s: %s" % (kind, url, problem))
                 continue
@@ -101,6 +108,11 @@ class LinkChecks(object):
         texts = dict((r, self.t.text(r)) for r in sorted(self.t.files) if r.lower().endswith((".svg", ".html", ".htm") + refs_mod.NAMED_EXTS))
         self.referenced |= refs_mod.referenced(texts, self.t.files, self.cfg)
         self.r.count(fam, n)
+
+    def case_of_listed(self, rel, url):
+        """What is wrong with an address that would be another site's if case did not count (`otherSites`), or None."""
+        listed = self.address.respelled(rel, url)
+        return listed and "the case differs from %s, the path site.json otherSites lists" % listed
 
     def _check_fragment(self, from_rel, target, frag):
         if frag in ("", "top"):
@@ -154,11 +166,7 @@ class LinkChecks(object):
             href = a["href"]
             if href is None:
                 continue
-            k, rest = classify(href, self.base)
-            if k not in ("rel", "internal"):
-                return False
-            target, _frag, problem = self.resolve(rel, rest if k == "internal" else href)
-            if problem or target != piece:
+            if self.lands_on(rel, href) != piece:
                 return False
         return True
 
@@ -175,11 +183,8 @@ class LinkChecks(object):
                 href = a["href"]
                 if href is None:
                     continue
-                k, rest = classify(href, self.base)
-                if k not in ("rel", "internal"):
-                    continue
-                target, _f, problem = self.resolve(cur, rest if k == "internal" else href)
-                if target and not problem and target in self.pages and target not in seen:
+                target = self.lands_on(cur, href)
+                if target in self.pages and target not in seen:
                     seen.add(target)
                     queue.append(target)
         self.r.count(fam, len(self.pages) + len(self.t.files))
@@ -208,6 +213,8 @@ class LinkChecks(object):
                     continue
                 if refs_mod.kept_copy(rel, self.referenced, self.cfg):
                     kept += 1
+                    continue
+                if self.prebuilt and generated.loaded_by_name(rel):      # printed by the build (`generated.rows`)
                     continue
                 self.r.add(fam, rel, "published but not referenced by any page or stylesheet")
         if on_purpose:

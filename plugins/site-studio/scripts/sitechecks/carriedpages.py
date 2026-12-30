@@ -16,11 +16,17 @@ An address on a carried file is read one of these ways (`read_address`):
               enough to serve a preview, never to accept a person's page on.
   otherwise   `tree.classify`'s reading, unchanged: a relative address resolves as on any page; an address on the site's
               host but outside its path was never this site's file and is listed with the external links, not judged.
+
+A path `site.json` `otherSites` lists is read before any of these, by `sitechecks/address.py` (which imports this module, never the other
+way round). `other_origin_hits` is the one rule for "no published file may name the site's other origin", listed paths excepted.
 """
 
+import html
 import posixpath
 import re
 from urllib.parse import unquote, urlsplit
+from configschema import othersites
+from contentmodel.links import url_as_browser_reads
 from sitechecks.page import _CSS_IMPORT, _CSS_URL, parse_srcset
 from sitechecks.tree import classify
 
@@ -93,6 +99,34 @@ def other_origins(cfg):
     if not cfg.cutover and cfg.domain:
         other.append("https://" + cfg.domain)
     return other
+
+
+def other_origin_hits(cfg, text, addresses=()):
+    """The origins of `other_origins(cfg)` that `text` names where the site may not (design-site-studio-handmade-sites section 4, dev 1274): the
+    `domain` family and the build's reading of a carried page both ask here. Before cutover an address of the planned domain under a path
+    `otherSites` lists is another site's and may be live already, so it is no hit; each address is taken whole, as a browser reads it, and
+    one that only begins like a listed path is a hit. `addresses` are the addresses a parser read from the same file, judged as well, because
+    a tab, a newline or a character reference inside one hides from a reading of the text. After cutover the preview address is always a hit.
+    Without `otherSites` this is 0.18.0's rule, word for word."""
+    listed = () if cfg.cutover else tuple(getattr(cfg, "otherSites", None) or ())
+    hits = []
+    for origin in other_origins(cfg):
+        named = re.escape(origin) + r"(?![\w.-])"
+        if not listed:
+            if re.search(named, text):
+                hits.append(origin)
+            continue
+        tails = []
+        for m in re.finditer(named + r"""(?=([^\s"'<>`]*))""", text):          # a lookahead, so an address inside another is read too
+            tail = m.group(1).partition(")")[0] if text[m.start() - 1:m.start()] == "(" else m.group(1)
+            tails.append(html.unescape(tail))
+        for url in addresses:
+            read = url_as_browser_reads(url)
+            if re.match(named, read):
+                tails.append(read[len(origin):])
+        if any(othersites.owner(listed, tail) is None for tail in tails):
+            hits.append(origin)
+    return hits
 
 
 def shown_path(base):

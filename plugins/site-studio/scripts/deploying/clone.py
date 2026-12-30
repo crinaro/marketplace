@@ -11,8 +11,11 @@ from deploying.gitrun import _git
 def clone_public(url, dest, depth=None):
     """Clone the public repo. `depth` makes the clone shallow (the
     preflight's: it reads the tree of main and its paths, and V4's ancestry test still answers on one commit of history, which
-    `test_deploy_preflight` holds, dev 1068 U-6). The publish itself clones in full."""
-    _git(os.path.dirname(dest), "clone", "-q", *(("--depth", str(depth)) if depth else ()), url, dest)
+    `test_deploy_preflight` holds, dev 1068 U-6). The publish itself clones in full. The clone keeps `core.autocrlf=false` whatever the person's
+    git settings say (dev 1274): the public repository holds the bytes the build wrote, and git would store others for a file with CRLF line ends. For the same
+    reason it reads no attributes file of the person's own (`core.attributesFile`), where `* text=auto` is common."""
+    _git(os.path.dirname(dest), "clone", "-q", "-c", "core.autocrlf=false", "-c", "core.attributesFile=/dev/null",
+         *(("--depth", str(depth)) if depth else ()), url, dest)
     heads = _git(dest, "ls-remote", "--heads", "origin", "main").strip()
     if heads:
         _git(dest, "checkout", "-q", "-B", "main", "origin/main")

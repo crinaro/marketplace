@@ -6,6 +6,7 @@ sent to the counterfactual), so a comment-stripped stylesheet and a renamed home
 - every output's source (`_PageBase.owner`: pages, `site/src` files, stylesheets, scripts and media alike, and at schema 6
   each `site/carried/<path>` the `carried` key names; a `site/carried/` file in a tree without the key is never read and
   never in `used`);
+- each part a hand-made page was put together from (`pages[...]["parts"]`, schema 13), and no part no page used;
 - the model sources of each built page (`pages[...]["source"]` and `["lastmod_src"]`: a piece, the home, about and
   resume files), every portfolio's `page.md`, and the home's file when a `site/src` page expanded a `{{home:<part>}}`
   token;
@@ -25,6 +26,7 @@ def used(b, files):
     found = set(src for _out, src in b.owner.values())
     for page in b.pages.values():
         found.update((page.get("source"), page.get("lastmod_src")))
+        found.update(page.get("parts", ()))
     model = b.model
     # a portfolio's page.md names it in the menu even when its index is a redirect to its one piece (`menuLinks`)
     found.update(pf.page_source for pf in model.portfolios)

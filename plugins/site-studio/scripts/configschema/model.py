@@ -23,11 +23,14 @@ from configschema.configkeys import (
     V10_TOP_KEYS,
     V11_TOP_KEYS,
     V12_TOP_KEYS,
+    V13_TOP_KEYS,
     V9_TOP_KEYS,
     _DOMAIN_RE,
     _REPO_RE,
 )
 from configschema.diagnostics import SiteConfigError, _Collector, newer_schema_message
+from configschema.laterreasons import later_top_check, needs_schema_13
+from configschema.othersites import served_at_root
 from configschema.sectioncheck import (
     _blocks_check,
     _budgets_check,
@@ -91,6 +94,10 @@ class SiteConfig(object):
         self.sitemap = d.get("sitemap")
         self.publishMedia = d.get("publishMedia", [])
         self.portfolioAttribute = d.get("portfolioAttribute", False)
+        self.otherSites = d.get("otherSites", [])
+        self.prebuilt = d.get("prebuilt", {})
+        self.text = d.get("text", {})
+        self.menus = d.get("menus", {})
 
     def to_dict(self):
         """The config as a plain dict that `parse_data` reads back. A schema-2 key appears only when
@@ -139,6 +146,16 @@ class SiteConfig(object):
             d["publishMedia"] = list(self.publishMedia)
         if self.portfolioAttribute:
             d["portfolioAttribute"] = True
+        if self.otherSites:
+            d["otherSites"] = list(self.otherSites)
+        if self.prebuilt:
+            held = self.prebuilt["sources"]
+            d["prebuilt"] = {"sources": held if isinstance(held, str) else list(held)}
+        if self.text:
+            d["text"] = dict(self.text)
+        if self.menus:
+            d["menus"] = dict((n, {"on": m["on"] if isinstance(m["on"], str) else list(m["on"]), "items": [dict(i) for i in m["items"]]})
+                              for n, m in self.menus.items())
         return d
 
     def effective_budgets(self):
@@ -162,6 +179,12 @@ class SiteConfig(object):
         if url is None:
             return None
         return urllib.parse.urlsplit(url).path.strip("/")
+
+    def served_at_root(self):
+        """True when the site is served at the root of its host, so an address that starts with `/` names this site's own page or file
+        (design-site-studio-handmade-sites section 5): `cutover` is true, or it is the account's own `<owner>.github.io` site. The ONE
+        definition: read from the config, never from the address a build or a preview is using (`othersites.served_at_root`)."""
+        return served_at_root(self.cutover, self.previewUrl, self.publicRepo)
 
     def __eq__(self, other):
         return isinstance(other, SiteConfig) and self.to_dict() == other.to_dict()
@@ -275,9 +298,11 @@ def _check(data):
     for k in data:
         if (k not in KEY_ORDER and k not in V2_TOP_KEYS and k not in V4_TOP_KEYS and k not in V6_TOP_KEYS
                 and k not in V7_TOP_KEYS and k not in V9_TOP_KEYS and k not in V10_TOP_KEYS and k not in V11_TOP_KEYS
-                and k not in V12_TOP_KEYS):
+                and k not in V12_TOP_KEYS and k not in V13_TOP_KEYS):
             col.add("site.json: unknown key '%s'" % k, k, "unknown key", "one of: " + ", ".join(CANON_ORDER),
                     "remove '%s'" % k)
+        elif k in V13_TOP_KEYS and schema < 13:
+            col.problems.append(needs_schema_13(k, schema).problem)
         elif k in V12_TOP_KEYS and schema < 12:
             col.problems.append(needs_schema_12(k, schema).problem)
         elif k in V11_TOP_KEYS and schema < 11:
@@ -375,6 +400,7 @@ def _check(data):
             d["publishMedia"] = listed
     if schema >= 12 and "portfolioAttribute" in data and _portfolio_attribute_check(data["portfolioAttribute"], col):
         d["portfolioAttribute"] = True
+    d.update(later_top_check(data, schema, col))
     d["resume"] = _resume_check(data.get("resume"), col, schema)
     d["budgets"] = _budgets_check(data.get("budgets", {}), col, schema)
     if col.problems:

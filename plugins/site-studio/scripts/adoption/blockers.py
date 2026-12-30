@@ -19,7 +19,8 @@ captured group, a path, a key, a token or a block name into an id: a value outsi
                                               builder/invocation-differs
   a look construct derive could not map       look/unmapped/<construct>, look/ambiguous/<construct>
   the preflight                               publish/gate/<family>, publish/address, publish/pages-workflow,
-                                              publish/serves-dev-repo; `publish/other-publisher` from a `keep` on a publisher
+                                              publish/serves-dev-repo, publish/domain-not-set; `publish/other-publisher` from a
+                                              `keep` on a publisher
   the environment                             env/<cause>: printed with their fix, never filed
 
 `classify(cid)` says plugin / person / environment (`grammar.cause_kind`); only a plugin cause is ever filed.
@@ -138,7 +139,7 @@ def engine_occurrences(engine_causes, cause=None):
 
 def preflight_occurrences(causes):
     """The preflight's JSON causes (`deploy.py --preflight`): a `blocks` row is a cause (publish/gate/<family>, publish/address,
-    publish/pages-workflow, publish/serves-dev-repo, env/public-target); a `not-checked` row is NOT a blocker."""
+    publish/pages-workflow, publish/serves-dev-repo, publish/domain-not-set, env/public-target); a `not-checked` row is NOT a blocker."""
     out, notes = [], []
     for c in causes:
         if c["state"] == "not-checked":

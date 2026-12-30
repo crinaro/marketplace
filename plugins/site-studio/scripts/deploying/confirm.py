@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import time
+from building import declared
 from deploying.addressguard import print_released
 from deploying.constants import EXIT_AMBER, EXIT_OK, EXIT_RED, POLL_INTERVAL, POLL_TIMEOUT
 from deploying.gitrun import DeployError
@@ -72,6 +73,7 @@ def run_confirm(repo, digest, message, public_url=None, hooks=None, build_fn=Non
     repo, cfg, work, out_dir, result, note = prepare(repo, hooks, build_fn, adopt)
     try:
         print_warnings(result, out)
+        declared.show(result, out)
         if result.digest != digest:
             raise DeployError("wrong digest: this build is %s but %s was confirmed; run --dry-run "
                               "again and confirm the digest it prints" % (result.digest[:12], digest[:12]))
@@ -85,6 +87,8 @@ def run_confirm(repo, digest, message, public_url=None, hooks=None, build_fn=Non
         verify_public_target(repo, cfg, st, public_url, dev_origin)
         if st.pages_note:
             print(st.pages_note, file=out)
+        for line in st.root_notes:
+            print("note: " + line, file=out)
         print_released(st, out)
         refusal = released_refusal(repo, digest, st.released)
         if refusal:

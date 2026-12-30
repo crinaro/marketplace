@@ -396,7 +396,7 @@
       "body_line": 6,
       "description": "Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).",
       "name": "site-studio:publish",
-      "sha256": "1e8d54c853f0e5027149b7b4c8415ccad84024ff9dbab2876ad23c808be8044f",
+      "sha256": "7cba0476d5057bdc7113a18800a6df59a242d50d49773f25030dc7110b310811",
       "source": "skills/publish/SKILL.md",
       "template": null
     },
@@ -428,7 +428,7 @@
       "body_line": 6,
       "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
       "name": "site-studio:setup",
-      "sha256": "6fa0c4f6229875a4e32d4b26e636a876d4bd00143d0135aed85460e140aeba6a",
+      "sha256": "1afc7fb561cf013645eb468cb7a95f930e87933b363200cc34610c05bc305f5e",
       "source": "skills/setup/SKILL.md",
       "template": null
     }
@@ -620,7 +620,7 @@
       "hidden": true,
       "id": "site-studio:publish",
       "name": "site-studio:publish",
-      "sha256": "1e8d54c853f0e5027149b7b4c8415ccad84024ff9dbab2876ad23c808be8044f",
+      "sha256": "7cba0476d5057bdc7113a18800a6df59a242d50d49773f25030dc7110b310811",
       "source": "skills/publish/SKILL.md"
     },
     {
@@ -656,12 +656,12 @@
       "hidden": true,
       "id": "site-studio:setup",
       "name": "site-studio:setup",
-      "sha256": "6fa0c4f6229875a4e32d4b26e636a876d4bd00143d0135aed85460e140aeba6a",
+      "sha256": "1afc7fb561cf013645eb468cb7a95f930e87933b363200cc34610c05bc305f5e",
       "source": "skills/setup/SKILL.md"
     }
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "withheld": []
 }

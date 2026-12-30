@@ -10,7 +10,8 @@ TWO BUILDS, ONE FUNCTION EACH
   preview_build(repo, out_dir) -> BuildResult        drafts included; has no digest, by design
 
 `publish_build` is "one publish build, reproducible" (design 3.5). The output is a pure function of
-the committed tree at HEAD (only `site/` and `content/` are ever read) and of nothing else:
+the committed tree at HEAD (only `site/` and `content/` are ever read; of what a generator's output was made from, the blob ids at HEAD,
+which decide only whether the build is refused) and of nothing else:
 
   * every input comes from the commit's blobs (`git ls-tree -r -z`, `git cat-file --batch`), never
     the working tree, so uncommitted edits, ignored files and `core.autocrlf` cannot reach it;
@@ -46,7 +47,7 @@ default: the generated home, portfolios, about and resume, as 0.1.0), `hub` or `
 `custom` site builds every page from `site/src/` as written, with tokens expanded, and GENERATES
 NOTHING: no home, no portfolio, no resume. It refuses portfolio content (`content/home.md`,
 `content/about.md`, portfolio folders, a resume source) and the `work`, `resume` and `featuredFrom`
-keys, and it requires `site/src/index.html`. `{{nav}}` on such a site is exactly one Home item.
+keys, and it requires `site/src/index.html` (or a generator's own home page: below). `{{nav}}` on such a site is exactly one Home item.
 Every other site.json key (redirects, budgets, privateTerms, publicEmails, cutover) applies
 unchanged. Before it builds, `siteconfig.check_tree_schema` refuses a schema-1 `site.json` over a
 tree that needs schema 2.
@@ -67,6 +68,11 @@ an unclosed section and a nested one are refused. `{{featured}}` renders the sel
 `content/home.md` `featured:` list (the default, as 0.1.0) or, under `featuredFrom: "flags"`, the pieces
 whose front matter says `featured: true`, in portfolio then piece order, a draft never.
 
+A GENERATOR'S COMMITTED OUTPUT (dev 1274, design-site-studio-handmade-sites section 8). With `prebuilt` in site.json (schema 13) the pages are
+the files of `site/prebuilt/`, published byte for byte. The generator is never started. `build.py prebuilt-record` writes `site/prebuilt.json`,
+the fingerprints of the output and of what it was made from; a publish build works both out from HEAD and refuses when either differs, and a
+preview warns (`building/prebuiltrecord.py`).
+
 DEFAULT LAYOUT AND TOKENS. `site/templates/layout.html` is the page shell for generated pages and
 must hold `{{content}}`. Tokens, in the layout, in `site/src` HTML pages and in Markdown bodies:
 `{{siteUrl}} {{siteTitle}} {{name}} {{year}} {{root}} {{nav}} {{link:<page>}}`, and in the layout
@@ -84,9 +90,11 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 
 import platform_check  # noqa: E402
+from building import declared  # noqa: E402
 from building.acceptance import warning_line  # noqa: E402
 from building.listing import format_inventory, inventory  # noqa: E402
 from building.outcomes import BuildError  # noqa: E402
+from building.prebuiltrecord import record_main  # noqa: E402
 from building.raiseschema import raise_schema_main  # noqa: E402
 from building.running import preview_build, publish_build  # noqa: E402
 
@@ -99,6 +107,8 @@ def main(argv=None):
         argv = sys.argv[1:]
     if argv and argv[0] == "raise-schema":
         return raise_schema_main(argv[1:])
+    if argv and argv[0] == "prebuilt-record":
+        return record_main(argv[1:])
     ap = argparse.ArgumentParser(prog="build.py", allow_abbrev=False,
                                  description="Build the site from the dev repo.")
     ap.add_argument("--repo", default=".", help="the dev repo (default: the current folder)")
@@ -130,6 +140,7 @@ def main(argv=None):
             print("note: " + n)
         for w in res.warnings:      # printed on every build, at every schema; the output is the same without them
             print("warning: " + warning_line(w))
+        declared.show(res)
         if args.digest:
             print("digest: %s" % res.digest)
         return 0

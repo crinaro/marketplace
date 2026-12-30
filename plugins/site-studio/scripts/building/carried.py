@@ -18,19 +18,21 @@ the folder `site/carried/` is then not read, not published and not refused, at e
    no address may name the site's other origin. That is the refusal on the first build after `cutover`, `domain` or
    `previewUrl` moves the site; it names the page, each address, the path the address was evidently written for and the
    current one, and the two ways out. A carried page that holds such an address in a tree whose `site.json` gives no
-   address is refused naming `previewUrl` and `domain`; one whose addresses are all relative needs no address;
+   address is refused naming `previewUrl` and `domain`; one whose addresses are all relative needs no address. An address
+   under a path `site.json` `otherSites` (schema 13) lists is another site's and fits where `sitechecks/address.py` says it
+   is one, the planned domain's full address before cutover included (`carriedpages.other_origin_hits`);
 4. every carried page gets its note: what it does not follow, and how many of its addresses hold the site's path.
 
 The bytes of a carried file are never rewritten: every refusal leaves the correction to the person.
 """
 
 import posixpath
-import re
 from building.constants import HTML_EXTS
 from building.outcomes import BuildError
 from building.tokens import nfc
 from configschema.configkeys import CARRIED_SOURCE
 from sitechecks import carriedpages
+from sitechecks.address import OTHER, Address
 from sitechecks.page import parse_page, search_out
 from sitechecks.tree import site_base
 
@@ -105,13 +107,25 @@ def addresses(path, data):
     return carriedpages.page_refs(path, parse_page(path, text))
 
 
+def read(address, path, url):
+    """How the address `url` on the carried file `path` is read: (reading, rest), a reading of `carriedpages.read_address`, or `other` for
+    another site's (`address` is an `address.Address`). At a root `/\\host/` reads as a path that names no file, so it is refused. It asks
+    nothing of `site.json` `carried`, so adopt reads a page it only offers to carry the same way (`adoption/carry.py`)."""
+    kind, rest = address.read(path, url)
+    if kind == OTHER:
+        return kind, rest
+    return carriedpages.read_address(url, address.base)
+
+
 def _check_addresses(cfg, path, data, published):
     """Refuse the carried file `path` when an address on it no longer fits where the site is served (section 4.7.3);
     return the sorted addresses that hold the site's path (for the note)."""
-    base = site_base(cfg)
+    address = Address(cfg)
+    base = address.base
     held, bad, unanchored = set(), [], []
-    for _rel, _kind, url in addresses(path, data):
-        reading, rest = carriedpages.read_address(url, base)
+    written = [url for _rel, _kind, url in addresses(path, data)]
+    for url in written:
+        reading, rest = read(address, path, url)
         if reading == carriedpages.UNANCHORED:
             unanchored.append(url)
         elif reading == carriedpages.OUTSIDE or (reading == carriedpages.SITE
@@ -126,7 +140,7 @@ def _check_addresses(cfg, path, data, published):
                          path=source, fix="set previewUrl in site/site.json (or domain with cutover), or make the "
                                           "addresses in %s relative" % source)
     text = data.decode("utf-8", "replace")
-    others = [o for o in carriedpages.other_origins(cfg) if re.search(re.escape(o) + r"(?![\w.-])", text)]
+    others = carriedpages.other_origin_hits(cfg, text, written)
     if bad or others:
         shown = []
         for url in _unique(bad):

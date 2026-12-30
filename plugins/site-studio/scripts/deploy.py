@@ -122,6 +122,10 @@ THE ADDRESS GUARD (template-fidelity step 1.6, design section 8 A1; `addresses.p
   naming each address and `deploy.py drop --undo <path>...`, which removes the entries and commits the record (no `site.json` rewrite, no `--reason`). Without it a
   later withdrawal of that file would publish with no ask. `--preflight` raises the same row as `publish/reserve`. On Windows `--confirm`
   needs proof that the person was asked (0.16.0, dev 1112; `guarding/permit.py`), else it is refused with one line.
+  THE DOMAIN (0.19.0, dev 1274; `deploying/rootaddress.py`). With `cutover: true` a `/` link is an ordinary link, and it works only once GitHub has the
+  domain saved. From the same read of the Pages settings, both modes refuse while `cname` is missing or another name and the build holds an address that
+  needs the root (a person's cause, `publish/domain-not-set`); with Pages off or an empty public repo it is a note. An account's own site is never asked.
+  WHAT THE SITE DECLARES (`building/declared.py`) is printed by both modes: the paths it gives to other sites, its stub pages, and what no check reads.
   THE MARKUP-ONLY RE-CHECK (R2-12). `check_adopt_record` hands back a MARKUP-ONLY record, and `prepare` re-runs
   `parity_classes.recheck` for its tokens against the build it has just made (so it needs `out_dir`): any token a
   stylesheet or script now names, any attribute selector or `attr(` now present, any off-origin stylesheet or script
@@ -139,7 +143,7 @@ repo and with no git hook run, the build is staged with `git add` and the index 
 is not the build (a global ignore rule, a clean filter, a line-ending setting) is the `publish/staging` cause, a person's and never filed. A
 reader that stops waiting keeps the rows already printed. The causes, each from a plugin enumeration and never the site's text:
 `publish/gate/<family>` (check_site's findings), `publish/address` (the guard), `publish/reserve` (a release the build serves again, a person's
-cause), `publish/pages-workflow` (C4/C5, a
+cause), `publish/domain-not-set` (a person cause), `publish/pages-workflow` (C4/C5, a
 person cause), `publish/serves-dev-repo` (the DEV repo itself serves Pages, a person cause) and `env/public-target`
 (no publicRepo, V1, V3, a V2 refusal: blocking, never filed). `state` is `blocks` or `not-checked`; ONLY a network
 or `gh` that cannot answer (gh missing or not logged in, a timeout, an unreachable public repo) reads

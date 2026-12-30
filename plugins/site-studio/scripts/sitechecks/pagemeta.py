@@ -24,12 +24,21 @@
   Dated note, 2026-11-25 (design-publish-preflight section 4, owner decision O-7 a, dev 1068; looser only): `head`'s duplicate-title
   finding is not raised when EVERY page of the group is a piece's (`checker._piece_pages`, read from the source); the group is one
   note naming the pages. One hand page in the group and the finding stands. A piece's title is its author's words.
+
+  Dated note, 2026-12-29 (design-site-studio-handmade-sites section 5, dev 1274): AT A ROOT (`SiteConfig.served_at_root()`) a `/` address does
+  not break, so `basepath` leaves it to `links`, which requires it to resolve. Two kinds stay here: a share tag's `/` address, because a share
+  card needs the full one, and a `/` path a script writes that names no page, no file, no folder with published files in it (a script may
+  add the name) and no path `otherSites` lists. Elsewhere the family is as before, word for word. `nav` compares where links lead, so
+  another site's page is one target however its address is written.
+
+  Dated note, 2026-12-29 (the same design, section 7): a site that sets `menus` (schema 13) is held to them by `sitechecks/navmenus.py` in place of
+  the `nav` rule above, which stays word for word for every other site. The two share `links_home`.
 """
 
-import re
 from urllib.parse import urlsplit
+from sitechecks import linknotes, refs as refs_mod
+from sitechecks.address import OTHER
 from sitechecks.carriedpages import OUTSIDE, UNANCHORED, read_address, shown_path
-from sitechecks.tree import classify
 
 
 class PageMetaChecks(object):
@@ -74,8 +83,17 @@ class PageMetaChecks(object):
         self.r.count(fam, len(self.held_pages))
 
     # -- nav ---------------------------------------------------------------------------------
+    def links_home(self, rel):
+        """The finding for the held page `rel` when it has no link to the home page."""
+        fam = "nav"
+        if not any(a["href"] is not None and self.lands_on(rel, a["href"]) == "index.html" for a in self.pages[rel].anchors):
+            self.r.add(fam, rel, "the page does not link to the home page")
+
     def nav(self):
         fam = "nav"
+        if self.cfg.menus:
+            self.nav_by_menus()                 # `navmenus.NavMenuChecks` (the dated note)
+            return
         home = self.pages.get("index.html")
         if home is None:
             return
@@ -83,30 +101,18 @@ class PageMetaChecks(object):
         def targets(rel, p):
             out = set()
             for h in (p.nav_hrefs or []):
-                k, rest = classify(h, self.base)
+                k, rest = self.read(rel, h)
                 if k in ("rel", "internal"):
-                    t, _f, pr = self.resolve(rel, rest if k == "internal" else h)
-                    out.add(t if t and not pr else "?" + h)
+                    out.add(self.lands_on(rel, h) or "?" + h)
                 else:
-                    out.add(h)
+                    out.add(rest if k == OTHER else h)
             return out
         want = targets("index.html", home)
         if not want:
             self.r.add(fam, "index.html", "the home page has no primary navigation")
         for rel in self.held_pages:             # a carried page keeps its own menu (the dated note)
             p = self.pages[rel]
-            links_home = False
-            for a in p.anchors:
-                if a["href"] is None:
-                    continue
-                k, rest = classify(a["href"], self.base)
-                if k in ("rel", "internal"):
-                    t, _f, pr = self.resolve(rel, rest if k == "internal" else a["href"])
-                    if t == "index.html" and not pr:
-                        links_home = True
-                        break
-            if not links_home:
-                self.r.add(fam, rel, "the page does not link to the home page")
+            self.links_home(rel)
             if rel == "404.html":
                 continue
             got = targets(rel, p)
@@ -130,7 +136,7 @@ class PageMetaChecks(object):
             if p.base is not None:
                 self.r.add(fam, rel, "a <base> tag changes how every relative link resolves")
         for rel, kind, url in getattr(self, "all_refs", []):
-            k, rest = classify(url, self.base)
+            k, _rest = refs_mod.read_ref(self.address, rel, kind, url)
             carried = rel in self.carried
             if k == "rootabs" and carried:      # read against the site's current path (the dated note)
                 reading, _rest = read_address(url, self.base)
@@ -141,6 +147,8 @@ class PageMetaChecks(object):
                 elif reading == UNANCHORED:
                     self.r.add(fam, rel, "carried %s %s names the site's path, and site.json gives no address to read it "
                                "against: set previewUrl, or domain with cutover" % (kind, url))
+            elif k == "rootabs" and self.address.root:      # only a share tag's is left here (`refs.read_ref`)
+                self.r.add(fam, rel, "share address %s is not a full address: a share card needs one that starts with https://" % url)
             elif k == "rootabs":
                 self.r.add(fam, rel, "root-absolute %s %s breaks under the /<repo>/ preview path" % (kind, url))
             elif k == "external":
@@ -157,9 +165,14 @@ class PageMetaChecks(object):
             low = rel.lower()
             if low.endswith(".js"):
                 n += 1
-                for m in re.finditer(r"""(?:src|href|fetch|url|location(?:\.href)?)\s*[=(:]\s*['"](/[A-Za-z0-9_.-][^'"]*)['"]""",
-                                     self.t.text(rel)):
-                    self.r.add(fam, rel, "script uses the root-absolute path %s" % m.group(1))
+                for path in linknotes.script_paths(self.t.text(rel)):
+                    if not self.address.root:
+                        self.r.add(fam, rel, "script uses the root-absolute path %s" % path)
+                        continue
+                    k, rest = self.address.read(rel, path)
+                    if k != OTHER and not linknotes.names(self.t.files, rest):
+                        self.r.add(fam, rel, "script uses the path %s: %s" % (path, self.case_of_listed(rel, path) or "it names no page, file "
+                                   "or folder of this site"))
             elif low.endswith(".css"):
                 n += 1
         self.r.count(fam, n)

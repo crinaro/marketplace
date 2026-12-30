@@ -81,6 +81,27 @@ with its own fix:
 - `/site-studio:add-work` moves a piece with `move.py`, which keeps every address the piece had and
   records the files it releases.
 
+## 2c. Stops of a hand-made site, and private details (0.19.0)
+
+Each is the person's to settle, not a fault to report. No check can be waived: never offer a way round one.
+
+- **Private details already on the site.** Since 0.19.0 an unchanged site can be refused for one of four things, each public today: a phone number or
+  street address in a script, JSON, XML, web manifest or source map; the same in a comment or a `data-*`, `value`, `label` or `aria-*` attribute; a
+  private term, an unlisted email, a phone number or a street address in any other text file (`.csv`, `.ics`, `.vcf` ...); a folder path that names an
+  account on a computer. The finding names the file and line and hides most of the value. The fix is in the file, or in what wrote it.
+- **"save `<domain>` under Settings, Pages, Custom domain":** `cutover` is true, GitHub does not serve the site at its domain yet, and the site has links
+  that work only there. The person saves the domain in GitHub, then runs the dry run again.
+- **A menu:** with `menus` set, a page that no menu covers, or whose `<nav>` differs from its menu, is refused. A `<nav>` that starts `hidden` and is
+  opened by a script counts as missing.
+- **`site/prebuilt/` is not current:** the output or its sources changed since the record. The person runs their generator, then
+  `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" prebuilt-record`, and commits the output, `site/prebuilt.json` and the sources together.
+  Never run the generator for them unasked, and never record an output to get past the refusal.
+
+**Read out what the dry run lists under "site.json declares:" and "not checked, so look at it yourself:"** before asking for the yes: paths given to other
+sites, menus, what a generator's pages were made from, and what no check reads.
+
+## 2d. The Pages source
+
 The same read of the Pages source also refuses when Pages is set to publish from a workflow or from
 another branch or folder than `main` at the root (the published tree is then not what the dry run
 checked), and when `gh` cannot read it: publishing already needs `gh`, so an unread source is a
@@ -132,7 +153,7 @@ confirmed, pushes, checks the remote head is the pushed commit, and re-reads the
 fresh clone. A mismatch is red: "pushed, but the public tree differs from what you approved".
 
 **If `deploy.py` refuses before pushing, nothing was pushed.** A refusal about published addresses or
-the Pages source is covered in 2b above. Otherwise it is one of four checks on the target. Say which,
+the Pages source is covered in 2b to 2d above. Otherwise it is one of four checks on the target. Say which,
 in its own words:
 
 - **V1, the dev repo's own address:** `publicRepo` in `site.json` is the private dev repo, so

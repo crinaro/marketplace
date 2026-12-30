@@ -400,6 +400,17 @@ The adopt skill holds the detail; ask Claude to walk you through it.
   exclamation points and worn-out words, and for resume bullets with no number, and fixes its own text. It does not go through
   the text you already had. In a review you may see a short list of wording suggestions: all optional, none stops a publish, and
   your `BRAND.md` wins. The lists are for English.
+- **Hand-made sites that share a domain and parts** (0.19.0, for `hub` and `custom`; each is a setting you add):
+  - `otherSites` lists paths of your domain that other sites serve, so links to them pass. On a site at the root of its address, links that start
+    with `/` work.
+  - `site/parts/` holds a layout and small parts you write once; `text` holds your own words; `menus` describes each menu once, and the build prints it.
+  - `site/prebuilt/` holds the committed output of another generator, published exactly as it is. site-studio never runs the generator; it stops a
+    publish when the output is not the one you recorded with `build.py prebuilt-record`.
+  - Every build, dry run and confirm lists what these settings declare and what no check reads. No check can be switched off. Not checked: whether another
+    site answers, and a menu hidden by a stylesheet.
+  - UNVERIFIED: the output of a real generator, and how GitHub serves a site that shares its domain.
+- **Private details in places nobody sees** (0.19.0, every site): the checks also read scripts, data files, comments, hidden attributes and other text files
+  for phone numbers, street addresses and folder names from a computer, and other text files for private terms and unlisted email addresses too. A site you already have can be stopped by one of these.
 - **Review** (`/site-studio:review`): checks the built site before publishing and gives one ordered
   list of what to fix, including anything too personal.
 

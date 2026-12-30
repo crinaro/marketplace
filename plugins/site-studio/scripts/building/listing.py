@@ -8,6 +8,7 @@ from building.gitfiles import _disk_files
 from building.lookneeds import look_needs
 from building.outcomes import BuildError
 from configschema import diagnostics, model as model_mod, treeschema
+from configschema.prebuiltcheck import is_prebuilt
 from contentmodel.errors import ContentError
 
 
@@ -29,6 +30,8 @@ def inventory(repo):
                                     ("resume", model.resume)) if p is not None]}
     if cfg.siteKind != "portfolio":
         inv["siteKind"] = cfg.siteKind
+        if is_prebuilt(cfg):
+            inv["prebuilt"] = True
     for pf in model.portfolios:
         inv["portfolios"].append({
             "slug": pf.slug, "label": pf.settings["label"],
@@ -41,8 +44,8 @@ def inventory(repo):
 def format_inventory(inv):
     lines = []
     if inv.get("siteKind"):
-        lines.append("site kind: %s (every page is site/src as written; nothing is generated)"
-                     % inv["siteKind"])
+        lines.append("site kind: %s (every page is %s as %s; nothing is generated)"
+                     % ((inv["siteKind"],) + (("site/prebuilt", "your generator wrote it") if inv.get("prebuilt") else ("site/src", "written"))))
     for pf in inv["portfolios"]:
         lines.append("portfolio %s (%s): %d piece(s)" % (pf["slug"], pf["label"], len(pf["pieces"])))
         for p in pf["pieces"]:

@@ -6,7 +6,8 @@ the desktop app's pane).
 
     python3 preview.py [--repo R] [--port N] [--seconds N]
     prints:  preview: http://127.0.0.1:PORT/<base>/     (and how many drafts it shows), then each note and
-             each build warning (a stray file or unknown front matter key) exactly as build.py prints it
+             each build warning (a stray file or unknown front matter key) exactly as build.py prints it, then what the site
+             declares about itself (`building.declared`)
 
 THE PATH IS THE POINT. A GitHub Pages project site lives at https://<user>.github.io/<repo>/, so
 the preview is served under that same base path (taken from the site's own address: site.json
@@ -33,7 +34,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import browser    # noqa: E402
-from building import acceptance, outcomes, running      # noqa: E402
+from building import acceptance, declared, outcomes, running      # noqa: E402
 from configschema import diagnostics, model  # noqa: E402
 import platform_check  # noqa: E402
 
@@ -123,6 +124,9 @@ def main(argv=None):
                 print("note: %s" % n)
             for w in pv.result.warnings:      # the same line build.py prints; the served output is the same without them
                 print("warning: " + acceptance.warning_line(w))
+            declared.show(pv.result)
+            if pv.cfg.otherSites:
+                print("note: this preview serves this site only, so a link to %s answers 404 here" % " or ".join(pv.cfg.otherSites))
             sys.stdout.flush()
             end = time.time() + args.seconds if args.seconds else None
             try:

@@ -56,9 +56,9 @@ from imaging import plan, sniff
 import os
 import re
 from urllib.parse import urlsplit
+from sitechecks import generated
 from sitechecks.kinds import BAD_IMAGE_EXTS, IMAGE_EXTS, VIDEO_HOSTS
 from sitechecks.page import _CSS_COMMENT, _CSS_URL, _REMOTE_LOAD, facade_loads, parse_srcset
-from sitechecks.tree import classify
 
 # The plugin's own stylesheets a built site may hold, each held to the no-remote-load rule of the `media` family. A literal,
 # not read from `building.constants`: no module of `sitechecks/` imports the builder. Each `.css` of
@@ -104,7 +104,7 @@ class ContentChecks(object):
                 elif re.search(r"\.(jpe?g|png|gif|webp|svg|heic)\s*$", im["alt"], re.I) or \
                         re.match(r"^(IMG|DSC|PXL|P)[_-]?\d{3,}", im["alt"]):
                     self.r.add(fam, rel, "alt text %r is a file name" % im["alt"])
-                k, rest = classify(src, self.base)
+                k, rest = self.read(rel, src)
                 if k not in ("rel", "internal"):
                     continue
                 target, _f, problem = self.resolve(rel, rest if k == "internal" else src)
@@ -134,7 +134,7 @@ class ContentChecks(object):
                     elif not im["sizes"]:
                         self.r.add(fam, rel, "<img src=%s> has a srcset but no sizes attribute" % src)
                     for u, d in parse_srcset(im["srcset"]):
-                        kk, rr = classify(u, self.base)
+                        kk, rr = self.read(rel, u)
                         tt, _f, pr = self.resolve(rel, rr if kk == "internal" else u) \
                             if kk in ("rel", "internal") else (None, "", "skip")
                         if pr or tt not in t.files:
@@ -199,9 +199,13 @@ class ContentChecks(object):
                 self.r.add(fam, rel, "the page has no content")
         for rel in sorted(self.t.files):
             if rel.lower().endswith((".html", ".htm", ".js", ".css")) and rel not in self.carried:
-                for m in re.finditer(r"(?i)\b(?:https?://)?(localhost|127\.0\.0\.1|0\.0\.0\.0)(?::\d+)?|file://", self.t.text(rel)):
-                    self.r.add(fam, rel, "development address %r left in" % m.group(0))
-                    break
+                text = self.t.text(rel)
+                m = generated.DEVELOPMENT.search(text)
+                found = m.group(0) if m else None
+                if found and self.prebuilt and rel.lower().endswith(generated.SCRIPT_EXTS):
+                    found = generated.development_address(text)
+                if found:
+                    self.r.add(fam, rel, "development address %r left in" % found)
         for rel in sorted(self.left_out):       # dated note, 2026-11-25 (3): never a quiet pass
             if rel in self.carried or self._on_purpose(rel) or not self.pages[rel].has_noindex:
                 self.r.notes.append("unfinished: %s: left out of search on purpose (a `robots` meta says so, `sitemap: \"indexable\"` in "

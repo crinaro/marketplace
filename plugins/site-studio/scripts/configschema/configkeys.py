@@ -1,4 +1,4 @@
-"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 12.
+"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 13.
 
 Constants only: the schema ceiling, the engine marker, each key table, the budget defaults and the patterns the
 value checks use. No code runs here."""
@@ -6,7 +6,7 @@ value checks use. No code runs here."""
 import re
 
 
-SCHEMA_MAX = 12
+SCHEMA_MAX = 13
 ENGINE_MARKER = "site-studio"
 CANONICAL_MARKER_LINE = '  "engine": "site-studio",'
 
@@ -19,7 +19,7 @@ KEY_ORDER = (
 V2_TOP_KEYS = ("siteKind", "featuredFrom")
 CANON_ORDER = (
     "schema", "engine", "name", "siteTitle", "titleSeparator", "siteKind", "publicRepo", "previewUrl", "domain",
-    "cutover", "publicEmails", "privateTerms", "work", "featuredFrom", "featuredView", "nav", "look", "lookLocal",
+    "cutover", "otherSites", "publicEmails", "privateTerms", "work", "featuredFrom", "featuredView", "prebuilt", "text", "nav", "menus", "look", "lookLocal",
     "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "publishMedia", "portfolioAttribute", "redirects", "resume", "budgets",
 )
 # Schema 4 adds these top-level keys (design-template-fidelity section 3.2), refused below 4.
@@ -77,6 +77,22 @@ SUPPLIED_VALUES = ("screenshot", "export")
 #   a `:::videos` row whose address is a committed file (I4): `media/<name>.mp4` or `.webm` in the page's own folder, 50 MiB at most.
 VIDEO_FILE_EXTS = (".mp4", ".webm")
 VIDEO_FILE_MAX = 50 * 1024 * 1024
+# Schema 13 (design-site-studio-handmade-sites section 3; dev 1274), each a K reason: 0.18.0 refuses every key below as unknown.
+#   `otherSites` (section 4): paths from the root of the domain that belong to other sites, each `/name/`. Absent and `[]` are the default and are
+#   written away. The rules are `configschema/othersites.py`'s. The release's other schema-13 keys join this table with the stage that reads them.
+#   `text` (section 6): the site's own words, each printed by `{{text:<name>}}` (`configschema/sitetext.py`). `menus` (section 7): named menus, each with
+#   the pages it is on and its items (`configschema/menucheck.py`). Both are for `hub` and `custom` sites; absent and `{}` are the default, written away.
+#   `prebuilt` (section 8): the site's pages are another generator's committed output, `site/prebuilt/`, and `sources` names what that generator reads, or
+#   says "elsewhere" (`configschema/prebuiltcheck.py`). For `hub` and `custom` sites. It has no default: absent is the only "no".
+V13_TOP_KEYS = ("otherSites", "prebuilt", "text", "menus")
+PREBUILT_KEYS = ("sources",)
+PREBUILT_ELSEWHERE = "elsewhere"
+PREBUILT_FOLDER = "site/prebuilt/"          # published file for file, each at its own path in the folder
+PREBUILT_RECORD = "site/prebuilt.json"      # the fingerprints of the output and of its sources; never published
+MENU_KEYS = ("on", "items")
+MENU_ITEM_KEYS = ("label", "page", "url")
+MENU_ON_ALL = "all"
+PARTS_FOLDER = "site/parts/"                # a part is `site/parts/<name>.html`; the folder is never published
 LOOK_LOCAL_PATH = "site/looks/local.json"
 # design-adopt-ownership-line 2.5, 2.6 and 3.1: the look derive writes, its stamp (committed with it, never read by a build) and
 # adopt's two scratch files, which are never committed and are never a dirty path at the three dirty tests (parity's

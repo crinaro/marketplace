@@ -47,16 +47,19 @@ def read_pages(owner_repo, gh="gh"):
     return d
 
 
-def check_pages_source(owner_repo, gh="gh"):
+def check_pages_source(owner_repo, gh="gh", seen=None):
     """Refuse unless Pages serves `main` at the root, the tree publish pushes (R2-5). Returns a one-line note when
     Pages is off, else None. An unread source REFUSES, naming the error and "retry"; a workflow source (C4) or
-    another branch or folder (C5) refuses with the check's own fix."""
+    another branch or folder (C5) refuses with the check's own fix. `seen`, a list, is given the settings read (None: Pages is off), so
+    a caller that needs them (`rootaddress`) does not ask GitHub twice."""
     try:
         pages = read_pages(owner_repo, gh)
     except NotChecked as e:
         raise NotChecked("the Pages source of %s was not read (%s), and the address guard needs it: the public "
                          "repo's main is the served tree only when Pages serves it; retry the publish once gh "
                          "answers (`gh auth status` shows the login)" % (owner_repo, e))
+    if seen is not None:
+        seen.append(pages)
     if pages is None:
         return ("Pages is not turned on for %s, so nothing is served from it yet; the address guard compared the "
                 "build with the repo's main at the root" % owner_repo)
@@ -100,15 +103,16 @@ class ReserveAsk(DeployError):
         self.reserved = list(reserved)
 
 
-def guard_addresses(repo, clone, build_paths, cfg=None, gh="gh", left_out=None):
+def guard_addresses(repo, clone, build_paths, cfg=None, gh="gh", left_out=None, seen=None):
     """Pages source (when `cfg` names the public repo), then the address guard. Returns (released, note): the
     `[[path, reason]]` this publish ends on purpose, and the Pages note, if any. Refuses, listing each path with its
     own fix, while a public path is neither in the build nor released. `left_out` is the build's `left_out_media`
     ({output path: repo path}): a public path in it is an address ended because no page uses the file, which is asked for
     as a release (`ReleaseAsk`: `deploy.py drop`, or `publishMedia` to keep it) and never dropped silently; every other path
     refuses exactly as before. With no `left_out` every refusal is the old one. FIRST, before that split (0.12.0, dev 1107),
-    a recorded release the build serves again is a `ReserveAsk` (`addresses.reserved`): the release ended, and the record must say so."""
-    note = check_pages_source(cfg.publicRepo, gh) if cfg is not None else None
+    a recorded release the build serves again is a `ReserveAsk` (`addresses.reserved`): the release ended, and the record must say so.
+    `seen` is `check_pages_source`'s."""
+    note = check_pages_source(cfg.publicRepo, gh, seen) if cfg is not None else None
     record = committed_record(repo)
     again = addresses.reserved(build_paths, record)
     if again:

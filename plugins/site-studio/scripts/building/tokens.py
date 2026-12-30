@@ -1,10 +1,14 @@
 """The token table and the text helpers a page is expanded with: which tokens exist and where, comment
-stripping, NFC, relative links between output pages."""
+stripping, NFC, relative links between output pages, and the title and description a hand-made page gives itself."""
 
 import hashlib
+import html
 import posixpath
 import re
 import unicodedata
+
+from contentmodel.links import esc
+from pageparts.places import decode_refs
 
 
 # ---------------------------------------------------------------- text helpers
@@ -125,11 +129,75 @@ def rel_link(from_out, to_out):
     return r + "/" if is_dir else r
 
 
+# ---------------------------------------------------------------- a hand-made page's own title and description
+
+_MARK = re.compile(r"<!--|<(/?)([A-Za-z][^\s/>]*)")
+_ATTR = re.compile(r"[\s/]*([^\s/>][^\s/>=]*)(?:\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]*))?")
+_TAG_END = re.compile(r"[\s/]*>")
+_TEXT_ONLY = ("script", "style", "title", "textarea", "xmp", "iframe", "noembed", "noframes")      # no tag is read inside one
+_OTHER_TREES = ("svg", "math", "template")                      # a <title> in one is not the page's
+_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def _own_words(text):
+    """(title, description) of the page `text` as written in it, character references and all: its first `title` element, and the `content` of
+    its first `meta` named description; None for one it does not have. Tags and quoted values are read as a browser reads them, so neither is
+    taken from a script, a drawing or a comment, and a value ends at its own quote (design-site-studio-handmade-sites section 3, F1)."""
+    title = description = None
+    pos, inside = 0, 0
+    while title is None or description is None:
+        m = _MARK.search(text, pos)
+        if not m or m.group(0) == "<!--":           # the build has taken out every comment that ends
+            break
+        closing, tag, pos, attrs = m.group(1), m.group(2).lower(), m.end(), {}
+        while not _TAG_END.match(text, pos):
+            a = _ATTR.match(text, pos)
+            if not a:
+                return title, description
+            raw = a.group(2) or ""
+            attrs.setdefault(a.group(1).lower(), raw[1:-1] if raw[:1] in ("\"", "'") and raw[-1:] == raw[:1] and len(raw) > 1 else raw)
+            pos = a.end()
+        end = _TAG_END.match(text, pos)
+        pos = end.end()
+        if tag in _OTHER_TREES:
+            inside = max(0, inside - 1) if closing else inside + (0 if "/" in end.group(0) else 1)
+        elif closing:
+            continue
+        elif tag in _TEXT_ONLY:
+            close = re.compile("</%s(?=[\\s/>])" % tag, re.I).search(text, pos)
+            if not close:
+                break
+            if tag == "title" and title is None and not inside:
+                title = text[pos:close.start()]
+            pos = close.start()
+        elif tag == "meta" and description is None and not inside and attrs.get("name", "").strip().lower() == "description":
+            description = attrs.get("content", "")
+    return title, description
+
+
+def _read_refs(raw, read):
+    """`raw` with its character references read by `read`; one that writes a control character leaves a space."""
+    plain = read(raw)
+    return plain if plain == raw else _CONTROL.sub(" ", plain)
+
+
 def _meta_title(text):
-    m = re.search(r"<title[^>]*>(.*?)</title>", text, re.S | re.I)
-    return re.sub(r"\s+", " ", m.group(1)).strip() if m else None
+    """The page's title as a browser shows it, plain; None when it has none."""
+    raw = _own_words(text)[0]
+    if raw is None:
+        return None
+    plain = _read_refs(re.sub(r"\s+", " ", raw).strip(), html.unescape)
+    return re.sub(r"[ \t\n\f\r]+", " ", plain).strip(" ")
 
 
 def _meta_description(text):
-    m = re.search(r"<meta\s+name=[\"']description[\"']\s+content=[\"']([^\"']*)[\"']", text, re.I)
-    return m.group(1).strip() if m else None
+    """The page's own description, plain; None when it has none."""
+    raw = _own_words(text)[1]
+    return None if raw is None else _read_refs(raw.strip(), decode_refs)
+
+
+def share_text(plain, page):
+    """`plain`, a title or a description read from the page `page`, as an attribute's text: escaped once. Two braces the page wrote as
+    character references are written as references again, so no token appears in a published page."""
+    text = esc(plain)
+    return text if "{{" in page else text.replace("{{", "&#123;&#123;")

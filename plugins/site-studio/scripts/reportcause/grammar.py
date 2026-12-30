@@ -32,7 +32,7 @@ ENV_CAUSES = ("no-node", "builder-fails", "builder-nondeterministic", "pages-unr
 # Where `adopt.py apply` can end after its checks (steps 3 to 5): `adoption.publish.Stop` and `adoption.finish` name one of these.
 APPLY_STOPS = ("run-in-progress", "publish-refused", "no-review", "not-publishable", "archive-refused", "push-refused")
 PERSON_CAUSES = (("publish", "other-publisher"), ("publish", "pages-workflow"), ("publish", "serves-dev-repo"), ("publish", "release"),
-                 ("publish", "reserve"),
+                 ("publish", "reserve"), ("publish", "domain-not-set"),
                  ("refusal", "unknown-piece-key"), ("apply", "run-in-progress"), ("apply", "no-review"),
                  ("apply", "push-refused"))
 VERDICTS = ("EQUAL", "MARKUP-ONLY", "DIFFERENT", "ACCEPTED", "UNVERIFIED", "NOT APPLICABLE")
@@ -119,6 +119,7 @@ SHAPES = (
     ("publish", "address"),
     ("publish", "release"),
     ("publish", "reserve"),
+    ("publish", "domain-not-set"),
     ("publish", "pages-workflow"),
     ("publish", "other-publisher"),
     ("publish", "serves-dev-repo"),
