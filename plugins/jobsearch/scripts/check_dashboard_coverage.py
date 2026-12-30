@@ -133,7 +133,7 @@ ELSEWHERE_HOMES = ("panel", "review-resume", "review-linkedin")
 SECTIONS = ("opportunities", "messages")
 ON_PAGE_KINDS = ("opp", "draft", "cover", "person")
 # The item kinds (`data-kind`) each section may carry (`dashboard/opportunities.KINDS`, `dashboard/messages_section.KINDS`; a test holds the two equal). `next` (0.97.0 B7c3, dev 1143) and `new-contact` (B14, dev #1143 (Q4)) are MESSAGES items only.
-ITEM_KINDS = {"opportunities": ("sibling", "ready", "your-read", "reconsider", "criteria-not-checked"), "messages": ("reply", "new-contact", "next", "recruiter-batch", "letter")}
+ITEM_KINDS = {"opportunities": ("sibling", "ready", "your-read", "reconsider", "criteria-not-checked", "repeat"), "messages": ("reply", "new-contact", "next", "recruiter-batch", "letter")}
 _KIND_RE = re.compile(r'\sdata-kind="([^"]*)"')
 OFF_PAGE_KINDS = {"company": "/jobsearch:status", "chan": "/jobsearch:status", "commit": "/jobsearch:status",
                   "prep": "/jobsearch:status", "ask": "/jobsearch:status", "app": "the applied line's count",
@@ -755,7 +755,7 @@ def check_pursue_count(page, root):
     try:
         import profile as _profile
         data, rep, ctx, _ym, _matches = _lifecycle_facts(root, now)
-        ready = [o for o in data["opportunities"] if ctx.stage_of_opp(o).name == "ready"]
+        ready = [o for o in data["opportunities"] if ctx.stage_of_opp(o).name == "ready" and o.get("id") not in ctx.repeats]      # public 361: a repeat is in neither count
         cells = {}
         for o in ready:
             p = _ym.pursuit_state(root, o, o.get("_applications") or [])      # RAW: never pursuit_with_stage

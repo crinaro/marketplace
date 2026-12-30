@@ -74,7 +74,7 @@ from _root import profile_or_fixture as _profile_or_fixture
 import places as _places
 from letters import guide as _lguide, rules as _lrules   # `--writing` (dev 1072): values in, lines out; no import back here
 from admission import setting_candidates as _sc          # dev 1118 (0.96.0): a contested setting is screened per candidate
-from reach import c_level as _c_level                    # dev 1142 (0.97.0): a C-level title naming several functions is judged as its components
+from reach import c_level as _c_level, head_role as _head_role      # dev 1142: a C-level title is judged as its components; public 360: whose job the words name
 from searching import local_titles as _lt                # dev 1164 (0.99.0): targets.local_titles, matched only within commute
 
 # ⭐ FIXTURE FALLBACK, LIKE EVERY OTHER GATE — and NOT a try/except that returns 0.
@@ -1611,15 +1611,11 @@ def _matching_target(title, configured):
     MATCHES / NO-MATCH) and `title_matches` (the feed poller's selection) both call it, so selection
     and screen cannot disagree about what a match is (dev #751, design §3.5).
 
-    A C-level title naming several functions is also matched through its components (`reach/c_level.py`, 0.97.0, dev 1142), the whole title first."""
-    import pipeline_index as _pidx
-    want = _pidx.normalize_title(title)
-    if not want:
-        return None
-    for text in [want] + [_pidx.normalize_title(c) for c in _c_level.components(title)]:
+    A C-level title naming several functions is also matched through its components (`reach/c_level.py`, 0.97.0, dev 1142), the whole title first.
+    A target that is someone else's in the title ("Executive Assistant to the X", "Office of the X") does not match (`reach/head_role.py`, public 360)."""
+    for text in [title] + _c_level.components(_head_role.own_part(title)):
         for t in configured:
-            nt = _pidx.normalize_title(t)
-            if nt and (" %s " % nt) in (" %s " % text):
+            if _head_role.matches(text, t):
                 return t
     return None
 

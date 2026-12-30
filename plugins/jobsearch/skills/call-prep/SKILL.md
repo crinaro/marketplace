@@ -43,6 +43,8 @@ The exists-already question is a property of the script (it resolves through
 owner decision OD-5, which REVERSES dev #153):** `pipeline/kb/<company_id>.md` is reference, never a prep, so a company you have a
 promoted knowledge file for still owes a note for every new call, and an undated prep note satisfies no call (the row says `undated`: give
 it its date, or write the dated note). When you write a note, name it for the call's date (`call_prep_<date>.md`).
+A note for a call that is agreed but not booked, or a guide, has no date: put the line `Date: unscheduled` in its first 10 lines and it is
+kept and not reported; once the call is booked, rename it `call_prep_<date>.md`.
 
 ## 2. Read before writing — the synthesis inputs
 

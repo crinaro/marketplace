@@ -508,7 +508,7 @@ def _load_roles(s):
     """The Opportunities section's items (`dashboard.opportunities`): the roles that wait on a decision, each from its existing reader
     (the pursuit map and the lifecycle stage), and the re-screen flags (dev #761: CONDITIONAL and READ-ONLY, it flags and never reopens)."""
     items = opportunities_ui.role_items(s.live, s.pursuit, s.roles, s.stages, _role_facts(s.live, s.roles, s.stages), s.opp_comps,
-                                        _sibling_asks.open_siblings(s.all_asks, s.opp_rows, _TERMINAL))
+                                        _sibling_asks.open_siblings(s.all_asks, s.opp_rows, _TERMINAL), getattr(s.lc_ctx, "repeats", None))
     _rescreen, _rescreen_failed = {"flags": [], "unreadable": []}, None
     try:
         _rescreen = _profile.comp_rescreen_flags(s.opp_rows, _profile.load())

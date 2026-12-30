@@ -63,14 +63,15 @@ def sibling_row(pair, a_row, b_row, today):
 
 
 def open_siblings(asks, opps, terminal):
-    """`{a opp id: (ask, b row)}` for the sibling asks still worth asking: open, both rows present, neither folded, and `a` not decided since (a role
+    """`{a opp id: (ask, b row)}` for the sibling asks still worth asking: open, both rows present, neither folded nor called distinct, and `a` not decided since (a role
     the person has since passed on needs no question). One per `a`; the earliest filed wins."""
     by_id = {o.get("id"): o for o in opps or () if isinstance(o, dict)}
     out = {}
     for ask in sorted((x for x in asks or () if isinstance(x, dict) and x.get("kind") == SIBLING and not x.get("resolved_on")),
                       key=lambda x: (str(x.get("created")), str(x.get("id")))):
         a, b = by_id.get(ask.get("a")), by_id.get(ask.get("b"))
-        if a is None or b is None or a.get("duplicate_of") or b.get("duplicate_of"):
+        if (a is None or b is None or a.get("duplicate_of") or b.get("duplicate_of") or b["id"] in (a.get("distinct_from") or ())
+                or a["id"] in (b.get("distinct_from") or ())):
             continue
         if a.get("verdict") not in (None, "undecided") or a.get("status") in terminal:
             continue

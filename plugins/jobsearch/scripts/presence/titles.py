@@ -1,5 +1,8 @@
 """titles: the lead-title section (design-presence-report.md §5.1, D-TITLE) and the `<h>` of a title gap's key (§5.7).
 
+**A title gap's `before` is a slice of the file**, first block line to last with every separator kept (public #359):
+apply replaces exact text, and lines joined again would lose the blank lines between them.
+
 **The opening block** of a variant is its non-blank lines above the first bullet line, at most `OPENING_MAX`. Bullets
 are the one structure the variant format fixes, so a file that opens with a name, a contact line and a location still
 has its title line inside the block.
@@ -64,6 +67,15 @@ def opening_block(text):
     return out
 
 
+def raw_slice(text, numbered_lines):
+    """`text` from the first of `numbered_lines` to the last, as it stands (no line end after the last)."""
+    if not numbered_lines:
+        return ""
+    lines = str(text or "").splitlines(True)
+    first, last = numbered_lines[0][0], numbered_lines[-1][0]
+    return "".join(lines[first - 1:last - 1]) + lines[last - 1].splitlines()[0]
+
+
 def find(title, numbered_lines):
     """`(line number, line)` of the first line `title` is present in, or None."""
     for n, line in numbered_lines:
@@ -100,7 +112,7 @@ def variant_section(variant, titles):
     if any_present:
         return lines, None
     gap = {"key": "title:%s@%s" % (variant["id"], title_hash(titles)), "target": "variant",
-           "variant_id": variant["id"], "field": "opening", "before": "\n".join(l for _n, l in block)}
+           "variant_id": variant["id"], "field": "opening", "before": raw_slice(variant["text"], block)}
     return lines, gap
 
 

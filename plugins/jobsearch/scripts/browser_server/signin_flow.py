@@ -19,8 +19,9 @@ worked, and the report says so: jobsearch finds out on its first use, and says `
 
 THE REFUSALS, each a `NotReady` whose message is the person-facing line, raised BEFORE anything is installed or opened:
   Windows 10 (a workstation older than build 22000)   `needs Windows 11 (Playwright's requirement)`, naming its list. Server 2019 (17763) and later pass.
-  an unattended session   no one is at the screen to sign in (`proxy.headless_default`: `JOBSEARCH_BROWSER_HEADLESS`, `CLAUDE_CODE_SESSION_ATTENDED`
-                          false, `CI`, no display on Linux). A headed window nobody sees would wait out its time limit.
+  an unattended session   no one is at the screen to sign in (`proxy.nobody_there`: `CLAUDE_CODE_SESSION_ATTENDED` false, `CI`, no display on
+                          Linux). A headed window nobody sees would wait out its time limit. `JOBSEARCH_BROWSER_HEADLESS` is about the
+                          browsing windows and is not asked here: the sign-in window is always shown (dev 1273).
 
 UNVERIFIED: that LinkedIn and Indeed show their sign-in page to this browser, and what they do on a new device (a code to an email address, a
 puzzle). The person does all of it in the window; nothing here reads it. P4 (owner-run) is the proof; the Windows column is never claimed.
@@ -75,10 +76,10 @@ def windows_refusal(os_name=None, winver=None):
 
 def unattended_line(environ=None, platform=None):
     """The line when no person is there to see a window, else None."""
-    if not proxy.headless_default(environ, platform):
+    if not proxy.nobody_there(environ, platform):
         return None
     return ("NOT READY: signing in to jobsearch's browser needs a person at the screen, and this session is unattended "
-            "(JOBSEARCH_BROWSER_HEADLESS, CLAUDE_CODE_SESSION_ATTENDED, CI or a missing display says so). Run /jobsearch:browser-signin "
+            "(CLAUDE_CODE_SESSION_ATTENDED, CI or a missing display says so). Run /jobsearch:browser-signin "
             "yourself, in a session you are watching")
 
 

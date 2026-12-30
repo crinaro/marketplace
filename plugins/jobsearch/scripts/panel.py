@@ -28,8 +28,8 @@ THE CONTRACT (both renderers and `check_dashboard_coverage.py`'s ELSEWHERE test 
                   `lifecycle.process_report().start_line`, the SAME string the coordinator prints, so the
                   failure count and the waiting count are in the fast panel too, dev #820 N18), then the
                   roles waiting on you (`role`), the roles a pursue/pass is owed on (`decide`), the postings
-                  only you can read (`your-read`, whose title carries the link and the reason), open
-                  JD-fit questions and open asks
+                  only you can read (`your-read`, whose title carries the link and the reason), the roles that may
+                  repeat one already decided on (`repeat`, 0.106.0), open JD-fit questions and open asks
     rescreen_flags  {count, unreadable[], items[]}   roles whose stored comp removal jobsearch 0.73.0
                   would not repeat (dev #761); each item {id, title, status, old_verdict, new_verdict,
                   why, action}. FLAG, NEVER REOPEN (owner decision 2026-10-23): nothing here changes a
@@ -189,8 +189,7 @@ def sec_needs_you(root, today, now=None):
     pipeline = None
     try:
         import lifecycle
-        data = lifecycle.load_data(root)
-        lc_now = _now_of(today, now)
+        data, lc_now = lifecycle.load_data(root), _now_of(today, now)
         rep = lifecycle.process_report(data, lc_now)
         pipeline = {"kind": "pipeline", "id": "process", "title": rep.start_line, "act_by": None}
         ctx = your_move.lifecycle_context(data["opportunities"], lc_now, data)
@@ -205,7 +204,8 @@ def sec_needs_you(root, today, now=None):
                 title += " — %s%s" % (
                     your_move.your_read_reason(ctx.stage_of_opp(o)),
                     " (%s%s)" % (url, "" if owned else ", aggregator copy") if url else " (no link)")
-            out.append({"kind": st, "id": o.get("id"), "title": title,
+            again = ctx.repeats.get(o.get("id")) if st == "decide" else None        # public 361: apart from the new ones
+            out.append({"kind": "repeat" if again else st, "id": o.get("id"), "title": title + (" — %s" % again.words() if again else ""),
                         "act_by": o.get("next_action_date") or None})
     except Exception as e:                                      # noqa: BLE001 - loud, not fatal
         pipeline = {"kind": "pipeline", "id": "process", "act_by": None,

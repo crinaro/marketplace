@@ -611,7 +611,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "25921e0a888ae111b2b3216df19389705b5d5f03ea4f395240814169afc2572d",
+      "sha256": "62645acccbd03e6aa6d5f2a25944b3dcffae458a70ff87ddb080424db7a04427",
       "source": "agents/outreach-drafter.md"
     },
     {
@@ -667,7 +667,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "026c6af6ae8143b8e6340c992061bfa4297f131b2b7f263e8ee7d949d8879c48",
+      "sha256": "7a9007dc9b344b6a01fc2b9745c3581d0d29443c22ace8391eff6e451f51b7d6",
       "source": "agents/profile-optimizer.md"
     },
     {
@@ -703,7 +703,7 @@
           "resource": "*"
         }
       ],
-      "sha256": "d2271512becf5a4f585bbd383d2c1421f0ac868baa0c921911566a4c3a2d6cc9",
+      "sha256": "9528bc18afb73ce6bf468c69032175af44b1d9e16f658172617c17246080c9f2",
       "source": "agents/search-strategist.md"
     }
   ],
@@ -720,7 +720,7 @@
       "body_line": 6,
       "description": "One-time setup of the browser jobsearch uses for LinkedIn and Indeed: installs it once, then opens a window for each site so the person signs in themselves, and saves the sign-in. Use when jobsearch says NOT READY: not signed in or signed out, or after setup. Not for browsing a site; that is the browsing agents' job.",
       "name": "jobsearch:browser-signin",
-      "sha256": "c6534698c50edac8ed6389096efba0952e860116a6737af22313899b3caa868b",
+      "sha256": "49d9e05a2f493f3e007293f7bf2ac0fb0f730cb26cccfcc9106592900eef3221",
       "source": "skills/browser-signin/SKILL.md",
       "template": null
     },
@@ -1016,7 +1016,7 @@
       "hidden": true,
       "id": "jobsearch:browser-signin",
       "name": "jobsearch:browser-signin",
-      "sha256": "c6534698c50edac8ed6389096efba0952e860116a6737af22313899b3caa868b",
+      "sha256": "49d9e05a2f493f3e007293f7bf2ac0fb0f730cb26cccfcc9106592900eef3221",
       "source": "skills/browser-signin/SKILL.md"
     },
     {
@@ -1034,7 +1034,7 @@
       "hidden": false,
       "id": "jobsearch:call-prep",
       "name": "jobsearch:call-prep",
-      "sha256": "deb36396037254ad562853d7089e6dff61098b4db93c014824ca30645e94bc1a",
+      "sha256": "98fee899cf877e5b28f37cd8d2805235cab26d82664d4fcd3797f9241db55854",
       "source": "skills/call-prep/SKILL.md"
     },
     {
@@ -1052,7 +1052,7 @@
       "hidden": false,
       "id": "jobsearch:coordinator",
       "name": "jobsearch:coordinator",
-      "sha256": "acefa89409a7b45edb63c1f47b07a28ca34b855ae9cb08e6bcfa4f1089c354c6",
+      "sha256": "6b9b4ea215ed8a96cd63525678d96e5d80bdda24ca06dce7d4b8d788cd46bb55",
       "source": "skills/coordinator/SKILL.md"
     },
     {
@@ -1061,7 +1061,7 @@
       "hidden": false,
       "id": "jobsearch:daily-run",
       "name": "jobsearch:daily-run",
-      "sha256": "07f723ad2c23955639f2eee3d80b25ea7cee9bfafda9925a154b9c4995c7def4",
+      "sha256": "053f94d0753d2055b8836e8ff8a145847cfe13879ee74c04730ed34221458b8d",
       "source": "skills/daily-run/SKILL.md"
     },
     {
@@ -1546,6 +1546,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.105.0",
+  "version": "0.106.0",
   "withheld": []
 }

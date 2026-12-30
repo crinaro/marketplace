@@ -14,6 +14,9 @@ row reads. The kinds, each from its existing reader:
     reconsider            a rescreen flag (`profile.comp_rescreen_flags`): read-only, it flags and never reopens (dev 761)
     criteria-not-checked  a waiting role whose criteria the engine could not read (design §3.5): never passed, shown so the
                           person decides
+    repeat                a `ready` role that may repeat one the person passed on or applied to (`capture_identity.repeats`, 0.106.0, public
+                          361): in its own group, "Possible repeats", with the earlier role, the decision and its date. It is in no count of
+                          roles to pursue or pass; answered "not a repeat", it is an ordinary `ready` row again
     sibling               a role one of the three above would have listed, that an OPEN `sibling` ask says may be the same role as one the person
                           already decided on (design §3.9, dev 1136): it replaces its own kind, so it is still ONE row and the section's count does
                           not move, and under it is one plain question, "Same role as <title> (<what you did with it>)? Fold or distinct."
@@ -48,13 +51,14 @@ from pursuits.ruled_out import is_excluded
 from reach.first_look import NOT_CHECKED
 
 SECTION = "opportunities"
-KINDS = ("sibling", "ready", "your-read", "reconsider", "criteria-not-checked")
+KINDS = ("sibling", "ready", "your-read", "reconsider", "criteria-not-checked", "repeat")
 LABELS = {"ready": "Pursue or pass", "your-read": "Open it yourself, then pursue or pass",
           "reconsider": "Reconsider", "criteria-not-checked": "Criteria not checked",
-          "sibling": "Possibly a role you already have"}
+          "sibling": "Possibly a role you already have", "repeat": "Possible repeat"}
 APPLIED = ("active-pursuit", "in-motion", "needs-resolution")
 EMPTY = "Nothing to pursue or pass right now."
 ASK = "Show me every role I still have to pursue or pass."
+ASK_REPEATS = "Show me every role that may repeat one I already decided on."
 
 
 def kind_of(state, stage_name, stage_detail, sibling=False):
@@ -78,21 +82,26 @@ def _company(o, companies):
     return str((companies.get(o.get("company_id")) or {}).get("name") or o.get("company_id") or "")
 
 
-def role_items(live, pursuit, role_states, stages, facts, companies, siblings=None):
+def role_items(live, pursuit, role_states, stages, facts, companies, siblings=None, repeats=None):
     """One item per live role that `kind_of` places here, in the owner's order. `pursuit`, `role_states` and `stages` are the loader's
     maps by role id; `facts[id]` is `{"link": (url, employer_owned), "lean": <`_lean_html`'s lean values>}`; `siblings` is
-    `reach.asks.open_siblings`'s `{role id: (ask, the row it may repeat)}`, and a `sibling` item carries that pair as `it["sibling"]`."""
-    out, siblings = [], siblings or {}
+    `reach.asks.open_siblings`'s `{role id: (ask, the row it may repeat)}`, and a `sibling` item carries that pair as `it["sibling"]`.
+    `repeats` is the lifecycle's `{role id: Repeat}`: it makes a `ready` role (asked about or not) a `repeat` item, which carries it as `it["repeat"]`."""
+    out, siblings, repeats = [], siblings or {}, repeats or {}
     for o in live:
         oid = o.get("id")
         stage = stages.get(oid)
         kind = kind_of((pursuit.get(oid) or {}).get("state"), getattr(stage, "name", None), getattr(stage, "detail", None),
                        sibling=oid in siblings) if oid else None
         if kind:
+            if (pursuit.get(oid) or {}).get("state") == "new" and oid in repeats:
+                kind = "repeat"
             item = {"kind": kind, "key": "opp:%s" % oid, "o": o, "company": _company(o, companies), "stage": stage,
                     "role_state": role_states.get(oid), "link": facts[oid]["link"], "lean": facts[oid]["lean"]}
             if kind == "sibling":
                 item["sibling"] = siblings[oid]
+            elif oid in repeats:
+                item["repeat"] = repeats[oid]
             out.append(item)
     return out
 
@@ -177,6 +186,14 @@ def _sibling_line(it):
             % (esc(str(ask.get("shape") or "")), theirs(str(b.get("title") or "another role"), "role-title"), esc(_done_with(b))))
 
 
+def _repeat_line(it):
+    """The line under a role that may repeat an earlier one: which one, what the person did with it and when. No id, no command."""
+    r = it["repeat"]
+    where = "" if not r.company else " at %s%s" % (theirs(r.company, "company-name"), "" if r.certain else ", which may be the same employer")
+    return ('<div class="opp-lean opp-sibling">May repeat %s%s: %s. Same role, or not a repeat?</div>'
+            % (theirs(r.title or "another role", "role-title"), where, esc(r.done())))
+
+
 def _role_row(it, pd, box):
     o, kind = it["o"], it["kind"]
     url, owned = it["link"] or (None, False)
@@ -187,7 +204,7 @@ def _role_row(it, pd, box):
             '<span class="sub">%s</span>%s</div>'
             % (kind, _rec_attrs(it["key"]), box, theirs(str(o.get("title") or "Untitled role"), "role-title"),
                theirs(it["company"], "company-name"), jd, esc(LABELS[kind]),
-               (_sibling_line(it) if kind == "sibling" else "") + _lean_html(o, it["role_state"], it["stage"], it["lean"])))
+               (_sibling_line(it) if kind == "sibling" else _repeat_line(it) if it.get("repeat") else "") + _lean_html(o, it["role_state"], it["stage"], it["lean"])))
 
 
 def render_item(it, pd, box=""):
@@ -237,12 +254,29 @@ def render_apply(apply_items):
                "".join(_apply_row(it) for it in shown), more))
 
 
+REPEATS = "repeats"
+
+
+def render_repeats(items, ledger, pd):
+    """The "Possible repeats" group, or "" with none: its own count, cap and counted rest (`data-more="repeats:K"`), so none is dropped silently."""
+    if not items:
+        return ""
+    shown, rest = caps.cut(items, caps.OPPORTUNITIES_CAP)
+    ledger.cover_set(REPEATS, [it["key"] for it in shown], [it["key"] for it in rest])
+    return ('<div class="opp-group" data-group="%s"><h3 class="dgroup" data-group="%s">Possible repeats <span class="tcount">%d</span>%s</h3>'
+            '<div class="sub" style="margin:-4px 0 8px">New listings that look like a role you already decided on. They are not counted as new. '
+            'Say &ldquo;same role&rdquo; or &ldquo;not a repeat&rdquo;.</div><div class="card opp-list">%s</div>%s</div>'
+            % (REPEATS, REPEATS, len(items), levels.showing(len(shown), len(items)) if rest else "", "".join(render_item(it, pd) for it in shown),
+               levels.more_line(REPEATS, len(rest), "possible repeats", ASK_REPEATS)))
+
+
 def render(items, extra_notes, ledger, pd, apply_items=()):
     """`(html, n)`: the section for `items` (already `ordered`) and `apply_items` (`ready_to_apply`). `n` is the count of decisions
     owed (the pursue-or-pass items), which the heading, the jump bar and the ledger summary carry as before 0.100.0; the "Ready to
     apply" group carries its own count. The first `caps.OPPORTUNITIES_CAP` rows of each group render; the pursue-or-pass rest is ONE
     counted line and the ledger's remainder; `extra_notes` are `notes(...)`'s lines."""
-    apply_html = render_apply(apply_items)
+    apply_html = render_repeats([it for it in items if it["kind"] == "repeat"], ledger, pd) + render_apply(apply_items)
+    items = [it for it in items if it["kind"] != "repeat"]                  # listed apart, in no count of roles to decide (public 361)
     n_pursue = len(items)
     shown, rest = caps.cut(items, caps.OPPORTUNITIES_CAP)
     ledger.cover_set(SECTION, [it["key"] for it in shown if it["key"].startswith("opp:")],

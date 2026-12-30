@@ -32,8 +32,8 @@ work. This page says what it reads, where that goes, and how long it stays.
 there. No agent or script types them, and Claude is never given them. What is saved is the signed-in state (cookies and
 site storage) in `~/.config/jobsearch/browser/state.json`, outside your profile folder and the plugin, readable by your
 account only; it is never put in a git folder. **Treat it as a secret:** anyone who copies it may be signed in as you.
-While pages are open, copies of it and page snapshots are kept in `~/.config/jobsearch/browser/lanes/`, and are cleared
-when each page closes. A file beside it records whether each site was signed in and when. Your profile also gets
+While pages are open, copies of it and page snapshots are kept in `~/.config/jobsearch/browser/lanes/`, and are cleared:
+the snapshots when each page closes, the copies when its browser closes, about 90 seconds later. A file beside it records whether each site was signed in and when. Your profile also gets
 `.jobsearch/browser_decisions.jsonl`, a record of what the browser allowed or refused: it holds no page text, no
 address beyond the site's name, and no cookie.
 

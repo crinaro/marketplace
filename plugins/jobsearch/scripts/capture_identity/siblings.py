@@ -70,12 +70,14 @@ def _applied_ids(applications):
     return {a.get("opp_id") for a in applications or () if isinstance(a, dict) and a.get("opp_id")}
 
 
-def _decided(o, applied):
+def decided(o, applied):
+    """The person passed on the row, applied to it (its id is in `applied`) or is pursuing it. `repeats` reads this too: one rule for "already decided"."""
     return bool(is_excluded(o) or o.get("id") in applied or o.get("status") in LIVE or o.get("status") in APPLIED_STATUSES)
 
 
-def _undecided(o, applied):
-    return (not _decided(o, applied) and o.get("status") != "expired" and not o.get("duplicate_of")
+def undecided(o, applied):
+    """A live row that still waits on a pursue or pass."""
+    return (not decided(o, applied) and o.get("status") != "expired" and not o.get("duplicate_of")
             and o.get("verdict") in (None, "undecided"))
 
 
@@ -93,15 +95,15 @@ def _orient(x, y, applied, stage_of):
     """`(a, b, may_repost)` for two rows, or None when neither is a question: `a` is what is asked about. `may_repost` is True when `b` was never decided
     and its posting is gone: its stored `status` is `expired` (the posting vanished before any decision), or `stage_of` names it `gone` or `removed`."""
     def gone(b):
-        return not _decided(b, applied) and (b.get("status") == "expired" or (stage_of is not None and stage_of(b) in GONE_STAGES))
+        return not decided(b, applied) and (b.get("status") == "expired" or (stage_of is not None and stage_of(b) in GONE_STAGES))
 
-    ux, uy = _undecided(x, applied), _undecided(y, applied)
+    ux, uy = undecided(x, applied), undecided(y, applied)
     if ux and uy:
         a, b = (x, y) if _first_seen(x) > _first_seen(y) else (y, x)
         return a, b, gone(b)
     for a, b, ua in ((x, y, ux), (y, x, uy)):
         if ua:
-            if _decided(b, applied):
+            if decided(b, applied):
                 return a, b, False
             if gone(b):
                 return a, b, True

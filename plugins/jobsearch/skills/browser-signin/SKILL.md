@@ -20,7 +20,8 @@ The script refuses on its own, before it installs or opens anything, and prints 
 
 - **Windows 10**: *"jobsearch's browser needs Windows 11 (Playwright's requirement: Windows 11+ or Windows Server 2019+)."* The rest of jobsearch still runs.
 - **An unattended session** (a scheduled run, CI, no display): signing in needs a person at the screen. Stop and tell them to run `/jobsearch:browser-signin` in a
-  session they are watching. Never set `JOBSEARCH_BROWSER_HEADLESS` or `CLAUDE_CODE_SESSION_ATTENDED` to get past this.
+  session they are watching. Never set `CLAUDE_CODE_SESSION_ATTENDED` to get past this. `JOBSEARCH_BROWSER_HEADLESS` has no part in it: the sign-in window always
+  shows.
 - **Node 20+ missing or too old**: it names where it looked. They install Node 20 or later from nodejs.org, and on Windows restart the app they are using (the Claude app, or OpenCode) afterwards.
 
 ## 2. Run it, in the background
@@ -60,6 +61,9 @@ then this skill runs again for that site.
 Where it lives: `~/.config/jobsearch/browser/state.json`, outside the profile and outside the plugin, readable by the account only (mode 0600; on Windows an owner-only
 access list that the script reads back). It is a secret: do not print it, open it, copy it into the profile or commit it. The script refuses to save inside a git
 working tree.
+
+After this, the browsing agents work without showing a window. A person who wants to watch them sets `JOBSEARCH_BROWSER_HEADLESS=0` in the environment jobsearch's
+browser server starts with, and restarts the app.
 
 ## What this skill does not do
 

@@ -191,7 +191,7 @@ import os, sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from _root import profile_root as _profile_root
 import handback as _handback, _dates   # _dates.fromiso (dev 1177); handback.py: the hand-back contract (dev #811 / #812)
-from capture_identity import identity as _ident
+from capture_identity import identity as _ident, repeats as _repeats
 from searching import card_evidence as _evidence, company_slot as _cslot, links_pane as _lpane, q_verdict as _qverdict, query_gaps as _qgaps, query_plan as _qplan, connector_fallback as _cfallback
 
 ROOT = _profile_root()
@@ -1744,16 +1744,12 @@ def _resolve_roles(roles, run_id, surface, queries, run_date, pass_label, opps, 
                                                    "passed" if kind == "excluded" else "active",
                                                    listing_note))
             continue
-        # a NEAR MISS (titles equal once a trailing place is removed) is printed, counted and NEVER
+        # a NEAR MISS (a close title, also at another name of the employer, public 361) is printed, counted and NEVER
         # merged: record linkage's clerical-review rule (design §5.2)
-        if company_id:
-            import pipeline_index as _pidx_p
-            near_miss = next((o for o in opps if o.get("company_id") == company_id
-                              and not _pidx_p.is_folded(o)
-                              and _pidx_p.possible_sibling(title, o.get("title"))), None)
-            if near_miss is not None:
-                possible += 1
-                out("POSSIBLE SIBLING %s ~ %s" % (canon, near_miss.get("id")))
+        near_miss = _repeats.capture_line(canon, title, company, company_id, opps, companies, apps)
+        if near_miss is not None:
+            possible += 1
+            out(near_miss)
         pending = _pending_by_ref(KIND_CAPTURE, canon, rows)
         if pending is None:
             # the SAME requisition already queued under another URL: this listing joins THAT item

@@ -821,7 +821,8 @@ not the Claude in Chrome extension, which are no longer used.
   Claude is never given your password or a code.
 - **What you need.** Node 20 or later, and macOS or Windows 11 (or Windows Server 2019 or later). On Windows 10 everything
   else runs, without the browser.
-- **Scheduled runs** open no visible window. If you are signed out, a run says `NOT READY: signed out of <site>`; run
+- **No browser window opens while it works** (since 0.106.0), on a schedule or not. To watch it, set `JOBSEARCH_BROWSER_HEADLESS=0` in
+  the environment the app starts from. Signing in always shows its window. If you are signed out, a run says `NOT READY: signed out of <site>`; run
   `/jobsearch:browser-signin` again.
 - **Two pages at once** by default, one to four with a setting (see [INSTALL.md](../../../plugins/jobsearch/INSTALL.md#how-many-pages-the-browser-opens-at-once)).
 - **What the browser refuses.** A click that would send, connect or apply, pressing Enter, and opening a job board you

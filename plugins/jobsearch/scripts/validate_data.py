@@ -413,6 +413,7 @@ from validation.jd_source import (
     JD_UNAVAILABLE_RE,
     check_jd_source,
 )
+from validation.touch_rules import check_touch_plan, print_notices
 
 
 def emit_problems(problems):
@@ -438,7 +439,7 @@ def _main():
     problems = []
     # Introduced-only rules (see INTRODUCED_ONLY_RULES): a row that already exists and violates
     # one is reported here and NEVER refused — warnings do not change the exit code.
-    warnings = []
+    warnings, notices = [], []      # notices: history kept as it is (validation/touch_rules.py); exit unchanged
     companies, e = load("companies.jsonl"); problems += e or []
     channels, e = load("channels.jsonl"); problems += e or []
     opps, e = load("opportunities.jsonl"); problems += e or []
@@ -1276,9 +1277,6 @@ def _main():
     # ADR-031 B3 — was `outreach_message_refs`; populated from the top-level `touches` store
     # now, never from a nested array.
     touch_message_refs = set()
-    # opp id -> plan_id, populated below as each opportunity is validated — read back by the
-    # touches loop's own plan_id/play_step check (design §21's re-planned-pursuit warning).
-    r_opp_plan_id_by_id = {}
     _all_opp_ids = {x.get("id") for x in opps if x.get("id")}
     _opp_by_id = {x.get("id"): x for x in opps if x.get("id")}
     for r in opps:
@@ -1355,8 +1353,6 @@ def _main():
         # govern a pursuit at that company, an `opportunity`-subject plan only the one it
         # names — enforced here rather than in `plans.py` because it is a fact about THIS row.
         pid_plan = r.get("plan_id")
-        if pid_plan:
-            r_opp_plan_id_by_id[oid] = pid_plan
         if pid_plan is None:
             if r.get("status") not in TERMINAL_OPP_STATUSES:
                 problems.append("%s: plan_id is required while the pursuit is live (design "
@@ -1764,13 +1760,7 @@ def _main():
                 if play_step not in _known_steps:
                     problems.append("%s: play_step %r is not a step of plan %r's play %r"
                                     % (label, play_step, t_plan_id, _plan_for_step.get("play_id")))
-        if oid2 and t_plan_id:
-            _opp_plan = r_opp_plan_id_by_id.get(oid2)
-            if _opp_plan and _opp_plan != t_plan_id:
-                problems.append("%s: plan_id %r does not match opportunity %r's own plan_id "
-                                "%r — a re-planned pursuit (design §21, warning-shaped but "
-                                "printed so a hand-typo is caught too)"
-                                % (label, t_plan_id, oid2, _opp_plan))
+        check_touch_plan(t, label, _opp_by_id.get(oid2), _plans_by_id, warnings, notices)
 
     # ---- record.py touched — the half-written orphan (design §15.3 point 2) ----
     # `record.py touched` appends a message row FIRST, then the completing touches row — two
@@ -2030,6 +2020,7 @@ def _main():
         print("-" * 68)
         for w in warnings:
             print("  ~ " + w)
+    print_notices(notices)
     if _hygiene:
         print("\n" + "-" * 68)
         print("HYGIENE — %d standing finding(s); reported, never refused, exit code unchanged"

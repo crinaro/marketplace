@@ -541,13 +541,16 @@ the item (or the row it already has), and each other is a **sibling listing**, p
 active|passed) +listing <place>` (a sighting carrying that place, added to the row, passed rows
 included). Count them from the `ROLES RECORDED` line (`N sibling listing(s) linked`); never create a
 row per city. `POSSIBLE SIBLING <url> ~ <id>` is a near miss (the titles match once a trailing place
-is dropped): it is NEVER merged, only worth a look. **`NEARER LISTING of passed <id>: <place>
+is dropped): it is NEVER merged, only worth a look. `POSSIBLE REPEAT <url> ~ <id> (<why>)` is a role that looks like one
+already passed on, applied to or being pursued, also under another name of the employer: it is queued as usual, listed apart
+under "Possible repeats", and never counted as new. Only the candidate says which it is. **`NEARER LISTING of passed <id>: <place>
 (<state>)`** means this listing is closer than anywhere the PASSED role was listed, so it is NOT
 linked and its item stays claimable: read it as a fresh decision (`record.py create … --force`
 records the pair as different). A role is screened at its most favourable listed place. A
 pre-0.70.0 duplicate row screens `DUPLICATE of <id> …; fold with record.py link-sibling <dup> --into
 <id>`: fold it by hand, and undo a false merge with `record.py unlink-sibling <id> --url <the
-listing's URL> --to <the row it belongs to>` (nothing is deleted either way).
+listing's URL> --to <the row it belongs to>` (nothing is deleted either way). For a possible repeat, "same role" is
+`record.py link-sibling <new> --into <earlier>` and "not a repeat" is `record.py unlink-sibling <new> --to <earlier>`, with no `--url`.
 
 **The window is the plan's, never yours (dev #489 / public #102, R5; jobsearch 0.94.0).** A search's window is `daily f_TPR=r86400` ("Past 24 hours") or `wide f_TPR=r604800` ("Past week"), one rule, from the stored query plan, and the
 search's own plan prints it (§"THE LINKEDIN JOB SEARCH IS ITS OWN RUN" below). **No profile's worklist prints a `JOBSEARCH window=` line any more** (jobsearch 0.94.0, dev 1065): a

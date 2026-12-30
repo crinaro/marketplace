@@ -26,9 +26,11 @@ check nothing. What each historic rule became:
   2. ONE ITEM, ONE SECTION — (a) two open asks about the same subject (the render puts each
      row in exactly one group, so the only duplicate left is two ROWS); (b) an open ask that
      duplicates a scheduled commitment — a commitment is not an ask, and This Week is its
-     only home; (c) an ask duplicating a role the JSONL already routes to Your Move by
+     only home (repeats are reported once per cluster, `section_rules.duplicates`); (c) an ask duplicating a role the JSONL already routes to Your Move by
      `next_action_owner` — the derived row renders anyway, so the ask is a second copy.
   3. ASK SHAPE — an open ask must read as a question or an imperative aimed at the owner.
+     A row the ENGINE wrote (`section_rules.engine_ids`) is exempt from this rule, rule 4, and the
+     commitment and derived-row halves of rule 2: its producer keys it and nobody can reword it.
      ⭐ AND THE DERIVED HALF OF THE PANEL (dev/audit 2026-09-02, public #43): the Your Move
      panel is open asks PLUS role rows derived from opportunities.jsonl (your_move.py's
      `now`/`decide` groups), and this check used to read only the asks — so it reported
@@ -70,7 +72,8 @@ import your_move as _ym
 import lifecycle as _lifecycle
 import applications as _apps
 import touches as _touches
-from ats_mail import ask_digest as _ad   # dev #1031: two engine-keyed ATS asks are distinct by their own dedup key
+from section_rules import duplicates as _dups                  # one entry per cluster of repeated asks (dev #1248)
+from section_rules.engine_ids import is_engine_ask as _engine    # rows the engine writes (dev #1247)
 
 ROOT = _profile_root()
 
@@ -236,6 +239,8 @@ def main():
                 "Reads as settled but has no resolved_on. Ask rows are expelled by setting "
                 "resolved_on + resolution — never by rewriting the text into a status line."))
             continue
+        if _engine(aid):
+            continue
 
         if not any(sh in low for sh in ASK_SHAPES):
             problems.append((
@@ -261,25 +266,14 @@ def main():
     # restating a role the JSONL already routes to Your Move.
     # TITLE keywords, deliberately: folding the ask text in dilutes the ratio until real duplicates stop flagging.
     ask_keys = [(a, keywords(a.get("title") or "")) for a in open_asks]
-    for i in range(len(ask_keys)):
-        for j in range(i + 1, len(ask_keys)):
-            (ai, ki), (aj, kj) = ask_keys[i], ask_keys[j]
-            if not ki or not kj or (_ad.is_digest_id(ai.get("id")) and _ad.is_digest_id(aj.get("id"))):
-                continue
-            overlap = ki & kj
-            if len(overlap) >= 2 and len(overlap) >= min(len(ki), len(kj)) * 0.6:
-                problems.append((
-                    "DUPLICATE ASKS", "asks[%s] vs asks[%s]" % (ai.get("id", "?"),
-                                                                aj.get("id", "?")),
-                    "%s  ||  %s" % (str(ai.get("title") or "")[:44],
-                                    str(aj.get("title") or "")[:44]),
-                    "One item, one row. Shared: " + ", ".join(sorted(overlap))))
+    problems += _dups.problems(ask_keys)
+    written = [(a, k) for a, k in ask_keys if not _engine(a.get("id"))]
 
     # public #50: a cancelled commitment is no longer "the confirmed commitment" an ask might
     # duplicate — it has left This Week entirely, so it drops out of this collision check too.
     cm_keys = [(c, keywords("%s %s" % (c.get("title") or "", c.get("who") or "")))
                for c in commitments if str(c.get("status") or "") != "cancelled"]
-    for a, ka in ask_keys:
+    for a, ka in written:
         for c, kc in cm_keys:
             if not ka or not kc:
                 continue
@@ -323,8 +317,8 @@ def main():
             classified = [(o, "now", "") for o in opps if _ym.is_your_move_candidate(o, owner)]
     derived = [(o, keywords("%s %s" % (o.get("title") or "", o.get("note") or "")))
                for o, st, _w in classified if st in _DERIVED_STATES]
-    for a, ka in ask_keys:
-        for o, ko in derived:
+    for a, _ka in written:
+        for o, _ko in derived:
             if a.get("opp_id") and a["opp_id"] == o.get("id"):
                 problems.append((
                     "ASK DUPLICATES A DERIVED ROLE ROW",

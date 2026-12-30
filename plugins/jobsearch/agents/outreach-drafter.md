@@ -360,7 +360,7 @@ channels they read and which they ignore** — it is DATA, and it has been corre
 a paraphrase generalized their word "message" into a different medium. Read it; never infer it.
 `communications.last_resort` names the medium to avoid leading with.
 
-**A premise about search scope names the config key it comes from** (e.g. `geography.relocation.open`), because `check_prose_drift.py` reports one that contradicts the key or cites none (dev #493).
+**A premise about search scope names the config key it comes from** (e.g. `geography.relocation.open`), because `check_prose_drift.py` reports one that contradicts the key, or cites none while the config records no value (dev #493).
 
 **A guessed `first.last@company.com` is PERMITTED** — flag it `address_status: pattern-inferred`
 and present it as unverified. The surviving constraint is a VOLUME CAP

@@ -225,4 +225,4 @@ Then the DATA GAPS separately: what JDs asked for that the profile could not ans
 ⚠️ **Never propose a config change and apply it.** `funnel_report.py --recommend` proposes; the
 candidate decides at the review. And nothing here files an engine issue — that is `engine-reporter`.
 
-**A premise about search scope names the config key it comes from** (e.g. `geography.relocation.open`), because `check_prose_drift.py` reports one that contradicts the key or cites none (dev #493).
+**A premise about search scope names the config key it comes from** (e.g. `geography.relocation.open`), because `check_prose_drift.py` reports one that contradicts the key, or cites none while the config records no value (dev #493).

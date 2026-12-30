@@ -71,8 +71,9 @@ reply or a recorded answer dated after their newest message, on any thread) is n
 `MESSAGES FROM PEOPLE NOT CHECKED (<why>)` is not an empty one: say so and say why. After it, **the first pipeline line is the start line when the pipeline reports a failure; otherwise it is the run summary's network counts line,
 and the start line is the second** (jobsearch 0.86.0, `coordinator.py`'s `first_lines`; a network-first search may hold no
 application at all, and that is healthy). The start line is `lifecycle.process_report().start_line`: `PIPELINE N ready · N your
-read · PROCESS FAILURE: N (oldest Dd: causes) · WAITING FOR INTAKE: N (oldest Dd) · …`, the same counts every surface prints.
-The network line is counts only: `network: drafted 3 · replies 0 · chats to record 1`. Give the candidate the first line, and then the second, as printed, before anything else. **When the start line shows `PROCESS FAILURE`
+read · N possible repeats (left out when there are none) · PROCESS FAILURE: N (oldest Dd: causes) · WAITING FOR INTAKE: N (oldest Dd) · …`, the same counts every surface prints.
+The network line is counts only: `network: drafted 3 · replies 0 · chats to record 1`. Give the candidate the first line, and then the second, as printed, before anything else. A possible repeat is a role that looks like one already decided on: name the earlier role and the decision, and ask. "Same role" is
+`record.py link-sibling <new> --into <earlier>`; "not a repeat" is `record.py unlink-sibling <new> --to <earlier>`. **When the start line shows `PROCESS FAILURE`
 above 0, NEEDS YOU carries the line `PROCESS FAILURE: run the drain (skills/coordinator § Drain) before deciding
 anything`: run § Drain (4c below) before offering any pursue-or-pass decision.**
 

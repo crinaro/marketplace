@@ -287,7 +287,8 @@ def _core_arguments(ap):
                          "(design §26.5) — required only in that ambiguous case.")
     ap.add_argument("--url", dest="listing_url", default=None,
                     help="unlink-sibling: the listing's source_url on the canonical row to split "
-                         "away (dev #728 / public #158).")
+                         "away (dev #728 / public #158). Left out, `unlink-sibling <row> --to <other>` "
+                         "records that the two are different roles: not a repeat (public #361).")
     ap.add_argument("--into", dest="into_id", default=None,
                     help="merge-person: the SURVIVOR person id. The record named by <rid> "
                          "(the duplicate) gets status=merged, merged_into=<--into>, in one "

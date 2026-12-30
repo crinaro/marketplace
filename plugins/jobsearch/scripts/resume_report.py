@@ -95,7 +95,7 @@ def read_variants(root):
             bad.append("%s is %s" % (v.get("id"), v.get("state")))
             continue
         try:
-            with open(os.path.join(root, v["file"]), encoding="utf-8") as fh:
+            with open(os.path.join(root, v["file"]), encoding="utf-8", newline="") as fh:   # its own line ends (#359)
                 text = fh.read()
         except (OSError, UnicodeDecodeError, KeyError, TypeError) as e:
             bad.append("%s file cannot be read (%s)" % (v.get("id"), type(e).__name__))
@@ -223,7 +223,7 @@ def build(root, surface, attended):
                                 else "  " + report_text.readability_line(inp["mode"])],
                 "linkedin": li_lines}
     judged = gaps.judge(gaps.with_pools(raw, inp["union"]) + more + li_gaps, inp["presence"], inp["presence_err"],
-                        attended)
+                        attended, inp["variants"])
     untopiced = sum(1 for _o, q in inp["rows"] if not q.get("topic"))
     questions = [q for q in (li_question, "%d requirement rows of pursued roles carry no topic (record.py fit-key "
                              "<opp_id> <index> --topic <slug>)" % untopiced if untopiced else None) if q]

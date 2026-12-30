@@ -81,7 +81,7 @@ from _root import profile_root as _profile_root
 from reach import standing_rows as _rows      # 0.91.0: a person lookup says "(unconfirmed)" / "formerly at" (wording only)
 # Moved out of this file by split_module.py; every moved name stays importable from here until the tests move.
 from pursuits.ruled_out import is_excluded
-from capture_identity import abbrev as _abbrev, sibling_asks as _sibling_asks                                       # 0.97.0: the title vocabulary, the one table
+from capture_identity import abbrev as _abbrev, repeats as _repeats, sibling_asks as _sibling_asks                                       # 0.97.0: the title vocabulary, the one table
 from capture_identity.identity import known_active, req_ids, strip_trailing_place      # 0.96.0: the identity rules live there
 
 ROOT = _profile_root()
@@ -394,7 +394,7 @@ def main():
                                   jd_url=args.jd_url, req_id=args.req_id,
                                   applications=load("applications.jsonl"))
         print(describe_match(*hit) if hit else
-              "NOT EXCLUDED — no already-passed opportunity matches; this role is new.")
+              _repeats.match_words(args.title, args.company, opps, load("companies.jsonl"), load("applications.jsonl")))
         return 0
 
     if args.person:

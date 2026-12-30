@@ -40,6 +40,9 @@ incident that produced them. So files are classified, and only two classes must 
 sentence would be WRONG for them, the fact belongs in `config.json`/`user.json` and the file
 should point at it.
 
+A hit fails, except the two shapes `purity/notes.py` prints and does not count (public 357): a vendor or
+product name from the engine's own tables, and an ordinary word that only opens a sentence.
+
 Usage:
     python3 scripts/check_engine_purity.py            # exit 1 if an ENGINE file carries data
     python3 scripts/check_engine_purity.py --verbose  # show every hit with its line
@@ -65,6 +68,8 @@ from _root import (engine_root as _engine_root, profile_root as _profile_root,
                     is_installed_engine as _is_installed_engine,
                     looks_like_profile as _looks_like_profile); import _script_files   # S4a: the one definition of "every shipped script"
 from purity import ordinary_words as _ow   # dev #1029: a single-token company name that is an ordinary word
+from purity import notes as _notes        # public 357: a match that is printed and not counted
+from purity.stopwords import is_ordinary_word as _is_ordinary_word   # dev #144
 
 # ⭐⭐ TWO ROOTS, AND CONFLATING THEM IS TRAP #2 IN THE MARKETPLACE RULEBOOK.
 #
@@ -260,73 +265,6 @@ def known_exception_for(rel, line, table=KNOWN_EXCEPTIONS):
 ENGINE = _tracked_engine_files()
 
 RECORD = {"docs/incident_archive.md", "log.md", "focus.md", "handoff.md"}
-
-
-# ⭐⭐ AN ORDINARY ENGLISH WORD MUST NOT BECOME A SEARCH TERM ON ITS OWN — dev #144.
-#
-# `check_engine_purity.py --require-profile` went red on every run on this machine, and every
-# hit was a false positive: `encountered()` extracted a single common word from the live profile
-# (a name/company head that happens to spell an ordinary word), and `scan()`'s case-insensitive,
-# identifier-aware match then fired on that SAME word wherever it occurred in ordinary engine
-# prose — "trigger that reconnect ahead of time", "ahead of any possible click", "doc-ahead-of-
-# code gap", "one minor ahead of the engine". None of those sentences mention the profile; the
-# collision is purely lexical.
-#
-# The existing guards (length floor, capitalisation, platform/placeholder exclusion — see
-# `encountered()` below and `test_the_contact_extractor_keeps_the_same_guards`) were never meant
-# to catch this. They ask "is this shaped like a name/company", and an ordinary word capitalised
-# at the head of a JSON string ("Ahead Solutions, Inc" -> head "Ahead") is shaped exactly like
-# one. The class of bug is real terms that are ALSO real words — no length/case/identifier rule
-# distinguishes them, because the term genuinely came from the profile and genuinely matches
-# prose that has nothing to do with it.
-#
-# ⚠️ NO DICTIONARY PACKAGE IS AVAILABLE (Python 3.9+, stdlib only), so "is this a real word" has
-# to be something shipped or something structural. A full dictionary (tens of thousands of
-# entries) was considered and rejected: it is unauditable by a human reviewer, it would need its
-# own update/licensing story, and it still would not tell you which words are common ENOUGH to
-# collide with ordinary prose — "defenestrate" is a real word and would almost never fire.
-#
-# Chosen instead: a small, hand-curated, fully auditable list of CLOSED-CLASS / high-frequency
-# English words (prepositions, conjunctions, common adverbs and pronouns — the vocabulary of
-# ordinary sentences, not of names). It is deliberately NOT a general dictionary and deliberately
-# short enough to read start to finish in a code review. Person names, company names and place
-# names are essentially never drawn from this closed class, so filtering it costs almost nothing
-# in real coverage while removing exactly the collision class dev #144 hit. Applied ONLY to a
-# SINGLE TOKEN matching a term exactly (case-insensitive) — a multi-word term ("Ahead Logistics
-# Group") is never filtered here, because two ordinary words combining into one specific phrase
-# is not something prose does by accident.
-# ⚠️ Three masculine object/possessive pronouns are deliberately absent from this list —
-# `check_gendered_language.py` gates every shipped file at zero for exactly that pronoun family,
-# and this list ships. Their feminine counterparts are outside that gate's scope and stay in.
-STOPWORDS = frozenset("""
-about above across after again against ahead all almost alone along already also although always
-among amount another any anyone anything anywhere around away back because become becomes before
-behind being below beside besides between beyond both cannot certain come could deep did does
-done down during each either else enough especially even ever every everyone everything
-everywhere except far few first for from further get gets give given go going gone had has have
-having here hers herself how however if inside instead into itself just keep
-kept kind know known large last late later least less likely long look looking made make many
-maybe might more most much must myself near nearby need never next no none nor not nothing now
-nowhere off often once one only onto other others otherwise out outside over own past perhaps
-put quite rather really same second seem seems seen several shall should since some somehow
-someone something sometime sometimes somewhat somewhere soon still such take than that their
-them themselves then thence there thereafter thereby therefore therein thereupon these they
-thing things think this those though through throughout thus together too took toward towards
-under underneath unless until upon used using various very was way ways were what whatever when
-whence whenever where whereas whereby wherein whereupon wherever whether which while whither who
-whoever whole whom whose why will with within without would yet you your yours yourself
-yourselves
-""".split())
-
-
-def _is_ordinary_word(term):
-    """True only for a SINGLE-TOKEN term that is exactly (case-insensitively) a STOPWORDS entry.
-
-    ⭐ ONE implementation, called from every source that adds a term — the same discipline as
-    `encountered()` two definitions below: re-typing this check per source is how it drifts.
-    """
-    term = str(term or "").strip()
-    return bool(term) and " " not in term and term.lower() in STOPWORDS
 
 
 def _profile_terms(root=None):
@@ -1499,7 +1437,7 @@ def _resolve_purity_ask(profile, engine_version):
                 if line:
                     asks.append(json.loads(line))
         row = next((a for a in asks if a.get("id") == ASK_ID), None)
-        if not row or not row.get("resolved_on"):
+        if not row or not row.get("resolved_on") or row.get("resolution") == _notes.WITHDRAWN:
             return False, None
         resolution = (row.get("resolution") or "").strip()
         stamp_path = os.path.join(profile, STAMP_REL)
@@ -1704,6 +1642,7 @@ def hook_step(profile, engine, budget_s=8, migrations_verdict="current"):
                                  "text_sha256": text_sha, "_file": path})
         ordinary = _ow.ordinary_word_terms(res.records.values(), terms)   # dev #1029: set aside, never counted
         hits_raw = [h for h in hits_raw if (h["kind"], h["term"]) not in ordinary]
+        hits_raw, noted = _notes.Judge(files).split(hits_raw)             # public 357: printed, never counted
         dismissed = stamp.get("dismissed", [])
         if not isinstance(dismissed, list):
             dismissed = []
@@ -1742,7 +1681,7 @@ def hook_step(profile, engine, budget_s=8, migrations_verdict="current"):
             "terms_sha256": thash, "scanned_at": _now_iso(),
             "files_total": len(files), "files_scanned": covered,
             "resume_from": resume_from, "verdict": verdict, "hits": open_hits,
-            "pervasive": pervasive, "dismissed": dismissed, "report": stamp.get("report"),
+            "pervasive": pervasive, "dismissed": dismissed, "report": stamp.get("report"), "notes": len(noted),
         }
         if salt_box[0]:
             new_stamp["term_salt"] = salt_box[0]
@@ -1761,6 +1700,8 @@ def hook_step(profile, engine, budget_s=8, migrations_verdict="current"):
         elif verdict == "partial" and isinstance(stamp.get("ask_map"), dict):
             new_stamp["ask_map"] = stamp["ask_map"]       # still the map of the ask on screen
         _write_json_atomic(stamp_path, new_stamp)
+        if verdict == "clean":
+            _notes.withdraw_ask(profile, ASK_ID)
 
         lines = []
         if unaccepted:
@@ -2112,6 +2053,7 @@ def main():
                 quiet_terms.add((kind, term))
     n_dismissed = n_ordinary = 0
     ordinary = _ow.ordinary_word_terms(res.records.values(), terms)       # dev #1029
+    judge, noted = _notes.Judge(readable), []                             # public 357
     for p, rel_key in res.order:
         rec = res.records.get(rel_key)
         if not rec or not rec.get("text"):
@@ -2131,6 +2073,8 @@ def main():
                 n_dismissed += 1          # the user's own answer; counted below, never silent
             elif (h[1], h[2]) in ordinary:
                 n_ordinary += 1           # dev #1029: an ordinary word; counted below, never silent
+            elif judge.reason(p, h[0], h[1], h[2]):
+                noted.append((rel, h[0], h[1], h[2], judge.reason(p, h[0], h[1], h[2])))
             else:
                 keep.append(h)
         if keep:
@@ -2171,6 +2115,7 @@ def main():
               % n_dismissed)
     print("  set aside (dev #1029): %d match(es) of %d single-token name(s) the engine writes as an ordinary word "
           "in %d+ files; a company's domain still counts" % (n_ordinary, len(ordinary), _ow.MIN_FILES))
+    _notes.report(noted)
 
     # ⭐⭐ THE COVERAGE LINE IS THE POINT OF #45. A gate that cannot say what it skipped is a
     # gate whose green run means nothing. scanned + excluded must equal the tracked total, and

@@ -14,10 +14,12 @@ submits, no Enter (`browser_server/refusals.py`). A refusal is an `isError` resu
 When Node, the pinned runtime or the saved sign-in is missing the tools stay listed and each call answers its own `NOT READY` line.
 It writes `~/.config/jobsearch/browser/status.json` (`browser_server/statusfile.py`) for `jobsearch-core`'s `status`.
 
-Every lane is headless on an unattended run. Each lane's refreshed sign-in is written back every 2 minutes and at close, merged three-way
-into the saved state, never deleting a cookie; every lane's whole process tree is stopped at close (`browser_server/proc.py`).
-A lane is released, written back first, when its agent calls `page_close` or after 3 minutes with no call, and a lane past the limit
-waits for one (dev 2687). The limit is `JOBSEARCH_BROWSER_LANES` in this server's environment, 1 to 4 (default 2), and
+No lane shows a window unless `JOBSEARCH_BROWSER_HEADLESS=0` in this server's environment asks for it; signing in (`browser_signin.py`) always
+shows its own (dev 1273). Each lane's refreshed sign-in is written back every 2 minutes and at close, merged three-way into the saved
+state, never deleting a cookie and keeping stored data only of the sites with a saved sign-in; every lane's whole process tree is stopped at
+close (`browser_server/proc.py`). `page_close` closes the page and leaves the lane's browser ready for its next one: it closes, written back
+first, after 90 seconds with no call, or at once when a lane past the limit needs the place (dev 2687, 1273). A lane whose page is still open
+closes after 3 minutes with no call. The limit is `JOBSEARCH_BROWSER_LANES` in this server's environment, 1 to 4 (default 2), and
 `JOBSEARCH_BROWSER_SITE_LANES` the lanes one site may hold; any other value answers NOT READY naming it (dev 2688).
 
 Python 3.9+, standard library only. No `select` on a pipe (it raises on Windows): every child pipe has its own reader thread.

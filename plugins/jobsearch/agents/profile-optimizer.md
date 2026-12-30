@@ -114,8 +114,13 @@ a draft on an absence the packet does not state.
    else.** A gap the packet does not name is not yours this dispatch.
 2. **Read** `presence/claims.md`, the two strategy sections and the named variant file, for voice and emphasis.
 3. **Write one JSON object per line** to the hand-back path, one per proposal, in the shape the packet prints;
-   `record.py presence-propose` refuses an unknown key. Each proposal names its gap key, the `before` text it
-   replaces, the proposed `value`, and why in `note`.
+   `record.py presence-propose` refuses an unknown key. Each proposal names its gap key, the proposed `value`, why in
+   `note`, and where it goes:
+   - **Replacing text:** `before` is the JSON the packet prints after `before`, copied as it is (its `\n` and spaces
+     included). Never retype, re-wrap or trim it: it must occur in the file exactly once.
+   - **Adding text** (the GAP says `before: none, this text is added`): no `before`; give `variant_id` and exactly one
+     of `after` (a whole line of that variant file, occurring once) or `section` (one of its headings, without the `#`
+     marks, to add at its end). For a bullet, `value` is the new line, starting `- `.
 4. **Cite claims by `<sha8>`, never by retyped text.** The verb resolves each key against the union and stores the
    verbatim bullet, so a paraphrase cannot slip in. **A proposal citing no claim is refused;** for a LinkedIn target
    or a public-surface variant, every cited claim must carry the `[public]` tag.

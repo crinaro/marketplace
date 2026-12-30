@@ -122,8 +122,10 @@ import pipeline_index as _pidx
 import config_keys as _ck
 import posting_check as _pc
 from browser_fallback import hidden_passes as _hidden   # dev 1237
+from capture_identity import repeats as _repeats          # public 361: a role that may repeat one already decided on
 from admission import lane as _lane, plan as _admit, release as _rel
 from reach import first_look as _look, keys as _rk
+from pursuits import run_age as _run_age                 # dev #1244: one reading of a run's stamps
 
 # ----------------------------------------------------------------------------------------------
 # constants
@@ -137,11 +139,9 @@ DRAIN_BUDGET_S = _ck.DRAIN_BUDGET_S     # 3 h: the most a drain may be asked to 
 PER_ROLE_S_DEFAULT = 270                # an ESTIMATE until `per_role_s` is measured (N7)
 PER_ROLE_MIN_FINISHED = 5               # a close counts toward the measured rate only with this many finished
 PER_ROLE_WINDOW = 5                     # the last N own closes whose median is the measured rate
-# LONGEST_RUN_S: 2 h 15 min, the longest whole run measured (runlock.py docstring). The board batch loop
-# (dev #830) now keeps a run open one batch after another until the script says stop, so a healthy run can
-# outlast it: the figure UNDERSTATES a healthy run and is a "worth a look" line, not a bound. That is why the
-# run generating the page is left out of `overlong_runs` (C7 / S5, `--run`); a DIFFERENT open run past it
-# still alerts. The value is unchanged.
+# LONGEST_RUN_S: 2 h 15 min, the longest whole run measured (runlock.py docstring). The board batch loop (dev #830) keeps a run open one batch after
+# another, so a healthy run can outlast it: a "worth a look" line, not a bound. So the run generating the page is left out of `overlong_runs` (C7 / S5,
+# `--run`); a DIFFERENT open run past it still alerts.
 LONGEST_RUN_S = _ck.LONGEST_RUN_S
 DRAIN_FANOUT = 1                        # readers/researchers at once. Raising it needs P-RP-1a (N3), and a design for the
                                         # browser path: a second reader would compete for the one FRONT tab the first
@@ -294,19 +294,13 @@ def version_tuple(s):
 
 def _dt(value):
     if isinstance(value, datetime.datetime):
-        return value
+        return _run_age.local_naive(value)
     if isinstance(value, datetime.date):
         return datetime.datetime.combine(value, datetime.time())
     raise LifecycleError("`now` must be a datetime or date, got %r" % (value,))
 
 
-def _parse_at(raw):
-    if not raw:
-        return None
-    try:
-        return _dates.fromiso(str(raw))
-    except ValueError:
-        return None
+_parse_at = _run_age.parse_at
 
 
 def _parse_date(raw):
@@ -319,8 +313,7 @@ def _parse_date(raw):
 
 
 def first_seen(opp):
-    """The earliest readable `sightings[].seen_on` of an opportunity row (a `date`), else its
-    `created` date, else None. `your_move.first_seen` delegates here."""
+    """The earliest readable `sightings[].seen_on` of a row (a `date`), else its `created` date, else None. `your_move.first_seen` delegates here."""
     days = [d for d in (_parse_date(s.get("seen_on")) for s in (opp.get("sightings") or [])
                         if isinstance(s, dict)) if d]
     if days:
@@ -517,7 +510,7 @@ def load_data(root=None):
     return {"root": root, "opportunities": opps, "applications": apps,
             "companies": _read_jsonl(os.path.join(d, "companies.jsonl")), "items": items,
             "journal": recs, "config": cfg if isinstance(cfg, dict) else {},
-            "profile": _read_profile(root)}
+            "profile": _read_profile(root), **_repeats.side_rows(d)}
 
 
 def _read_profile(root):
@@ -554,6 +547,7 @@ class Ctx(object):
         self.profile = prof if isinstance(prof, dict) else None     # the merged profile, built once per snapshot
         self.opps = [o for o in (data.get("opportunities") or []) if isinstance(o, dict)]
         self.opps_by_id = {o.get("id"): o for o in self.opps if o.get("id")}
+        self.repeats = _repeats.find(self.opps, data.get("companies"), [a for o in self.opps for a in o.get("_applications") or ()], data.get("asks"), data.get("channels"))
         self.items = [i for i in (data.get("items") or []) if _is_item(i)]
         self.items_by_id = {i["id"]: i for i in self.items if i.get("id")}
         self.open_items = [i for i in self.items if i.get("status") == "pending"]
@@ -1524,7 +1518,7 @@ class CloseResult(object):
         causes = collections.Counter(self.left.values())
         # A sighting folded into a role already known (`linked`) is admitted and finished like any
         # other; it is named whenever there is one, so the breakdown always adds up to `finished`.
-        folded = " · %d folded" % t["linked"] if t["linked"] else ""
+        folded = (" · %d folded" % t["linked"] if t["linked"] else "") + (" · %d possible repeat" % t["repeat"] if t["repeat"] else "")
         out = ("drain: %d admitted · %d finished (%d ready · %d removed · %d gone · "
                "%d your-read%s) · %d left%s · %d waiting%s"
                % (self.admitted, self.finished, t["ready"], t["removed"], t["gone"], t["your-read"],
@@ -1571,7 +1565,7 @@ def close_result(data, run_id, now, by=None):
 
     def settled_name(opp):
         st, _p = ctx.settled_or_progress(opp)
-        return st.name if st is not None else None
+        return None if st is None else "repeat" if st.name == "ready" and opp.get("id") in ctx.repeats else st.name
 
     for oid in adm.get("opps") or []:
         res.admitted += 1
@@ -1734,7 +1728,7 @@ class Report(object):
         self.criteria_not_checked = 0                 # 0.97.0: waiting roles whose criteria could not be read (a subset of `waiting`)
         self.bound_text = ""                          # 0.94.0: why no further matching role is admitted ("" when there is room)
         self.in_progress = 0
-        self.ready = 0
+        self.ready = self.repeats = 0                 # `repeats`: read and screened, but it may repeat a role already decided on (public 361); not in `ready`
         self.your_read = 0
         self.unclassified = 0
         self.folded = 0
@@ -1777,7 +1771,7 @@ class Report(object):
                 "held_by_pane_line": self.held_by_line, "held_by_tab_only": self.held_by_tab,
                 "passed_by_criteria": dict(self.passed_by_criteria), "criteria_not_checked": self.criteria_not_checked,
                 "bound_text": self.bound_text,
-                "ready": self.ready, "your_read": self.your_read, "in_progress": self.in_progress,
+                "ready": self.ready, "possible_repeats": self.repeats, "your_read": self.your_read, "in_progress": self.in_progress,
                 "unclassified": self.unclassified, "folded": self.folded, "mismatch": self.mismatch,
                 "did_not_look": self.coverage_rows, "skew": self.skew, "intake": self.intake,
                 "reserved_new": self.reserved_new, "partial": self.partial_kinds,
@@ -1820,16 +1814,6 @@ def raw_role_count(data, units=None):
             if k.startswith("item:"):
                 keys.add(k)
     return n + len(keys), source
-
-
-def _elapsed_s(start, now):
-    """Real seconds from `start` to `now`, DST-safe (C7, round-2 M5). The journal's `at` and `now` are
-    NAIVE local datetimes, so subtracting them directly is off by an hour across a DST change; both are
-    converted to UTC first (a naive value is read as the machine's local time). An hour that happens twice
-    is read as its first occurrence, so the one remaining error is at most an hour inside that ambiguous
-    hour, which is accepted."""
-    utc = datetime.timezone.utc
-    return (now.astimezone(utc) - start.astimezone(utc)).total_seconds()
 
 
 def process_report(data, now, generating_run=None):
@@ -1887,7 +1871,8 @@ def process_report(data, now, generating_run=None):
             rep.criteria_not_checked += st.detail == _rel.NOT_CHECKED
         elif st.name in PROGRESS_STAGES:
             rep.in_progress += 1
-    rep.ready, rep.your_read = rep.counts["ready"], rep.counts["your-read"]
+    rep.repeats = sum(1 for u in ctx.units() if not u.folded and u.stage.name == "ready" and u.key in ctx.repeats)
+    rep.ready, rep.your_read = rep.counts["ready"] - rep.repeats, rep.counts["your-read"]
     if ctx.release_at is not None and any(u.stage.name == "waiting" and u.key in ctx.released for u in ctx.units()):
         rep.bound_text = _lane.bound_text(*_lane.counts(ctx, ctx.release_at, PROGRESS_STAGES, ENV_CLASS_CAUSES),
                                           lane_setting(ctx.cfg, _rk.SEARCH_OPEN_DECISIONS_MAX))
@@ -1905,7 +1890,7 @@ def process_report(data, now, generating_run=None):
     rep.legacy_oldest = oldest(lambda s: s.failure and s.cause == "legacy-backlog")
     rep.failure_causes = collections.OrderedDict(
         sorted(rep.failure_causes.items(), key=lambda t: (-t[1], t[0])))
-    staged = (rep.counts["waiting"] + rep.in_progress + rep.failure + rep.your_read + rep.ready
+    staged = (rep.counts["waiting"] + rep.in_progress + rep.failure + rep.your_read + rep.counts["ready"]
               + rep.counts["decided"] + rep.counts["removed"] + rep.counts["gone"]
               + rep.counts["ended"] + rep.unclassified + rep.held_failures + rep.passed_total)
     raw, raw_source = raw_role_count(data)
@@ -1919,14 +1904,13 @@ def process_report(data, now, generating_run=None):
     rep.no_render_route = bool(plans and plans[-1].get("capacity_reason") == "no-render-route")
     for run in sorted(ctx.runs.values(), key=lambda r: str(r["start_at"] or "")):
         if run["start"] is not None and not run["over"]:
-            hrs = (ctx.now - run["last_at"]).total_seconds() / 3600.0 if run["last_at"] else None
             rep.open_runs.append({"run_id": run["id"],
                                   "since": run["start_at"].replace(microsecond=0).isoformat(" ")
                                   if run["start_at"] else None,
-                                  "last_event_hours": None if hrs is None else int(hrs)})
+                                  "last_event_hours": _run_age.age_hours(run["last_at"], ctx.now)})
             if run["id"] != generating_run:
                 open_s = (None if run["start_at"] is None
-                          else _elapsed_s(run["start_at"], ctx.now))
+                          else _run_age.elapsed_s(run["start_at"], ctx.now))
                 if open_s is None or open_s > LONGEST_RUN_S:
                     rep.overlong_runs.append({"run_id": run["id"], "open_s": open_s})
     # --- PARTIAL (SUM1) ---
@@ -1982,7 +1966,7 @@ def _compose(rep, ctx):
     seg_wait = "WAITING FOR INTAKE: %s%s" % (_fmt_n(rep.waiting), w_old)
     if rep.no_render_route:
         seg_wait += " — no render route on this surface; run on the desktop"
-    parts = ["PIPELINE %s ready · %s your read" % (_fmt_n(rep.ready), _fmt_n(rep.your_read)),
+    parts = ["PIPELINE %s ready · %s your read%s" % (_fmt_n(rep.ready), _fmt_n(rep.your_read), " · %s possible repeat%s" % (_fmt_n(rep.repeats), "s" * (rep.repeats != 1)) if rep.repeats else ""),
              seg_fail, seg_wait]
     if rep.legacy:
         l_old = " (oldest %dd)" % rep.legacy_oldest if rep.legacy_oldest is not None else ""
@@ -2020,7 +2004,7 @@ def _compose(rep, ctx):
         "ROLES %s = waiting %s + in progress %s + FAILURE %s + your read %s + ready %s + decided %s "
         "+ removed %s + gone %s + ended %s + UNCLASSIFIED %s"
         % (_fmt_n(rep.totals["roles"]), _fmt_n(rep.waiting), _fmt_n(rep.in_progress),
-           _fmt_n(rep.failure), _fmt_n(rep.your_read), _fmt_n(rep.ready), _fmt_n(c["decided"]),
+           _fmt_n(rep.failure), _fmt_n(rep.your_read), _fmt_n(rep.ready) + (" + possible repeats %s" % _fmt_n(rep.repeats) if rep.repeats else ""), _fmt_n(c["decided"]),
            _fmt_n(c["removed"]), _fmt_n(c["gone"]), _fmt_n(c["ended"]), _fmt_n(rep.unclassified)))
     if rep.held_failures:
         rep.conservation_line += " + HELD %s" % _fmt_n(rep.held_failures)
@@ -2054,9 +2038,7 @@ def _compose(rep, ctx):
     lines.append(rep.conservation_line)
     rep.block_lines = lines
     if rep.open_runs:
-        rep.run_lines = ["RUN %s open since %s, last event %sh ago"
-                         % (r["run_id"], r["since"], "?" if r["last_event_hours"] is None
-                            else r["last_event_hours"]) for r in rep.open_runs]
+        rep.run_lines = [_run_age.run_line(r) for r in rep.open_runs]
     else:
         rep.run_lines = ["no run open"]
 

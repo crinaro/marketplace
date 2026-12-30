@@ -1538,7 +1538,7 @@ def classify_opportunities(opps, owner_token, today=None, data=None, ctx=None):
                 out.append((o, state, why))          # gated on another party: never decide
                 continue
             d = o.get("next_action_date")
-            out.append((o, "decide", group_why("decide", st, o, " (act by %s)" % d if d else "")))
+            out.append((o, "decide", ctx.repeats[o["id"]].why(o["id"]) if o.get("id") in ctx.repeats else group_why("decide", st, o, " (act by %s)" % d if d else "")))
             continue
         out.append((o, group, group_why(group, st, o)))
     return out

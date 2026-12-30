@@ -428,7 +428,7 @@ def main():
             for o, st, _why in _your_move.classify_opportunities(
                     lc_data["opportunities"], _profile.owner_token(), ctx=lc_ctx):
                 if st == "decide":
-                    ready_rows.append(o)
+                    ready_rows.append((o, lc_ctx.repeats.get(o.get("id"))))      # public 361: a possible repeat is listed after the new ones
                 elif st == "your-read":
                     read_rows.append((o, lc_ctx.stage_of_opp(o)))
         except Exception as e:                                  # noqa: BLE001 - said, never empty
@@ -442,10 +442,9 @@ def main():
         by = o.get("next_action_date") or "no date"
         print("  • [%s] %s — %s" % (by, companies.get(o.get("company_id"), "?")[:28],
                                     (o.get("title") or "")[:40]))
-    for o in sorted(ready_rows, key=lambda x: x.get("next_action_date") or "9999"):
-        by = o.get("next_action_date") or "no date"
-        print("  • [%s] DECIDE %s — %s: pursue or pass" % (by, companies.get(o.get("company_id"), "?")[:28],
-                                                           (o.get("title") or "")[:40]))
+    for o, again in sorted(ready_rows, key=lambda x: (x[1] is not None, x[0].get("next_action_date") or "9999")):
+        what = ("[%s] DECIDE" % (o.get("next_action_date") or "no date"), "pursue or pass") if again is None else ("POSSIBLE REPEAT", again.why(o.get("id")))
+        print("  • %s %s — %s: %s" % (what[0], companies.get(o.get("company_id"), "?")[:28], (o.get("title") or "")[:40], what[1]))
     for o, st in read_rows:
         url, owned = _your_move.role_link(o)
         print("  • YOUR READ %s — %s: %s" % (companies.get(o.get("company_id"), "?")[:28],

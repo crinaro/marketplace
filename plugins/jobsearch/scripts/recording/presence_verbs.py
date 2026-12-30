@@ -14,9 +14,9 @@
 authorization is needed"): a variant file is the candidate's own profile, so no action mode and no `--attended` gate holds
 it; the flag, when given, is only recorded in the note. A LinkedIn target is refused with `reach/keys.me_refusal`'s
 `linkedin-profile-edit` reason (the engine never edits a LinkedIn profile). Under the run lock it replaces the proposal's
-`before` text, found EXACTLY once (overlapping finds counted; zero or two writes nothing), with its `value` in the variant's
-file, runs the variant check (`variant_check`: `resume_variants.py --check` as its own program, exit 0 green; a test
-injects its own callable), restores the file's exact bytes when the check is not green and records nothing, and otherwise
+`before` text, found EXACTLY once (`presence/variant_edit.replaced`, the one predicate propose asks too, public #358), with
+its `value` in the variant's file, runs the variant check (`variant_check`:
+`resume_variants.py --check` as its own program, exit 0 green; a test injects its own callable), restores the file's exact bytes when the check is not green and records nothing, and otherwise
 appends one `decision` row: `applied`, `applied_on` today, `applied_value` null, `applied_by: engine`, `by: session`. A
 rolled-back append restores the file's bytes too.
 
@@ -35,19 +35,20 @@ every verb the file's earlier bytes are a prefix of it. Ids are minted here (`pc
 
 **presence-propose** (§R3): every `--dispatched` key must match §5.7's grammar AND be in the current dispatchable set
 for the given `--attended` value (§R3-2), which `resume_report.py --gaps --json` computes; that program is started
-here the way `row_checks.validate` starts the store validator (variant state reaches the report only as a
-subprocess, §11), and a set it cannot compute refuses the call, never waves the keys through. With the flag, a proposal whose `gap` was not dispatched is refused; leaving the flag out is valid only with
-`--attended`. The hand-back is parsed line by line: an unparseable line prints `REFUSED <line n>: <reason>` and spoils
+here the way `row_checks.validate` starts the store validator (variant state reaches the report only as a subprocess,
+§11), and a set it cannot compute refuses the call, never waves the keys through. With the flag, a proposal whose
+`gap` was not dispatched is refused; leaving the flag out is valid only with `--attended`. The hand-back is parsed line by line: an unparseable line prints `REFUSED <line n>: <reason>` and spoils
 no other. A proposal cites claims by `<sha8>`; each must resolve to exactly one union bullet, `[public]` for a
 LinkedIn or public-surface target, and the verbatim bullet is stored. A missing or empty `--from-file` is zero
-proposals. Each dispatched key judged only on whether a row was RECORDED for it: one with none gets a `refused` row
+proposals. **A variant proposal is tried as apply would (public #358)**: it names `before`, or for an addition `after` or
+`section`; the edit and the variant check on a throwaway copy must both hold, or the line is refused with the reason.
+Each dispatched key judged only on whether a row was RECORDED for it: one with none gets a `refused` row
 (`by: session`, exactly `gap` and `note`), which stops an unattended run redrafting it. A hand-back path a stored
 row was already judged on is refused on a retry, so a rerun appends nothing: a proposal carries it as `handback`, a
 `refused` row as its note's ` [hand-back <path>]` suffix (so an all-refused or missing hand-back is consumed too). At most one undecided proposal per
 gap: a new one appends a `superseded` decision for the older, BEFORE itself, in the same write.
 
-Capability module of record.py (an entry point over `recording/`). Reached from the store-verb path's first step
-(`mutation.preflight`), as the affiliations verb is."""
+Capability module of record.py, reached from the store-verb path's first step (`mutation.preflight`)."""
 
 import datetime
 import json
@@ -57,6 +58,7 @@ import sys
 
 from presence import changes as _changes
 from presence import resume_import as _import
+from presence import variant_edit as _edit
 from presence.union_text import CLAIM_TAG_RE, bullets_with_sections, read_union, sha8
 from reach import keys as _rk
 from recording import profile_paths as _paths
@@ -66,7 +68,7 @@ from recording.store_files import LockError, lock_is_held, release_lock, take_lo
 from validation import presence_rules as _rules
 
 PRESENCE_OPS = ("presence", "presence-state", "presence-propose", "presence-decide", "presence-apply", "presence-import")
-PROPOSAL_LINE_KEYS = ("gap", "target", "variant_id", "field", "value", "before", "claims", "note")
+PROPOSAL_LINE_KEYS = ("gap", "target", "variant_id", "field", "value", "before", "after", "section", "claims", "note")
 PROPOSAL_REQUIRED = ("gap", "target", "field", "value", "claims")
 USAGE = {
     "presence-state": ("presence-state linkedin status none|skip|active | presence-state linkedin headline --text-file <f> "
@@ -401,6 +403,14 @@ def _proposal_row(obj, union, variants, handback):
     problems = _rules.check_rows([dict(row, id="pc-1")], variants)
     if problems:
         raise _Refusal(problems[0].split(": ", 1)[-1])
+    try:
+        if row["target"] != "variant":
+            _edit.pasted(obj)
+        else:
+            rec, path, _old, text = _variant_text(variants, row["variant_id"])
+            row["before"], row["value"] = _edit.tried(obj, row, rec, path, text, _paths.ROOT, variant_check)
+    except _edit.Unappliable as e:
+        raise _Refusal(str(e))
     return row
 
 
@@ -545,26 +555,17 @@ def cmd_decide(args):
 
 # ---- presence-apply and presence-import (owner ruling 2026-11-23: a variant file is edited directly) ---------------------
 
-def variant_check():
+def variant_check(root=None):
     """`(green, detail)` of `resume_variants.py --check`, run as its own program with the profile root pinned (§7's
     subprocess contract: exit 0 green, anything else, a failure to start included, not green)."""
     cmd = [sys.executable, "-X", "utf8", os.path.join(ENGINE_SCRIPTS, "resume_variants.py"), "--check"]
-    env = dict(os.environ, CLAUDESEARCH_ROOT=_paths.ROOT)
+    env = dict(os.environ, CLAUDESEARCH_ROOT=root or _paths.ROOT)
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120, encoding="utf-8")
     except (OSError, subprocess.SubprocessError) as e:
         return False, "resume_variants.py --check did not run (%s)" % type(e).__name__
     tail = [l for l in (r.stderr or r.stdout or "").splitlines() if l.strip()][-3:]
     return r.returncode == 0, "exit %d%s" % (r.returncode, (": " + " | ".join(tail)) if tail else "")
-
-
-def _occurrences(text, needle):
-    """Every start of `needle` in `text`, overlapping ones included (so "aa" is found twice in "aaa")."""
-    out, i = [], text.find(needle)
-    while i != -1:
-        out.append(i)
-        i = text.find(needle, i + 1)
-    return out
 
 
 def _variant_file(variants, vid):
@@ -579,6 +580,17 @@ def _variant_file(variants, vid):
     return rec, path
 
 
+def _variant_text(variants, vid):
+    """`(row, path, bytes, text)` of a variant's file, or `_Refusal`."""
+    rec, path = _variant_file(variants, vid)
+    try:
+        with open(path, "rb") as fh:
+            old = fh.read()
+        return rec, path, old, old.decode("utf-8")
+    except (OSError, UnicodeDecodeError) as e:
+        raise _Refusal("%s cannot be read (%s); nothing written." % (rec["file"], e))
+
+
 def _apply_plan(rows, variants, pid, attended):
     """`(decision row, variant file path, its bytes now, its bytes after)` for applying proposal `pid`, or `_Refusal`."""
     prop = next((r for r in rows if r.get("kind") == "proposal" and r.get("id") == pid), None)
@@ -590,21 +602,12 @@ def _apply_plan(rows, variants, pid, attended):
                        "`record.py presence-decide %s applied`; nothing written." % (pid, prop.get("target"), why, pid))
     if pid in _changes.decisions(rows):
         raise _Refusal("%s already has a decision (%s); nothing written." % (pid, _changes.decisions(rows)[pid]["id"]))
-    before = prop.get("before")
-    if not (isinstance(before, str) and before) or not isinstance(prop.get("value"), str):
-        raise _Refusal("%s has no `before` text to replace (a variant edit replaces exact text); nothing written." % pid)
-    rec, path = _variant_file(variants, prop.get("variant_id"))
+    rec, path, old, text = _variant_text(variants, prop.get("variant_id"))
     try:
-        with open(path, "rb") as fh:
-            old = fh.read()
-        text = old.decode("utf-8")
-    except (OSError, UnicodeDecodeError) as e:
-        raise _Refusal("%s cannot be read (%s); nothing written." % (rec["file"], e))
-    found = _occurrences(text, before)
-    if len(found) != 1:
-        raise _Refusal("%s's `before` text is found %d times in %s, not exactly once; nothing written."
-                       % (pid, len(found), rec["file"]))
-    new = (text[:found[0]] + prop["value"] + text[found[0] + len(before):]).encode("utf-8")
+        new = _edit.replaced(text, prop.get("before"), prop.get("value"), rec["file"]).encode("utf-8")
+    except _edit.Unappliable as e:
+        raise _Refusal("%s: %s; nothing written. The next strategy review drafts %s again, and the new proposal replaces "
+                       "this one." % (pid, e, prop.get("gap")))
     row = _row("decision", "session", proposal=pid, decision="applied", applied_on=_today(), applied_value=None,
                applied_by="engine", note="applied by record.py presence-apply (%s run) to %s; resume_variants.py --check "
                                          "green" % ("attended" if attended else "unattended", rec["file"]))

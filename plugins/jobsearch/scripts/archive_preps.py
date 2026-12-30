@@ -18,8 +18,13 @@ backlog moves on the first session after the release, with nobody asked to do an
 
 The call's date is the note's own filename — `call_prep_<date>.md`, `knowledge.prep_date`,
 the ONE parser. A note dated BEFORE today is archived; today's stays (the call may be later
-today, and the page must still show it). A note whose filename carries no date cannot be
-placed at all and is reported LOUDLY, never moved and never silently kept as current.
+today, and the page must still show it).
+
+A note with NO call date (a guide, or a prep for a call that is agreed but not booked) says so with the
+line `Date: unscheduled` (or `**Date:** unscheduled`) in its first 10 lines. It is kept as current and
+never archived; once the call is booked, rename it `call_prep_<date>.md`. A note with neither a date in
+its name nor that line cannot be placed and is reported LOUDLY, never moved. Only `.md` files are under
+this rule: any other file or folder in `conversations/` is left alone and never reported.
 
 ## Preserve, then transform
 
@@ -63,6 +68,7 @@ Python 3.9+. Standard library only.
 import argparse
 import datetime
 import os
+import re
 import subprocess
 import sys
 
@@ -74,6 +80,9 @@ import knowledge as _kn                                             # noqa: E402
 
 PROMOTED_MARKER = "**Promoted:** unresolved"
 LOCK_WHO = "archive preps"
+# The line by which a note with no call date declares it, read in the first `HEAD_LINES` lines.
+UNSCHEDULED_RE = re.compile(r"^\s*\**Date\**\s*:\**\s*unscheduled\b", re.I)
+HEAD_LINES = 10
 # Seconds. Holders release in seconds by design (runlock.py's contract), so a short wait is
 # what lets an unattended hygiene pass slip in beside an open session instead of giving up.
 # Env-overridable as a TEST SEAM only (the suite's refusal cases must not wait 10s each).
@@ -94,13 +103,21 @@ def release_lock():
     _runlock("--release")
 
 
+def declares_unscheduled(path):
+    """True when the note's first lines say it has no call date. Raises OSError when it cannot be read."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        head = [fh.readline().lstrip("\ufeff") for _ in range(HEAD_LINES)]
+    return any(UNSCHEDULED_RE.match(line) for line in head)
+
+
 def archive(root, today=None, apply_it=True):
     """Move every prep dated before `today` into the archive. Returns a dict:
-    moved · kept (today or future, by relpath) · undated (loud) · collisions · errors."""
+    moved · kept (today or future, by relpath) · unscheduled (declared undated, kept) · undated (loud)
+    · collisions · errors."""
     today = today or datetime.date.today()
     src_dir = _tree.path(root, "call_preps")
     dst_dir = os.path.join(root, _kn.ARCHIVE_DIRS[0])
-    out = {"moved": [], "kept": [], "undated": [], "collisions": [], "errors": []}
+    out = {"moved": [], "kept": [], "unscheduled": [], "undated": [], "collisions": [], "errors": []}
     if not os.path.isdir(src_dir):
         return out
     src_rel = os.path.relpath(src_dir, root)
@@ -110,7 +127,12 @@ def archive(root, today=None, apply_it=True):
         rel = os.path.join(src_rel, name)
         d = _kn.prep_date(name)
         if d is None:
-            out["undated"].append(rel)
+            try:
+                declared = declares_unscheduled(os.path.join(src_dir, name))
+            except OSError as e:
+                out["errors"].append("%s: %s" % (rel, e))
+                continue
+            out["unscheduled" if declared else "undated"].append(rel)
             continue
         if d >= today:
             out["kept"].append(rel)
@@ -149,10 +171,12 @@ def summary(res, apply_it):
                         ", ".join(os.path.basename(p) for p in res["moved"])))
     for rel in res["undated"]:
         lines.append("⚠️ %s carries no call_prep_<date> in its name — cannot be placed on a "
-                     "calendar, so it is neither archived nor shown as current. A prep: "
-                     "rename it call_prep_<date>.md. Anything else living here (a case "
+                     "calendar, so it is neither archived nor shown as current. A booked call: "
+                     "rename it call_prep_<date>.md. No date yet, or a guide: add the line "
+                     "`Date: unscheduled` in its first 10 lines. Anything else living here (a case "
                      "study, an assessment note): move it to the store it belongs in — "
-                     "pipeline/kb/<company_id>.md for durable knowledge" % rel)
+                     "pipeline/kb/<company_id>.md for durable knowledge (only .md files are "
+                     "checked)" % rel)
     for rel in res["collisions"]:
         lines.append("⚠️ %s: a file of that name already exists in %s — left in place, "
                      "not overwritten; reconcile the two" % (rel, _kn.ARCHIVE_DIRS[0]))
@@ -199,6 +223,9 @@ def main():
     for l in lines:
         print("  " + l)
     print("  %d live prep(s) kept (today or upcoming)" % len(res["kept"]))
+    if res["unscheduled"]:
+        print("  %d undated note(s) kept (`Date: unscheduled`): %s"
+              % (len(res["unscheduled"]), ", ".join(os.path.basename(p) for p in res["unscheduled"])))
     if not lines:
         print("  nothing owed — every past-dated prep is already archived")
     bad = res["undated"] or res["collisions"] or res["errors"]

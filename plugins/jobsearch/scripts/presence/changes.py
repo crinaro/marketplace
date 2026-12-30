@@ -59,8 +59,9 @@ def open_proposals(rows):
     return [r for r in rows if r.get("kind") == "proposal" and r.get("id") not in decided]
 
 
-def gap_state(rows, key):
-    """`(state, row)`: state one of open, proposed, declined, refused; `row` the proposal or refused row it names."""
+def gap_state(rows, key, stale=()):
+    """`(state, row)`: state one of open, proposed, declined, refused; `row` the proposal or refused row it names. A
+    proposal whose id is in `stale` can no longer be applied, so it holds nothing: its gap is open."""
     props = _proposals(rows)
     newest = None
     for r in rows:
@@ -74,15 +75,15 @@ def gap_state(rows, key):
     if newest.get("kind") == "refused":
         return "refused", newest
     if newest.get("kind") == "proposal":
-        return "proposed", newest
+        return ("open", None) if newest.get("id") in stale else ("proposed", newest)
     if newest.get("decision") == "declined":
         return "declined", props.get(newest.get("proposal"))
     return "open", None
 
 
-def gap_status(rows, key):
+def gap_status(rows, key, stale=()):
     """§5.7's status text for a gap key."""
-    state, row = gap_state(rows, key)
+    state, row = gap_state(rows, key, stale)
     if state == "proposed":
         return "proposed %s since %s" % (row["id"], row.get("created"))
     if state == "refused":

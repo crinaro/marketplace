@@ -18,25 +18,37 @@ Calls to ONE lane run one at a time (a page is one thing); calls to different la
 writes its refreshed sign-in back, merged three-way into the saved state (`lanes.LaneSet`); at shutdown every lane does, then its
 whole process tree is stopped (`proc.stop`).
 
-RELEASE (dev 2687): `page_close` is not forwarded as a bare `browser_close`. It RELEASES the lane with the close sequence of section W.7
-(`release`): the proxy's own write-back FIRST, then `browser_close`, then the whole tree. The order matters: Playwright MCP's isolated
-session loses its storage state when the browser closes (DOCUMENTED, its README "User profile"), so a write-back after the close would save
-the seed back, not the refresh. A lane with no call for `lanes.IDLE_RELEASE_S` is released the same way by `tick`. A lane past the limit
-waits for a released one; its waits (a lane, a site's slot) take at most half of `call_timeout`, and the forwarded call keeps the rest, so
+CLOSING A PAGE (dev 2687, 1273): `page_close` closes the PAGE (`close_page`) and leaves the lane's browser running and FREE, so the next
+page opens in it and no saved site is replayed; a lane that needs a place takes a free one's at once (`lanes.py`, "free"). It is not
+Playwright's `browser_close`: in the pinned 0.0.87 (playwright-core 1.66.0-alpha-2026-12-10, READ in `lib/coreBundle.js`) that tool ends
+the whole browser (`setClose` -> `BrowserBackend.dispose` -> `browserContext.close()`, `closeBrowser`), and with it the isolated session's
+sign-in. `browser_tabs` with `action: close` closes one tab (`Context.closeTab` -> `page.close()`), history, dialogs and all, and the
+context stays; the next navigation makes a new tab (`ensureTab`). So the proxy closes tabs until none is left (`close_tabs`; a page may
+have opened others), drops the lane's ref map and empties its folder of snapshots. Whatever does not end in "No open tabs" (an error, a
+page that hangs, more tabs than `MAX_TABS`), and a lane that was signed out, is RELEASED instead: its browser is closed.
+
+RELEASE: the close sequence of section W.7 (`release`): the proxy's own write-back FIRST, then `browser_close`, then the whole tree. The
+order matters: Playwright MCP's isolated session loses its storage state when the browser closes (DOCUMENTED, its README "Isolated"), so a
+write-back after the close would save the seed back, not the refresh. `tick` releases a free lane after `lanes.FREE_RELEASE_S`, one with a
+page open after `lanes.IDLE_RELEASE_S` with no call, and writes an open lane back every 2 minutes, free or not. A lane past the limit
+waits for a free one; its waits (a lane, a site's slot) take at most half of `call_timeout`, and the forwarded call keeps the rest, so
 no tool call outlasts `call_timeout` waiting.
 
 THE LANE SETTING (dev 2688): `JOBSEARCH_BROWSER_LANES` (1 to 4, default 2) and `JOBSEARCH_BROWSER_SITE_LANES` (1 to 4, default the lane
 limit) in the server's environment, read once at start (`lanes.lane_settings`). A value that is not a whole number from 1 to 4 is the
 first readiness problem: every call answers its NOT READY line naming the variable, and no browser starts.
 
-HEADLESS: a lane is headless unless a person is there to see it (`headless_default`): `JOBSEARCH_BROWSER_HEADLESS` says so outright;
-else an unattended signal does (`CLAUDE_CODE_SESSION_ATTENDED` false, which is UNDOCUMENTED and used as a hint only; `CI`; no display on
-Linux). Whether a scheduled run shows a window either way is P4 step 6 (owner-run): UNDETERMINED here.
+HEADLESS (dev 1273): a browsing lane shows NO window, on every OS, unless the person asked for one with `JOBSEARCH_BROWSER_HEADLESS=0`
+(`headless_default`). A window cannot depend on "is a person there": a scheduled run of the desktop app on macOS starts this server with
+nothing in its environment that says so (MEASURED, public 362). Signing in is the other way round: it always shows its window
+(`signin_flow.py`) and refuses only on a real sign that nobody is at the screen (`nobody_there`: `CLAUDE_CODE_SESSION_ATTENDED` false,
+which is UNDOCUMENTED and used as a hint only; `CI`; no display on Linux). `JOBSEARCH_BROWSER_HEADLESS` says nothing about that.
 
 Python 3.9+, standard library only. Every collaborator is a parameter, so a test drives it with fake children and a scratch folder.
 """
 
 import os
+import re
 import sys
 import threading
 import time
@@ -48,18 +60,22 @@ CALL_TIMEOUT_S = child.CALL_TIMEOUT_S
 STATUS_EVERY_S = 30.0
 STATE_TIMEOUT_S = 30.0   # the proxy's own write-back call
 CLOSE_TIMEOUT_S = 5.0    # the `browser_close` that precedes a stop
+MAX_TABS = 20            # tabs `page_close` closes before it gives up and closes the browser
+_TAB_ROW = re.compile(r"^- \d+:", re.MULTILINE)                  # `renderTabsMarkdown`: one row for each tab still open
+_NO_TABS = re.compile(r"^No open tabs\b", re.MULTILINE)          # and its one line when none is
 TRUTHY = ("1", "true", "yes", "on")
 FALSY = ("0", "false", "no", "off")
 
 
-def headless_default(environ=None, platform=None):
-    """True when no person is there to see a browser window (see the module docstring)."""
+def headless_default(environ=None):
+    """True unless the person asked to see the browsing windows: `JOBSEARCH_BROWSER_HEADLESS` set to 0, false, no or off."""
     env = os.environ if environ is None else environ
-    said = str(env.get("JOBSEARCH_BROWSER_HEADLESS", "")).strip().lower()
-    if said in TRUTHY:
-        return True
-    if said in FALSY:
-        return False
+    return str(env.get("JOBSEARCH_BROWSER_HEADLESS", "")).strip().lower() not in FALSY
+
+
+def nobody_there(environ=None, platform=None):
+    """True on a real sign that no person can see a window (see the module docstring). Only signing in asks: browsing needs nobody."""
+    env = os.environ if environ is None else environ
     attended = env.get("CLAUDE_CODE_SESSION_ATTENDED")
     if attended is not None and str(attended).strip().lower() in FALSY:
         return True
@@ -215,19 +231,51 @@ class Proxy:
         if result.get("isError"):
             raise NotReady("NOT READY: jobsearch-browser's browser could not save its sign-in")
 
+    def close_page(self, name, tool, args):
+        """`page_close`: close every tab of lane `name` with `tool` and `args` (Playwright's own tab close) and leave its browser free for
+        the next page, with nothing of this one kept. A lane that was signed out, or whose tabs did not all close, is released."""
+        lane = self.lanes.get(name)
+        if lane is None or lane.free:
+            return text_result("Closed: lane %s had no page open." % name, error=False)
+        if lane.signed_out or not self.close_tabs(lane.child, tool, args):
+            return self.release(name)
+        with self.guard:
+            self.maps.pop(name, None)
+        self.lanes.set_free(name)
+        self.log.record(kind="lane", lane=name, verdict="free", code="page_close")
+        return text_result("Closed: lane %s's page is closed. Its browser stays ready for the next page_open, and closes by itself, its "
+                           "sign-in saved, after %d seconds with no call." % (name, self.lanes.free_s), error=False)
+
+    def close_tabs(self, lane_child, tool, args):
+        """True when the child says no tab is open any more. Never raises: False means the browser cannot be left running."""
+        for _ in range(MAX_TABS):
+            try:
+                result = lane_child.call_tool(tool, args, self.close_timeout)
+            except NotReady:
+                return False
+            said = "\n".join(snapshot.texts(result))
+            if result.get("isError"):
+                return False
+            if not _TAB_ROW.search(said):
+                return bool(_NO_TABS.search(said))
+        return False
+
+    def note_close(self, name, closed, why):
+        self.log.record(kind="writeback", lane=name, verdict="merged" if closed.get("merged") else "not-merged", code=why)
+
     def release(self, name, why="page_close"):
         """Release lane `name` with the close sequence of section W.7 (`LaneSet.close`: the write-back, then `stop_lane`'s
-        `browser_close` and the whole tree), so a waiting lane can take its place. An answer, never an error: the page is closed."""
+        `browser_close` and the whole tree). An answer, never an error: the page is closed."""
         if self.lanes.get(name) is None:
             return text_result("Closed: lane %s had no page open." % name, error=False)
         closed = self.lanes.close(name, self.request_state)
-        self.log.record(kind="writeback", lane=name, verdict="merged" if closed.get("merged") else "not-merged", code=why)
+        self.note_close(name, closed, why)
         saved = ("its refreshed sign-in is saved" if closed.get("merged") else
                  "nothing was saved now (a lane signed out never saves; one that could not is saved at its next start)")
         return text_result("Closed: lane %s's browser is stopped and %s; the next page_open starts it again." % (name, saved), error=False)
 
     def release_idle(self):
-        """Release every lane with no call for `lanes.IDLE_RELEASE_S`; a lane whose call is running is not idle. Never raises."""
+        """Release every lane `LaneSet.idle` names; a lane whose call is running is not idle. Never raises."""
         for name in self.lanes.idle():
             lock = self.call_lock(name)
             if not lock.acquire(blocking=False):
@@ -312,9 +360,10 @@ class Proxy:
             rest = {k: " ".join(v.splitlines()) if isinstance(v, str) else v for k, v in rest.items()}
         pw_tool, pw_args = capabilities.forward(tool, rest if "url" not in rest else dict(rest, url=refusals.normalize_url(rest["url"])))
         if tool == "page_close":
-            return self.release(lane_name)
+            return self.close_page(lane_name, pw_tool, pw_args)
         started, waits = self.monotonic(), self.call_timeout / 2.0   # the waits share half the call's time; the call keeps the rest
-        lane = self.lanes.ensure(lane_name, self.argv_for, wait=min(self.lanes.wait, waits))
+        lane = self.lanes.ensure(lane_name, self.argv_for, wait=min(self.lanes.wait, waits), request=self.request_state,
+                                 closed=lambda name, answer: self.note_close(name, answer, "place-taken" if name != lane_name else "restarted"))
         if site:
             self.lanes.claim_site(lane_name, site, max(0.0, min(self.site_wait, started + waits - self.monotonic())))
         refs = self.refmap(lane_name, lane)

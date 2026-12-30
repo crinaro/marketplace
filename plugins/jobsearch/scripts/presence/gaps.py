@@ -17,9 +17,16 @@ dispatch carries the first `MAX_GAPS`.
 | none, an input unchecked | `DISPATCH: no (NOT CHECKED: <inputs>)` |
 | one or more | `DISPATCH: yes <key> ...` |
 
+**The packet prints `before` as JSON** (public #359): a slice of the file can hold blank lines and trailing spaces, so
+it is copied into the hand-back as it is, never retyped. A variant gap with no `before` is an addition (public #358):
+the hand-back names `after` or `section` instead (`presence/variant_edit.py`). A stored proposal no apply can take any
+more holds no gap.
+
 Pure: every function takes what the caller read. Nothing here reads a file or writes."""
 
-from presence import changes, report_text
+import json
+
+from presence import changes, report_text, variant_edit
 from presence.union_text import is_public, sha8
 
 MAX_GAPS = 5
@@ -57,10 +64,11 @@ def _why_not(g):
     return None
 
 
-def judge(raw, rows, rows_err, attended):
+def judge(raw, rows, rows_err, attended, variants=()):
     """Each gap with `status`, `state`, `draftable`, `why_not` and `dispatchable`, in dispatch order. `rows` are the
-    checked `presence_changes` rows; with `rows_err` set no status is known and nothing is dispatchable."""
-    out = []
+    checked `presence_changes` rows; with `rows_err` set no status is known and nothing is dispatchable. `variants`
+    are the variant files as read, `[{id, text}]`, to tell which stored proposals can still be applied."""
+    out, stale = [], variant_edit.stale(rows, variants)
     for g in raw:
         g = dict(g)
         g["why_not"] = _why_not(g)
@@ -68,8 +76,8 @@ def judge(raw, rows, rows_err, attended):
         if rows_err:
             g["state"], g["status"] = "unknown", "NOT CHECKED (presence_changes: %s)" % rows_err
         else:
-            g["state"] = changes.gap_state(rows, g["key"])[0]
-            g["status"] = changes.gap_status(rows, g["key"])
+            g["state"] = changes.gap_state(rows, g["key"], stale)[0]
+            g["status"] = changes.gap_status(rows, g["key"], stale)
         g["dispatchable"] = g["draftable"] and (g["state"] == "open" or (g["state"] == "refused" and attended))
         out.append(g)
     return sorted(out, key=lambda g: (KIND_ORDER.index(kind(g["key"])), g["key"]))
@@ -103,8 +111,19 @@ def block(judged, counts, unchecked, questions, attended):
 
 
 SHAPE = ('{"gap": "<key>", "target": "linkedin"|"variant", "variant_id": <id or null>, "field": "<field>", '
-         '"value": <the proposed text, or for skills a list>, "before": <the before text below>, '
+         '"value": <the proposed text, or for skills a list>, "before": <the before JSON below>, '
          '"claims": ["<sha8>", ...], "note": "<why>"}')
+ADDITION = ('  before: none, this text is added. Leave "before" out and give ONE of "after": <a line of the variant file, '
+            'copied whole, that occurs in it exactly once> or "section": <a heading of that file, without the # marks; '
+            'the text goes at its end>. For field bullet, "value" is the new bullet line, starting "- ".')
+
+
+def _before_line(g):
+    before = g.get("before")
+    if before or isinstance(before, list):
+        return '  before (copy this JSON as the "before" value, quotes and escapes included): %s' % json.dumps(
+            before, ensure_ascii=False)
+    return ADDITION if g.get("target") == "variant" else "  before: (none)"
 
 
 def _target(g):
@@ -128,8 +147,7 @@ def packet_lines(judged, keys, titles_list, union, handback):
     for key in keys:
         g = by_key[key]
         lines.append("GAP %s  target: %s" % (key, _target(g)))
-        before = g.get("before")
-        lines.append("  before: %s" % (", ".join(before) if isinstance(before, list) else (before or "(none)")))
+        lines.append(_before_line(g))
         if kind(key) in ("title", "li:headline"):
             ruled = True
             lines.append("  pool: %s (see the claim index below)"

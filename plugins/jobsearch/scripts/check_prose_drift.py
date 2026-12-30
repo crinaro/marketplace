@@ -13,8 +13,8 @@ recorded it confirmed, "not open to relocation" carried into a decline while
 -------------------------------------------------------------------------------------------
 1. FIGURE   a line naming a "floor" and a money figure, against `compensation.tiers[].floor` (the tier is picked by
              the setting the line names: remote / hybrid / local-onsite / relocation; none named means the figure must
-             equal SOME tier's floor). An amount stated as an OFFSET from a floor ("the floor plus $15K", "$20K above
-             the floor") is not a floor claim and is not compared (dev #1030 / public #267).
+             equal SOME tier's floor). An amount stated as an OFFSET from a floor is not a floor claim and is not
+             compared (`prose_drift.figures`).
 2. OPEN     a line that marks the pay BASIS question open ("basis unconfirmed", "not yet confirmed", ...) while
              `compensation.tiers[].basis_confirmed` is recorded `true`. The key is matched by its key path, or by
              `basis` sharing a clause with the open marker; never by the idiom "on that basis" (dev #1030).
@@ -22,7 +22,10 @@ recorded it confirmed, "not open to relocation" carried into a decline while
              `_check_open_questions` are the one place to extend that.
 3. SCOPE    (#493) in an OPEN ask (`data/asks.jsonl`, via `your_move.open_asks`) or `drafts.md`: a premise about
              search scope (`SCOPE_PREMISES`) that contradicts the `geography.*` key it comes from, OR that cites no
-             config key at all (scope is stated FROM a key, so a reader can check it, never recalled).
+             config key while config records none. A premise that agrees with the recorded value is not reported.
+
+A blockquoted line in `drafts.md` or an ask (a message body) and a closed `drafts.md` entry are not compared
+(`prose_drift.skipped`, dev #1246 / public #354).
 
 WHAT IT SCANS (declared and printed, never inferred): the profile's `strategy.md`, `handoff.md`, `drafts.md`,
 `CLAUDE.md` (the INSTALLED rulebook, which a session reads as fact at start-up; dev #706 / public #152), and every
@@ -69,15 +72,11 @@ from _root import profile_or_fixture as _pof                       # noqa: E402
 import _tree                                                       # noqa: E402
 import config_keys as _ck                                          # noqa: E402
 import your_move as _ym                                            # noqa: E402
+from prose_drift import skipped as _skipped                        # noqa: E402
+from prose_drift.figures import figures as _figures                # noqa: E402
 
 # ── comparison 1: figures ───────────────────────────────────────────────────────────────────
-# a currency sign then digits with a `k` suffix, a comma-grouped amount, or a bare `NNNk`. A bare number under 1000 with no `k` is not money.
-_MONEY = re.compile(r"[$£€]\s?(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?([kK])?"
-                    r"|(?<![\w$£€.,])(\d{2,3}(?:\.\d+)?)\s?[kK]\b")
 _FLOOR = re.compile(r"\bfloors?\b", re.I)
-# dev #1030: an amount stated RELATIVE to a floor ("the floor plus $15K", "$20K above the floor") is an offset, not a floor.
-_OFFSET_BEFORE = re.compile(r"(?:\+|\bplus|\bminus)\s*$", re.I)
-_OFFSET_AFTER = re.compile(r"\s*(?:above|over|below|under|more than|less than|beyond|on top of)\b", re.I)
 
 # Prose spellings of a tier's `setting`; an unknown setting falls back to its own name (hyphen = space or nothing).
 _SETTING_ALIASES = {"remote": r"remote", "hybrid": r"hybrid",
@@ -266,23 +265,6 @@ def _named_tiers(line, tiers):
     return [t for t in tiers if _setting_re(t["setting"]).search(line)]
 
 
-def _figures(line):
-    """The money figures on a line, as whole-currency ints; an offset from a floor is not one (dev #1030)."""
-    out = []
-    for m in _MONEY.finditer(line):
-        if _OFFSET_BEFORE.search(line[:m.start()]) or _OFFSET_AFTER.match(line, m.end()):
-            continue
-        if m.group(3):                                   # bare `210k`
-            out.append(int(round(float(m.group(3)) * 1000)))
-        elif m.group(2):                                 # a `k`-suffixed amount
-            out.append(int(round(float(m.group(1).replace(",", "")) * 1000)))
-        else:                                            # a comma-grouped or plain whole-dollar amount
-            v = float(m.group(1).replace(",", ""))
-            if v >= 1000:
-                out.append(int(round(v)))
-    return out
-
-
 def _check_figures(doc, lineno, line, tiers, counts):
     found = []
     if not _FLOOR.search(line) or not tiers:
@@ -341,8 +323,9 @@ def _check_scope(doc, lineno, line, unit_text, cfg, counts):
             continue
         counts["scope"] += 1
         cited = any(k in unit_text for k in asserts)
-        wrong = [(k, v) for k, v in asserts.items()
-                 if isinstance(_ck._get_dotted(cfg, k), bool) and _ck._get_dotted(cfg, k) != v]
+        held = {k: _ck._get_dotted(cfg, k) for k in asserts}
+        unset = sorted(k for k in asserts if not isinstance(held[k], bool))
+        wrong = [(k, v) for k, v in asserts.items() if isinstance(held[k], bool) and held[k] != v]
         if wrong:
             for k, v in wrong:
                 found.append(Finding(
@@ -350,11 +333,10 @@ def _check_scope(doc, lineno, line, unit_text, cfg, counts):
                     k, v, _ck._get_dotted(cfg, k),
                     "scope premise '%s' contradicts config%s"
                     % (name, "" if cited else " and cites no key")))
-        elif not cited:
-            k = sorted(asserts)[0]
-            cv = _ck._get_dotted(cfg, k)
+        elif unset and not cited:          # every recorded value agreeing is agreement, never a finding
+            k = unset[0]
             found.append(Finding(
-                doc, lineno, "scope", k, asserts[k], "not set" if cv is None else cv,
+                doc, lineno, "scope", k, asserts[k], "not set" if held[k] is None else held[k],
                 "scope premise '%s' states scope with no config key cited" % name))
     return found
 
@@ -391,7 +373,7 @@ def _open_ask_units(root):
     for a in _ym.open_asks(rows):
         text = "\n".join(str(a.get(f) or "") for f in ("title", "ask", "note"))
         units.append(("data/asks.jsonl (ask %s)" % (a.get("id") or "?"), by_id_line[id(a)],
-                      text.split("\n")))
+                      _skipped.quoted_blanked(text.split("\n"))))
     return units
 
 
@@ -423,6 +405,8 @@ def scan(root):
             continue
         counts["documents"] += 1
         scanned.append(name)
+        if label == "drafts":
+            lines = _skipped.drafts_blanked(lines)
         para = []                      # (lineno, text) of the current blank-line paragraph
 
         def flush():

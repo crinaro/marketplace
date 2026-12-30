@@ -8,7 +8,12 @@ A storage-state file is what Playwright MCP's `browser_storage_state` writes and
   merge(base, lanes)       a THREE-WAY merge against the state every lane started from. A cookie or localStorage item a lane
                            CHANGED or ADDED is taken; two lanes changing one cookie keep the later `expires`; a cookie a lane no
                            longer holds is NEVER deleted, because a lane that was signed out must not sign every other lane out.
-  make_seed                copy `state.json` to `<lane folder>/seed.json` (owner-only) first, so a write-back during the run never
+  trim(state)              every cookie, and the stored data (`origins`) of the sites with a saved sign-in only (`signin.SITES`, sub-domains
+                           included). Playwright opens a page at EVERY saved origin to put its data back when a browser starts
+                           (`BrowserContext.setStorageState`), so other sites' entries cost time and buy nothing (dev 1272). What a lane is
+                           seeded with and what is written to `state.json` both pass through it: a list that has grown shrinks at the
+                           next write.
+  make_seed                copy `state.json`, trimmed, to `<lane folder>/seed.json` (owner-only) first, so a write-back during the run never
                            changes a file a starting child is reading.
   write_back               under the lock, read the current state, merge the lane's `out.json` against ITS seed, write.
   write_state              refuses a destination inside a git working tree, holds `<path>.lock` (`O_CREAT|O_EXCL`, wait up to
@@ -30,7 +35,7 @@ import time
 
 import _atomic
 import _textio
-from browser_server import acl, proc
+from browser_server import acl, proc, signin
 from browser_server.notready import NotReady
 
 LOCK_WAIT_S = 5.0
@@ -88,6 +93,12 @@ def merge(base, lanes):
         origins.setdefault(origin, []).append({"name": name, "value": value})
     return {"cookies": [cookies[k] for k in sorted(cookies, key=lambda k: tuple(str(x) for x in k))],
             "origins": [{"origin": o, "localStorage": items} for o, items in origins.items()]}
+
+
+def trim(state):
+    """`state` with every cookie, and only the origins of the sites it holds a sign-in for."""
+    signed = {site for site, _name in signin.SITES if signin.signed_in(state, site)}
+    return dict(state, origins=[o for o in state.get("origins") or [] if signin.site_of(o.get("origin")) in signed])
 
 
 def summary(state):
@@ -193,11 +204,11 @@ def _store(path, state, os_name, environ, run, inherited=False):
 
 
 def write_state(path, state, now=time.time, sleep=time.sleep, os_name=None, environ=None, run=None, git=None):
-    """Write `state` to `path` under the lock. The folder is made private first (once it is, this reads it back)."""
+    """Write `state`, trimmed, to `path` under the lock. The folder is made private first (once it is, this reads it back)."""
     refuse_in_git_tree(path, git)
     acl.protect_dir(os.path.dirname(os.path.abspath(path)), os_name, environ, run)
     with locked(path, now, sleep):
-        _store(path, state, os_name or os.name, environ, run)
+        _store(path, trim(state), os_name or os.name, environ, run)
 
 
 def _write_seed(browser_dir, lane, state, os_name, environ, run, git):
@@ -213,12 +224,12 @@ def _write_seed(browser_dir, lane, state, os_name, environ, run, git):
 
 
 def make_seed(browser_dir, lane, os_name=None, environ=None, run=None, git=None):
-    """Copy the saved state into `<lane folder>/seed.json`, owner-only, and return the seed's path. Raises `StateRefused`
+    """Copy the saved state, trimmed, into `<lane folder>/seed.json`, owner-only, and return the seed's path. Raises `StateRefused`
     when there is no saved state: no lane starts without one."""
     state = read_state(state_path(browser_dir))
     if state is None:
         raise StateRefused("NOT READY: jobsearch has no saved browser sign-in; run /jobsearch:browser-signin")
-    return _write_seed(browser_dir, lane, state, os_name, environ, run, git)
+    return _write_seed(browser_dir, lane, trim(state), os_name, environ, run, git)
 
 
 def make_blank_seed(browser_dir, lane, os_name=None, environ=None, run=None, git=None):
@@ -229,10 +240,10 @@ def make_blank_seed(browser_dir, lane, os_name=None, environ=None, run=None, git
 
 def write_back(browser_dir, seed_state, lane_state, now=time.time, sleep=time.sleep, os_name=None, environ=None, run=None, git=None):
     """Merge `lane_state` (what the lane holds now) against `seed_state` (what it started from) into the saved state,
-    under the lock, over whatever another lane has written meanwhile. Returns the merged state. Nothing is deleted."""
+    under the lock, over whatever another lane has written meanwhile. Returns the merged state, trimmed: no cookie is deleted."""
     path = state_path(browser_dir)
     refuse_in_git_tree(path, git)
     with locked(path, now, sleep):
-        merged = merge(seed_state, [read_state(path) or EMPTY, lane_state])
+        merged = trim(merge(seed_state, [read_state(path) or EMPTY, lane_state]))
         _store(path, merged, os_name or os.name, environ, run)
     return merged

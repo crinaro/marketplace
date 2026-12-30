@@ -16,6 +16,8 @@ proxy. MCP carries no caller identity, so this is isolation and not a control: e
     is refused, naming it): `filename` would write a file anywhere, a screenshot `target` can be a selector;
   - `ref` becomes Playwright's `target` (the proxy hands `forward` the normalised address the rule checked, `refusals.normalize_url`);
   - `page_screenshot` always sends `scale: css`, which Playwright MCP 0.0.87 requires (MEASURED, scratch run 2026-12-20).
+  - `page_close` is Playwright's own tab close, which the proxy repeats until no tab is left (`proxy.close_page`). It is not
+    `browser_close`, which ends the browser and is sent by the proxy alone, when it releases a lane.
 
 `page_script` is the one tool that is not a Playwright tool by another name: it takes the NAME of one of jobsearch's own page scripts
 (`page_scripts.NAMES`, an enum), and `forward` turns the name into Playwright's `browser_evaluate` with the SERVER's text of that script
@@ -64,7 +66,7 @@ CAPABILITIES = {
     "tabs": Capability("browser_tabs", "List, open, select or close tabs.",
                        {"action": {"type": "string", "enum": ["list", "new", "close", "select"]}, "index": _NUM, "url": _STR}, ("action",)),
     "page_back": Capability("browser_navigate_back", "Go back one page."),
-    "page_close": Capability("browser_close", "Close the page."),
+    "page_close": Capability("browser_tabs", "Close the page.", {}, (), {"action": "close"}),
     "page_resize": Capability("browser_resize", "Resize the browser window.", {"width": _NUM, "height": _NUM}, ("width", "height")),
     "page_script": Capability("browser_evaluate", "Run one of jobsearch's own page scripts on the page by NAME and get its result as one line of JSON. "
                               "The text is the server's: you never send script text.",

@@ -23,6 +23,7 @@ from recording.row_checks import (
 from recording.common import Mutation, _Refused, _now, _validator_module
 from recording.employment import stamp_people_create
 from recording.field_shapes import typed
+from recording import not_a_repeat
 from recording.ids import mint_app_id, mint_cover_letter_id, mint_touch_id
 from recording.parser import _touch_requirement_lines
 from recording.posting import _feed_posting_value, _posting_today
@@ -747,14 +748,14 @@ def unlink_sibling_mutation(args, rows, rec, _pidx):
     """`unlink-sibling <canonical-id> --url <source_url> --to <row-id>` (moved out of record.py main). `_pidx` is
     record.py's `pipeline_index`. The Mutation's `apply_rows` holder is what `apply` reads the target row from."""
     _apply_rows = [None]
-    # dev #728 / public #158 (design §5.5): UNDO a false merge. Nothing is deleted. The canonical
-    # row's sighting for `--url` is stamped `split_to: <row>`; <row> (which must already exist:
-    # a folded legacy row, or a row made with `create --force`) gets the canonical row in its
-    # `distinct_from` and, if it was folded into this one, loses `duplicate_of`. The matching
-    # rule reads both stamps, so the pair never re-merges.
+    # dev #728 / public #158 (design §5.5): UNDO a false merge. Nothing is deleted. The canonical row's sighting for `--url` is stamped
+    # `split_to: <row>`; <row> (it must exist: a folded legacy row, or one made with `create --force`) gets the canonical row in its
+    # `distinct_from` and, if folded into this one, loses `duplicate_of`. The matching rule reads both stamps, so the pair never re-merges.
     if args.file != "opportunities" or args.rest:
-        print("usage: unlink-sibling <canonical-id> --url <source_url> --to <row-id>   (opportunities)")
+        print("usage: unlink-sibling <canonical-id> --url <source_url> --to <row-id>, or <row-id> --to <other-id>: not a repeat   (opportunities)")
         return 2
+    if args.to_token and not args.listing_url:
+        return not_a_repeat.mutation(args, rows, rec)
     if not args.listing_url or not args.to_token:
         print("⛔ REFUSED — unlink-sibling requires --url <the listing's source_url> and "
               "--to <the row that listing belongs to>.")
