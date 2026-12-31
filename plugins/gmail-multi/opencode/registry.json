@@ -71,10 +71,6 @@
     },
     {
       "label": "INFERRED",
-      "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.5.1 is not denied (it fails open on upgrade)"
-    },
-    {
-      "label": "INFERRED",
       "what": "1 agent(s) whose tools list names a tool of this plugin's servers are held to that list by a deny of every action followed by an allow of exactly what the list grants, so another server's tools are denied to them; the allows stand after the person's own rules and so override a deny the person wrote for those same actions"
     },
     {
@@ -125,6 +121,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.8.3",
+  "version": "0.8.4",
   "withheld": []
 }

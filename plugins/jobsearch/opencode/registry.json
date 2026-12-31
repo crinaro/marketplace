@@ -134,6 +134,66 @@
           "resource": "*"
         },
         {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
           "action": "gmail-multi_*",
           "effect": "deny",
           "resource": "*"
@@ -175,6 +235,66 @@
           "resource": "*"
         },
         {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
           "action": "jobsearch-browser_*",
           "effect": "deny",
           "resource": "*"
@@ -211,6 +331,66 @@
           "resource": "*"
         },
         {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
           "action": "jobsearch-browser_*",
           "effect": "deny",
           "resource": "*"
@@ -243,6 +423,66 @@
       "permissions": [
         {
           "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
           "effect": "deny",
           "resource": "*"
         },
@@ -591,6 +831,66 @@
           "resource": "*"
         },
         {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
           "action": "jobsearch-browser_*",
           "effect": "deny",
           "resource": "*"
@@ -647,6 +947,66 @@
           "resource": "*"
         },
         {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
           "action": "jobsearch-browser_*",
           "effect": "deny",
           "resource": "*"
@@ -679,6 +1039,66 @@
       "permissions": [
         {
           "action": "subagent",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "artifact_publish",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "automation_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "browser",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "classify",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "generate_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "handoff",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "machine_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "console_watch_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "opencode_*",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "request_secret",
+          "effect": "deny",
+          "resource": "*"
+        },
+        {
+          "action": "todowrite",
           "effect": "deny",
           "resource": "*"
         },
@@ -936,7 +1356,7 @@
     },
     {
       "label": "INFERRED",
-      "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.5.1 is not denied (it fails open on upgrade)"
+      "what": "Permissions are a deny-complement with no allow rule: an action OpenCode adds after version 2.7.0 is not denied (it fails open on upgrade)"
     },
     {
       "label": "INFERRED",
@@ -1546,6 +1966,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.106.0",
+  "version": "0.106.1",
   "withheld": []
 }
