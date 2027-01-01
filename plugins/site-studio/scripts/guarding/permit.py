@@ -1,5 +1,5 @@
-"""guarding.permit -- on Windows, the proof that the publish guard asked about THIS command (0.16.0, dev #1112;
-docs/design-site-studio-windows-publish.md, D4 to D7). macOS and Linux use none of it: `refusal_rc` answers None there.
+"""guarding.permit -- on Windows and in OpenCode, the proof that the publish guard asked about THIS command (0.16.0, dev #1112;
+docs/design-site-studio-windows-publish.md, D4 to D7). Claude Code on macOS and Linux uses none of it: `refusal_rc` answers None there.
 
 WHY. On Windows a publish can reach the shell without the guard having asked: a hook that timed out, a machine without Git Bash, a
 command shape nobody listed. So the publish verb checks too. When the guard asks, it issues a permit: a random code, one file per
@@ -8,10 +8,14 @@ publish the command holds (`issue`), and the code goes into the command the pers
 claimed by a rename, so one ask allows one publish. When the person says no, the rewritten command never runs, the model never sees
 the code, and a retry in any other shape carries none.
 
-THREE OTHER WAYS ON, each a person or another guard:
+TWO OTHER WAYS ON, each a person or another guard:
   - a yes typed at a real terminal (`typed_yes`): a tool call, a pipe and a scheduled run have none;
-  - OpenCode (`OPENCODE=1` and no `CLAUDECODE`), where site-studio's loader asks before the shell starts;
   - `child_env`: a publish the person already allowed (`adopt.py apply`) starts `deploy.py --confirm` for the digest it built.
+
+IN OPENCODE (`OPENCODE=1` and no `CLAUDECODE`), on every system (0.19.2, dev #1290): site-studio's loader asks, and OpenCode goes on without
+a plugin it could not load, saying so only in its log. So the loader sets `OPENCODE_ENV` in the environment of a command the person allowed,
+after the yes and before it starts, and the verb refuses without it. It lasts as long as that command, and a program the command starts has
+it too. The refusal never names it.
 
 WHAT IT DOES NOT PROVE: that the person said yes to a prompt another plugin or hook of theirs answers for them, or anything against
 a model that writes a permit file by hand. The guard, the dry-run record and the review record state the same limit.
@@ -27,6 +31,10 @@ import uuid
 import _windows
 
 ENV = "SITE_STUDIO_ASK"
+OPENCODE_ENV = "SITE_STUDIO_OPENCODE_ASKED"   # the OpenCode registry's `guard.proof`; a maintainers' test holds the two equal
+OPENCODE_UNASKED = ("OpenCode started it without site-studio's question, so site-studio is probably not loaded in this session. Quit OpenCode, open it "
+                    "again and check that typing /site-studio lists its commands, then try again; or publish from Claude Code")
+OPENCODE_DECLINED = _windows.WHY["declined"] + "; run it again and type yes if you want it"
 MAX_AGE = 12 * 3600                      # seconds a prompt may wait for its answer
 REWRITABLE = ("Bash", "PowerShell")      # the tools whose command the harness lets a hook change (Monitor ignores `updatedInput`)
 _CODE = re.compile(r"[0-9a-f]{32}\Z")
@@ -139,18 +147,37 @@ def typed_yes(what, stdin=None, stderr=None):
     return stdin.readline().strip().lower() == "yes"
 
 
+def in_opencode(env=None):
+    """True when OpenCode's shell tool started this process, and Claude Code did not."""
+    env = os.environ if env is None else env
+    return env.get("OPENCODE") == "1" and not env.get("CLAUDECODE")
+
+
+def needs_proof(env=None):
+    """True where a public write goes on only with proof of an ask."""
+    return _windows.is_windows() or in_opencode(env)
+
+
+def opencode_line(what, why):
+    return "site-studio: %s did not run: %s" % (what, why)
+
+
 def refusal_rc(what, kind, subject="", env=None):
-    """The one checkpoint of every public write: None to go on; on Windows with no proof of an ask, one line on stderr and 1."""
-    if not _windows.is_windows():
+    """The one checkpoint of every public write: None to go on; where proof is needed and there is none, one line on stderr and 1."""
+    if not needs_proof(env):
         return None
     env = os.environ if env is None else env
-    if take(kind, subject, env):
-        return None
-    if env.get("OPENCODE") == "1" and not env.get("CLAUDECODE"):
+    opencode = in_opencode(env)
+    if env.get(OPENCODE_ENV) == "1" if opencode else take(kind, subject, env):
         return None
     typed = typed_yes(what)
     if typed:
         return None
+    if opencode:
+        _windows.mark_refused()
+        why = OPENCODE_DECLINED if typed is False else OPENCODE_UNASKED      # each says what to do next
+        print(opencode_line(what, why), file=sys.stderr)
+        return 1
     why = "declined" if typed is False else ("unasked" if _windows.git_bash_path(env) else "git-bash")
     _windows.mark_refused()
     print(_windows.refusal_line(what, why), file=sys.stderr)

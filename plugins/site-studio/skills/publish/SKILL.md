@@ -1,13 +1,14 @@
 ---
 name: publish
-description: 'Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).'
+description: 'Publish the built site to its public repo once the dry run passes. Not for checking the site first (review).'
 disable-model-invocation: true
 ---
 
 # Publish
 
-The person typed this. What goes public stays public, so every step is checked by a script, and
-the last word is the person's at a prompt the plugin raises. Never reproduce these steps another
+The person typed this, and typing it is their yes to this one publish: do not ask in the chat whether to
+publish. What goes public stays public, so every step is checked by a script, and a stop below that is
+the person's to settle still stops. Never reproduce these steps another
 way, and never push the public repo by hand.
 
 Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`.
@@ -18,7 +19,7 @@ Every script runs as `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/<name>.py"`
 - **A cloud session** (`CLAUDE_CODE_REMOTE` is `true`): no. `deploy.py` and the guard refuse with:
   "site-studio publishes only from a session on your own computer. Open this repo there and
   type /site-studio:publish." That is policy; say it and stop.
-- **A scheduled run or `claude -p`:** no one can answer the prompt, so it never publishes.
+- **A scheduled run or `claude -p`:** no one can answer Claude Code's prompt, so it never publishes.
 
 ## 1. The reviewed commit must be on `origin/main`
 
@@ -97,7 +98,7 @@ Each is the person's to settle, not a fault to report. No check can be waived: n
   `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/build.py" prebuilt-record`, and commits the output, `site/prebuilt.json` and the sources together.
   Never run the generator for them unasked, and never record an output to get past the refusal.
 
-**Read out what the dry run lists under "site.json declares:" and "not checked, so look at it yourself:"** before asking for the yes: paths given to other
+**Read out what the dry run lists under "site.json declares:" and "not checked, so look at it yourself:"** before publishing: paths given to other
 sites, menus, what a generator's pages were made from, and what no check reads.
 
 ## 2d. The Pages source
@@ -118,19 +119,25 @@ The dry run reads the review row for this exact digest. Anything other than `cle
 refuses, and names `/site-studio:review` as the step to run. A review is for one build: any byte
 changed since means a new digest and a new review.
 
-## 4. The person's yes
+## 4. Say what is about to go out
 
-Show the file count, the review row (verdict, date, how many files were opened, accepted findings),
-**the addresses this publish releases, if any (the dry run names them with their reasons)** and the
-commit message you propose, and let the person change the message. Their yes is a yes to those
-addresses: the ask names them, and `--confirm` refuses a list that is not the one the dry run
-recorded.
+Show the file count, the review row (verdict, date, how many files were opened, accepted findings) and
+the commit message, then go on to step 5 without asking: the typed command was the yes.
+
+**One case does ask first: this publish releases addresses** (the dry run names them with their reasons).
+Visitors lose those pages, and the person may not have known it when they typed the command. Name them
+and wait for a yes. `--confirm` refuses a list that is not the one the dry run recorded.
 
 ## 5. Confirm
 
 `deploy.py --confirm <digest> "<message>"`, with the digest the dry run printed.
 
-**The plugin's guard asks the person before this runs.** A `PreToolUse` hook matches
+**In OpenCode** the typed command covers this run and the dry runs before it, for an hour and for one
+publish. A second one, or a publish script in the same call as another command that asks, shows
+OpenCode's prompt. If the script says OpenCode started it without site-studio's question, read that out
+and stop: never set anything by hand to get past it.
+
+**In Claude Code the plugin's guard still asks the person once before this runs.** A `PreToolUse` hook matches
 `deploy.py --confirm` and decides from the session's permission mode:
 
 | permission mode | the guard |

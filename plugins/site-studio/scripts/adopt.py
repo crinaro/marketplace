@@ -192,7 +192,7 @@ def _unit_args(ap, args):
         ap.error("unit takes PATH UNIT_ID DISPOSITION (%s), or PATH --rest covered" % ", ".join(UNIT_DISPOSITIONS))
 
 
-# The public writes (dev 1112): (verb, flag, wanted value, the refusal line's `what`). On Windows each needs proof that the person was asked (guarding/permit.py).
+# The public writes (dev 1112): (verb, flag, wanted value, the refusal line's `what`). On Windows and in OpenCode each needs proof that the person was asked (guarding/permit.py).
 WINDOWS_ASKED = (("apply", "dry_run", False, "adopting the site (adopt.py apply)"),
                  ("report", "file", True, "filing a report (adopt.py report --file)"))
 

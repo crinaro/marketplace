@@ -12,7 +12,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from desk import calling, command  # noqa: E402
-from problemwork import filing, text  # noqa: E402
+from problemwork import asked, filing, text  # noqa: E402
 
 
 def show(call):
@@ -22,6 +22,7 @@ def show(call):
 
 
 def file(call):
+    asked.check()
     title, body, digest = filing.made(call.root, calling.request(call.args.request, text.KEYS))
     call.say("FILED " + filing.file(title, body, digest, call.args.digest))
 

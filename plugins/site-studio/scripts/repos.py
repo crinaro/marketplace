@@ -50,8 +50,8 @@ name. Exit 3: NOT CHECKED (no `gh`, no network, 401, 403, 5xx or any other answe
 such repository, OR a repository this login cannot see, so the message names exactly what was asked. Setup treats exits other than 0, 4 and 5 as NOT
 CHECKED.
 
-`create` is `_create_private`, `create_public` (also the verb `create-public`) and `_scaffold_push`, in that order (0.12.0, dev #843). On Windows it
-skips `create_public`, prints the one refusal line and finishes the private half, which is not a public write (walker exceptions E1, E2).
+`create` is `_create_private`, `create_public` (also the verb `create-public`) and `_scaffold_push`, in that order (0.12.0, dev #843). On Windows, and in
+OpenCode on any system (dev #1290), it skips `create_public`, prints the one refusal line and finishes the private half, which is not a public write (walker exceptions E1, E2).
 
 The starter's CLAUDE.md carries the pointer line named change S8 requires (test_repos pins it word for word), and its .gitignore
 carries `.claude/worktrees/` (S2)."""
@@ -75,7 +75,6 @@ from deploying import confirm, constants, gitrun, headcheck, prepare, pushing, s
 import rulesets  # noqa: E402
 from configschema import canonical, configkeys, diagnostics, model  # noqa: E402
 import platform_check  # noqa: E402
-import _windows  # noqa: E402
 from guarding import permit  # noqa: E402
 
 PLUGIN = os.path.dirname(HERE)
@@ -199,7 +198,7 @@ def _create_private(owner, name, gh_cmd="gh", out=None):
 
 
 def create_public(owner, name, gh_cmd="gh", out=None, dev_repo=None):
-    """`gh repo create <owner>/<name> --public`, also the verb `create-public`. Its FIRST statement is the Windows checkpoint (dev #1112)."""
+    """`gh repo create <owner>/<name> --public`, also the verb `create-public`. Its FIRST statement is the checkpoint (dev #1112, #1290)."""
     rc = permit.refusal_rc(WHAT_CREATE_PUBLIC, "create-public", "%s/%s" % (owner, name))
     if rc is not None:
         return rc
@@ -219,7 +218,7 @@ def _scaffold_push(dest, written, dev_repo, remote_base=DEFAULT_BASE):
 
 def create(owner, name, dest=None, person_name=None, site_title=None, remote_base=DEFAULT_BASE,
            gh_cmd="gh", out=None, kind="portfolio"):
-    """The private repo, the public repo, the scaffold and its push, in that order; on Windows the public repo is its own next command, which asks."""
+    """The private repo, the public repo, the scaffold and its push, in that order; on Windows and in OpenCode the public repo is its own next command, which asks."""
     out = out or sys.stdout
     check_names(owner, name)
     if kind not in configkeys.SITE_KINDS:
@@ -229,14 +228,14 @@ def create(owner, name, dest=None, person_name=None, site_title=None, remote_bas
         raise RepoError("%s already exists and is not empty; choose a folder that does not exist yet, or empty it" % dest)
     public_repo, preview = site_urls(owner, name)
     dev_repo = _create_private(owner, name, gh_cmd, out)
-    windows = _windows.is_windows()
-    if not windows:
+    apart = permit.needs_proof()
+    if not apart:
         create_public(owner, name, gh_cmd, out, dev_repo=dev_repo)
     written = scaffold(dest, owner, name, person_name, site_title, kind)
     _scaffold_push(dest, written, dev_repo, remote_base)
     print("scaffolded the starter into %s (%d files), committed and pushed" % (dest, len(written)), file=out)
     print(("next, create the public repo %s (site-studio asks you first): `repos.py create-public --owner %s --name %s`"
-           % (public_repo, owner, name)) if windows else "the public site will be at %s" % preview, file=out)
+           % (public_repo, owner, name)) if apart else "the public site will be at %s" % preview, file=out)
     return dest
 
 

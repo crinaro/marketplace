@@ -52,6 +52,10 @@
       "what": "Filing a problem report asks a person through a required permission request, which auto-approval leaves for the person; opencode run refuses it. The request was tried with site-studio's publish on OpenCode 2.5.1, and this plugin uses the same loader"
     },
     {
+      "label": "TESTED",
+      "what": "If OpenCode starts without this plugin, its report script refuses to file, because the loader marks the environment of each command a person allowed; a model that sets that mark by hand is not held"
+    },
+    {
       "label": "UNVERIFIED",
       "what": "An editor connected over ACP, the web UI, a paired browser or app and SDK clients are not covered: one that approves requests by itself could file a report"
     },
@@ -92,10 +96,12 @@
       ],
       "up": 8
     },
+    "proof": "ARCHITECTURE_STUDIO_OPENCODE_ASKED",
     "refused_versions": [],
     "tested_versions": [
       "2.5.1"
-    ]
+    ],
+    "typed": null
   },
   "plugin": "architecture-studio",
   "root": {
@@ -160,6 +166,6 @@
   "tested_versions": [
     "2.5.1"
   ],
-  "version": "0.1.0",
+  "version": "0.1.1",
   "withheld": []
 }

@@ -754,9 +754,9 @@
     },
     {
       "body_line": 6,
-      "description": "Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).",
+      "description": "Publish the built site to its public repo once the dry run passes. Not for checking the site first (review).",
       "name": "site-studio:publish",
-      "sha256": "7cba0476d5057bdc7113a18800a6df59a242d50d49773f25030dc7110b310811",
+      "sha256": "1c27a756ba46eb7d4dd780fbf274659c689af7cb7454038a2b4bbf42b18b29c5",
       "source": "skills/publish/SKILL.md",
       "template": null
     },
@@ -788,7 +788,7 @@
       "body_line": 6,
       "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
       "name": "site-studio:setup",
-      "sha256": "1afc7fb561cf013645eb468cb7a95f930e87933b363200cc34610c05bc305f5e",
+      "sha256": "9d6f7e28b344aea30322e37399e9cea0514a173a8d6f8561de010208e684675c",
       "source": "skills/setup/SKILL.md",
       "template": null
     }
@@ -839,8 +839,16 @@
       "what": "Publishing on S7 asks on every OpenCode version, while the approval prompt was run on 2.5.1 only: an approval that arrives in under 500 ms is refused, as is a version a site-studio release lists as broken, and a version that approved a required request by itself later than that would publish without a person"
     },
     {
+      "label": "TESTED",
+      "what": "Typing /site-studio:publish is the person's yes to one publish from that session, for an hour: its dry runs and one deploy.py --confirm run with no further question, opencode run --command included"
+    },
+    {
+      "label": "TESTED",
+      "what": "If OpenCode starts without this plugin, its publish scripts refuse, because the loader marks the environment of each command a person allowed; a model that sets that mark by hand is not held"
+    },
+    {
       "label": "READ",
-      "what": "Every command that names a publish script asks, in every project: a dry run, look's suggestion and another project's file of the same name included, because the hook sees no working directory"
+      "what": "Every other command that names a publish script asks, in every project: a dry run nobody typed a publish for, look's suggestion and another project's file of the same name included, because the hook sees no working directory"
     },
     {
       "label": "OURS",
@@ -876,7 +884,7 @@
       "version": "site-studio did not run this command: it can publish, and this OpenCode version (%VERSION%) is known not to ask you properly before such a command runs. Publish from Claude Code, or from OpenCode once you are on another version.",
       "waiting": "site-studio is waiting for you to answer its publish prompt in this session. Nothing else runs in this session's shell until you choose Allow once or Reject."
     },
-    "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*(first-publish|create-public)",
+    "pattern": "deploy\\.py|adopt\\.py.*(report|apply)|repos\\.py.*(first-publish|create-public)|(opencode|curl).*site-studio:publish",
     "project": {
       "files": [
         "site/site.json",
@@ -884,10 +892,20 @@
       ],
       "up": 8
     },
+    "proof": "SITE_STUDIO_OPENCODE_ASKED",
     "refused_versions": [],
     "tested_versions": [
       "2.5.1"
-    ]
+    ],
+    "typed": {
+      "commands": [
+        "site-studio:publish"
+      ],
+      "last": "deploy\\.py.*--confirm",
+      "max_s": 3600,
+      "never": "adopt\\.py|repos\\.py|deploy\\.py.* drop|(opencode|curl).*site-studio:publish",
+      "pattern": "deploy\\.py.*--(dry-run|confirm)"
+    }
   },
   "plugin": "site-studio",
   "root": {
@@ -976,11 +994,11 @@
     },
     {
       "body_line": 6,
-      "description": "Publish the built site to its public repo after a dry run you approve. Not for checking the site first (review).",
+      "description": "Publish the built site to its public repo once the dry run passes. Not for checking the site first (review).",
       "hidden": true,
       "id": "site-studio:publish",
       "name": "site-studio:publish",
-      "sha256": "7cba0476d5057bdc7113a18800a6df59a242d50d49773f25030dc7110b310811",
+      "sha256": "1c27a756ba46eb7d4dd780fbf274659c689af7cb7454038a2b4bbf42b18b29c5",
       "source": "skills/publish/SKILL.md"
     },
     {
@@ -1016,12 +1034,12 @@
       "hidden": true,
       "id": "site-studio:setup",
       "name": "site-studio:setup",
-      "sha256": "1afc7fb561cf013645eb468cb7a95f930e87933b363200cc34610c05bc305f5e",
+      "sha256": "9d6f7e28b344aea30322e37399e9cea0514a173a8d6f8561de010208e684675c",
       "source": "skills/setup/SKILL.md"
     }
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.19.1",
+  "version": "0.19.2",
   "withheld": []
 }

@@ -1,7 +1,7 @@
 {
   "name": "architecture-studio",
   "description": "Saves architecture students production time, in the design programs open on their own Windows PC: presentation boards in InDesign from a folder of images, scaled view exports and a laser-cutting check in Rhino, sheet exports in Revit. It makes new files and never changes your model. Needs Rhino 8.11, InDesign or Revit 2026 for its part, and Python 3.9 or later. No account, no server. Not for designing, and not a check of building rules.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"

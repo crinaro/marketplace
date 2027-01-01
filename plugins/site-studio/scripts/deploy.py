@@ -235,7 +235,7 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
         ap.error("--confirm needs the commit message as the last argument")
     if args.dry_run and args.message:
         ap.error("--dry-run takes no message")
-    if args.confirm is not None:                 # a public write: on Windows only with proof that the person was asked (dev 1112), before anything is read
+    if args.confirm is not None:                 # a public write: on Windows and in OpenCode only with proof that the person was asked (dev 1112, 1290), before anything is read
         rc = permit.refusal_rc("publishing (deploy.py --confirm)", "confirm", args.confirm)
         if rc is not None:
             return rc

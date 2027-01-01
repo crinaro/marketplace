@@ -99,7 +99,7 @@ Chrome (then adding photos and capturing pages will refuse until Chrome is there
 
 `repos.py create --owner <owner> --name <name> --kind <kind>`. It makes the private dev repo
 (`<name>-dev`) and the public repo (`<name>`), fills the dev repo from the plugin's starter site for
-that kind, commits and pushes it. **On Windows it makes only the private repo and names the next command,
+that kind, commits and pushes it. **On Windows, and in OpenCode, it makes only the private repo and names the next command,
 `repos.py create-public --owner <owner> --name <name>`: run that next, and the person is asked first.** A `hub` or `custom` starter has no `content/` folder: its home
 page is `site/src/index.html`, and `site/site.json` carries `siteKind`.
 

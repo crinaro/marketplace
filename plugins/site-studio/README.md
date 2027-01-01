@@ -103,11 +103,16 @@ What is different, and why:
 
 - **Publishing, adopt and setup ask you in OpenCode's own prompt (from 0.14.0).** Each command that would publish
   or change your public repository stops first and shows OpenCode's permission prompt, with **Allow once** and
-  **Reject**. Choose Allow once only if you asked for it; there is no "always", so every publish asks. This has been
-  tried in OpenCode's terminal screen, including with `--auto` on, which still leaves the choice to you. The OpenCode
-  desktop app is expected to ask the same way and has not been tried yet.
+  **Reject**. Choose Allow once only if you asked for it; there is no "always". This has been tried in OpenCode's
+  terminal screen, including with `--auto` on, which still leaves the choice to you.
+- **Typing `/site-studio:publish` is your yes (from 0.19.2).** That one publish, and the dry runs before it, go ahead
+  with no second question, for up to an hour. Every check still runs, and a publish you did not type yourself still asks.
+- **If site-studio did not load, nothing is published (from 0.19.2).** OpenCode can start without a plugin and not tell
+  you. The publish then stops and says so. Quit OpenCode, open it again, and check that typing `/site-studio` lists its
+  commands. In the OpenCode desktop app the prompt did not appear in the one try made by hand, so look for that list first.
 - **Anything that cannot show you that prompt refuses.** `opencode run` (with or without `--auto`) and any run nobody
-  is watching are refused, with a line saying why; a run nobody answers is refused after 15 minutes. A dry run asks
+  is watching are refused, with a line saying why; a run nobody answers is refused after 15 minutes. (`opencode run
+  --command site-studio:publish` is the typed command, so it publishes.) A dry run you did not type a publish for asks
   too, because the plugin sees only the command, not which folder it is for. While a prompt waits, other commands in
   that session wait as well.
 - **A hand `git push`, `gh secret set`, `gh api -X` or `gh repo create` also asks**, in a folder that holds a

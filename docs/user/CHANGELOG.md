@@ -2,6 +2,15 @@
 
 Generated from fixes confirmed shipped — public reports and internal fixes alike, each verified against its release tag on the published remote; older releases after their push, the newest one by the publish that pushed it, so the section for the version you installed is in the file that came with it. Sections are grouped by plugin, then by version. Newest first.
 
+## architecture-studio 0.1.1
+A safety fix for problem reports in OpenCode. OpenCode can start without a plugin and not tell you, and then a report could have been filed without asking you first. Now filing refuses when that happens, and tells you to quit OpenCode and open it again. Nothing else changes.
+
+## architecture-studio 0.1.0
+The first version of architecture-studio, for college architecture students on a Windows PC. It saves production time in the design programs that are open on that PC, and leaves the design to the person. Boards: makes an InDesign presentation board from a folder of images, with a print PDF and a small one, and updates it when the images change without losing layout edits. Rhino: exports named views at a scale and layouts, and checks a drawing for laser cutting (doubled, too short, open or raised lines, and the bed size), with a cleaned copy. Revit: exports sheets and views with two presses of Run in Dynamo Player. Each job shows its plan first, runs only on a yes, and never changes the model. It asks what the course allows before anything runs. The drawings are not sent to the AI; names, counts and results are. It runs in OpenCode and in Claude Code. A problem report shows its exact text and is filed only after a yes.
+
+## gmail-multi 0.8.5
+Nothing changes in how gmail-multi works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; gmail-multi publishes nothing, so that change does not touch it.
+
 ## gmail-multi 0.8.4
 Nothing changes in how gmail-multi works. Its OpenCode package no longer carries a warning that did not apply to it: its one agent is held to an exact list of tools, so a tool OpenCode adds later is not open to it.
 
@@ -54,6 +63,9 @@ gmail-multi 0.4.1 changes what a failed send tells you, and there is nothing for
 
 ## gmail-multi 0.1.0
 - Release: jobsearch 0.29.0 and gmail-multi 0.1.0 — connector self-install replaces the declared dependency *(tracked internally as crinaro/marketplace-dev#210)*
+
+## jobsearch 0.106.2
+Nothing changes in how jobsearch works. It carries the same OpenCode loader file as site-studio, which changed in this release for publishing a site; jobsearch publishes nothing, so that change does not touch it.
 
 ## jobsearch 0.106.1
 For OpenCode only; nothing changes in how jobsearch works in Claude Code. Seven of the eleven jobsearch agents, the one that reads your inbox among them, can no longer use OpenCode tools they were never meant to have: moving or prompting your other sessions, making or removing worktrees, publishing an artifact, setting up automations, or reaching another machine. OpenCode allows any tool a plugin does not name, and these had not been named. This was checked with two of these agents running in OpenCode 2.5.1, and the list of tools was read from OpenCode up to 2.7.0. A check that jobsearch's maintainers run also works with newer versions of Claude Code.
@@ -740,6 +752,9 @@ This release backfills your own data on first run: the 0.54.0 migration rewrites
 - [#20](https://github.com/crinaro/careers-plugins/issues/20) — Generated dashboard renders knowledge-base and call-preparation artifacts as filename strings, not their content
 - [#21](https://github.com/crinaro/careers-plugins/issues/21) — OPEN DESIGN QUESTION: two dashboard views present the same records through two different taxonomies instead of one lifecycle-state view
 
+## site-studio 0.19.2
+Two changes for publishing from OpenCode, and one small one in Claude Code. First, typing /site-studio:publish is now your yes: in OpenCode that publish, and the dry runs before it, go ahead without a second question. All the checks still run, it still stops if the publish would take down pages people can visit today, and a publish you did not type still asks. Second, a safety fix: OpenCode can start without a plugin and not tell you, and then nothing asked before a publish command ran. Now site-studio's own publish commands refuse when that happens and tell you to quit OpenCode and open it again. In Claude Code, the publish steps no longer ask in the chat first; Claude Code's own prompt still asks once. Nobody has yet seen the prompt in the OpenCode desktop app itself: in the one try by hand it did not appear, and we do not know why. This was tested with the engine inside that app and with OpenCode 2.5.1.
+
 ## site-studio 0.19.1
 For OpenCode only; nothing changes in Claude Code. The six site-studio agents that review copy, looks, privacy and your public presence can no longer use OpenCode tools they were never meant to have: moving or prompting your other sessions, making or removing worktrees, publishing an artifact, setting up automations, or reaching another machine. OpenCode allows any tool a plugin does not name, and these had not been named. This was checked with one of these agents running in OpenCode 2.5.1, and the list of tools was read from OpenCode up to 2.7.0. From this release on, each site-studio update is loaded in a real OpenCode before OpenCode offers it to you.
 
@@ -915,6 +930,3 @@ Deleting an assessment now takes only the files the plugin wrote: files your sys
 
 ## ai-readiness 0.1.0
 The first release. ai-readiness looks at one customer request from start to end through your organization, for a technical executive, or at one person's own AI setup and what it may reach, in Claude Code in the desktop app's Code tab. You choose the files it may read and agree to each step; eleven agents read them apart, object to one another, and a finding is printed only when you confirm it or when it is in dispute, in a report written as an HTML file inside your project folder. If you choose, it also reads five fixed Claude Code configuration files on this computer and lists, by kind and scope, the settings that may let Claude reach beyond the conversation; you choose which lines go into the report. A report about just you names the servers, plugins, hooks and account connectors behind each line; a report about a group gives counts only, and the names are kept in the assessment's evidence folder on this computer. Its sentences about Claude Code rest on Claude Code's documentation, re-read for this release on 2026-12-08. A small local helper owns the order of work, the arithmetic and the report; it opens no network connection and starts no other program, and nothing is sent to Crinaro. What it cannot see or guarantee is listed at the start of a run and in the README. It was tried on macOS; it is expected to work on Windows, where nobody has tried it yet. One whole run has not been costed or timed yet, and the release measures have not been run, the timed quick group among them: the README says which.
-
-## architecture-studio 0.1.0
-The first version of architecture-studio, for college architecture students on a Windows PC. It saves production time in the design programs that are open on that PC, and leaves the design to the person. Boards: makes an InDesign presentation board from a folder of images, with a print PDF and a small one, and updates it when the images change without losing layout edits. Rhino: exports named views at a scale and layouts, and checks a drawing for laser cutting (doubled, too short, open or raised lines, and the bed size), with a cleaned copy. Revit: exports sheets and views with two presses of Run in Dynamo Player. Each job shows its plan first, runs only on a yes, and never changes the model. It asks what the course allows before anything runs. The drawings are not sent to the AI; names, counts and results are. It runs in OpenCode and in Claude Code. A problem report shows its exact text and is filed only after a yes.

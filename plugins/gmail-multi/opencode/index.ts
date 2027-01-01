@@ -1,14 +1,13 @@
-// The shared OpenCode loader (dev 1181, D8; B10, dev 1237), copied byte for byte into each ported plugin's opencode/ folder
-// (the maintainers' parity gate holds the copies identical to this source). Dumb on purpose: every decision lives in registry.json,
-// which the maintainers' generator writes, and each body is read in place. The four imports and the 150-line budget are pinned
-// by the maintainers' loader-boundary test. Field names are from the OpenCode 2.5.1 plugin API:
+// The shared OpenCode loader (dev 1181, D8; B10, dev 1237), copied byte for byte into each ported plugin's opencode/ folder (the maintainers'
+// parity gate holds the copies identical). Dumb on purpose: every decision lives in registry.json, which the maintainers' generator writes, and
+// each body is read in place. A test pins the four imports and the 150 lines. Fields are from the OpenCode 2.5.1 plugin API:
 //   ctx.skill.transform(e => e.add({id, name, description, autoinvoke?, path, content}))
 //   ctx.command.transform(e => e.add({name, description, execute({prompt, sessionID, delivery})}))
 //   ctx.agent.transform(e => e.update(id, a => ...)): update on a new id creates the agent (TESTED, P-12)
 //   ctx.mcp.transform(e => e.set(name, {type: "local", command})): registers a server (TESTED, S7 Q1, P2-loader)
 //   ctx.permission.hook("evaluate", async ev => ...): ev.action, .resources, .sessionID, .agent, .source; ev.effect / ev.message decide
-//   ctx.permission.assert({..., metadata: {required: true}}), .list, .reply; ctx.session.get({sessionID}) -> {parentID,
-//     location.directory}; ctx.app.version (TESTED, A1-A22)
+//   ctx.permission.assert({..., metadata: {required: true}}), .list, .reply; ctx.shell.hook("create.before", async ev => ...): ev.command, ev.env
+//   ctx.session.get({sessionID}) -> {parentID, location.directory}; ctx.app.version (TESTED, A1-A23)
 import { Plugin } from "@opencode/plugin"
 import fs from "fs"
 import path from "path"
@@ -19,8 +18,7 @@ try { raw = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(impo
 const name = raw && typeof raw.plugin === "string" ? raw.plugin : "opencode-package"
 const fail = (why) => { throw new Error(name + " (opencode): " + why) }
 
-// The root is `reg.root.up` directories above this file's directory, written with `/` on every OS so a body never
-// receives a backslash path (W.9); a drive letter and a space pass the safe check, and the generator quotes each use.
+// The root: `reg.root.up` directories above this file's, with `/` on every OS (W.9); a drive letter and a space pass, the generator quotes each use.
 function resolveRoot(reg) {
   let dir = path.dirname(fs.realpathSync(fileURLToPath(import.meta.url)))
   for (let i = 0; i < reg.root.up; i++) dir = path.dirname(dir)
@@ -33,8 +31,7 @@ function resolveRoot(reg) {
   return dir
 }
 
-// A registered body: the source file from `body_line` on, each reg.substitutions pair applied with split/join, THEN
-// `reg.root.token` replaced by the root, so a pair's target may name the token (P2, finding 2642). No regex, no frontmatter.
+// A registered body: the source from `body_line` on, each reg.substitutions pair applied, THEN `reg.root.token`, which a pair may name (finding 2642).
 function body(reg, root, entry) {
   const abs = path.resolve(root, entry.source)
   if (path.relative(root, abs).startsWith("..") || !fs.existsSync(abs)) fail("registered source is missing: " + entry.source)
@@ -81,29 +78,25 @@ export default Plugin.define({
       return { name: m.name, command: m.command.map((a) => a.split(reg.root.token).join(root)) }
     })
 
+    const own = reg.guard && reg.guard.typed, requested = new Map() // dev 1290: a command only a person can type is their yes to one publish (owner, 2026-12-31)
     await ctx.skill.transform((e) => { for (const s of skills) e.add(s) })
+    await ctx.command.transform((e) => { for (const c of commands) e.add({ name: c.name, description: c.description,
+        execute: (input) => { if (own && own.commands.includes(c.name)) requested.set(input.sessionID, performance.now())
+          return ctx.session.prompt({ ...input.prompt, sessionID: input.sessionID, text: c.text.split("$ARGUMENTS").join(input.prompt.text.trim()), delivery: input.delivery }) } }) })
 
-    await ctx.command.transform((e) => {
-      for (const c of commands) e.add({ name: c.name, description: c.description,
-        execute: (input) => ctx.session.prompt({ ...input.prompt, sessionID: input.sessionID,
-          text: c.text.split("$ARGUMENTS").join(input.prompt.text.trim()), delivery: input.delivery }) })
-    })
-
-    await ctx.agent.transform((e) => {
-      for (const a of agents) e.update(a.id, (d) => { d.name = a.id; d.description = a.description; d.mode = a.mode; d.system = a.text; d.permissions.push(...a.permissions) })
-    })
+    await ctx.agent.transform((e) => { for (const a of agents) e.update(a.id, (d) => { d.name = a.id; d.description = a.description; d.mode = a.mode; d.system = a.text; d.permissions.push(...a.permissions) }) })
 
     if (servers.length) await ctx.mcp.transform((e) => { for (const m of servers) e.set(m.name, { type: "local", command: m.command }) })
 
-    // The publish guard (design-opencode-publish sections 2 to 3, amended for dev 1205: every version asks). --auto approves
-    // an ask unseen by this hook (TESTED, P-4), so a publish is a required request, which the 2.5.1 terminal interface leaves for
-    // the person and `run` refuses (TESTED, A6-A8, A13). A yes too fast for a person is a deny, as is any other end of it.
+    // The publish guard (design-opencode-publish sections 2 to 3; dev 1205: every version asks). --auto approves an ask unseen (TESTED, P-4), so a publish is a
+    // required request, which the terminal interface leaves for the person and `run` refuses (TESTED, A6-A8, A13). A yes too fast for a person is a deny.
     const g = reg.guard
     if (!g) return // a plugin with no publish guard registers no hook
     const pattern = new RegExp(g.pattern, g.flags), hand = new RegExp(g.hand, g.flags)
     const pending = new Map(), projects = new Map() // per family root / per session, in this project's instance
-    // A guarded project: one of project.files within project.up parents; no directory reads as yes (asks more).
-    const inProject = (dir) => {
+    // dev 1290: a yes marks the environment of a command `create.before` saw, and the script refuses without the mark, so with no loader nothing is published.
+    const waiting = new Set(), mark = () => waiting.forEach((env) => { env[g.proof] = "1"; waiting.delete(env) }) // one marked early still needs its own yes
+    const inProject = (dir) => { // one of project.files within project.up parents; no directory reads as yes (asks more)
       if (typeof dir !== "string" || !dir) return true
       for (let i = 0; i <= g.project.up; i++, dir = path.dirname(dir))
         if (g.project.files.some((f) => fs.existsSync(path.join(dir, f)))) return true
@@ -130,6 +123,11 @@ export default Plugin.define({
       const asked = ev.resources.some((r) => pattern.test(r)) || (project && ev.resources.some((r) => hand.test(r)))
       if (!asked) return
       if (g.refused_versions.includes(ctx.app && ctx.app.version)) return deny(g.messages.version.split("%VERSION%").join(String(ctx.app && ctx.app.version)))
+      const is = (key, r) => new RegExp(own[key], g.flags).test(r), covered = (r) => is("pattern", r) && !is("never", r) && !hand.test(r)
+      if (own && performance.now() - requested.get(family) < own.max_s * 1000 && ev.resources.every((r) => covered(r) || !(pattern.test(r) || hand.test(r)))) {
+        if (ev.resources.some((r) => is("last", r))) requested.delete(family)
+        return mark()
+      }
       pending.set(family, (pending.get(family) || 0) + 1)
       let timer; const since = performance.now() // monotonic: an approval no person could have given in the time is refused
       try {
@@ -137,6 +135,7 @@ export default Plugin.define({
         await Promise.race([ctx.permission.assert({ sessionID: ev.sessionID, agent: ev.agent, source: ev.source,
           action: g.approval.action, resources: ev.resources, metadata: { required: true } }), timeout])
         if (!(typeof g.approval.min_ms === "number" && performance.now() - since >= g.approval.min_ms)) deny(g.messages.fast)
+        else mark()
       } catch (e) {
         if (e && e.message === "timeout") {
           try { for (const p of (await ctx.permission.list({ sessionID: ev.sessionID })) || [])
@@ -146,5 +145,6 @@ export default Plugin.define({
         deny(g.messages.refused)
       } finally { clearTimeout(timer); pending.set(family, pending.get(family) - 1) }
     })
+    await ctx.shell.hook("create.before", async (ev) => { if (pattern.test(ev.command)) waiting.add(ev.env) })
   },
 })
