@@ -6,10 +6,13 @@ addresses, and `released_refusal` refuses a list that is not the one the dry run
 """
 import json
 import os
+import re
+from configschema import checkskey, diagnostics
 from reviews.basics import ReviewError, _HEX64
 
 
 DRYRUN_REL = ".site-studio/review/dryrun.json"
+_TREE = re.compile(r"[0-9a-f]{64}\Z")
 
 
 # THE DRY-RUN RECORD, v2 (template-fidelity step 1.6r; design R2-1, R2-4; R4 row 21). `deploy.py --dry-run` writes it,
@@ -19,6 +22,8 @@ DRYRUN_REL = ".site-studio/review/dryrun.json"
 # then a yes to THOSE addresses (the guard's ask names them), and `deploy.py --confirm` refuses a list that is not
 # the one the dry run recorded. A v1 record (0.3.x) is refused, loud: run the dry run again. The record may also
 # carry `live` (the NOT APPLICABLE live comparison, a later step of the same group), which this reader passes through.
+# A site with `checks` (schema 14, dev 1293) also carries `checks`, the commands the publish question shows, and `tree`, the commit they come from
+# (`deploying.ownchecks`): both or neither, and `checks_refusal` refuses a publish whose own differ.
 DRYRUN_VERSION = 2
 
 
@@ -38,12 +43,21 @@ def _released_pairs(value):
     return out
 
 
+def _checks_fault(obj):
+    """True when `obj` carries checks it can't be trusted to show: not exactly what `site.json` may hold, or without the commit's `tree`."""
+    if "checks" not in obj and "tree" not in obj:
+        return False
+    col = diagnostics._Collector()
+    held = checkskey.checks_check(obj, col) if "checks" in obj else []
+    return bool(col.problems) or not held or held != obj["checks"] or not isinstance(obj.get("tree"), str) or not _TREE.match(obj["tree"])
+
+
 def check_dryrun(obj):
     """Raises ReviewError unless `obj` is a v2 dry-run record: an integer `files`, a 64-hex `digest`, and `released`
     in the shape above."""
     if (not isinstance(obj, dict) or obj.get("v") != DRYRUN_VERSION or isinstance(obj.get("files"), bool)
             or not isinstance(obj.get("files"), int) or not isinstance(obj.get("digest"), str)
-            or not _HEX64.match(obj["digest"]) or _released_pairs(obj.get("released")) is None):
+            or not _HEX64.match(obj["digest"]) or _released_pairs(obj.get("released")) is None or _checks_fault(obj)):
         raise ReviewError("%s is not a v%d dry-run record this plugin wrote; run the publish dry run again to write a "
                           "new one" % (DRYRUN_REL, DRYRUN_VERSION))
     return obj
@@ -104,3 +118,20 @@ def released_refusal(repo, digest, released):
         parts.append("in the dry run and no longer released: %s" % _some(gone))
     return ("the addresses this publish releases changed since the dry run you approved (%s); run `deploy.py --dry-run` "
             "again and approve the list it prints" % "; ".join(parts))
+
+
+def checks_refusal(repo, digest, checks, tree):
+    """The refusal of a publish whose own commands are not the ones shown, or None (design-site-studio-full-site section 4.2): `checks` and `tree`, of
+    the commit being published, must equal what the dry run for THIS digest recorded. The build's digest covers neither. Without checks now or in the
+    record it is None, and a record that can't be read is then left to `released_refusal`."""
+    try:
+        rec = read_dryrun(repo)
+    except ReviewError as e:
+        return str(e) if checks else None
+    if rec is None or rec["digest"] != digest:
+        return ("no dry run for this build recorded the site's own checks; run `deploy.py --dry-run` and read the commands it prints" if checks else None)
+    if rec.get("checks", []) == checks and rec.get("tree", "") == tree:
+        return None
+    what = "the site's own checks" if rec.get("checks", []) != checks else "the committed files"
+    return ("%s changed since the dry run you approved, so nothing ran and nothing was published; run `deploy.py --dry-run` again and read the "
+            "commands it prints" % what)

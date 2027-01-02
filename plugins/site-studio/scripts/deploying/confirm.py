@@ -10,6 +10,7 @@ import sys
 import time
 from building import declared
 from deploying.addressguard import print_released
+from deploying import ownchecks
 from deploying.constants import EXIT_AMBER, EXIT_OK, EXIT_RED, POLL_INTERVAL, POLL_TIMEOUT
 from deploying.gitrun import DeployError
 from deploying.prepare import prepare, print_warnings, review_summary
@@ -82,6 +83,7 @@ def run_confirm(repo, digest, message, public_url=None, hooks=None, build_fn=Non
             raise DeployError("no privacy review covers this digest: run /site-studio:review first")
         if status == "blocked":
             raise DeployError("the privacy review for this digest is BLOCKED: resolve it and review again")
+        ownchecks.before_publish(repo, digest, out_dir, out)      # the site's own checks: before the clone that is pushed exists (dev 1293)
         url = public_url or public_target(cfg)[1]
         st = stage_and_verify(repo, out_dir, result, url, message, work, hooks, cfg=cfg)
         verify_public_target(repo, cfg, st, public_url, dev_origin)

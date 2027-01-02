@@ -4,13 +4,13 @@ A finding names a BUILT page, and since 0.19.0 a hand-made page may be put toget
 page that has a finding and uses parts, the gate adds one note: `about/index.html is built from site/src/about/index.html, site/parts/layout.html`.
 A note never adds or removes a finding.
 
-  notes(paths, cfg, repo)   -> [note], one per output path of `paths` (sorted, once each) whose source under `repo` uses a part. Without a repo, or for
+  notes(paths, cfg, repo)   -> [note], one per output path of `paths` (sorted, once each) whose source under `repo` uses a part or a list. Without a repo, or for
                                a page `sitetext.uses_forms` is false of, nothing is known and nothing is said. `calls.built_from` finds the files."""
 
 import os
 import unicodedata
 
-from configschema.configkeys import PARTS_FOLDER
+from configschema.configkeys import LISTS_FOLDER, PARTS_FOLDER
 from configschema.sitetext import uses_forms
 from pageparts.calls import built_from
 
@@ -33,20 +33,22 @@ def _sources(repo):
     return out
 
 
-def _parts(repo):
-    """{repo path: bytes} of the files in `site/parts/`."""
-    top = os.path.join(repo, *PARTS_FOLDER.strip("/").split("/"))
+def _shared(repo, folder):
+    """{repo path: bytes} of the files in `folder`, `site/parts/` or `site/lists/`."""
+    top = os.path.join(repo, *folder.strip("/").split("/"))
     names = os.listdir(top) if os.path.isdir(top) else []
-    return dict((PARTS_FOLDER + n, _read(repo, PARTS_FOLDER + n)) for n in sorted(names) if os.path.isfile(os.path.join(top, n)))
+    return dict((folder + n, _read(repo, folder + n)) for n in sorted(names) if os.path.isfile(os.path.join(top, n)))
 
 
 def notes(paths, cfg, repo):
     """See the module docstring."""
     if not paths or not repo:
         return []
-    parts = _parts(repo)
+    parts = _shared(repo, PARTS_FOLDER)
     if not parts:
         return []
+    if cfg.schema >= 14:
+        parts.update(_shared(repo, LISTS_FOLDER))
     sources, out = _sources(repo), []
     for rel in sorted(set(paths)):
         path = sources.get(rel)
@@ -54,7 +56,7 @@ def notes(paths, cfg, repo):
             continue
         data = _read(repo, path)
         if uses_forms(cfg, data.decode("utf-8", "replace")):
-            files = built_from(path, dict(parts, **{path: data}))
+            files = built_from(path, dict(parts, **{path: data}), cfg.schema)
             if len(files) > 1:
                 out.append("%s is built from %s" % (rel, ", ".join(files)))
     return out

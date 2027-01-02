@@ -19,7 +19,9 @@ import re
 import sys
 from urllib.parse import quote, urljoin, urlsplit
 
-from configschema import menucheck, othersites, prebuiltcheck
+from _mediaplace import address as place_of
+from configschema import checkskey, menucheck, othersites, prebuiltcheck
+from configschema.publishmedia import source_entries
 from contentmodel.links import url_as_browser_reads
 from sitechecks import generated, linknotes, refs
 from sitechecks.address import Address
@@ -100,6 +102,19 @@ def _menu_rows(cfg, pages):
     return out
 
 
+def _check_rows(cfg):
+    """design-site-studio-full-site section 4.2: each command of the site's own, whole. Printing one never runs it."""
+    return ["check: %s runs %s when you publish, for at most %s. It is your own code, run on this computer with your login"
+            % (shown(c["name"]), checkskey.shown(c), plural(checkskey.minutes(c), "minute")) for c in cfg.checks]
+
+
+def _kept_rows(cfg, held, files):
+    """The same design, section 4.1: each listed file of `site/src/` that nothing of the site names."""
+    listed = source_entries(cfg)
+    used = refs.referenced(held, files, cfg) if listed else ()
+    return ["publishMedia: anyone can open %s, though no page links to it" % shown(place_of(p, cfg)) for p in listed if place_of(p, cfg) not in used]
+
+
 def _prebuilt_rows(cfg, made):
     """Section 8.2: what the output was made from, as `site.json` says it, and what the record cannot prove. `made` counts the files."""
     if not prebuiltcheck.is_prebuilt(cfg):
@@ -117,7 +132,7 @@ def _prebuilt_rows(cfg, made):
 def _declares(cfg, held, files, made):
     """What `site.json` and the pages say about themselves. From schema 13 a page is excused from the page rules only as a stub. A menu is
     counted on the pages held to it: no stub, and no carried page, whose bytes are the person's own."""
-    out = _other_sites(cfg, held) + _prebuilt_rows(cfg, made)
+    out = _other_sites(cfg, held) + _prebuilt_rows(cfg, made) + _check_rows(cfg) + _kept_rows(cfg, held, files)
     if refs.at_strict_schema(cfg):
         address = Address(cfg)
         stubs = [(rel, refs.stub_target(rel, held[rel], files, address)) for rel in _pages(held)]

@@ -21,12 +21,24 @@ from contentmodel.errors import ContentError
 from building.running import _accept
 
 
+def _as_it_is(files, cfg, to):
+    """The build of a hand-made site below 14 as it stands, for a raise to 14 or later (dev 1293): text such as `{{#if:x}}` is read as a form from 14, so a
+    first build that declares 14 would hide the change. None when the site is no such site, or needs the raise to build at all."""
+    if to < 14 or cfg.schema >= 14 or cfg.siteKind == "portfolio":
+        return None
+    try:
+        built = _accept(dict(files), False, ACCEPT_YEAR, lambda _s: None, grammar=cfg.schema)
+    except (BuildError, SiteConfigError, ContentError):
+        return None
+    return None if built.problems else built
+
+
 def raise_report(files, to=3, edited=None):
     """The raise to schema `to`, as a report (design-site-fidelity section 3.4): the site is built twice in
     memory with `accept`, both times with `site.json` declaring schema `to` (so a key 0.2.0 refused is
     admitted), once with the CURRENT grammar and recognitions and once with schema `to`'s. `edited` is the
     tree the second build reads when `--keep-text` has escaped some lines; the first build always reads
-    `files`. Writes nothing."""
+    `files`. A raise to 14 first tries the site as it is (`_as_it_is`). Writes nothing."""
     raw = files.get("site/site.json")
     if raw is None:
         return RaiseReport([], [], [diagnostics.make_problem("site/site.json is not in the build input",
@@ -44,7 +56,7 @@ def raise_report(files, to=3, edited=None):
         return tree, text
     old_tree, _t = raised(files)
     new_tree, site_json = raised(edited if edited is not None else files)
-    a = _accept(old_tree, False, ACCEPT_YEAR, lambda _s: None, grammar=cur)
+    a = _as_it_is(files, cfg, to) or _accept(old_tree, False, ACCEPT_YEAR, lambda _s: None, grammar=cur)
     b = _accept(new_tree, False, ACCEPT_YEAR, lambda _s: None, grammar=to)
     seen = set((p.path, p.message) for p in a.problems)
     problems = [p for p in b.problems if (p.path, p.message) not in seen]
@@ -69,7 +81,7 @@ def raise_schema_main(argv):
     a key or token 0.3.x refused), and says "no page changes"; so does a raise from 4 to 5 (design-movement-view 3.1
     rule 1: every schema-5 name is one 0.4.x refused), from 5 to 6 (design-adopt-parity-2 3.1 rule 1: every schema-6
     name is one 0.5.x refused), and so on up to 8 to 9 (design-reference-layout section 5: every schema-9 name is one 0.8.0
-    refused) and 9 to 10 (design-publish-preflight section 8: every schema-10 name is one 0.9.0 refused), and each step up to 13
+    refused) and 9 to 10 (design-publish-preflight section 8: every schema-10 name is one 0.9.0 refused), and each step up to 14
     (design-site-studio-handmade-sites section 3)."""
     ap = argparse.ArgumentParser(prog="build.py raise-schema", allow_abbrev=False)
     ap.add_argument("--repo", default=".")

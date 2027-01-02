@@ -24,7 +24,7 @@ work. This page says what it reads, where that goes, and how long it stays.
 - LinkedIn and the job boards you list, through jobsearch's own browser (since 0.103.0), with the sign-in you saved for
   LinkedIn and Indeed. It never uses your Chrome or reads Chrome's cookies.
 - Public job postings: Greenhouse, Lever, Ashby and Workday job lists, and a tracked employer's own
-  careers page (see the README's "What it runs, sends and fetches").
+  careers page (see [What jobsearch runs, reads and sends](../../docs/user/jobsearch/what-it-runs.md)).
 
 ## The browser and your sign-in
 

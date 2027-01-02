@@ -8,6 +8,7 @@ Python 3.9, standard library only.
     repos.py create-public --owner O --name N
     repos.py scaffold      --dest DIR --owner O --name N [--person-name P] [--site-title T] [--kind K]
     repos.py existing-site [--dir DIR] [--repo O/N]
+    repos.py start-here    --public O/N [--kind custom|hub] [--name N] [--title T]
     repos.py first-publish [--repo DIR]
     repos.py protect       [--repo DIR] [--fix] [--classic]
 
@@ -53,6 +54,9 @@ CHECKED.
 `create` is `_create_private`, `create_public` (also the verb `create-public`) and `_scaffold_push`, in that order (0.12.0, dev #843). On Windows, and in
 OpenCode on any system (dev #1290), it skips `create_public`, prints the one refusal line and finishes the private half, which is not a public write (walker exceptions E1, E2).
 
+`start-here` (dev 1293; the package `starting/`) starts a hand-made site in the private repository this folder is, to publish to an existing public one: every
+refusal at once and before any write, its own files in one commit, no page, no push, nothing on GitHub. `--public` is what the new site.json names.
+
 The starter's CLAUDE.md carries the pointer line named change S8 requires (test_repos pins it word for word), and its .gitignore
 carries `.claude/worktrees/` (S2)."""
 import argparse
@@ -76,6 +80,8 @@ import rulesets  # noqa: E402
 from configschema import canonical, configkeys, diagnostics, model  # noqa: E402
 import platform_check  # noqa: E402
 from guarding import permit  # noqa: E402
+from starting import start  # noqa: E402
+from starting.template import site_urls, walk_template  # noqa: E402
 
 PLUGIN = os.path.dirname(HERE)
 STARTER = os.path.join(PLUGIN, "templates", "starter")
@@ -109,31 +115,6 @@ def check_names(owner, name):
         raise RepoError("the site name must be letters, digits, '.', '_' or '-'")
 
 
-def site_urls(owner, name):
-    """(owner/name of the public repo, the address Pages will serve it at). A repo named
-    <owner>.github.io is served at the root; any other repo at /<name>/ until a domain is set."""
-    public = "%s/%s" % (owner, name)
-    if name.lower() == ("%s.github.io" % owner).lower():
-        return public, "https://%s" % name.lower()
-    return public, "https://%s.github.io/%s" % (owner.lower(), name)
-
-
-def _dest_name(rel):
-    return "/".join("." + p[4:] if p.startswith("dot-") else p for p in rel.split("/"))
-
-
-def _walk_template(root, skip_content=False):
-    """(source path, destination-relative path) for every file under a template folder. A hub or
-    custom site leaves the base's `content/` out: nothing builds it on those kinds."""
-    for d, _dirs, files in os.walk(root):
-        for f in files:
-            src = os.path.join(d, f)
-            rel = os.path.relpath(src, root).replace(os.sep, "/")
-            if skip_content and rel.split("/")[0] == "content":
-                continue
-            yield src, _dest_name(rel)
-
-
 def scaffold(dest, owner, name, person_name=None, site_title=None, kind="portfolio"):
     """Write the starter into `dest` (absent or empty). Returns the sorted relative paths written.
     `kind` is the site kind (siteconfig.SITE_KINDS); a hub or custom site gets the shared base
@@ -147,12 +128,12 @@ def scaffold(dest, owner, name, person_name=None, site_title=None, kind="portfol
     site_title = (site_title or person_name).strip()
     public, preview = site_urls(owner, name)
     subs = {"@@NAME@@": person_name, "@@SITE_TITLE@@": site_title, "@@PUBLIC_REPO@@": public, "@@OWNER@@": owner}
-    sources = dict((rel, src) for src, rel in _walk_template(STARTER, skip_content=(kind != "portfolio")))
+    sources = dict((rel, src) for src, rel in walk_template(STARTER, skip_content=(kind != "portfolio")))
     if kind != "portfolio":
         overlay = os.path.join(KINDS_DIR, kind)
         if not os.path.isdir(overlay):
             raise RepoError("the plugin carries no starter for a %s site (templates/kinds/%s is missing); reinstall the site-studio plugin" % (kind, kind))
-        sources.update(dict((rel, src) for src, rel in _walk_template(overlay)))
+        sources.update(dict((rel, src) for src, rel in walk_template(overlay)))
     written = []
     for rel in sorted(sources):
         with open(sources[rel], "r", encoding="utf-8", newline="") as fh:
@@ -497,8 +478,8 @@ def _protect_classic(public_repo, base, api, out):
 
 
 def build_parser():
-    """The CLI. No option here names a URL, a remote or a target: nothing on the command line can
-    redirect a push (AM1); test_repos.Cli pins the exact option set of every subcommand."""
+    """The CLI. No option here names a URL, a remote or a push target (start-here's `--public` goes into a NEW site.json):
+    nothing on the command line can redirect a push (AM1); test_repos.Cli pins the exact option set of every subcommand."""
     ap = argparse.ArgumentParser(prog="repos.py", allow_abbrev=False)
     sub = ap.add_subparsers(dest="cmd")
     sub.required = True
@@ -516,6 +497,11 @@ def build_parser():
     e = sub.add_parser("existing-site", allow_abbrev=False)
     e.add_argument("--dir", default=".")
     e.add_argument("--repo")
+    s = sub.add_parser("start-here", allow_abbrev=False)
+    s.add_argument("--public", required=True)
+    s.add_argument("--kind", choices=("custom", "hub"), default="custom")
+    s.add_argument("--name")
+    s.add_argument("--title")
     f = sub.add_parser("first-publish", allow_abbrev=False)
     f.add_argument("--repo", default=".")
     q = sub.add_parser("protect", allow_abbrev=False)
@@ -530,7 +516,7 @@ def main(argv=None, **kw):
     if rc is not None:
         return rc
     args = build_parser().parse_args(argv)
-    rc = permit.refusal_rc(WHAT_FIRST_PUBLISH, "first-publish") if args.cmd == "first-publish" else None      # create_public checks itself
+    rc = permit.refusal_rc(WHAT_FIRST_PUBLISH, "first-publish") if args.cmd == "first-publish" else permit.in_check_rc("repos.py " + args.cmd) if args.cmd in ("create", "protect") else None      # create_public checks itself
     if rc is not None:
         return rc
     try:
@@ -544,6 +530,9 @@ def main(argv=None, **kw):
             print("scaffolded %d files into %s" % (len(files), dest))
         elif args.cmd == "existing-site":
             return existing_site(args.dir, args.repo, **kw)
+        elif args.cmd == "start-here":
+            check_names(*args.public.partition("/")[::2])
+            start.run(os.getcwd(), *site_urls(*args.public.split("/")), args.kind, args.name, args.title, STARTER, KINDS_DIR, **kw)
         elif args.cmd == "protect":
             return protect(args.repo, args.fix, args.classic, **kw)
         elif args.cmd == "first-publish":
@@ -552,7 +541,7 @@ def main(argv=None, **kw):
             # A dispatch slip must never turn one subcommand into another (dev #857: the old `else` ran first-publish).
             raise RepoError("unknown subcommand %r" % (args.cmd,))
         return 0
-    except (RepoError, gitrun.DeployError, diagnostics.SiteConfigError, outcomes.BuildError) as e:
+    except (RepoError, start.StartError, gitrun.DeployError, diagnostics.SiteConfigError, outcomes.BuildError) as e:
         print("repos refused: %s" % e)
         return 1
 

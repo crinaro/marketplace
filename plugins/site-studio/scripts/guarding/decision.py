@@ -1,6 +1,6 @@
 """guarding.decision -- what the guard decides for one payload: the command read, the target resolved, the mode checked.
 
-`decide` returns `(decision, reason, matched)` for every case but one: a `deploy.py --confirm` with a full digest returns a
+`decide` returns `(decision, reason, matched)` for every case but two: a `deploy.py --confirm` with a full digest and a `deploy.py --checks` return a
 `ConfirmAsk`, and the entry point asks `guarding.confirmask` for the words (so the review rows and the config parser are
 imported only on that path).
 """
@@ -20,6 +20,7 @@ from guarding.matching import (
     command_text,
     mentions_repos_verb,
     merged,
+    not_alone,
     problem_not_alone,
     readings,
 )
@@ -30,6 +31,10 @@ from guarding.texts import (
     APPLY_DENY_NO_ASK,
     APPLY_REMOTE_POLICY,
     ASK_MODES,
+    CHECKS_ALONE,
+    CHECKS_DENY_NO_ASK,
+    CHECKS_NO_FOLDER,
+    CHECKS_REMOTE_POLICY,
     DENY_NO_ASK,
     KINDS,
     NOT_ASKED_MODES,
@@ -179,11 +184,11 @@ def _refusal_by_mode(payload, env, kind):
     """(decision, reason) when the environment or the permission mode forbids asking, else None."""
     if env.get("CLAUDE_CODE_REMOTE") == "true":
         return "deny", {"confirm": REMOTE_POLICY, "report": REPORT_REMOTE_POLICY, "apply": APPLY_REMOTE_POLICY,
-                        "suggestion": SUGGESTION_REMOTE_POLICY, "problem": PROBLEM_REMOTE_POLICY}.get(kind, REPOS_REMOTE_POLICY)
+                        "suggestion": SUGGESTION_REMOTE_POLICY, "problem": PROBLEM_REMOTE_POLICY, "checks": CHECKS_REMOTE_POLICY}.get(kind, REPOS_REMOTE_POLICY)
     mode = payload.get("permission_mode")
     if mode in NOT_ASKED_MODES:
         return "deny", {"confirm": DENY_NO_ASK, "report": REPORT_DENY_NO_ASK, "apply": APPLY_DENY_NO_ASK,
-                        "suggestion": SUGGESTION_DENY_NO_ASK, "problem": PROBLEM_DENY_NO_ASK}.get(kind, REPOS_DENY_NO_ASK)
+                        "suggestion": SUGGESTION_DENY_NO_ASK, "problem": PROBLEM_DENY_NO_ASK, "checks": CHECKS_DENY_NO_ASK}.get(kind, REPOS_DENY_NO_ASK)
     if mode not in ASK_MODES:
         shown = "no permission_mode in the hook payload" if mode is None else \
             "permission mode %r is not one the publish prompt has been verified in" % (mode,)
@@ -228,13 +233,14 @@ def decide(payload, env, ctx=None):
     why = _problem_refusal(ways, matches)
     if why:
         return "deny", why, "problem"
-    repo, unresolved, chosen, kind = None, False, None, None
+    repo, unresolved, chosen, kind, own_checks = None, False, None, None, False
     for mkind, mcwd, tokens in matches:
         r, status = (mcwd or cwd or ".", "repo") if mkind == "problem" else resolve_target(mcwd, tokens)      # it needs no site: it asks in any folder
         if mkind == "apply" and status == "other":
             r, status = _apply_target(mcwd, tokens), "repo"     # adopt makes a folder a site-studio repo: it still asks
         if mkind == "create-public":
             r, status = mcwd or ".", "repo"                     # it makes a repo on GitHub: no folder of the person's is its target
+        own_checks = own_checks or (mkind == "checks" and status != "other")
         if status == "repo" and (repo is None or RANK[mkind] > RANK[kind]):
             repo, chosen, kind = r, tokens, mkind      # a deploy confirm outranks an apply, an apply a report
         elif status == "unresolved" and not unresolved:
@@ -250,12 +256,18 @@ def decide(payload, env, ctx=None):
     denied = _refusal_by_mode(payload, env, kind)
     if denied:
         return denied[0], denied[1], matched
+    if own_checks and not_alone(ways, "checks"):
+        return "deny", CHECKS_ALONE, matched
+    if kind == "checks" and repo is None:
+        return "deny", CHECKS_NO_FOLDER, matched
     if kind == "problem":
         return "ask", problem_reason(repo, chosen), matched
     if repo is None:
         return "ask", ("Run %s? site-studio could not tell which folder it acts on (the command changes "
                        "directory in a way it cannot follow). Check the target before you allow this."
                        % KINDS[kind]["cmd"]), matched
+    if kind == "checks":
+        return ConfirmAsk(repo, None, None, matches, matched)      # the entry point asks `confirmask`, which reads the recorded commands
     if kind in REPOS_VERBS:
         named = grant(kind, chosen)[1] or _public_repo_of(repo) or "the public repo named in site/site.json"
         return "ask", REPOS_ASK[kind] % named, matched

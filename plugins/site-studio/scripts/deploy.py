@@ -5,6 +5,7 @@ AM9). Python 3.9, standard library only.
 
     deploy.py --dry-run
     deploy.py --confirm <digest> "<commit message>"       [--repo R]
+    deploy.py --checks                                     the site's own checks alone; publishes nothing (deploying/ownchecks.py)
 
 The PERSON'S YES comes between the two (design 7.4): the PreToolUse hook (publish_guard.py) asks
 before `--confirm`. This script makes sure the yes approves exactly what was reviewed. It is NOT the
@@ -171,6 +172,7 @@ from deploying.constants import EXIT_RED  # noqa: E402
 from deploying.drop import run_drop, run_undo  # noqa: E402
 from deploying.dryrun import run_dry  # noqa: E402
 from deploying.gitrun import DeployError  # noqa: E402
+from deploying.ownchecks import run_alone  # noqa: E402
 from deploying.preflight import read_left_out, run_preflight  # noqa: E402
 from reviews.basics import ReviewError  # noqa: E402
 
@@ -211,17 +213,24 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
     mode = ap.add_mutually_exclusive_group(required=True)
     mode.add_argument("--dry-run", action="store_true", help="build, stage and verify; push nothing")
     mode.add_argument("--confirm", metavar="DIGEST", help="publish the build with this digest")
+    mode.add_argument("--checks", action="store_true", help="run the site's own checks (site.json `checks`) as the last dry run showed them; publishes nothing")
     mode.add_argument("--preflight", metavar="OUT", help="the dry run's refusals against a build in OUT; read-only")
     ap.add_argument("--repo", default=".", help="the dev repo (default: the current folder)")
     ap.add_argument("--tree", default=None, help="with --preflight: the folder holding the site/site.json and "
                                                  ".site-studio/addresses.json the build used (default: --repo)")
     ap.add_argument("--left-out", default=None, metavar="FILE", help="with --preflight: the build's left_out_media as JSON {output path: repo path}; "
                     "an address it names that the public site serves is asked for as a release (publish/release), not refused as publish/address")
+    ap.add_argument("--show", action="append", metavar="COMMAND", help="with --checks: each check's command, as the dry run printed the line, "
+                    "so that OpenCode's question shows it; refused when it is not the site's own")
     ap.add_argument("--adopt", action="store_true", help="adopt.py apply only: HEAD may be one fast-forward ahead of origin/main")
     ap.add_argument("message", nargs="?", help="the public commit message (with --confirm)")
     args = ap.parse_args(argv)
-    if args.adopt and args.preflight is not None:
+    if args.adopt and (args.preflight is not None or args.checks):
         ap.error("--adopt is for --dry-run and --confirm")
+    if args.show is not None and not args.checks:
+        ap.error("--show is only for --checks")
+    if args.checks and args.message:
+        ap.error("--checks takes no message")
     if args.tree is not None and args.preflight is None:
         ap.error("--tree is only for --preflight")
     if args.left_out is not None and args.preflight is None:
@@ -239,7 +248,13 @@ def main(argv=None, public_url=None, hooks=None, build_fn=None, interval=None, t
         rc = permit.refusal_rc("publishing (deploy.py --confirm)", "confirm", args.confirm)
         if rc is not None:
             return rc
+    if args.checks:                              # it runs the person's own code, so it needs the same proof (dev 1293)
+        rc = permit.refusal_rc("running the site's own checks (deploy.py --checks)", "checks")
+        if rc is not None:
+            return rc
     try:
+        if args.checks:
+            return run_alone(args.repo, args.show, hooks, build_fn)
         if args.preflight is not None:
             return run_preflight(args.preflight, args.repo, args.tree, public_url, dev_origin,
                                  left_out=left_out)

@@ -113,6 +113,23 @@ A site adopted with parity `MARKUP-ONLY` is checked again at every publish: if a
 script now names something the two builds differed on, the dry run refuses naming it, and the way out
 is `adopt.py remeasure`.
 
+## 2e. The site's own checks (0.20.0)
+
+`checks` in `site/site.json` (schema 14) names commands of the person's own that must pass before a publish. The dry run prints each one,
+whole, and runs none. The publish runs them after the yes, before anything is pushed. Each runs in a fresh copy of the commit, and one that
+fails, hangs, can't start or leaves a program running publishes nothing. It is their own code, run on their computer with their login, and
+site-studio does not contain it: read the commands out before you go on.
+
+- **A check that stops the publish:** say which, and read out its last lines. The fix is in the site or in the check. No check can be skipped.
+- **The publish refuses when the list or any committed file changed after the dry run.** Run the dry run again.
+- **Run the publish in the background when there are checks.** They may take 5 minutes together, and Pages up to 10 more.
+- **In OpenCode** the typed command came before these commands were shown. When the dry run says OpenCode has to show them once, run the
+  line with `--checks` that it prints, before the publish. OpenCode asks, with the commands in the question, then the checks run and nothing
+  is published. Later publishes need it again only when the list, or a committed file a command names, changed.
+- **To try the checks alone:** a dry run, then `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/deploy.py" --checks`. It always asks, and it
+  stands alone in its command.
+- **On Windows** a check can't start a batch file, and `npm` is one. Name the program it starts, such as `node` and the script.
+
 ## 3. The privacy record
 
 The dry run reads the review row for this exact digest. Anything other than `clear` or `accepted`
@@ -146,6 +163,8 @@ and stop: never set anything by hand to get past it.
 | `auto` | **asks**: in auto mode a hook's ask normally goes to the permission prompt, but that has not been verified, so "publish asks you first" is UNVERIFIED in auto mode |
 | `bypassPermissions`, `dontAsk`, **any other value, or no mode at all** | **denies**, naming the reason: publishing asks every time, and this session is set not to ask, or its mode is unknown. Switch the permission mode and type /site-studio:publish again |
 | a cloud session | **denies**, with the policy sentence above |
+
+For a site with checks of its own, the question also shows each command, from the dry run's record.
 
 The ask is the person's act. Never try to get past a denial. The same guard, by the same table,
 asks before `adopt.py apply` (it publishes the converted site through this same `deploy.py`) and

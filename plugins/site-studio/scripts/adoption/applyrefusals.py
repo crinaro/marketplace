@@ -21,11 +21,13 @@ Nothing here writes: the tree is `adoption.tree.Tree` (an in-memory overlay), th
 `publishfixes.STOPS` has a row for every function of the path that raises, and says which of them `check` names (this module) and which cannot be known earlier.
 """
 
+import json
+import os
 import time
 
 from adoption import apply as adoption_apply
 from adoption import resumeproof
-from adoption.base import PlanError, Refused
+from adoption.base import PlanError, Refused, gitt
 from adoption.tree import Tree
 from adoption.wouldwrite import ANSWER, DECIDE, REFUSE, conversion, snapshot
 
@@ -46,6 +48,10 @@ def collect(repo, data, plan, spec=None, date=None):
         conv = conversion(basis, data, plan, spec, "apply")
     except (Refused, PlanError) as e:           # a chosen conversion that breaks the kept builder: the one refusal `conversion` still raises; nothing after it can be computed
         return [_text(e)], []
+    own = []
+    _asked(lambda: refuse_own_checks(repo), own)
+    if own:
+        return [], own
     lines = adoption_apply.refusal_lines(conv)
     decide = [r.text for r in lines if r.kind != REFUSE]
     refuse = [r.text for r in lines if r.kind == REFUSE]
@@ -67,6 +73,25 @@ def collect(repo, data, plan, spec=None, date=None):
         adoption_apply.reports_at(staged)
     _asked(stage, refuse)
     return decide, refuse
+
+
+def refuse_own_checks(repo):
+    """`apply` publishes, and its one question can't show the commands of `site.json` `checks`, so a site with the key is published first and the checks
+    are added after (design-site-studio-full-site section 4.2). Read in the folder and in the commit; a file that is no JSON is another check's."""
+    texts = [gitt(repo, "show", "HEAD:site/site.json", check=False)]
+    try:
+        with open(os.path.join(repo, "site", "site.json"), "r", encoding="utf-8") as fh:
+            texts.append(fh.read())
+    except (OSError, UnicodeDecodeError):
+        pass
+    for text in texts:
+        try:
+            held = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(held, dict) and "checks" in held:
+            raise Refused("site/site.json has `checks`, commands of your own that run before a publish, and the question of `adopt.py apply` can't show "
+                          "them. Take `checks` out and commit that, run `adopt.py apply`, then add them again")
 
 
 def _asked(step, refuse):

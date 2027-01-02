@@ -26,12 +26,13 @@ It only reads. Its exit code decides:
   already holds a site; type /site-studio:adopt", and do nothing else. Setup never converts a site and
   never writes over one; adopt is the one way to take an existing site in.
 - **5, a GitHub Pages site exists and this folder has no `site/site.json`** (its line names the
-  repository, `<owner>/<name>`, that answered): **stop here and offer two choices, once.** (1) **"Replace
+  repository, `<owner>/<name>`, that answered): **stop here and offer three choices, once.** (1) **"Replace
   that site with site-studio":** a hand-made site is taken in by `/site-studio:adopt`, which copies
-  what visitors are served into a new private dev repo and publishes nothing until the person says so
-  (adopt's "A hand-made GitHub Pages site" section says how). Setup is not what creates that dev repo:
-  say so, and do nothing else here. (2) **"A separate new site":** go on under another name, as Step 2
-  says. Never choose for the person, and never write to the repository that was found. This is
+  what visitors are served into a private dev repo and publishes nothing until the person says so
+  (adopt's "A hand-made site" section says how). Setup is not what creates that dev repo:
+  say so, and do nothing else here. (2) **"Build it again from parts, in the private repo I already have":**
+  go to "Start in a repo you already have", at the end of this page. (3) **"A separate new site":** go on
+  under another name, as Step 2 says. Never choose for the person, and never write to the repository that was found. This is
   the line that used to send the person to adopt and back again.
 - **Every other exit (3, and 1 or 2 as well):** NOT CHECKED. Read out its line, say that setup could
   not check, and ask the person whether this folder already holds a site. Go on only if they say no.
@@ -85,12 +86,12 @@ Chrome (then adding photos and capturing pages will refuse until Chrome is there
    computer's language. A hub or custom site has no resume, so do not ask.
 5. **Ask GitHub whether a site is already there.** Run
    `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" existing-site --dir . --repo <owner>/<name>`
-   and treat its exit exactly as in Step 0: 0 go on, 4 stop, 5 the two choices, anything else NOT
+   and treat its exit exactly as in Step 0: 0 go on, 4 stop, 5 the three choices, anything else NOT
    CHECKED (ask the person). It asks about two names only, `<owner>/<name>` and `<owner>/<owner>.github.io`, so say
    what it said: "no site found under <name> or <owner>.github.io", never "no site exists".
    On 4 or 5, read out its line, which names the repository it found. On 4 point at
-   `/site-studio:adopt`. On 5 give the two choices of Step 0: the person's own hand-made site is
-   adopted, and "a separate new site" is only possible under another name. If the
+   `/site-studio:adopt`. On 5 give the three choices of Step 0: the person's own hand-made site is
+   adopted or built again from parts, and "a separate new site" is only possible under another name. If the
    site found is the account's own `<owner>.github.io`, every name under this owner stops here, so
    say that plainly: setup can go on only under another owner (an organization the person runs)
    whose own site is not served yet. Never suggest writing to the repository that was found.
@@ -194,3 +195,34 @@ person describes a shop or a paid service.
 
 Record in `HANDOFF.md`: the site kind, the two repos, the Pages URL, whether `main` is protected, the domain
 state, and what `pages_check.py` last said was still to resolve or waiting.
+
+## Start in a repo you already have
+
+For a person who has a private repo for the site and a public one that GitHub Pages serves today, and who
+wants to write the pages again from shared parts. Do Step 1 first, then this in place of Steps 2 to 5. To keep
+the live pages as they are, use `/site-studio:adopt` instead: it copies them.
+
+1. **Start.** In the private repo's folder, run
+   `python3 -X utf8 "${CLAUDE_PLUGIN_ROOT}/scripts/repos.py" start-here --public <owner>/<name> --kind custom --name "<whose site it is>" --title "<site title>"`
+   (`--kind hub` for a page of links). It checks both repos first. When it cannot start, it lists every reason at once
+   and writes nothing: read them all out, and let the person settle each one. When it can, it commits its own
+   files here. It changes no file that was there, pushes nothing and writes nothing on GitHub.
+2. **The files that were there already.** For `CLAUDE.md`, `.gitignore` and `.claude/settings.json` it prints
+   what each one lacks. Show the person the lines, ask, and on yes add them without changing anything else.
+   Commit that on its own. If they say no to a line, leave it out and say what it was for.
+3. **Turn off the old publisher, before the first publish.** It names each workflow here that looks able to
+   push or deploy. Open each one with the person and say what it does. The person turns off the ones that
+   publish this site, in the repo's Actions tab, or asks you to remove the file. Then ask whether another
+   computer or another repo publishes the site too: nothing here can see that. Two publishers would overwrite
+   each other.
+4. **The pages.** No page was written, so nothing can take the place of a live page by accident. Write the
+   home page first, at `site/src/index.html`, then run `build.py raise-schema --to 14`, which the shared parts need, and show its report.
+   Write the other pages with the parts in `site/parts/`. `layout.html` names `css/site.css` and `js/site.js`: write
+   those two, or take their lines out.
+5. **The old addresses.** The first publish is refused while a file the public repo serves today is neither
+   built nor released, and it names each one. Keep an address with a page or a file at the same path, or with
+   a `redirects` entry. Release one only when the person says so: `deploy.py drop <path> --reason "<why>"`.
+   `CNAME` cannot be released while GitHub Pages has the domain. The domain is already in `site/site.json`, and the build writes that file.
+6. **Publish.** Push the commits to `main`, then the person types `/site-studio:publish`. The first publish gets the
+   same privacy review and the same question as every later one. Do not run `repos.py first-publish`: it is only for a new, empty public repo.
+   Afterwards run `pages_check.py` and record the site in `HANDOFF.md`, as in Steps 4 and 6.

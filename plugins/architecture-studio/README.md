@@ -1,30 +1,34 @@
-# architecture-studio
+<h1><img src=".claude-plugin/icon.png" width="40" height="40" align="top" alt=""> architecture-studio</h1>
 
-Saves architecture students time on production work, in the design programs already open on their own Windows PC. You ask in plain words; it does the repetitive part and leaves new files in your project.
+architecture-studio does the repetitive production work of an architecture project in the programs already open on your Windows PC: InDesign boards, Rhino views, Revit
+sheets and laser files.
+
+## What it does for you
+
+You ask in plain words, and it leaves new files in your project.
 
 | you type | what you get |
 |---|---|
 | `/architecture-studio:setup` | a check of what works on this PC, and your sheet size, laser bed and course rule saved for this project |
-| `/architecture-studio:boards` | a folder of images turned into an InDesign board, a print PDF and a small PDF for email; updated later when the images change, with your own layout edits kept |
-| `/architecture-studio:rhino` | named views and layouts exported at the scale you pick; a check of a drawing for laser cutting, and a cleaned copy |
+| `/architecture-studio:boards` | a folder of images turned into an InDesign board, a print PDF and a small PDF for email. It can update later when the images change, and keeps your own layout edits |
+| `/architecture-studio:rhino` | named views and layouts exported at the scale you pick, and a check of a drawing for laser cutting with a cleaned copy |
 | `/architecture-studio:revit` | sheets and views exported as PDFs or images, with a press of Run in Dynamo Player to list and one to export |
 | `/architecture-studio:report` | a problem with this plugin reported, after you have read the exact text |
 
-**It never changes your model.** It writes new files, shows you the plan first, and replaces only files it made and you have not changed. The version before is kept.
-
-**It does not design, and it does not check building rules.** It is production help.
+**It never changes your model.** It writes new files, shows you the plan first, and replaces only files it made and you haven't changed. The version before
+is kept.
 
 ## What you need
 
 - A **Windows PC**, with the programs open while a job runs. Each job needs only its own program:
   - Rhino 8.11 or later for the Rhino job
-  - InDesign 2020 or later for boards
+  - InDesign for boards (tested with 2026, and other versions are untried)
   - Revit 2026 for the Revit job
 - **Python 3.9 or later** and **Git**.
-- **OpenCode**, or Claude Code in the desktop app.
+- **[OpenCode](https://opencode.ai), or the Claude desktop app (Code tab)**, signed in to an AI provider. Claude Code in a terminal hasn't been tested.
 - For filing a problem report from here, the GitHub tool `gh`, signed in. Without it you can paste the report on a web page.
 
-There is no account to make and no server. The jobs run between your AI app and the programs on your PC.
+You make no account with us. The jobs run between your AI app and the programs on your PC.
 
 ## Install
 
@@ -41,7 +45,7 @@ Install it **in the project folder**, so other projects do not load it.
 }
 ```
 
-Close OpenCode and any terminal, open OpenCode again in that folder, and type `/architecture-studio:setup`. The first start downloads the plugin; if the command is missing, restart once more. It updates itself.
+Close OpenCode and any terminal, open OpenCode again in that folder, and type `/architecture-studio:setup`. The first start downloads the plugin. If the command is missing, restart once more. It updates itself.
 
 **Claude Code.** In a terminal, in the project's folder:
 
@@ -56,12 +60,31 @@ If your Windows account name has letters with accents or other special character
 
 Courses differ on AI. Setup asks what yours allows, and the jobs do not run until there is an answer. If it is "not allowed", they stop. If it is "limited", your own words about it are saved and followed. The rule is yours to check with your instructor.
 
-## What the AI sees
+## What it reads, changes and sends
 
-Counts, results, captions, and the names of files, layers, sheets and views. It is told not to open your drawings unless you ask, but nothing on the PC stops it. More in [PRIVACY.md](PRIVACY.md).
+- **It reads** the images and drawings you point it at, through the program that owns them.
+- **It changes** nothing of yours. It adds files to your project.
+- **The AI provider** sees counts, results, captions, and the names of files, layers, sheets and views. The AI is told not to open your drawings unless you ask, but
+  nothing on the PC stops it.
+- **Crinaro** receives nothing, unless you file a problem report after reading it.
 
-## What was tested
+[Privacy and your data](PRIVACY.md).
 
-Each release is run on a real Windows PC with sample files before it goes out: views, a measured scale, the laser check on planted faults, a board made and updated, and two Revit exports. That shows it works there. It does not show how it does on other versions of the programs, on another PC, or on a very large project. Measure one known length on a scaled print before you rely on it.
+## What it can't do
 
-The laser check finds the faults it lists. It says what it did not check. It is not a promise that a cut will work.
+It doesn't design, and it doesn't check building rules.
+
+**What was tested.** Version 0.1.0's jobs were run on one real Windows PC with sample files: views, a measured scale, the laser check on planted faults, a board made and
+updated, and two Revit exports. That doesn't show how it does with other versions of the programs, on another PC or on a very large project. The plugin has since been
+installed and used through OpenCode on a Windows PC. **Measure one known length on a scaled print before you rely on it.**
+
+The laser check finds the faults it lists and says what it didn't check. It isn't a promise that a cut will work.
+
+## Help
+
+Type `/architecture-studio:report`. You read the exact text before anything is filed. You can also use the
+[public tracker](https://github.com/crinaro/marketplace/issues).
+
+## License
+
+Apache License 2.0. See [LICENSE](../../LICENSE).

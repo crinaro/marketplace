@@ -1,26 +1,34 @@
-"""places: where in a page a value stands, and how it is written there (design-site-studio-handmade-sites section 6.3, dev 1274).
+"""places: where in a page a value stands, and how it is written there (design-site-studio-handmade-sites section 6.3, dev 1274;
+design-site-studio-full-site section 4.6, dev 1293).
 
 A value is plain text. Written into the wrong place it can run a script on a visitor's page, so this module lists the places that are ALLOWED and
 refuses every other by name; it never lists dangerous ones. A forgotten attribute stops a build, which is easy to add later.
 
 STABLE SIGNATURES:
 
-  Places(at_root)                one page being put together, fed from its first character to its last, in order, as it will be published.
-                                 `at_root` is `SiteConfig.served_at_root()`: whether an address may start with `/`.
+  Places(at_root, schema=13)     one page being put together, fed from its first character to its last, in order, as it will be published.
+                                 `at_root` is `SiteConfig.served_at_root()`: whether an address may start with `/`. `schema` is
+                                 the site's: from 14 a value may also stand in a `style` and in the attributes of a custom element.
     .text(html)                  the page's own markup, with every older token already printed.
     .value(plain, at, what)      -> the escaped text to publish for the plain text `plain`, or a refusal naming the place. `what` is the form as
                                  written, such as `{{value:title}}`; `at` is where it is written (`calls.At`, or any object with
                                  `.error(message, fix)` that returns the exception to raise).
+    .allow(at, what)             -> what a value would be in the current place ("words", "text", "address", "style" or "custom"), or the refusal `.value` makes.
     .between(at, what)           refuses unless the page stands between two tags: for a call, `{{content}}`, a menu, and the end of each file.
     .place()                     -> the current place in words: `between tags`, `the attribute "href" of <a>`, `a script`.
   decode_refs(text)              -> `text` with its character references read once, as a browser reads them in a quoted attribute.
   has_control(text)              -> True when `text` holds a control character or a line end.
+  CLOSED_TAGS                    the elements none of whose attributes takes a value.
   TEXT_ATTRS, ADDRESS_ATTRS      the lists; `aria-*` and `data-*` are text attributes too.
 
 THE RULES. Between tags, in `<title>` and in a quoted text attribute a value is escaped (`&`, `<`, `>`, both quotes, and `{`, so no token can appear).
 A quoted address attribute is checked when it closes, as a browser will read it: the whole address, the page's own text and older tokens included,
 with character references read. It must be `https:`, `mailto:`, `#`, relative or, at a root, `/`, and not empty. A value that is only part of it, or
 stands in `srcset`, may hold only letters, digits, `-`, `_`, `.`, `~` and `/`, and may make no `..` segment. Nothing is re-encoded.
+
+In a quoted `style` (schema 14) a value is one of `css`'s few kinds and stands where `css` says. In the tag of a custom element (schema 14) any attribute
+named in small letters, digits and hyphens takes a value as text, but for those libraries run as code (`on...`, `x-`, `v-`, `hx-`), and the whole
+attribute may not start with a scheme other than `https:` or `mailto:`.
 
 The reader follows the WHATWG tokenizer. Where svg or an unclosed comment would make a browser disagree with it, it takes the stricter reading."""
 
@@ -30,12 +38,17 @@ from html.entities import html5
 
 from configschema.sitetext import CONTROL_RE
 from contentmodel.links import url_as_browser_reads
+from pageparts import css
 
 TEXT_ATTRS = frozenset(["alt", "title", "content", "placeholder", "label", "value", "class", "id", "for", "name", "lang", "datetime", "width",
                         "height", "role"])
 ADDRESS_ATTRS = frozenset(["href", "src", "srcset", "action", "formaction", "poster", "cite", "data", "xlink:href"])
-_CLOSED_TAGS = frozenset(["script", "style", "base"])          # no attribute of these takes a value
+CLOSED_TAGS = frozenset(["script", "style", "base"])          # no attribute of these takes a value
 _RAW_TAGS = frozenset(["script", "style", "title", "textarea", "xmp", "iframe", "noembed", "noframes", "plaintext"])
+# A custom element's name starts with a letter and holds a hyphen, but for these, which HTML keeps for SVG and MathML.
+_CUSTOM_TAG = re.compile(r"[a-z][^ \t\n\f\r/>]*-")
+_NOT_CUSTOM = frozenset(["annotation-xml", "color-profile", "font-face", "font-face-src", "font-face-uri", "font-face-format", "font-face-name", "missing-glyph"])
+_CUSTOM_ATTR = re.compile(r"(?!on|x-|v-|hx-)[a-z][a-z0-9-]*\Z")
 _PREFIXED = re.compile(r"(?:aria|data)-[a-z0-9._-]+\Z")
 _PART_CHARS = re.compile(r"[A-Za-z0-9_.~/-]*\Z")
 _REF = re.compile(r"&(#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[A-Za-z][A-Za-z0-9]*;?)(=?)")
@@ -97,8 +110,8 @@ class _Held(object):
 class Places(object):
     """See the module docstring. Each `_in_<state>` method reads `s` from `i` and returns the index it stopped at."""
 
-    def __init__(self, at_root=False):
-        self.at_root = at_root
+    def __init__(self, at_root=False, schema=13):
+        self.at_root, self.schema = at_root, schema
         self.state = "data"
         self.buf = ""            # what a comment, a declaration or a raw element holds so far
         self.raw = ""            # the raw element the page is in
@@ -143,24 +156,44 @@ class Places(object):
         """See the module docstring."""
         if has_control(plain):
             raise at.error("%s holds a control character or a line end" % what, fix="write it as one plain line of text")
+        kind = self.allow(at, what)
         if self.state == "data":
             out = _escaped(plain, self.tail)
             self.tail = (self.tail + out)[-40:]
             return out
-        if self.state == "raw" and self.raw == "title" and not _TAG_IN_TITLE.search(self.buf):
+        if self.state == "raw":
             out = _escaped(plain, self.buf[-40:])
             self.buf += out
             return out
-        if self.state != "quoted" or self.closing or self.tag in _CLOSED_TAGS or not self._takes_values():
-            raise at.error("%s stands in %s, where a value is not allowed" % (what, self.place()), fix=_FIX_PLACE)
+        fault = css.value_fault(plain) if kind == "style" else None
+        if fault:
+            raise at.error("%s is %r in %s: %s" % (what, plain, self.place(), fault), fix="give " + css.ALLOWED)
         held = _Held(plain, at, what)
         out = _escaped(plain, "".join(p[0] for p in self.pieces))
         self.pieces.append((out, held))
         self.in_tag.append(held)
         return out
 
-    def _takes_values(self):
-        return self.attr in TEXT_ATTRS or self.attr in ADDRESS_ATTRS or bool(_PREFIXED.match(self.attr))
+    def allow(self, at, what):
+        """See the module docstring."""
+        if self.state == "data" or (self.state == "raw" and self.raw == "title" and not _TAG_IN_TITLE.search(self.buf)):
+            return "words"
+        kind = self._kind(14) if self.state == "quoted" and not self.closing and self.tag not in CLOSED_TAGS else None
+        if kind is None or (self.schema < 14 and self._kind(self.schema) is None):
+            raise at.error("%s stands in %s, where a value is not allowed%s" % (what, self.place(), " below \"schema\": 14" if kind else ""),
+                           fix="set \"schema\": 14 (`build.py raise-schema --to 14`), or write it in the file itself" if kind else _FIX_PLACE)
+        return self._kind(self.schema)
+
+    def _kind(self, schema):
+        """What a value is in the open attribute: "text", "address" and, from schema 14, "style" or "custom"; None when it takes none."""
+        if self.attr in ADDRESS_ATTRS:
+            return "address"
+        if schema >= 14 and self.attr == "style":
+            return "style"
+        text = self.attr in TEXT_ATTRS or bool(_PREFIXED.match(self.attr))
+        if schema >= 14 and _CUSTOM_TAG.match(self.tag) and self.tag not in _NOT_CUSTOM:
+            return "custom" if text or _CUSTOM_ATTR.match(self.attr) else None
+        return "text" if text else None
 
     # ---- between tags
     def _in_data(self, s, i):
@@ -313,8 +346,10 @@ class Places(object):
         if j < 0:
             return len(s)
         self.state = "beforeattr"
-        if self.attr in ADDRESS_ATTRS and any(held for _raw, held in self.pieces):
-            self._address()
+        if any(held for _raw, held in self.pieces):
+            check = {"address": self._address, "style": self._style, "custom": self._scheme}.get(self._kind(self.schema))
+            if check:
+                check()
         self.pieces = []
         return j + 1
 
@@ -326,7 +361,32 @@ class Places(object):
         self.state, self.raw, self.buf, self.tail = "raw" if raw else "data", self.tag if raw else "", "", ""
         return i + 1
 
-    # ---- a whole address
+    # ---- a whole attribute
+    def _style(self):
+        """Check the `style` that just closed, which holds at least one value, as a browser will read it."""
+        chars, written = [], ""
+        for raw, held in self.pieces + [("", self)]:            # the page's own neighbours are joined, as in `_address`
+            if held is None:
+                written += raw
+                continue
+            chars += [(c, None) for c in decode_refs(written)]
+            written = ""
+            if held is not self:
+                chars += [(c, held) for c in decode_refs(raw)]
+        fault = css.place_fault(chars)
+        if fault:
+            raise fault[0].at.error("%s stands in %s where no value may: %s" % (fault[0].what, "the attribute \"style\" of <%s>" % self.tag, fault[1]),
+                                    fix="write it right after a property, such as style=\"--accent: {{value:accent}}\", and use var(--accent) in the stylesheet")
+
+    def _scheme(self):
+        """Check the attribute of a custom element that just closed, which holds at least one value: its script may take the text for an address."""
+        whole = url_as_browser_reads(decode_refs("".join(raw for raw, _held in self.pieces)))
+        scheme = _SCHEME.match(whole)
+        if scheme and scheme.group(1).lower() not in ("https", "mailto"):
+            held = next(h for _raw, h in self.pieces if h)
+            raise held.at.error("%s makes the attribute \"%s\" of <%s> start with %s:, which is not allowed" % (held.what, self.attr, self.tag, scheme.group(1)),
+                                fix="write an https: or mailto: address, or text with no colon after its first word")
+
     def _address(self):
         """Check the attribute that just closed, which holds at least one value, as a browser will read it."""
         held = [h for _raw, h in self.pieces if h]

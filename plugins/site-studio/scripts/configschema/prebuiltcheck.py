@@ -42,6 +42,7 @@ from collections import namedtuple
 
 from configschema.configkeys import (
     GATE_JUNK_NAMES,
+    LISTS_FOLDER,
     PARTS_FOLDER,
     PREBUILT_ELSEWHERE as ELSEWHERE,
     PREBUILT_FOLDER as FOLDER,
@@ -251,7 +252,7 @@ def tree_problems(cfg, files):
         out.append(make_problem("site.json sets 'prebuilt', and %s holds no file to publish" % FOLDER, FOLDER, "no file", "the generator's output",
                                 "run your generator so that it writes into %s, run `%s`, and commit both (git must not ignore the folder); or "
                                 "remove 'prebuilt'" % (FOLDER, RECORD_COMMAND)))
-    for folder in (HAND_FOLDER, PARTS_FOLDER):
+    for folder in (HAND_FOLDER, PARTS_FOLDER) + ((LISTS_FOLDER,) if cfg.schema >= 14 else ()):       # below 14 nobody reads site/lists/
         held = sorted(p for p in files if p.startswith(folder) and not is_junk(p))
         if held:
             out.append(make_problem("%s holds files, and site.json sets 'prebuilt', so none of them would be read" % folder, folder,

@@ -6,6 +6,7 @@ import addresses
 import sys
 from building import gitfiles, outcomes, running
 from configschema import diagnostics, model
+from deploying.addressguard import live_domain_text, read_pages
 from deploying.constants import EXIT_OK, EXIT_RED
 from deploying.gitrun import DeployError, _git, _toplevel
 
@@ -34,14 +35,15 @@ def record(files, cfg, paths, reason, before, verify=True, undo=()):
     return text, site_json
 
 
-def run_drop(repo, paths, reason, out=None):
+def run_drop(repo, paths, reason, out=None, gh="gh"):
     """`deploy.py drop <path>... --reason TEXT` (design section 8 A1). Records each path as released in
     `.site-studio/addresses.json`, writes `site.json` at the schema that then needs (4: the guard reason, so every
     0.3.x install refuses the tree), and COMMITS those two paths and nothing else. It publishes nothing and asks
     nothing: the next dry run lists the released addresses and the publish ask names them. It refuses, writing
     nothing, on a dirty `site/`, `content/` or `.site-studio/`, a tree below schema 3 or holding a part name schema
     4 fixes (the raise-schema pre-write check, R2-3), a path that is not an output path, and a tree the build would
-    refuse once the record exists. A cloud session is NOT refused (R2-6): this is a content edit."""
+    refuse once the record exists. A cloud session is NOT refused (R2-6): this is a content edit. `CNAME` alone asks GitHub first (one GET): it is
+    refused while Pages has a domain saved, and when the question is not answered (dev 1293)."""
     out = out or sys.stdout
     reason = (reason or "").strip()
     if not reason or "\n" in reason:
@@ -57,6 +59,9 @@ def run_drop(repo, paths, reason, out=None):
         if raw is None:
             raise DeployError("site/site.json is not in this folder; run this inside the dev repo")
         cfg = model.parse_text(raw.decode("utf-8", "replace"))
+        live = live_domain_text(paths, read_pages(cfg.publicRepo, gh)) if "CNAME" in paths and cfg.publicRepo else None
+        if live:
+            raise addresses.AddressError(live)
         addresses.check_prewrite(cfg, files)
         before = addresses.read_record_file(repo)
         text, site_json = record(files, cfg, paths, reason, before)

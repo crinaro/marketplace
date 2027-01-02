@@ -219,6 +219,9 @@ def main(argv=None, hooks=None):
         return rc
     repo = os.path.abspath(args.repo)
     try:
+        if args.cmd == "apply":
+            from adoption import applyrefusals
+            applyrefusals.refuse_own_checks(repo)
         if args.cmd is None:
             ap.print_usage()
             return 2

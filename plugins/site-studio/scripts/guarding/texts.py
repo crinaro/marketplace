@@ -55,6 +55,20 @@ REPOS_DENY_NO_ASK = ("Setting up a public site asks you every time, and this ses
                      "run /site-studio:setup.")
 REPOS_ASK = {"create-public": "Create the public repo %s on GitHub? Anyone can see it, and everything published to it later.",
              "first-publish": "Publish the untouched starter site to %s and turn on GitHub Pages, public forever?"}
+CHECKS_REMOTE_POLICY = ("site-studio runs a site's own checks only from a session on your own computer. Open this repo there and run "
+                        "deploy.py --checks.")
+CHECKS_DENY_NO_ASK = ("Running your site's own checks asks you every time, and this session is set not to ask. Switch the permission mode, then "
+                      "run the command again.")
+CHECKS_NO_FOLDER = ("site-studio could not tell which folder this acts on, so it can't show you the commands it would run. Run deploy.py --checks "
+                    "from the site's own folder, or with --repo and the folder's full path.")
+CHECKS_ALONE = ("Your site's own checks run by a command of their own, so that your yes is to the commands this question shows. This command also "
+                "holds another publish or check: run them one at a time.")
+CONFIRM_ALONE = ("This command publishes more than one site, and %s runs commands of its own first, which this question could not show. Publish "
+                 "one site at a time.")
+CHECKS_ASK = "Run this site's own %s now? Nothing is published. %s"
+CHECKS_BEFORE = " First this runs your site's own %s; if one does not pass, nothing is published. %s"
+CHECKS_OWN = ("They are your own code, run on this computer with your login and network. site-studio does not contain them: its rules only stop "
+              "accidents and surprises. They run, in this order: %s.")
 KINDS = {                     # what each match is called in the texts that name the command
     "confirm": {"name": "deploy.py", "does": "publishes", "not": "a publish", "run": "run /site-studio:publish",
                 "unknown": "Run /site-studio:publish from a session in default or acceptEdits mode.",
@@ -74,6 +88,9 @@ KINDS = {                     # what each match is called in the texts that name
               "not": "an adoption", "run": "run adopt.py apply again",
               "unknown": "Run adopt.py apply from a session in default or acceptEdits mode.",
               "who": "Adopting", "cmd": "adopt.py apply"},
+    "checks": {"name": "deploy.py --checks", "does": "runs the site's own checks", "not": "one that runs them", "run": "run deploy.py --checks again",
+               "unknown": "Run deploy.py --checks from a session in default or acceptEdits mode.", "who": "Running your site's own checks",
+               "cmd": "deploy.py --checks"},
     "create-public": {"name": "repos.py create-public", "does": "creates a public repo", "not": "one that creates a public repo",
                       "run": "run repos.py create-public again", "who": "Creating the public repo", "cmd": "repos.py create-public",
                       "unknown": "Run /site-studio:setup from a session in default or acceptEdits mode."},
@@ -81,5 +98,5 @@ KINDS = {                     # what each match is called in the texts that name
                       "run": "run repos.py first-publish again", "who": "The first publish", "cmd": "repos.py first-publish",
                       "unknown": "Run /site-studio:setup from a session in default or acceptEdits mode."},
 }
-RANK = {"report": 0, "suggestion": 0, "problem": 0, "create-public": 0, "first-publish": 1, "apply": 1, "confirm": 2}      # when one command holds several, the larger publish decides
+RANK = {"checks": 0, "report": 0, "suggestion": 0, "problem": 0, "create-public": 0, "first-publish": 1, "apply": 1, "confirm": 2}      # when one command holds several, the larger publish decides
 RELEASED_SHOWN = 3            # released addresses the ask names before "+N more"

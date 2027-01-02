@@ -1,7 +1,7 @@
 """adoption.handmade -- adopt takes a hand-made GitHub Pages repo (H1, dev 913; design-site-studio-details-import-windows 5.1).
 
 Part of the `adoption` package behind the entry point `adopt.py`. A person whose site is plain files on GitHub Pages has no `site/site.json` and no
-builder, so `check`, `inventory` and the old-builder parity cannot read it. `adopt.py hand-made O/N` runs in the NEW private dev repo and does four things:
+builder, so `check`, `inventory` and the old-builder parity cannot read it. `adopt.py hand-made O/N` runs in the private dev repo (new, or one that holds other work but no `site/site.json` and no `site/src/`) and does four things:
 
   1  reads the Pages configuration, `GET repos/O/N/pages` (`pagesaudit.ghget._get`, GET-only);
   2  refuses every case it cannot reproduce (`domain`), each line naming the file, the reason and the remedy;
@@ -171,11 +171,11 @@ def run(repo, public, get=None, fetch=None, out=print):
     if not planmod._PUBLIC.match(public or ""):
         raise Refused("the public repo is named owner/name, exactly as `repos.py existing-site` printed it; run `adopt.py hand-made OWNER/NAME` with that name")
     if os.path.exists(os.path.join(repo, "site", "site.json")):
-        raise Refused("this repo already has site/site.json, so it is a site-studio site (or an old builder's repo): use `adopt.py check`, or run hand-made in a new, empty dev repo")
+        raise Refused("this repo already has site/site.json, so it is a site-studio site (or an old builder's repo): use `adopt.py check`, or run hand-made in a private repo that holds no site")
     if os.path.exists(os.path.join(repo, "site", "src")):
-        raise Refused("this repo already holds a copy (site/src/): run hand-made in a new, empty dev repo, so the copy and its plan always belong together")
+        raise Refused("this repo already holds a copy (site/src/): run hand-made in a private repo with no site/src/, so the copy and its plan always belong together")
     if git(repo, "rev-parse", "--is-inside-work-tree", check=False).returncode != 0:
-        raise Refused("%s is not a git checkout; run adopt from your new dev repo's folder, or pass it with --repo" % repo)
+        raise Refused("%s is not a git checkout; run adopt from your private dev repo's folder, or pass it with --repo" % repo)
     if git(repo, "status", "--porcelain", "--untracked-files=all").strip():
         raise Refused("the repo has uncommitted changes; commit or discard them first")
     config = read_pages(public, get)

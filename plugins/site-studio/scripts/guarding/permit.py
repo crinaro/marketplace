@@ -35,6 +35,8 @@ OPENCODE_ENV = "SITE_STUDIO_OPENCODE_ASKED"   # the OpenCode registry's `guard.p
 OPENCODE_UNASKED = ("OpenCode started it without site-studio's question, so site-studio is probably not loaded in this session. Quit OpenCode, open it "
                     "again and check that typing /site-studio lists its commands, then try again; or publish from Claude Code")
 OPENCODE_DECLINED = _windows.WHY["declined"] + "; run it again and type yes if you want it"
+IN_CHECK_ENV = "SITE_STUDIO_IN_CHECK"          # set for a command of the site's own (`deploying/ownchecks.py`): a check never changes what the public can see (dev 1293)
+CHECKS_EFFECT = "runs your own code on this computer, with your login"
 MAX_AGE = 12 * 3600                      # seconds a prompt may wait for its answer
 REWRITABLE = ("Bash", "PowerShell")      # the tools whose command the harness lets a hook change (Monitor ignores `updatedInput`)
 _CODE = re.compile(r"[0-9a-f]{32}\Z")
@@ -137,12 +139,12 @@ def _is_tty(stream):
         return False
 
 
-def typed_yes(what, stdin=None, stderr=None):
+def typed_yes(what, stdin=None, stderr=None, effect="changes what the public can see"):
     """None without a terminal, else whether the person typed `yes`. The end of the input is a no."""
     stdin, stderr = stdin or sys.stdin, stderr or sys.stderr
     if not (_is_tty(stdin) and _is_tty(stderr)):
         return None
-    stderr.write("site-studio: %s changes what the public can see. Type yes to go on: " % what)
+    stderr.write("site-studio: %s %s. Type yes to go on: " % (what, effect))
     stderr.flush()
     return stdin.readline().strip().lower() == "yes"
 
@@ -162,15 +164,28 @@ def opencode_line(what, why):
     return "site-studio: %s did not run: %s" % (what, why)
 
 
+def in_check_rc(what, env=None):
+    """1 after one line on stderr when a site's own check started this process, on every system; else None."""
+    if not (os.environ if env is None else env).get(IN_CHECK_ENV):
+        return None
+    _windows.mark_refused()
+    print("site-studio: %s did not run: one of the site's own checks started it, and a check can't change what the public can see" % what, file=sys.stderr)
+    return 1
+
+
 def refusal_rc(what, kind, subject="", env=None):
-    """The one checkpoint of every public write: None to go on; where proof is needed and there is none, one line on stderr and 1."""
+    """The one checkpoint of every public write: None to go on; where proof is needed and there is none, one line on stderr and 1. Inside a
+    site's own check it always refuses."""
+    rc = in_check_rc(what, env)
+    if rc is not None:
+        return rc
     if not needs_proof(env):
         return None
     env = os.environ if env is None else env
     opencode = in_opencode(env)
     if env.get(OPENCODE_ENV) == "1" if opencode else take(kind, subject, env):
         return None
-    typed = typed_yes(what)
+    typed = typed_yes(what, effect=CHECKS_EFFECT) if kind == "checks" else typed_yes(what)
     if typed:
         return None
     if opencode:

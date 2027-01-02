@@ -6,7 +6,7 @@ telemetry.
 ## What it reads
 
 Nothing before you approve the app's prompt, which says what will be read. **The check** reads the settings files, folder names and sign-in file
-names listed in the README under "What the check opens, and when". Settings files can hold keys; the helper takes only the listed settings from them and
+names listed in [What the check opens, and when](../../docs/user/ai-readiness/details.md#what-the-check-opens-and-when). Settings files can hold keys; the helper takes only the listed settings from them and
 keeps nothing else. The check never opens a sign-in file.
 
 **The secret search**, `/ai-readiness:secrets`, has its own prompt and does open files that hold secrets: shell start files and histories, those settings

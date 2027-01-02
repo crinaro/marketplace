@@ -59,7 +59,7 @@ class _PageBase(object):
         self._home_split = {}            # output page -> (intro, parts) of content/home.md for `{{home:<part>}}`
         self.assets_emitted = set()      # (page, kind) already linked, so a page links each plugin file once
         self.assets_used = set()         # kinds ("css", "js", "schema-4") some page links: those files are written
-        self.hand_parts = calls.Parts(files)     # `site/parts/`, each part read once in this build and only when a page uses it (schema 13)
+        self.hand_parts = calls.Parts(files, cfg.schema)     # `site/parts/`, each part read once in this build and only when a page uses it (schema 13)
         self.look = None                 # the site's effective look (`look`, then `lookLocal`), read by `load_look`; None: the default
 
     # ---- the look: every construct's markup is filled by looks.render (template-fidelity 1.4, design R5.8)

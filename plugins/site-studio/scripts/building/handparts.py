@@ -1,19 +1,20 @@
 """handparts: a hand-made page put together from its parts, site text and menus by the build (design-site-studio-handmade-sites sections 6 and 7,
-dev 1274). `pageparts` reads the forms; this module answers it for the site being built.
+dev 1274; design-site-studio-full-site section 4, dev 1293). `pageparts` reads the forms; this module answers it for the site being built.
 
     page(b, path, text)      -> `assembly.Assembled(text, parts)` of the page file `path`, whose decoded text is `text` (comments still in). Call it
                                 only for a page `sitetext.uses_forms` is true of; every other page takes the path it took in 0.18.0.
-    unused_notes(b)          -> one note for each file of `site/parts/` that no page uses, after every page is built. Below schema 13 the folder
-                                is not read, so nothing is said about it.
+    unused_notes(b)          -> one note for each file of `site/parts/` and, from schema 14, of `site/lists/` that no page uses, and for each thing an item of
+                                a list gives that no part printing the list printed, after every page is built. Below schema 13 (14) the folder is not
+                                read, so nothing is said about it.
 
 `b` is the `_Builder`; its `hand_parts` is the one `calls.Parts` of the build, so each part is read once and never kept for the next build."""
 
 from building import menus
 from building.outcomes import BuildError
 from building.tokens import nfc
-from configschema.configkeys import PARTS_FOLDER
+from configschema.configkeys import LISTS_FOLDER, PARTS_FOLDER
 from configschema.menucheck import is_on
-from pageparts import assembly, calls
+from pageparts import assembly, calls, lists
 
 
 class _PageHost(assembly.Host):
@@ -21,6 +22,7 @@ class _PageHost(assembly.Host):
 
     def __init__(self, b, path):
         self.b, self.out = b, nfc(path[len("site/src/"):])
+        self.schema = b.cfg.schema
         self.at_root, self.site_text = b.cfg.served_at_root(), b.cfg.text
         self.escaped = b.token_place(self.out, featured=True)
         self.unescaped = b.token_place(self.out, escape=False)
@@ -70,11 +72,14 @@ def unused_notes(b):
     if b.cfg.siteKind == "portfolio" or b.cfg.schema < 13:
         return []
     left = set(PARTS_FOLDER + name + ".html" for name in b.hand_parts.names())
+    if b.cfg.schema >= 14:
+        left.update(LISTS_FOLDER + name + ".html" for name in lists.names(b.files))
     for info in b.pages.values():
         left.difference_update(info.get("parts", ()))
     for info in b.pages.values():               # a part named only in a block that does not apply is in use all the same
         if not left:
             break
         if info["kind"] == "site":
-            left.difference_update(calls.built_from(info["source"], b.files))
-    return ["%s: no page uses this part" % path for path in sorted(left)]
+            left.difference_update(calls.built_from(info["source"], b.files, b.cfg.schema))
+    notes = ["%s: no page uses this %s" % (path, "list" if path.startswith(LISTS_FOLDER) else "part") for path in sorted(left)]
+    return notes + lists.unread_notes(b.hand_parts)

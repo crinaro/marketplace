@@ -115,15 +115,19 @@ the person which rung they are on and that the next one is theirs to take.
 0.12.0 and checked here only against a stand-in server for GitHub Pages: say so, and ask the person to
 read the parity result, not take it on trust.
 
-1. **A new private dev repo.** The person makes an empty private repo named `<name>-dev` and opens this
-   session in it. Setup does not make it, because setup would also make the public repo, which exists.
-   Give them the one line to run themselves: `gh repo create <owner>/<name>-dev --private --clone`.
-   Adopt runs in that new, empty repo, never in the public one; the public repo is not written to.
+**This way copies the live pages as they are.** When the person wants to build the pages again from
+shared parts instead, in a private repo they already have, that is setup's "Start in a repo you already have".
+
+1. **A private dev repo.** Use the private repo the person already has for this site when it holds no
+   `site/site.json` and no `site/src/` and has no uncommitted changes; open this session in it. With none,
+   the person makes one named `<name>-dev`. Setup does not make it, because setup would also make the public
+   repo, which exists. Give them the one line to run themselves: `gh repo create <owner>/<name>-dev --private --clone`.
+   Adopt runs in that private repo, never in the public one; the public repo is not written to.
 2. `adopt.py hand-made <owner>/<name>` reads the Pages configuration and the public repo's `main`
    (reads only), refuses what site-studio cannot reproduce, copies what a visitor is served into
    `site/src/`, commits that, and writes the plan at schema 8 with a `basis`. It pushes nothing and
    writes no `site.json`. **A refusal lists every reason, each naming the file and what to do**: read
-   them all to the person; they fix them in their own repo, push, and run it again in a new dev repo.
+   them all to the person; they fix them in the public repo, push, and run it again here.
    It names each file it did not copy because GitHub Pages never served it (`_drafts/`, `.github/`).
    A site published from a workflow, or from a branch other than `main` at the root, is refused with why.
 3. `adopt.py preview`, then `adopt.py parity`. For this repo `parity` fetches the LIVE site, address by

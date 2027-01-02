@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "crinaro-marketplace",
-  "description": "General-purpose Claude Code plugins from Crinaro — not pinned to one vertical. Currently: a job-search assistant that helps a person find their next role (and a small agency support several people doing the same), a connector for working across several Gmail accounts at once, an assessment that follows one customer request through an organization for an executive, a studio for building, checking and publishing a person's own portfolio or resume site on GitHub Pages, and time savers for architecture students working in Rhino, InDesign and Revit.",
+  "description": "Plugins from Crinaro for Claude Code, and most of them for OpenCode: a studio for building and publishing your own portfolio or resume site on GitHub Pages, a job-search assistant that never sends a message for you, one search across several Gmail accounts, time savers for architecture students in Rhino, InDesign and Revit, and a private report on what the AI tools on your Mac can reach.",
   "owner": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"
@@ -29,7 +29,7 @@
     },
     {
       "name": "gmail-multi",
-      "description": "Search, read, draft and send across several Gmail accounts at once; the managed Gmail connector binds to one. Results are tagged with their mailbox, and attachments can be fetched. Every call names its account (`all` searches every registered one). Every send, reply or forward asks you first and is refused when nobody is present. Configure accounts with /gmail-multi:accounts; app passwords stay in the OS credential store. Use it whenever mail spans more than one Google account.",
+      "description": "Searches, reads, drafts and sends from all your Gmail accounts in one place. Each result is marked with its mailbox, and attachments can be fetched. You name the account each time, or `all` to search every one you added. Every send, reply or forward asks you first and is refused when nobody is there. Add accounts with /gmail-multi:accounts; app passwords stay in your computer's own password store. Use it whenever mail spans more than one Google account.",
       "author": {
         "name": "Crinaro",
         "email": "marketplace@crinaro.ai"
@@ -49,7 +49,7 @@
     },
     {
       "name": "site-studio",
-      "description": "Reusable tools, patterns and templates for your own portfolio, resume or link-hub site (one page of your links) on GitHub Pages; you and your session shape its look. Needs a GitHub account with gh. On Windows: builds, previews, checks, imports (UNVERIFIED); publishing needs a Mac or Linux. Only the built site goes public, when you type /site-studio:publish and approve a dry run. Start a site, add work, update your resume, preview. Not for job applications or outreach (jobsearch).",
+      "description": "Reusable tools, patterns and templates for your own portfolio, resume or link-hub site (one page of your links) on GitHub Pages; you and your session shape its look. Add work from a folder, update your resume, preview, and have words, looks and privacy checked. Only the built site goes public, when you type /site-studio:publish. Mac and Windows, Claude Code and OpenCode. Needs a GitHub account with gh. Not for job applications or outreach (jobsearch).",
       "author": {
         "name": "Crinaro",
         "email": "marketplace@crinaro.ai"

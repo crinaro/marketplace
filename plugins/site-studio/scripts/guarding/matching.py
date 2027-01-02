@@ -30,6 +30,11 @@ def _has_confirm(tokens):
     return any(_is_confirm_token(t) for t in tokens)
 
 
+def _has_checks(tokens):
+    """Exactly `--checks`: deploy.py takes no abbreviation, and `--check` is a common flag of other projects' own deploy.py."""
+    return any(t == "--checks" or t.startswith("--checks=") for t in tokens)
+
+
 def _mentions_deploy(text):
     return "deploy.py" in text.lower()
 
@@ -131,7 +136,7 @@ def _cd_target(tokens, cwd):
 def scan(cmd, cwd, depth=0):
     """Every deploy.py-with-confirm and adopt.py-report-with-file subcommand in `cmd`, as (kind, cwd at that
     point, tokens), kind 'confirm' or 'report'. `cwd` is None when unresolvable. Recurses into quoted strings
-    that hold either name (sh -c '...')."""
+    that hold either name (sh -c '...'). `deploy.py --checks`, which runs the site's own code, is the kind 'checks' (dev 1293)."""
     found = []
     windows = _windows.is_windows()
     for tokens in split_subcommands(cmd):
@@ -147,6 +152,9 @@ def scan(cmd, cwd, depth=0):
             continue
         if any(_is_deploy_token(t) for t in tokens) and _has_confirm(tokens):
             found.append(("confirm", cwd, tokens))
+            continue
+        if any(_is_deploy_token(t) for t in tokens) and _has_checks(tokens):
+            found.append(("checks", cwd, tokens))
             continue
         if _has_report_file(tokens):
             found.append((_report_kind(tokens), cwd, tokens))
@@ -194,11 +202,16 @@ def read(text, cwd, tool_name=None):
     return merged(readings(text, cwd, tool_name))
 
 
-def problem_not_alone(read_ways):
-    """True when a command that files a problem report holds anything else that publishes or files. Counted within one reading: on Windows
+def not_alone(read_ways, kind):
+    """True when a command that holds a `kind` holds anything else the guard asks about. Counted within one reading: on Windows
     the same command is read twice, and a backslash path gives the second reading other words."""
     kinds = [m[0] for m in merged(read_ways)]
-    return "problem" in kinds and (any(k != "problem" for k in kinds) or any(len(r) > 1 for r in read_ways))
+    return kind in kinds and (any(k != kind for k in kinds) or any(len(r) > 1 for r in read_ways))
+
+
+def problem_not_alone(read_ways):
+    """A problem report is filed by a command of its own."""
+    return not_alone(read_ways, "problem")
 
 
 _PS_CONTINUE = re.compile(r"`[ \t]*\r?\n")

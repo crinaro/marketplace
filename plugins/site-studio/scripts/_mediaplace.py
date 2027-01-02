@@ -38,4 +38,7 @@ def address(repo_path, cfg):
         ext = posixpath.splitext(parts[3])[1].lower()
         if ext in CARD_EXTS:                # 0.12.0 (dev 1108): the `card.<ext>` beside reference.json is published as `card` plus the extension in LOWER case (`references.card_out`)
             return "references/%s/card%s" % (parts[2], ext)
-    return repo_path[len("content/"):] if repo_path.startswith("content/") else repo_path
+    for root in ("content/", "site/src/"):                # a file of `site/src/` is published at its path under it (schema 14, dev 1293)
+        if repo_path.startswith(root):
+            return repo_path[len(root):]
+    return repo_path

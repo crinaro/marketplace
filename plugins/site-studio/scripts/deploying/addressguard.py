@@ -83,6 +83,17 @@ def committed_record(repo):
         raise DeployError(str(e))
 
 
+def live_domain_text(released, pages):
+    """Why releasing `CNAME` is refused, or None (dev 1293): the file is what keeps the domain, and GitHub Pages has one saved (`pages`, `read_pages`'s answer).
+    A publish without it takes the site off its domain. `released` is the released paths."""
+    domain = pages.get("cname") if pages else None
+    if "CNAME" not in released or not domain:
+        return None
+    return ("CNAME cannot be released while GitHub Pages serves the site at %s: a publish without it takes the site off that domain. To keep the domain, set "
+            "\"domain\" to it and \"cutover\" to true in site/site.json, and the build writes the file. To leave the domain, first take it out under Settings, "
+            "Pages, Custom domain in the public repo" % domain)
+
+
 class ReleaseAsk(DeployError):
     """The publish stops because the build no longer makes an address the public site serves, and the reason is that no page uses the file
     (0.11.0 publishes only the media pages use): releasing it, or keeping it with `publishMedia`, is the person's decision. A person's cause
@@ -111,7 +122,8 @@ def guard_addresses(repo, clone, build_paths, cfg=None, gh="gh", left_out=None, 
     as a release (`ReleaseAsk`: `deploy.py drop`, or `publishMedia` to keep it) and never dropped silently; every other path
     refuses exactly as before. With no `left_out` every refusal is the old one. FIRST, before that split (0.12.0, dev 1107),
     a recorded release the build serves again is a `ReserveAsk` (`addresses.reserved`): the release ended, and the record must say so.
-    `seen` is `check_pages_source`'s."""
+    `seen` is `check_pages_source`'s. A released `CNAME` refuses while Pages has a domain saved (`live_domain_text`, dev 1293)."""
+    seen = [] if seen is None else seen
     note = check_pages_source(cfg.publicRepo, gh, seen) if cfg is not None else None
     record = committed_record(repo)
     again = addresses.reserved(build_paths, record)
@@ -119,14 +131,14 @@ def guard_addresses(repo, clone, build_paths, cfg=None, gh="gh", left_out=None, 
         raise ReserveAsk(addresses.reserve_text(again, record), again)
     public = public_paths(clone)
     other, unused = addresses.split_dropped(addresses.dropped(public, build_paths, record), left_out)
+    released = addresses.released(public, build_paths, record)
+    faults = [addresses.refusal(other, sorted(cfg.redirects) if cfg is not None else ())] if other else []
+    faults += [t for t in [live_domain_text([path for path, _reason in released], seen[-1] if seen else None)] if t]
     if unused:
-        text = addresses.release_text(unused, left_out, tail=not other)
-        if other:
-            text += "\n" + addresses.refusal(other, sorted(cfg.redirects) if cfg is not None else ())
-        raise ReleaseAsk(text, unused)
-    if other:
-        raise DeployError(addresses.refusal(other, sorted(cfg.redirects) if cfg is not None else ()))
-    return addresses.released(public, build_paths, record), note
+        raise ReleaseAsk("\n".join([addresses.release_text(unused, left_out, tail=not other)] + faults), unused)
+    if faults:
+        raise DeployError("\n".join(faults))
+    return released, note
 
 
 def print_released(st, out):

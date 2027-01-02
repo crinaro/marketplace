@@ -1,7 +1,7 @@
 {
   "name": "ai-readiness",
   "description": "Shows what the AI tools on your Mac can reach, and the risk of it: connections, hooks, plugins, folders, sign-in files, Codex and Grok Build. Can then turn off a plugin, block an MCP server or close a sign-in file to Claude, and search your files and saved Claude conversations for keys, on your Mac alone: no value reaches the AI. Asks before each; writes private reports. No score or verdict. Mac only for now. Needs Claude Code in the desktop app's Code tab or a terminal, and python3 3.9+.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"

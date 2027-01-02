@@ -12,7 +12,6 @@ from configschema.configkeys import (
     ENGINE_MARKER,
     FEATURED_FROM,
     KEY_ORDER,
-    PUBLISH_MEDIA_FOLDERS,
     SCHEMA_MAX,
     SITE_KINDS,
     TITLE_SEPARATOR_DEFAULT,
@@ -24,13 +23,15 @@ from configschema.configkeys import (
     V11_TOP_KEYS,
     V12_TOP_KEYS,
     V13_TOP_KEYS,
+    V14_TOP_KEYS,
     V9_TOP_KEYS,
     _DOMAIN_RE,
     _REPO_RE,
 )
 from configschema.diagnostics import SiteConfigError, _Collector, newer_schema_message
-from configschema.laterreasons import later_top_check, needs_schema_13
+from configschema.laterreasons import later_top_check, needs_schema_13, needs_schema_14
 from configschema.othersites import served_at_root
+from configschema.publishmedia import publish_media_check, publish_media_shape  # noqa: F401  (`adoption.settings11` asks for the shape here)
 from configschema.sectioncheck import (
     _blocks_check,
     _budgets_check,
@@ -98,6 +99,7 @@ class SiteConfig(object):
         self.prebuilt = d.get("prebuilt", {})
         self.text = d.get("text", {})
         self.menus = d.get("menus", {})
+        self.checks = d.get("checks", [])
 
     def to_dict(self):
         """The config as a plain dict that `parse_data` reads back. A schema-2 key appears only when
@@ -156,6 +158,8 @@ class SiteConfig(object):
         if self.menus:
             d["menus"] = dict((n, {"on": m["on"] if isinstance(m["on"], str) else list(m["on"]), "items": [dict(i) for i in m["items"]]})
                               for n, m in self.menus.items())
+        if self.checks:
+            d["checks"] = [dict(c, run=list(c["run"])) for c in self.checks]
         return d
 
     def effective_budgets(self):
@@ -220,48 +224,6 @@ def _portfolio_attribute_check(raw, col):
     return False
 
 
-def publish_media_shape(path):
-    """True when `path` is a file of one of the media folders `publishMedia` may name (`configkeys.PUBLISH_MEDIA_FOLDERS`): a piece's,
-    the home page's, the about page's, a reference's (a piece-shaped path under `content/references/`, or any picture of a card's kind in a reference's folder) or the shared `content/media/`.
-    Every segment is a name: no empty segment, no `.` or `..`."""
-    parts = path.split("/")
-    if len(parts) < 3 or parts[0] != "content" or any(seg in ("", ".", "..") for seg in parts):
-        return False
-    if parts[1] == "media":
-        return True
-    if parts[1] == "references" and len(parts) >= 4 and parts[-1].lower().endswith(CARD_EXTS):
-        return True       # 0.12.0 (dev 1108): every card `ref.card_path` can resolve (the `card.<ext>` beside reference.json in any case, an `image` file of the folder or a sub-folder), so a withheld card can always be kept
-    if parts[1] in ("home", "about") and parts[2] == "media":
-        return len(parts) >= 4
-    return len(parts) >= 5 and parts[3] == "media"
-
-
-def _publish_media_check(raw, col):
-    """`publishMedia` (schema 11): a list of repo paths of files in a media folder, each once. Every fault is recorded in `col` naming the
-    entry and its fix. Whether an entry names a file of the build input is `treeschema.publish_media_problems`, which has the tree."""
-    if not isinstance(raw, list):
-        col.run(_bad, "publishMedia", "a list of repo paths", raw)
-        return []
-    out, seen = [], set()
-    for i, v in enumerate(raw):
-        if not isinstance(v, str) or not v.strip():
-            col.add("site.json: 'publishMedia[%d]' must be a repo path (text), got %s" % (i, _kind(v) if not isinstance(v, str) else "an empty string"),
-                    "publishMedia[%d]" % i, _kind(v), "a repo path", "write the file's repo path, such as content/work/<piece>/media/<file>")
-        elif any(c in v for c in "*?[]{}") or v.endswith("/"):
-            col.add("site.json: 'publishMedia' names %s, which is a folder or a pattern, not a file" % _shown(v), "publishMedia[%d]" % i,
-                    _shown(v), "a file", "list each file by its own repo path")
-        elif not publish_media_shape(v):
-            col.add("site.json: 'publishMedia' names %s, which is not a file in %s" % (_shown(v), PUBLISH_MEDIA_FOLDERS), "publishMedia[%d]" % i,
-                    _shown(v), "a file in a media folder", "list a file that is in one of those folders")
-        elif v in seen:
-            col.add("site.json: 'publishMedia' lists %s twice" % _shown(v), "publishMedia[%d]" % i, _shown(v), "each file once",
-                    "remove the repeated entry")
-        else:
-            seen.add(v)
-            out.append(v)
-    return out
-
-
 def _clone_slug(value):
     """'owner/name' when `value` is a github.com clone URL (https, scp or ssh form), else None."""
     try:
@@ -298,9 +260,11 @@ def _check(data):
     for k in data:
         if (k not in KEY_ORDER and k not in V2_TOP_KEYS and k not in V4_TOP_KEYS and k not in V6_TOP_KEYS
                 and k not in V7_TOP_KEYS and k not in V9_TOP_KEYS and k not in V10_TOP_KEYS and k not in V11_TOP_KEYS
-                and k not in V12_TOP_KEYS and k not in V13_TOP_KEYS):
+                and k not in V12_TOP_KEYS and k not in V13_TOP_KEYS and k not in V14_TOP_KEYS):
             col.add("site.json: unknown key '%s'" % k, k, "unknown key", "one of: " + ", ".join(CANON_ORDER),
                     "remove '%s'" % k)
+        elif k in V14_TOP_KEYS and schema < 14:
+            col.problems.append(needs_schema_14(k, schema).problem)
         elif k in V13_TOP_KEYS and schema < 13:
             col.problems.append(needs_schema_13(k, schema).problem)
         elif k in V12_TOP_KEYS and schema < 12:
@@ -395,7 +359,7 @@ def _check(data):
     if schema >= 10:
         d.update(v10_top_check(data, col))
     if schema >= 11 and "publishMedia" in data:
-        listed = _publish_media_check(data["publishMedia"], col)
+        listed = publish_media_check(data["publishMedia"], col, schema, d["siteKind"])
         if listed:
             d["publishMedia"] = listed
     if schema >= 12 and "portfolioAttribute" in data and _portfolio_attribute_check(data["portfolioAttribute"], col):

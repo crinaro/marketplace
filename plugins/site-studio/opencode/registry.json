@@ -700,7 +700,7 @@
       "body_line": 6,
       "description": "Move an existing site repo onto site-studio when it carries its own copy of site-studio's scripts: your content stays, site-studio publishes the converted site after you say yes and archives the old builder, or it stops and says what blocks it. Not for starting a new site (setup).",
       "name": "site-studio:adopt",
-      "sha256": "9a263a8bb1ed907a250812fa1175fc53576a0f25ed87f7705c93a068a7ae09bd",
+      "sha256": "57337c61492f84d85c082a0819f9ff9faae500941d762ab255933789a824fff4",
       "source": "skills/adopt/SKILL.md",
       "template": null
     },
@@ -756,7 +756,7 @@
       "body_line": 6,
       "description": "Publish the built site to its public repo once the dry run passes. Not for checking the site first (review).",
       "name": "site-studio:publish",
-      "sha256": "1c27a756ba46eb7d4dd780fbf274659c689af7cb7454038a2b4bbf42b18b29c5",
+      "sha256": "5df72ebfbb06f13246ba2dab32e8d476d767ca6e78f5e8186a1d78aa821fc9a6",
       "source": "skills/publish/SKILL.md",
       "template": null
     },
@@ -788,7 +788,7 @@
       "body_line": 6,
       "description": "Start a new site from nothing: get this computer ready, create the two repositories (a private one for your content, a public one for the published site), and turn on GitHub Pages and an optional custom domain, one plain step at a time. Not for a folder that already holds a site, or a site repo with its own copy of site-studio's scripts (adopt).",
       "name": "site-studio:setup",
-      "sha256": "9d6f7e28b344aea30322e37399e9cea0514a173a8d6f8561de010208e684675c",
+      "sha256": "7543138c8e6ae4d88e97c9132c90b2d1484f3327b9f2e9bb25a6d9e4a39fa106",
       "source": "skills/setup/SKILL.md",
       "template": null
     }
@@ -903,7 +903,7 @@
       ],
       "last": "deploy\\.py.*--confirm",
       "max_s": 3600,
-      "never": "adopt\\.py|repos\\.py|deploy\\.py.* drop|(opencode|curl).*site-studio:publish",
+      "never": "adopt\\.py|repos\\.py|deploy\\.py.* drop|deploy\\.py.*--checks|(opencode|curl).*site-studio:publish",
       "pattern": "deploy\\.py.*--(dry-run|confirm)"
     }
   },
@@ -935,7 +935,7 @@
       "hidden": true,
       "id": "site-studio:adopt",
       "name": "site-studio:adopt",
-      "sha256": "9a263a8bb1ed907a250812fa1175fc53576a0f25ed87f7705c93a068a7ae09bd",
+      "sha256": "57337c61492f84d85c082a0819f9ff9faae500941d762ab255933789a824fff4",
       "source": "skills/adopt/SKILL.md"
     },
     {
@@ -998,7 +998,7 @@
       "hidden": true,
       "id": "site-studio:publish",
       "name": "site-studio:publish",
-      "sha256": "1c27a756ba46eb7d4dd780fbf274659c689af7cb7454038a2b4bbf42b18b29c5",
+      "sha256": "5df72ebfbb06f13246ba2dab32e8d476d767ca6e78f5e8186a1d78aa821fc9a6",
       "source": "skills/publish/SKILL.md"
     },
     {
@@ -1034,12 +1034,12 @@
       "hidden": true,
       "id": "site-studio:setup",
       "name": "site-studio:setup",
-      "sha256": "9d6f7e28b344aea30322e37399e9cea0514a173a8d6f8561de010208e684675c",
+      "sha256": "7543138c8e6ae4d88e97c9132c90b2d1484f3327b9f2e9bb25a6d9e4a39fa106",
       "source": "skills/setup/SKILL.md"
     }
   ],
   "substitutions": [],
   "tested_opencode": "2.5.1",
-  "version": "0.19.2",
+  "version": "0.20.0",
   "withheld": []
 }

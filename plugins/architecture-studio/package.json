@@ -1,6 +1,6 @@
 {
   "name": "architecture-studio-opencode",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "architecture-studio for OpenCode: a fixed loader (opencode/index.ts) over the generated opencode/registry.json. It reads each skill from this plugin's own files and copies none of them.",
   "type": "module",
   "exports": {

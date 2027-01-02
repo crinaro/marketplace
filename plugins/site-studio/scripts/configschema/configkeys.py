@@ -1,4 +1,4 @@
-"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 13.
+"""configkeys: the key tables and constants of `site/site.json` and of a page's front matter, schemas 1 to 14.
 
 Constants only: the schema ceiling, the engine marker, each key table, the budget defaults and the patterns the
 value checks use. No code runs here."""
@@ -6,7 +6,7 @@ value checks use. No code runs here."""
 import re
 
 
-SCHEMA_MAX = 13
+SCHEMA_MAX = 14
 ENGINE_MARKER = "site-studio"
 CANONICAL_MARKER_LINE = '  "engine": "site-studio",'
 
@@ -20,7 +20,7 @@ V2_TOP_KEYS = ("siteKind", "featuredFrom")
 CANON_ORDER = (
     "schema", "engine", "name", "siteTitle", "titleSeparator", "siteKind", "publicRepo", "previewUrl", "domain",
     "cutover", "otherSites", "publicEmails", "privateTerms", "work", "featuredFrom", "featuredView", "prebuilt", "text", "nav", "menus", "look", "lookLocal",
-    "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "publishMedia", "portfolioAttribute", "redirects", "resume", "budgets",
+    "blocks", "references", "mediaPaths", "sizeCopies", "carried", "images", "sitemap", "publishMedia", "checks", "portfolioAttribute", "redirects", "resume", "budgets",
 )
 # Schema 4 adds these top-level keys (design-template-fidelity section 3.2), refused below 4.
 V4_TOP_KEYS = ("nav", "look", "blocks")
@@ -92,6 +92,17 @@ PREBUILT_RECORD = "site/prebuilt.json"      # the fingerprints of the output and
 MENU_KEYS = ("on", "items")
 MENU_ITEM_KEYS = ("label", "page", "url")
 MENU_ON_ALL = "all"
+# Schema 14 (design-site-studio-full-site; dev 1293), each a K reason. `checks` (section 4.2): the site's own commands, run when a person publishes
+#   (`configschema/checkskey.py`). `publishMedia` also takes a picture, font, PDF or video of `site/src/` on a hub or custom site (section 4.1,
+#   `configschema/publishmedia.py`).
+V14_TOP_KEYS = ("checks",)
+CHECK_KEYS = ("name", "run", "minutes")
+CHECKS_MAX = 10
+CHECK_COMMAND_MAX = 200             # characters of one command as JSON: the publish question shows it whole
+CHECK_MINUTES = (1, 5)              # the least and the most one check may take, and the most all of them together may
+CHECK_MINUTES_DEFAULT = 2           # written away
+SOURCE_FOLDER = "site/src/"
+SOURCE_MEDIA_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".ico", ".svg", ".pdf", ".woff", ".woff2", ".ttf", ".otf", ".mp4", ".webm")
 PARTS_FOLDER = "site/parts/"                # a part is `site/parts/<name>.html`; the folder is never published
 LOOK_LOCAL_PATH = "site/looks/local.json"
 # design-adopt-ownership-line 2.5, 2.6 and 3.1: the look derive writes, its stamp (committed with it, never read by a build) and
@@ -303,3 +314,7 @@ V3_PAGE_DEFAULTS = {"order": None, "tagline": "", "sort": "date", "menuLinks": "
 # schema 3 (the build shows it already, and a second copy would print it twice). `featured` is reserved
 # separately, only under `featuredFrom: flags`.
 BUILTIN_PIECE_KEYS = ("shortTitle", "teaser", "coverPosition", "cover", "order", "title", "date", "draft")
+# Schema 14 (design-site-studio-full-site sections 4.4 to 4.7; dev 1293): a list of a hand-made site is `site/lists/<name>.html`, never published, and
+# no value, slot or item may take one of these names: a call's own word, and the body.
+LISTS_FOLDER = "site/lists/"
+RESERVED_NAMES = ("part", "content")

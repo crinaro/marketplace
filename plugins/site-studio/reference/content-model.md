@@ -2,7 +2,7 @@
 
 <!-- GENERATED from the tables in scripts/content.py, scripts/siteconfig.py and scripts/build.py. Do not edit by hand: the plugin's maintainers regenerate it, and their tests fail when it and the code disagree. -->
 
-What your site's files may hold, and what the build reads. This page is written from the build's own tables, so it names exactly the keys, tokens, blocks and settings this version knows. Where this page and the build disagree, the build is right, and that is a bug in the plugin to report. A site is schema 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 or 13 (this version reads up to 13); the plugin writes the lowest schema that holds your site, and nothing here changes a site that does not use it.
+What your site's files may hold, and what the build reads. This page is written from the build's own tables, so it names exactly the keys, tokens, blocks and settings this version knows. Where this page and the build disagree, the build is right, and that is a bug in the plugin to report. A site is schema 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or 14 (this version reads up to 14); the plugin writes the lowest schema that holds your site, and nothing here changes a site that does not use it.
 
 ## Where things live
 
@@ -20,6 +20,7 @@ What your site's files may hold, and what the build reads. This page is written 
 | your own pages | `site/src/` | copied as written, with tokens expanded |
 | the layout | `site/templates/layout.html` | wraps every generated page |
 | shared parts | `site/parts/<name>.html` | a hub or custom site's own layouts, footers and cards (schema 13), used by the pages that name them; never published |
+| lists | `site/lists/<name>.html` | the items of a hub or custom site's own lists (schema 14), which `{{each:<name> part="card"}}` prints through a part; never published |
 | another generator's pages | `site/prebuilt/` | the committed output of a generator (schema 13, with the key `prebuilt`), each file published at its own path in the folder, byte for byte; its record is `site/prebuilt.json` |
 
 ## site.json
@@ -28,7 +29,7 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 
 | key | schema | meaning |
 | --- | --- | --- |
-| `schema` | 1 | which reading of the tree this site uses (1 to 13); the plugin writes the lowest one that holds the site. |
+| `schema` | 1 | which reading of the tree this site uses (1 to 14); the plugin writes the lowest one that holds the site. |
 | `engine` | 1 | the marker that says this file is site-studio's; written for you. |
 | `name` | 1 | your name, as printed on the site. |
 | `siteTitle` | 1 | the site's title, used in page titles. |
@@ -57,7 +58,8 @@ Top-level keys, in the order the plugin writes them. A key marked schema 2 makes
 | `carried` | 6 | one to 24 output paths served as you wrote them (schema 6): each is the file `site/carried/<path>`, byte for byte, not token-expanded; `CNAME`, `.nojekyll`, `robots.txt`, `sitemap.xml`, anything under `site-studio/` and a name the publish check never publishes are refused. The publish check holds a carried page to privacy, links, the site's own origin, its path and size, not to site-studio's page form, and says so. The first build after the site's address changes refuses a carried page whose addresses still name the old path, until you correct them or remove the path from `carried`. Without this key `site/carried/` is not read. |
 | `images` | 10 | how the publish check treats a picture written without its size (schema 10; keys below): `{"sizes": "as-written"}` leaves the pictures of every page as the old site had them, and the check does not ask for `width` and `height` (or `sizes` beside a `srcset`) on any page, a written value still having to be true; `{"sizes": "held"}` has the generated pages print each picture with its size and link one small stylesheet, `site-studio/held.css`, that keeps the layout. Without this key the check asks as before, and `{}` is never written. |
 | `sitemap` | 10 | `indexable` (schema 10; the only value): the sitemap leaves out a page that is a redirect or asks not to be indexed (`noindex`), and the publish check lets a deliberate `noindex` page through; without it the sitemap lists them as before. |
-| `publishMedia` | 11 | committed media files published on purpose (schema 11): a list of repo paths, each a file in a media folder (`content/<portfolio>/<piece>/media/`, `content/home/media/`, `content/about/media/`, `content/references/<name>/media/` or `content/media/`). A media file no page, stylesheet or carried page uses is not published, and each build says which; listing one here publishes it, and its size copies, though no page links it, and the publish check does not ask that it be linked. A path that is not a committed file is refused, and removing an entry later releases the address the same way `deploy.py drop` does. Without this key, and as `[]`, nothing is listed and it is never written. |
+| `publishMedia` | 11 | committed media files published on purpose (schema 11): a list of repo paths, each a file in a media folder (`content/<portfolio>/<piece>/media/`, `content/home/media/`, `content/about/media/`, `content/references/<name>/media/` or `content/media/`). A media file no page, stylesheet or carried page uses is not published, and each build says which; listing one here publishes it, and its size copies, though no page links it, and the publish check does not ask that it be linked. At schema 14 a hub or custom site may also list a picture, font, PDF or video of `site/src/`, such as `site/src/email/signature.png`; a page, a data file or an archive is refused. A path that is not a committed file is refused, and removing an entry later releases the address the same way `deploy.py drop` does. Without this key, and as `[]`, nothing is listed and it is never written. |
+| `checks` | 14 | your own commands that must pass before a publish (schema 14): one to ten of `{"name": "The counts match", "run": ["python3", "-m", "unittest"]}`, with an optional `minutes` (1 to 5, default 2; all of them together stop at 5). `run` is a list of words and no shell reads it. The dry run shows each command and runs none. `deploy.py --confirm` runs them after your yes, in a fresh copy of the commit, with `SITE_STUDIO_BUILT` naming a copy of the built site. One that fails, or cannot run, stops the publish. They are your own code, run with your login. `deploy.py --checks` runs them alone. The plugin's own checks still run and cannot be switched off. |
 | `portfolioAttribute` | 12 | `true` (schema 12; the only value): the root element of a piece's page and of a detail page carries `data-portfolio="<folder>"`, the folder of the portfolio it belongs to, so your look's stylesheet can address one portfolio. Without this key the attribute is not printed; `false` is refused, because the key is left out rather than written off. |
 | `redirects` | 1 | old address to new page, one redirect page each. |
 | `resume` | 1 | the resume's source and PDF, or null for none (keys below). |
@@ -343,10 +345,21 @@ For a hub or custom site. A part is a file `site/parts/<name>.html` (lower-case 
 
 - A call, a menu and `{{content}}` stand between two tags, never inside one, nor in a title, a script or a style.
 - A value is one plain line in double quotes (`&quot;` prints a quote). It may hold `{{link}}`, `{{text}}`, `{{value}}`, `{{root}}`, `{{siteTitle}}`, `{{siteUrl}}`, `{{name}}`, `{{year}}`.
-- Every value a part prints is given, and every value given is printed. There are no optional values; `title=""` is a value.
+- Every value a part prints is given, and every value given is printed; `title=""` is a value. From schema 14 a part can make one optional (below).
 - A part may use parts, but never itself, directly or through others.
 - A value may stand between tags, in `<title>`, in these quoted attributes: `alt`, `class`, `content`, `datetime`, `for`, `height`, `id`, `label`, `lang`, `name`, `placeholder`, `role`, `title`, `value`, `width`, `aria-*`, `data-*`; and in these quoted address attributes: `action`, `cite`, `data`, `formaction`, `href`, `poster`, `src`, `srcset`, `xlink:href`. Anywhere else it is refused, naming the place.
 - An address that holds a value must be `https:`, `mailto:`, `#`, relative or, at the root of a domain, `/`. A value that is only part of an address, or stands in `srcset`, holds letters, digits, `-`, `_`, `.`, `~` and `/` only, with no `..` step.
+
+### Slots, optional values, styles and lists (schema 14)
+
+These forms are read only at schema 14, and only as they are spelled here. Below it they are the page's own text, and so is any other spelling, such as `{{#if x}}` in a script; only `{{slot:x}}`, and a value in a `style` or a custom element's own attribute, are refused there.
+
+- **Slots.** A part can take several formatted pieces. In a call, `{{#slot:summary}}Built in <b>one day</b>.{{/slot}}` gives one, and the part prints it with `{{slot:summary}}`. What stands outside the slots is the body, `{{content}}`. A slot stands directly in a call's body or in a list item. In one part a name is a value or a slot, never both, and `part` or `content` cannot be a name. A slot or body that holds words and is not printed is refused.
+- **Optional values and slots.** In a part, `{{#if:url}} ... {{/if}}` prints its block when `url` is given and not empty, and `{{#unless:url}} ... {{/unless}}` when it is not. `{{#if:content}}` asks about the body. A name may be left out of a call when every place that prints it is inside an `if` of that name. `url="{{value:url}}"` passes a value on, given or not, and so does a slot that holds only `{{slot:x}}`. There is no `else` and no comparison.
+- **Where such a block may stand**, whether it prints or not: between tags, where each element it opens closes in it; inside one quoted text attribute, as in `class="card{{#if:accent}} tinted{{/if}}"`; or between the attributes of a tag, holding whole quoted attributes, as in `<li{{#if:accent}} style="--accent:{{value:accent}}"{{/if}}>`. Never in an address, a `style`, a title or a script.
+- **A value in a quoted `style`** stands after `name:` and is one or more of these, with one space between them: a colour such as #1a2b3c, a number with its unit, plain words, var(--name), or rgb(), hsl(), oklch() and their like with numbers in them. The rest of that declaration holds no quote, bracket, backslash or comment.
+- **A value in a custom element**, such as `<my-menu current="{{value:path}}">`, may stand in any quoted attribute named with small letters, digits and hyphens, but not one that starts with `on`, `x-`, `v-` or `hx-`. The attribute may not start with an address scheme other than `https:` or `mailto:`. `style` and the address attributes keep their own rules.
+- **Lists.** `site/lists/<name>.html` holds items: `{{item title="Fast" url="{{link:work}}"}}`, or `{{#item title="Small"}} ... {{/item}}` around slots and a body. `{{each:projects part="card"}}` prints the part once for each item, in order; any other word in it is a value given to every item. Between items only white space and comments may stand. An item may give what this part does not print, because another part may; the build notes what no part prints, and a list no page uses. A list cannot reach itself, and it is never published.
 
 ## Pages another generator made (schema 13)
 

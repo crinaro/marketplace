@@ -1,7 +1,7 @@
 {
   "name": "gmail-multi",
-  "description": "Search, read, draft and send across several Gmail accounts at once; the managed Gmail connector binds to one. Results are tagged with their mailbox, and attachments can be fetched. Every call names its account (`all` searches every registered one). Every send, reply or forward asks you first and is refused when nobody is present. Configure accounts with /gmail-multi:accounts; app passwords stay in the OS credential store. Use it whenever mail spans more than one Google account.",
-  "version": "0.8.5",
+  "description": "Searches, reads, drafts and sends from all your Gmail accounts in one place. Each result is marked with its mailbox, and attachments can be fetched. You name the account each time, or `all` to search every one you added. Every send, reply or forward asks you first and is refused when nobody is there. Add accounts with /gmail-multi:accounts; app passwords stay in your computer's own password store. Use it whenever mail spans more than one Google account.",
+  "version": "0.8.6",
   "author": {
     "name": "Crinaro",
     "email": "marketplace@crinaro.ai"

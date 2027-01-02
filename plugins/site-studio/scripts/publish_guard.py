@@ -5,7 +5,7 @@ design 7.4; named changes S1, S3, S4, S10, M1, M5, M7). Python 3.9, standard lib
 WHAT IT DOES
 ------------
 Reads one PreToolUse payload on stdin. If the command (or, for a tool that is not Bash, any
-string in `tool_input`) RUNS `deploy.py` with `--confirm`, it decides:
+string in `tool_input`) RUNS `deploy.py` with `--confirm` (or `--checks`), it decides:
 
   CLAUDE_CODE_REMOTE == "true"                        -> deny  (the policy sentence)
   permission_mode in default, acceptEdits, plan, auto -> ask   (text below)

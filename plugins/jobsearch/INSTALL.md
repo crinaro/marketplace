@@ -43,7 +43,7 @@ scheduled tasks), `claude` interactively in a terminal, or OpenCode (see below),
 OpenCode hosts. Nothing refuses to start there; it is unsupported by
 documentation. A cloud session does not install the plugins a repository declares, so declaring the
 marketplace for one does not make it work, and a "container" install is not a supported route. LinkedIn
-additionally needs jobsearch's own browser and one sign-in (below). See the README's *Where this runs* and
+additionally needs jobsearch's own browser and one sign-in (below). See [Where this runs](../../docs/user/jobsearch/what-it-runs.md#where-this-runs) and
 [How it works — What needs a desktop](../../docs/user/jobsearch/how-it-works.md#what-needs-a-desktop).
 
 **Mods.** The status pane and the review panes come from the plugin's mod, which needs Claude Code 2.1.287 (CLI)

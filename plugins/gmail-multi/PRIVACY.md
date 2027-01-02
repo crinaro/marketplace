@@ -10,8 +10,8 @@ or read must name the account it is for.
 
 ## What it sends, and where
 
-Mail, only when you approve each message, through `smtp.gmail.com`. Every send, reply and forward asks
-you first, so an unattended run can never send. It connects to no server other than Google's own mail
+Mail, only when you approve each message, through `smtp.gmail.com`. In Claude Code
+2.1.214 or later and in OpenCode, every send, reply and forward asks you first, and one nobody can answer is refused. It connects to no server other than Google's own mail
 servers.
 
 ## Where it keeps it
